@@ -161,6 +161,9 @@ describe("refreshing jobs", () => {
     expect(without.fetch).toHaveBeenCalledTimes(1);
 
     vi.stubEnv("RAPIDAPI_KEY", "test-key");
+    const startup = serving([posting(1)]);
+    await runIngestion({ force: true, boardsOnly: true, deps: startup });
+    expect(startup.fetch).toHaveBeenCalledTimes(1);
     const both = vi.fn(async (url: string) =>
       url.includes("greenhouse")
         ? reply({ jobs: [posting(1)] })

@@ -64,7 +64,7 @@ async function startServer() {
     console.log(`Server running on http://0.0.0.0:${port}/`);
     // Local runs start with an empty store, so pull real listings once.
     if (process.env.NODE_ENV !== "production" && process.env.JOBS_INGEST_ON_START === "true") {
-      runIngestion()
+      runIngestion({ boardsOnly: true })
         .then(result => console.log("[jobs] loaded", result))
         .catch(error => console.warn("[jobs] load failed:", error));
     }

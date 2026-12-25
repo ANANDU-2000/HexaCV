@@ -34,6 +34,8 @@ export type IngestResult = {
 export type IngestOptions = {
   /** Ignore the schedule and run every enabled source now. */
   force?: boolean;
+  /** Leave metered searches alone, so restarting a local server costs nothing. */
+  boardsOnly?: boolean;
   now?: Date;
   deps?: FetchDeps;
 };
@@ -125,6 +127,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     if (!options.force && !isDue(source, settings, now)) continue;
 
     if (source.type === "jsearch") {
+      if (options.boardsOnly) continue;
       const reason = !isJSearchConfigured()
         ? "Add RAPIDAPI_KEY to turn JSearch on."
         : (await searchRequestsThisMonth(now)) >= settings.searchMonthlyLimit
