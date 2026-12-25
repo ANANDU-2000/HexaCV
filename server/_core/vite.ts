@@ -63,10 +63,24 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  // Prerendered routes live at <route>/index.html and are served without a
+  // trailing slash, matching the static host.
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || path.extname(req.path)) return next();
+    const page = path.join(distPath, decodeURIComponent(req.path), "index.html");
+    if (!page.startsWith(distPath + path.sep) || !fs.existsSync(page)) {
+      return next();
+    }
+    res.sendFile(page);
+  });
 
-  // fall through to index.html if the file doesn't exist
+  app.use(express.static(distPath, { redirect: false }));
+
+  // Everything else gets the app shell.
   app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+    const shell = path.resolve(distPath, "app.html");
+    res.sendFile(
+      fs.existsSync(shell) ? shell : path.resolve(distPath, "index.html")
+    );
   });
 }

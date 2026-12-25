@@ -14,6 +14,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // The first import of the tRPC router takes several seconds on a cold run.
+    testTimeout: 20_000,
     include: [
       "server/**/*.test.ts",
       "server/**/*.spec.ts",

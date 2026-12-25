@@ -16,7 +16,7 @@ import {
   getResumeExample,
 } from "../client/src/lib/resumeExamples";
 
-const SITE_URL = "https://hexacv.hexastacksolutions.com";
+const SITE_URL = "https://www.hexacv.online";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist", "public");
@@ -58,6 +58,42 @@ function buildRouteList(): RouteSpec[] {
   return routes;
 }
 
+function stripJsonLd(html: string): string {
+  return html.replace(
+    /\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g,
+    ""
+  );
+}
+
+/**
+ * Shell served for every route that is not prerendered (dashboard, builder,
+ * sign-in, unknown URLs). Empty root, kept out of search results.
+ */
+function appShell(template: string): string {
+  return stripJsonLd(template)
+    .replace(/\s*<link rel="canonical" href="[^"]*" \/>/, "")
+    .replace(
+      /<meta name="robots" content="[^"]*" \/>/,
+      '<meta name="robots" content="noindex, follow" />'
+    );
+}
+
+function sitemapXml(routes: RouteSpec[]): string {
+  const urls = routes
+    .map((r) => `  <url><loc>${SITE_URL}${r.path}</loc></url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+const ROBOTS_TXT = `User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+
+Sitemap: ${SITE_URL}/sitemap.xml
+`;
+
 /** Replace per-page title/description/canonical in the template. */
 function injectMeta(
   template: string,
@@ -85,18 +121,42 @@ function injectMeta(
       `<meta property="og:description" content="${description}" />`
     );
   }
-  if (routePath && routePath !== "/") {
+  const url = `${SITE_URL}${routePath}`;
+  page = page.replace(
+    /<link rel="canonical" href="[^"]*" \/>/,
+    `<link rel="canonical" href="${url}" />`
+  );
+  page = page.replace(
+    /<meta property="og:url" content="[^"]*" \/>/,
+    `<meta property="og:url" content="${url}" />`
+  );
+  page = page.replace(
+    /<meta property="twitter:url" content="[^"]*" \/>/,
+    `<meta property="twitter:url" content="${url}" />`
+  );
+  if (title) {
     page = page.replace(
-      /<link rel="canonical" href="[^"]*" \/>/,
-      `<link rel="canonical" href="${SITE_URL}${routePath}" />`
+      /<meta property="twitter:title" content="[^"]*" \/>/,
+      `<meta property="twitter:title" content="${title}" />`
     );
+  }
+  if (description) {
+    page = page.replace(
+      /<meta property="twitter:description" content="[^"]*" \/>/,
+      `<meta property="twitter:description" content="${description}" />`
+    );
+  }
+  // The landing page's structured data (app + FAQ) belongs to "/" only.
+  if (routePath !== "/") {
+    page = stripJsonLd(page);
   }
   return page;
 }
 
+/** `/pricing` -> `pricing/index.html`, so static hosts serve it at `/pricing`. */
 function outFileName(routePath: string): string {
   if (routePath === "/") return "index.html";
-  return `${routePath.replace(/^\//, "").replace(/\//g, "__")}.html`;
+  return `${routePath.replace(/^\//, "")}/index.html`;
 }
 
 async function main(): Promise<void> {
@@ -121,10 +181,14 @@ async function main(): Promise<void> {
       let page = template.replace(ROOT_MARKER, `<div id="root">${html}</div>`);
       page = injectMeta(page, route);
       const out = outFileName(route.path);
+      await mkdir(path.dirname(path.join(DIST, out)), { recursive: true });
       await writeFile(path.join(DIST, out), page);
       console.log(`[prerender] ${route.path} -> ${out} (${page.length} bytes)`);
     }
-    console.log(`[prerender] done — ${routes.length} pages`);
+    await writeFile(path.join(DIST, "app.html"), appShell(template));
+    await writeFile(path.join(DIST, "sitemap.xml"), sitemapXml(routes));
+    await writeFile(path.join(DIST, "robots.txt"), ROBOTS_TXT);
+    console.log(`[prerender] done — ${routes.length} pages, app shell, sitemap, robots`);
   } finally {
     await server.close();
   }

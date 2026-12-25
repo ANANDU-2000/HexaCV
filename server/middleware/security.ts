@@ -8,11 +8,10 @@ import type { Request, Response, NextFunction, Express } from 'express';
 // header+meta double-enforcement mismatch.
 //
 // Reasoning for each directive:
-//  - script-src carries 'unsafe-inline' because vite-plugin-manus-runtime
-//    injects a large inline script into the built HTML. 'unsafe-eval' is
-//    dropped in production (no eval/new Function in the bundle) but kept in
-//    dev for Vite/React tooling. https://checkout.razorpay.com is required for
-//    the Razorpay Checkout SDK loaded at runtime for payments.
+//  - script-src has no 'unsafe-inline' or 'unsafe-eval' in production (the
+//    built HTML carries no inline scripts; JSON-LD is data, not script). Both
+//    are kept in dev for Vite/React tooling. https://checkout.razorpay.com is
+//    required for the Razorpay Checkout SDK loaded at runtime for payments.
 //  - frame-src allows Razorpay's checkout iframe; frame-ancestors 'none' stops
 //    other origins from framing the app (duplicates X-Frame-Options DENY).
 //  - object-src/base-uri/form-action are pinned to safe defaults.
@@ -28,7 +27,7 @@ import type { Request, Response, NextFunction, Express } from 'express';
 // is kept identical so a browser enforcing both sees no conflict.
 export function contentSecurityPolicy(isProduction: boolean): string {
   const scriptSrc = isProduction
-    ? "'self' 'unsafe-inline' https://checkout.razorpay.com"
+    ? "'self' https://checkout.razorpay.com"
     : "'self' 'unsafe-inline' 'unsafe-eval'";
   const connectSrc = isProduction
     ? "'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com"

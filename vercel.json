@@ -3,8 +3,9 @@
   "version": 2,
   "framework": null,
   "installCommand": "npm install --include=dev",
-  "buildCommand": "npx vite build",
+  "buildCommand": "npm run build:vercel",
   "outputDirectory": "dist/public",
+  "trailingSlash": false,
   "headers": [
     {
       "source": "/(.*)",
@@ -38,7 +39,7 @@
     },
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ]
 }

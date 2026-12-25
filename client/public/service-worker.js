@@ -1,7 +1,7 @@
-const CACHE_NAME = 'hexacv-v3';
+const CACHE_NAME = 'hexacv-v4';
 const ASSETS_TO_CACHE = [
   '/',
-  '/index.html',
+  '/app.html',
   '/manifest.json',
   '/favicon.ico',
   '/icon-192.png',
@@ -68,9 +68,9 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => {
-          // Offline fallback
-          return caches.match('/index.html') || caches.match('/');
+        .catch(async () => {
+          // Offline fallback: this page if seen before, else the app shell
+          return (await caches.match(event.request)) || caches.match('/app.html');
         })
     );
     return;
@@ -113,7 +113,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() => {
           // For static assets, if offline and not in cache, fallback to index.html if appropriate
           if (event.request.destination === 'document') {
-            return caches.match('/index.html');
+            return caches.match('/app.html');
           }
         });
     })
