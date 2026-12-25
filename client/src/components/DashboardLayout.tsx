@@ -19,10 +19,9 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/shared/ui/sidebar";
-import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  FileText, Zap, Users, Gift, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
+  FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
   BarChart3, Globe, KeyRound, Receipt, LifeBuoy, Activity, Brain, ClipboardList, GitCompare, Mail
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -39,7 +38,6 @@ const menuItems = [
   { icon: ClipboardList, label: "JD Analyzer", path: "/dashboard/jd-analyzer" },
   { icon: GitCompare, label: "Resume Matcher", path: "/dashboard/matcher" },
   { icon: Mail, label: "Cover Letter AI", path: "/dashboard/cover-letter" },
-  { icon: Gift, label: "Refer & Earn", path: "/dashboard/affiliate" },
   { icon: CreditCard, label: "Buy credits", path: "/dashboard/billing" },
   { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true }
 ];

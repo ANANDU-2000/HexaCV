@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "auth-emulator",
+      "runtimeExecutable": "firebase",
+      "runtimeArgs": ["emulators:start", "--only", "auth", "--project", "demo-hexacv"],
+      "port": 9099
+    },
+    {
+      "name": "web-local",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev-local.mjs"],
+      "port": 3100
+    }
+  ]
+}

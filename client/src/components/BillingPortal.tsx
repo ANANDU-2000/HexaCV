@@ -90,19 +90,6 @@ export default function BillingPortal({ resumesCount }: BillingProps) {
       const session = await checkoutMutation.mutateAsync({ tier });
 
       if (session.provider === "razorpay" && session.orderId && session.keyId) {
-        if (session.sandbox) {
-          // Local/dev without live keys: verify with mock payment ids (server allows mock path)
-          await verifyMutation.mutateAsync({
-            orderId: session.orderId,
-            paymentId: `pay_mock_${Date.now()}`,
-            signature: "sandbox",
-          });
-          toast.success(`Payment recorded — ${tier} (sandbox Razorpay)`);
-          await utils.billing.getSubscription.invalidate();
-          await utils.credits.getBalance.invalidate();
-          return;
-        }
-
         await loadRazorpayScript();
         if (!window.Razorpay) {
           toast.error("Razorpay Checkout failed to load");

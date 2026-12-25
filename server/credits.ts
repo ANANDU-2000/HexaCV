@@ -1,22 +1,13 @@
 /**
- * V6 per-build credit ledger.
- * Balance = SUM(delta). Reasons: signup_free | purchase | referral_reward | build_consume | build_release | admin_grant
+ * V6 per-build credit ledger. The balance is kept next to the ledger and both
+ * change in one transaction, so two requests cannot spend the same credit.
  */
 import { randomUUID } from "crypto";
-import { and, eq, sql } from "drizzle-orm";
-import {
-  creditLedger,
-  builds,
-  affiliateReferrals,
-  type CreditLedgerDb,
-  type BuildDb,
-} from "../drizzle/schema";
-import { getDb, mockDb } from "./db";
+import { getStore, type Transaction } from "./store";
 
 export type CreditReason =
   | "signup_free"
   | "purchase"
-  | "referral_reward"
   | "build_consume"
   | "build_release"
   | "admin_grant";
@@ -30,108 +21,85 @@ export type BuildStage =
   | "done"
   | "failed";
 
-if (!(mockDb as any).creditLedger) {
-  (mockDb as any).creditLedger = [] as CreditLedgerDb[];
-}
-if (!(mockDb as any).builds) {
-  (mockDb as any).builds = [] as BuildDb[];
-}
+export type CreditEntry = {
+  id: string;
+  userId: string;
+  delta: number;
+  reason: CreditReason;
+  orderId: string | null;
+  buildId: string | null;
+  idempotencyKey: string;
+  createdAt: Date;
+};
 
-export async function getCreditBalance(userId: number): Promise<number> {
-  const db = await getDb();
-  if (!db) {
-    const rows = ((mockDb as any).creditLedger as CreditLedgerDb[]).filter(
-      (r) => r.userId === userId
-    );
-    return rows.reduce((sum, r) => sum + r.delta, 0);
-  }
-  try {
-    const result = await db
-      .select({
-        balance: sql<number>`coalesce(sum(${creditLedger.delta}), 0)`,
-      })
-      .from(creditLedger)
-      .where(eq(creditLedger.userId, userId));
-    return Number(result[0]?.balance ?? 0);
-  } catch (error) {
-    console.warn("[credits] getCreditBalance failed:", error);
-    return 0;
-  }
-}
+export type BuildRecord = {
+  id: string;
+  userId: string;
+  resumeId: string | null;
+  stage: BuildStage;
+  role: string | null;
+  region: string | null;
+  errorMessage: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
-async function findByIdempotencyKey(
-  key: string
-): Promise<CreditLedgerDb | null> {
-  const db = await getDb();
-  if (!db) {
-    return (
-      ((mockDb as any).creditLedger as CreditLedgerDb[]).find(
-        (r) => r.idempotencyKey === key
-      ) || null
-    );
-  }
-  try {
-    const rows = await db
-      .select()
-      .from(creditLedger)
-      .where(eq(creditLedger.idempotencyKey, key))
-      .limit(1);
-    return rows[0] || null;
-  } catch {
-    return null;
-  }
-}
+type Balance = { balance: number };
+/** Whether a build currently holds a credit, and how often it was charged. */
+type Charge = { charged: boolean; attempt: number };
 
-export async function appendCredit(params: {
-  userId: number;
+type NewEntry = {
+  userId: string;
   delta: number;
   reason: CreditReason;
   orderId?: string | null;
   buildId?: string | null;
   idempotencyKey: string;
-}): Promise<{ row: CreditLedgerDb; duplicate: boolean; balance: number }> {
-  const existing = await findByIdempotencyKey(params.idempotencyKey);
-  if (existing) {
-    const balance = await getCreditBalance(params.userId);
-    return { row: existing, duplicate: true, balance };
-  }
+};
 
-  const row: CreditLedgerDb = {
+function entryFrom(input: NewEntry): CreditEntry {
+  return {
     id: randomUUID(),
-    userId: params.userId,
-    delta: params.delta,
-    reason: params.reason,
-    orderId: params.orderId ?? null,
-    buildId: params.buildId ?? null,
-    idempotencyKey: params.idempotencyKey,
+    orderId: null,
+    buildId: null,
+    ...input,
     createdAt: new Date(),
   };
-
-  const db = await getDb();
-  if (!db) {
-    ((mockDb as any).creditLedger as CreditLedgerDb[]).push(row);
-    const balance = await getCreditBalance(params.userId);
-    return { row, duplicate: false, balance };
-  }
-
-  try {
-    await db.insert(creditLedger).values(row);
-  } catch (error: any) {
-    // Unique violation on idempotency key
-    if (String(error?.message || "").includes("idem") || error?.code === "23505") {
-      const again = await findByIdempotencyKey(params.idempotencyKey);
-      const balance = await getCreditBalance(params.userId);
-      if (again) return { row: again, duplicate: true, balance };
-    }
-    throw error;
-  }
-
-  const balance = await getCreditBalance(params.userId);
-  return { row, duplicate: false, balance };
 }
 
-/** Grant +1 free credit once per account (idempotent). */
-export async function grantSignupFreeCredit(userId: number): Promise<number> {
+export async function getCreditBalance(userId: string): Promise<number> {
+  const row = await getStore().get<Balance>("creditBalances", String(userId));
+  return row?.balance ?? 0;
+}
+
+/**
+ * Append once per idempotency key, inside a caller's transaction. It reads
+ * before it writes, so call it before the caller's own writes.
+ */
+export async function appendCreditInTransaction(
+  tx: Transaction,
+  input: NewEntry
+): Promise<{ row: CreditEntry; duplicate: boolean; balance: number }> {
+  const key = input.idempotencyKey;
+  const existing = await tx.get<CreditEntry>("creditLedger", key);
+  const current = await tx.get<Balance>("creditBalances", String(input.userId));
+  const balance = current?.balance ?? 0;
+  if (existing) return { row: existing, duplicate: true, balance };
+
+  const row = entryFrom(input);
+  tx.set("creditLedger", key, row);
+  tx.set("creditBalances", String(input.userId), {
+    balance: balance + input.delta,
+  });
+  return { row, duplicate: false, balance: balance + input.delta };
+}
+
+export async function appendCredit(input: NewEntry) {
+  return getStore().transaction(tx => appendCreditInTransaction(tx, input));
+}
+
+/** Grant +1 free credit once per account. */
+export async function grantSignupFreeCredit(userId: string): Promise<number> {
   const result = await appendCredit({
     userId,
     delta: 1,
@@ -142,139 +110,77 @@ export async function grantSignupFreeCredit(userId: number): Promise<number> {
 }
 
 /**
- * Grant purchase credits for a verified build order (1 credit, or N for a
- * bundle). Idempotent per order id.
- */
-export async function grantPurchaseCredit(
-  userId: number,
-  orderId: string,
-  count = 1
-): Promise<number> {
-  const result = await appendCredit({
-    userId,
-    delta: count,
-    reason: "purchase",
-    orderId,
-    idempotencyKey: `purchase:${orderId}`,
-  });
-  return result.balance;
-}
-
-/**
- * Consume 1 credit for a build. Returns false if balance < 1.
- * Uses buildId for idempotency so retries don't double-charge.
+ * Charge 1 credit for a build. A build that already holds its credit is not
+ * charged again; one that was released is.
  */
 export async function consumeBuildCredit(
-  userId: number,
+  userId: string,
   buildId: string
 ): Promise<{ ok: boolean; balance: number }> {
-  const balance = await getCreditBalance(userId);
-  if (balance < 1) {
-    return { ok: false, balance };
-  }
-  const result = await appendCredit({
-    userId,
-    delta: -1,
-    reason: "build_consume",
-    buildId,
-    idempotencyKey: `build_consume:${buildId}`,
+  return getStore().transaction(async tx => {
+    const charge = await tx.get<Charge>("creditCharges", buildId);
+    const current = await tx.get<Balance>("creditBalances", String(userId));
+    const balance = current?.balance ?? 0;
+    if (charge?.charged) return { ok: true, balance };
+    if (balance < 1) return { ok: false, balance };
+
+    const attempt = (charge?.attempt ?? 0) + 1;
+    const key = `build_consume:${buildId}:${attempt}`;
+    tx.set(
+      "creditLedger",
+      key,
+      entryFrom({
+        userId,
+        delta: -1,
+        reason: "build_consume",
+        buildId,
+        idempotencyKey: key,
+      })
+    );
+    tx.set("creditBalances", String(userId), { balance: balance - 1 });
+    tx.set("creditCharges", buildId, { charged: true, attempt });
+    return { ok: true, balance: balance - 1 };
   });
-  return { ok: true, balance: result.balance };
 }
 
-/** Release a consumed credit after failed generation (net zero). */
+/** Give the credit back after a failed generation. */
 export async function releaseBuildCredit(
-  userId: number,
+  userId: string,
   buildId: string
 ): Promise<number> {
-  const consumeKey = `build_consume:${buildId}`;
-  const consumed = await findByIdempotencyKey(consumeKey);
-  if (!consumed) {
-    return getCreditBalance(userId);
-  }
-  const result = await appendCredit({
-    userId,
-    delta: 1,
-    reason: "build_release",
-    buildId,
-    idempotencyKey: `build_release:${buildId}`,
+  return getStore().transaction(async tx => {
+    const charge = await tx.get<Charge>("creditCharges", buildId);
+    const current = await tx.get<Balance>("creditBalances", String(userId));
+    const balance = current?.balance ?? 0;
+    if (!charge?.charged) return balance;
+
+    const key = `build_release:${buildId}:${charge.attempt}`;
+    tx.set(
+      "creditLedger",
+      key,
+      entryFrom({
+        userId,
+        delta: 1,
+        reason: "build_release",
+        buildId,
+        idempotencyKey: key,
+      })
+    );
+    tx.set("creditBalances", String(userId), { balance: balance + 1 });
+    tx.set("creditCharges", buildId, { ...charge, charged: false });
+    return balance + 1;
   });
-  return result.balance;
-}
-
-/** Referral reward: +1 to referrer when referred user completes first paid build. */
-export async function grantReferralRewardOnFirstPaidBuild(
-  referredUserId: number,
-  orderId: string
-): Promise<void> {
-  const db = await getDb();
-  let referral: { id: string; referrerId: number; status: string } | null = null;
-
-  if (!db) {
-    const list = mockDb.affiliateReferrals as any[];
-    referral =
-      list.find(
-        (r) =>
-          r.refereeId === referredUserId &&
-          (r.status === "joined" || r.status === "pending" || r.status === "converted")
-      ) || null;
-  } else {
-    try {
-      const rows = await db
-        .select()
-        .from(affiliateReferrals)
-        .where(eq(affiliateReferrals.refereeId, referredUserId))
-        .limit(1);
-      referral = rows[0]
-        ? {
-            id: rows[0].id,
-            referrerId: rows[0].referrerId,
-            status: rows[0].status,
-          }
-        : null;
-    } catch {
-      return;
-    }
-  }
-
-  if (!referral || referral.referrerId === referredUserId) return;
-
-  await appendCredit({
-    userId: referral.referrerId,
-    delta: 1,
-    reason: "referral_reward",
-    orderId,
-    idempotencyKey: `referral_reward:${referredUserId}`,
-  });
-
-  // Mark converted
-  if (!db) {
-    const list = mockDb.affiliateReferrals as any[];
-    const row = list.find((r) => r.id === referral!.id);
-    if (row) {
-      row.status = "converted";
-      row.commissionEarned = (row.commissionEarned || 0) + 1;
-    }
-    return;
-  }
-  try {
-    await db
-      .update(affiliateReferrals)
-      .set({ status: "converted", commissionEarned: 1 })
-      .where(eq(affiliateReferrals.id, referral.id));
-  } catch (error) {
-    console.warn("[credits] referral status update failed:", error);
-  }
 }
 
 // ——— Builds (pipeline stage tracking) ———
 
 export async function createBuild(params: {
-  userId: number;
+  userId: string;
   role?: string;
   region?: string;
-}): Promise<BuildDb> {
-  const row: BuildDb = {
+}): Promise<BuildRecord> {
+  const now = new Date();
+  const build: BuildRecord = {
     id: randomUUID(),
     userId: params.userId,
     resumeId: null,
@@ -282,87 +188,36 @@ export async function createBuild(params: {
     role: params.role ?? null,
     region: params.region ?? null,
     errorMessage: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: now,
+    updatedAt: now,
   };
-
-  const db = await getDb();
-  if (!db) {
-    ((mockDb as any).builds as BuildDb[]).push(row);
-    return row;
-  }
-  try {
-    await db.insert(builds).values(row);
-  } catch (error) {
-    console.warn("[credits] createBuild failed, mock fallback:", error);
-    ((mockDb as any).builds as BuildDb[]).push(row);
-  }
-  return row;
+  await getStore().set("builds", build.id, build);
+  return build;
 }
 
 export async function updateBuildStage(
   buildId: string,
   stage: BuildStage,
   patch?: { errorMessage?: string | null; resumeId?: string | null }
-): Promise<BuildDb | null> {
-  const db = await getDb();
-  if (!db) {
-    const list = (mockDb as any).builds as BuildDb[];
-    const idx = list.findIndex((b) => b.id === buildId);
-    if (idx < 0) return null;
-    list[idx] = {
-      ...list[idx],
-      stage,
-      errorMessage: patch?.errorMessage ?? list[idx].errorMessage,
-      resumeId: patch?.resumeId ?? list[idx].resumeId,
-      updatedAt: new Date(),
-    };
-    return list[idx];
-  }
-  try {
-    await db
-      .update(builds)
-      .set({
-        stage,
-        ...(patch?.errorMessage !== undefined
-          ? { errorMessage: patch.errorMessage }
-          : {}),
-        ...(patch?.resumeId !== undefined ? { resumeId: patch.resumeId } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(builds.id, buildId));
-    const rows = await db
-      .select()
-      .from(builds)
-      .where(eq(builds.id, buildId))
-      .limit(1);
-    return rows[0] || null;
-  } catch (error) {
-    console.warn("[credits] updateBuildStage failed:", error);
-    return null;
-  }
+): Promise<BuildRecord | null> {
+  const store = getStore();
+  const existing = await store.get<BuildRecord>("builds", buildId);
+  if (!existing) return null;
+  const build: BuildRecord = {
+    ...existing,
+    ...patch,
+    stage,
+    updatedAt: new Date(),
+  };
+  await store.set("builds", buildId, build);
+  return build;
 }
 
 export async function getBuild(
   buildId: string,
-  userId: number
-): Promise<BuildDb | null> {
-  const db = await getDb();
-  if (!db) {
-    return (
-      ((mockDb as any).builds as BuildDb[]).find(
-        (b) => b.id === buildId && b.userId === userId
-      ) || null
-    );
-  }
-  try {
-    const rows = await db
-      .select()
-      .from(builds)
-      .where(and(eq(builds.id, buildId), eq(builds.userId, userId)))
-      .limit(1);
-    return rows[0] || null;
-  } catch {
-    return null;
-  }
+  userId: string
+): Promise<BuildRecord | null> {
+  if (!buildId || buildId.includes("/")) return null;
+  const build = await getStore().get<BuildRecord>("builds", buildId);
+  return build?.userId === userId ? build : null;
 }

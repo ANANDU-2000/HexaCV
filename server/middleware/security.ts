@@ -17,21 +17,25 @@ import type { Request, Response, NextFunction, Express } from 'express';
 //  - object-src/base-uri/form-action are pinned to safe defaults.
 //  - ws:/wss: are dev-only (Vite HMR) but harmless to keep in the header the
 //    Node server sends; the HTML meta CSP (prod) omits them.
-//  - Upgrade-insecure-requests is omitted intentionally: the API origin also
-//    receives http:// requests during the cross-origin OAuth redirect from the
-//    Manus portal, and we do not want to force HTTPS upgrades at the header
-//    level for mixed environments.
+//  - Upgrade-insecure-requests is omitted intentionally, so plain-http local
+//    development keeps working.
 // Exported so the Vite build injects the SAME production policy as an HTML
 // <meta http-equiv="Content-Security-Policy"> tag (vite.config.ts metaCsp), and
 // security regression tests can assert the header shape. The meta/header pair
 // is kept identical so a browser enforcing both sees no conflict.
 export function contentSecurityPolicy(isProduction: boolean): string {
+  // Firebase Auth: its API hosts, the popup helper script and the auth iframe.
+  const firebaseConnect =
+    "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com";
+  // Local development may point at the Firebase Auth emulator.
+  const emulator = isProduction ? "" : " http://127.0.0.1:9099";
+
   const scriptSrc = isProduction
-    ? "'self' https://checkout.razorpay.com"
-    : "'self' 'unsafe-inline' 'unsafe-eval'";
-  const connectSrc = isProduction
-    ? "'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com"
-    : "'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ws: wss:";
+    ? "'self' https://checkout.razorpay.com https://apis.google.com"
+    : "'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com";
+  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect}${
+    isProduction ? "" : ` ws: wss:${emulator}`
+  }`;
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
@@ -39,7 +43,7 @@ export function contentSecurityPolicy(isProduction: boolean): string {
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc}`,
     "img-src 'self' data: blob:",
-    "frame-src https://checkout.razorpay.com",
+    `frame-src https://checkout.razorpay.com https://hexacv.firebaseapp.com${emulator}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",

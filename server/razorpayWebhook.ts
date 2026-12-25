@@ -13,21 +13,21 @@ export function registerRazorpayWebhook(app: Express) {
     async (req, res) => {
       const signature = String(req.headers["x-razorpay-signature"] || "");
       const secret = getRazorpayWebhookSecret();
-      const rawBody =
-        req.body instanceof Buffer
-          ? req.body
-          : Buffer.from(JSON.stringify(req.body || {}));
+      // Some hosts (Cloud Functions) parse the body first and keep rawBody.
+      const rawBody: Buffer | null =
+        (req as { rawBody?: Buffer }).rawBody ??
+        (req.body instanceof Buffer ? req.body : null);
 
-      if (secret) {
-        if (!verifyWebhookSignature(rawBody, signature, secret)) {
-          console.error("[Razorpay Webhook] Signature verification failed");
-          res.status(400).send("Invalid signature");
-          return;
-        }
-      } else {
-        console.warn(
-          "[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET missing — sandbox parse only"
-        );
+      // Fail closed: without the secret no event can be trusted.
+      if (!secret) {
+        console.error("[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET missing");
+        res.status(503).send("Webhook not configured");
+        return;
+      }
+      if (!rawBody || !verifyWebhookSignature(rawBody, signature, secret)) {
+        console.error("[Razorpay Webhook] Signature verification failed");
+        res.status(400).send("Invalid signature");
+        return;
       }
 
       let event: any;
@@ -53,16 +53,15 @@ export function registerRazorpayWebhook(app: Express) {
   );
 }
 
-function extractUserIdFromPayload(event: any): number | null {
+function extractUserIdFromPayload(event: any): string | null {
   const notes =
     event?.payload?.payment?.entity?.notes ||
     event?.payload?.subscription?.entity?.notes ||
     event?.payload?.order?.entity?.notes ||
     {};
   const raw = notes.userId || notes.user_id;
-  if (raw == null) return null;
-  const n = parseInt(String(raw), 10);
-  return Number.isFinite(n) ? n : null;
+  const id = raw == null ? "" : String(raw);
+  return id && !id.includes("/") ? id : null;
 }
 
 /** Exported for validate scripts. */

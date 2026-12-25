@@ -304,44 +304,55 @@ export function useResumeStorage() {
     }
   }, [isAuthenticated, getLocalBackups, saveLocalBackups, deleteBackupMutation, utils]);
 
-  // Migrates local guest data to the cloud on registration
+  // Moves guest drafts into the account. Only what uploaded leaves this device.
   const syncGuestDataToCloud = useCallback(async () => {
-    const localResumes = getLocalResumes();
-    const resumesToUpload = localResumes.slice(0, 3);
-    for (const r of resumesToUpload) {
+    let moved = 0;
+    let failed = 0;
+
+    const uploaded = new Set<string>();
+    for (const r of getLocalResumes()) {
       try {
-        const serializedContent = JSON.stringify({ sections: r.sections });
         await createResumeMutation.mutateAsync({
           title: r.title,
           templateId: getDefaultTemplate().id,
-          content: serializedContent,
+          content: JSON.stringify({ sections: r.sections }),
           jobDescriptionId: r.jobDescriptionId || undefined
         });
+        uploaded.add(r.id);
+        moved++;
       } catch (e) {
+        failed++;
         console.error("[Storage Sync] Failed to sync local resume:", e);
       }
     }
+    if (uploaded.size) {
+      saveLocalResumes(getLocalResumesIncludingDeleted().filter(r => !uploaded.has(r.id)));
+    }
 
-    const backupTypes = ["cover_letter", "ats_report", "job_matches"];
-    for (const type of backupTypes) {
+    for (const type of ["cover_letter", "ats_report", "job_matches"]) {
       const backups = getLocalBackups(type);
+      if (!backups.length) continue;
+      const kept: any[] = [];
       for (const b of backups) {
         try {
           await saveBackupMutation.mutateAsync({
-            type: b.type,
+            type,
             name: b.name,
             content: typeof b.content === 'object' ? JSON.stringify(b.content) : b.content
           });
+          moved++;
         } catch (e) {
+          failed++;
+          kept.push(b);
           console.error(`[Storage Sync] Failed to sync local ${type}:`, e);
         }
       }
-      localStorage.removeItem(BACKUPS_KEY_PREFIX + type);
+      saveLocalBackups(type, kept);
     }
 
-    localStorage.removeItem(RESUMES_KEY);
-    await utils.resume.list.invalidate();
-  }, [getLocalResumes, getLocalBackups, createResumeMutation, saveBackupMutation, utils]);
+    if (moved) await utils.resume.list.invalidate();
+    return { moved, failed };
+  }, [getLocalResumes, getLocalResumesIncludingDeleted, saveLocalResumes, getLocalBackups, saveLocalBackups, createResumeMutation, saveBackupMutation, utils]);
 
   return {
     listResumes,

@@ -8,7 +8,6 @@ import JDAnalyzerPanel from "@/components/JDAnalyzerPanel";
 import ResumeJobMatcherPanel from "@/components/ResumeJobMatcherPanel";
 import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
 import CoverLetterPanel from "@/components/CoverLetterPanel";
-import AffiliateSystem from "@/components/AffiliateSystem";
 import BillingPortal from "@/components/BillingPortal";
 import AdminCRM from "@/components/AdminCRM";
 import UserSettings from "@/components/UserSettings";
@@ -106,11 +105,6 @@ export default function Dashboard() {
             activeResumeId={selectedResumeId}
             onSelectResume={(id) => setSelectedResumeId(id)}
           />
-        </Route>
-
-        {/* Affiliate Program tracker */}
-        <Route path="/dashboard/affiliate">
-          <AffiliateSystem userId={user?.id || 1} />
         </Route>
 
         {/* Subscriptions upgrade grid */}

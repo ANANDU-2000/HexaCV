@@ -8,9 +8,7 @@ import {
   getModelRoutingRowByModel,
   isAiPaused,
 } from "./apiKeyManager";
-import { getDb, mockDb } from "./db";
-import { usageLogs } from "../drizzle/schema";
-import { and, eq, gte } from "drizzle-orm";
+import { getStore } from "./store";
 import type {
   AiPlanTier,
   AiQuotaConfig,
@@ -21,7 +19,7 @@ export type UsageLogInput = {
   stage: string;
   provider: string;
   model: string;
-  userId?: number | null;
+  userId?: string | null;
   tokensIn: number;
   tokensOut: number;
   costUsd: number;
@@ -30,7 +28,7 @@ export type UsageLogInput = {
 };
 
 export type TrackedInvokeOptions = {
-  userId?: number | null;
+  userId?: string | null;
   planTier?: AiPlanTier;
   guestKey?: string;
   /** Fail the underlying invokeLLM call after this many ms (e.g. extract parse). */
@@ -201,57 +199,36 @@ export function isPremiumModel(model: string): boolean {
   return false;
 }
 
-export async function getGlobalSpendUsdToday(): Promise<number> {
-  const start = utcStartOfDay();
-  const dbConn = await getDb();
-  type LogRow = { costUsd: string; createdAt: Date | string };
-  let rows: LogRow[] = [];
-  if (!dbConn) {
-    rows = ((mockDb.usageLogs || []) as LogRow[]).filter(
-      (l) => new Date(l.createdAt).getTime() >= start.getTime()
-    );
-  } else {
-    try {
-      rows = (await dbConn
-        .select({
-          costUsd: usageLogs.costUsd,
-          createdAt: usageLogs.createdAt,
-        })
-        .from(usageLogs)
-        .where(gte(usageLogs.createdAt, start))) as LogRow[];
-    } catch {
-      rows = ((mockDb.usageLogs || []) as LogRow[]).filter(
-        (l) => new Date(l.createdAt).getTime() >= start.getTime()
-      );
+/** Running totals for one UTC day, so quota checks stay one read. */
+type DayTotals = {
+  calls: number;
+  spendUsd: number;
+  spendByModel: Record<string, number>;
+};
+
+function dayKey(date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+async function getDayTotals(): Promise<DayTotals> {
+  return (
+    (await getStore().get<DayTotals>("aiDaily", dayKey())) ?? {
+      calls: 0,
+      spendUsd: 0,
+      spendByModel: {},
     }
-  }
-  return rows.reduce(
-    (sum, r) => sum + (Number.parseFloat(r.costUsd || "0") || 0),
-    0
   );
 }
 
-async function countUserCallsToday(userId: number): Promise<number> {
-  const start = utcStartOfDay();
-  const dbConn = await getDb();
-  if (!dbConn) {
-    return ((mockDb.usageLogs || []) as Array<{ userId?: number | null; createdAt: Date | string }>).filter(
-      (l) =>
-        l.userId === userId &&
-        new Date(l.createdAt).getTime() >= start.getTime()
-    ).length;
-  }
-  try {
-    const rows = await dbConn
-      .select({ id: usageLogs.id })
-      .from(usageLogs)
-      .where(
-        and(eq(usageLogs.userId, userId), gte(usageLogs.createdAt, start))
-      );
-    return rows.length;
-  } catch {
-    return 0;
-  }
+export async function getGlobalSpendUsdToday(): Promise<number> {
+  return (await getDayTotals()).spendUsd;
+}
+
+async function countUserCallsToday(userId: string): Promise<number> {
+  return getStore().count("aiUsage", [
+    ["day", "==", dayKey()],
+    ["userId", "==", userId],
+  ]);
 }
 
 function countGuestCallsToday(guestKey: string): number {
@@ -510,16 +487,21 @@ export async function logUsage(
   };
 
   try {
-    const db = await getDb();
-    if (!db) {
-      const store = mockDb as { usageLogs?: typeof row[] };
-      if (!store.usageLogs) store.usageLogs = [];
-      store.usageLogs.push(row);
-      return;
-    }
-    await db.insert(usageLogs).values(row);
+    const day = dayKey(row.createdAt);
+    await getStore().transaction(async tx => {
+      const totals = await tx.get<DayTotals>("aiDaily", day);
+      const spendByModel = { ...(totals?.spendByModel ?? {}) };
+      // Model ids contain "/" and ".", so they are kept as map keys.
+      spendByModel[row.model] = (spendByModel[row.model] ?? 0) + entry.costUsd;
+      tx.set("aiUsage", row.id, { ...row, day });
+      tx.set("aiDaily", day, {
+        calls: (totals?.calls ?? 0) + 1,
+        spendUsd: (totals?.spendUsd ?? 0) + entry.costUsd,
+        spendByModel,
+      });
+    });
   } catch (error) {
-    console.warn("[usageTracker] failed to write usage_logs:", error);
+    console.warn("[usageTracker] failed to record AI usage:", error);
   }
 }
 
@@ -670,41 +652,9 @@ export async function buildAdminUsageStats(): Promise<AdminUsageStats> {
     (a, b) => a.priority - b.priority
   );
 
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-
-  type LogRow = { model: string; costUsd: string; createdAt: Date | string };
-  let todayLogs: LogRow[] = [];
-  const dbConn = await getDb();
-  if (!dbConn) {
-    todayLogs = ((mockDb.usageLogs || []) as LogRow[]).filter(
-      (l) => new Date(l.createdAt).getTime() >= startOfDay.getTime()
-    );
-  } else {
-    try {
-      todayLogs = (await dbConn
-        .select({
-          model: usageLogs.model,
-          costUsd: usageLogs.costUsd,
-          createdAt: usageLogs.createdAt,
-        })
-        .from(usageLogs)
-        .where(gte(usageLogs.createdAt, startOfDay))) as LogRow[];
-    } catch (error) {
-      console.warn("[usageTracker] usage_logs query failed:", error);
-      todayLogs = ((mockDb.usageLogs || []) as LogRow[]).filter(
-        (l) => new Date(l.createdAt).getTime() >= startOfDay.getTime()
-      );
-    }
-  }
-
-  const spendByModel = new Map<string, number>();
-  let spendUsdToday = 0;
-  for (const l of todayLogs) {
-    const c = Number.parseFloat(l.costUsd || "0") || 0;
-    spendUsdToday += c;
-    spendByModel.set(l.model, (spendByModel.get(l.model) || 0) + c);
-  }
+  const totals = await getDayTotals();
+  const spendByModel = new Map(Object.entries(totals.spendByModel));
+  const spendUsdToday = totals.spendUsd;
 
   const defaultRpm = getRpmLimit();
   const defaultRpd = getRpdLimit();
@@ -750,7 +700,7 @@ export async function buildAdminUsageStats(): Promise<AdminUsageStats> {
     routes,
     models,
     totals: {
-      callsToday: todayLogs.length,
+      callsToday: totals.calls,
       spendUsdToday: spendUsdToday.toFixed(6),
     },
   };

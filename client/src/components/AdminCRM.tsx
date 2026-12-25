@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Copy,
   CreditCard,
   Database,
   Edit3,
@@ -44,12 +43,11 @@ type AdminStats = {
   conversionRate?: number;
   activeUsers?: number;
   resumesCreated?: number;
-  pdfDownloads?: number;
-  subscriptionRevenue?: number;
+  revenueRupees?: number;
 };
 
 type AdminUser = {
-  id: number;
+  id: string;
   name?: string | null;
   email?: string | null;
   loginMethod?: string | null;
@@ -62,7 +60,7 @@ type AdminUser = {
 
 type SupportTicket = {
   id: string;
-  userId: number;
+  userId: string;
   title: string;
   description: string;
   status: string;
@@ -79,7 +77,6 @@ type ApiKeyMeta = {
   providerUrl: string;
   isConfigured: boolean;
   maskedValue: string;
-  value: string;
 };
 
 const tabs: { id: AdminTab; label: string; icon: LucideIcon }[] = [
@@ -109,7 +106,7 @@ const formatDate = (value?: string | Date) => {
 const formatMoney = (value = 0) =>
   new Intl.NumberFormat(undefined, {
     style: "currency",
-    currency: "USD",
+    currency: "INR",
     maximumFractionDigits: 0,
   }).format(value);
 
@@ -195,7 +192,6 @@ export default function AdminCRM() {
 
   // API Key Management state
   const [apiCategoryFilter, setApiCategoryFilter] = useState<string>("All");
-  const [visibleKeyNames, setVisibleKeyNames] = useState<Record<string, boolean>>({});
   const [editingKeyModal, setEditingKeyModal] = useState<{
     keyName: string;
     label: string;
@@ -259,11 +255,7 @@ export default function AdminCRM() {
   const refundPaymentMutation = trpc.admin.refundPayment.useMutation({
     onSuccess: (data) => {
       toast.success(
-        data.duplicate
-          ? "Already refunded"
-          : data.sandbox
-            ? "Sandbox refund — tier revoked to free"
-            : "Refund processed — tier revoked to free"
+        data.duplicate ? "Already refunded" : "Refund processed — tier revoked to free"
       );
       setRefundTargetId(null);
       setRefundReason("");
@@ -273,7 +265,7 @@ export default function AdminCRM() {
     onError: (err) => toast.error(err.message || "Refund failed"),
   });
 
-  const [userActionId, setUserActionId] = useState<number | null>(null);
+  const [userActionId, setUserActionId] = useState<string | null>(null);
   const [userActionReason, setUserActionReason] = useState("");
   const [userActionKind, setUserActionKind] = useState<
     "grant-pro" | "grant-enterprise" | "grant-free" | "role-admin" | "role-user" | null
@@ -293,7 +285,7 @@ export default function AdminCRM() {
 
   const setUserRoleMutation = trpc.admin.setUserRole.useMutation({
     onSuccess: (data) => {
-      toast.success(`Role set to ${data.role}`);
+      toast.success(`Role set to ${data?.role ?? "user"}`);
       setUserActionId(null);
       setUserActionKind(null);
       setUserActionReason("");
@@ -443,8 +435,8 @@ export default function AdminCRM() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Users} label="Logged-in Users" value={stats.totalUsers ?? 0} note="Registered accounts in the system" />
         <StatCard icon={Globe} label="Guest Users" value={stats.totalGuests ?? 0} note={`${stats.conversionRate ?? 0}% conversion rate`} />
-        <StatCard icon={FileText} label="Resumes Created" value={stats.resumesCreated ?? 0} note={`${stats.pdfDownloads ?? 0} PDF exports estimated`} />
-        <StatCard icon={CreditCard} label="Payment Revenue" value={formatMoney(stats.subscriptionRevenue)} note={`${activeSubscriptions} active paid subscriptions`} />
+        <StatCard icon={FileText} label="Resumes Created" value={stats.resumesCreated ?? 0} note="Saved to accounts" />
+        <StatCard icon={CreditCard} label="Payment Revenue" value={formatMoney(stats.revenueRupees)} note={`${activeSubscriptions} active paid subscriptions`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
@@ -700,7 +692,6 @@ export default function AdminCRM() {
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {filteredApiKeys.map((keyItem) => {
-                    const isVisible = Boolean(visibleKeyNames[keyItem.keyName]);
                     const testResult = testResults[keyItem.keyName];
                     const isTesting = testingKeyName === keyItem.keyName;
 
@@ -752,41 +743,8 @@ export default function AdminCRM() {
                         <td className="px-3 py-3 font-mono text-xs">
                           <div className="flex items-center gap-1.5">
                             <span className="max-w-[220px] truncate rounded bg-slate-100 px-2 py-1 text-slate-800">
-                              {keyItem.value
-                                ? isVisible
-                                  ? keyItem.value
-                                  : keyItem.maskedValue
-                                : "— Not Set —"}
+                              {keyItem.isConfigured ? keyItem.maskedValue : "— Not Set —"}
                             </span>
-                            {keyItem.value && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setVisibleKeyNames((prev) => ({
-                                      ...prev,
-                                      [keyItem.keyName]: !prev[keyItem.keyName],
-                                    }))
-                                  }
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
-                                  title={isVisible ? "Hide Secret" : "Show Secret"}
-                                >
-                                  {isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(keyItem.value);
-                                    toast.success(`Copied ${keyItem.keyName} to clipboard`);
-                                  }}
-                                  className="rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
-                                  title="Copy API Key"
-                                >
-                                  <Copy className="h-3.5 w-3.5" />
-                                </button>
-                              </>
-                            )}
                           </div>
                           {testResult && (
                             <p
@@ -809,9 +767,9 @@ export default function AdminCRM() {
                                   label: keyItem.label,
                                   description: keyItem.description,
                                   providerUrl: keyItem.providerUrl,
-                                  value: keyItem.value,
+                                  value: "",
                                 });
-                                setEditingValue(keyItem.value);
+                                setEditingValue("");
                                 setShowSecretInEdit(false);
                               }}
                               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"

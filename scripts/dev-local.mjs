@@ -1,0 +1,32 @@
+/**
+ * Dev server with no real accounts or data: Firebase Auth emulator plus the
+ * in-memory store (emptied on every restart).
+ *
+ * Start the emulator first:
+ *   firebase emulators:start --only auth --project demo-hexacv
+ * Then:
+ *   pnpm dev:local
+ */
+import { spawn } from "node:child_process";
+
+const env = {
+  ...process.env,
+  PORT: "3100",
+  DATA_STORE: "memory",
+  FIREBASE_PROJECT_ID: "demo-hexacv",
+  FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
+  VITE_FIREBASE_PROJECT_ID: "demo-hexacv",
+  VITE_FIREBASE_API_KEY: "demo-key",
+  VITE_FIREBASE_AUTH_DOMAIN: "demo-hexacv.firebaseapp.com",
+  VITE_FIREBASE_APP_ID: "demo-app",
+  VITE_FIREBASE_AUTH_EMULATOR_URL: "http://127.0.0.1:9099",
+  // No real payments or AI calls from a local test run.
+  RAZORPAY_KEY_ID: "",
+  RAZORPAY_KEY_SECRET: "",
+  AI_PAUSED: "true",
+};
+
+// stdin is closed: tsx watch can stall when it inherits a pipe that never ends.
+spawn("pnpm dev", { stdio: ["ignore", "inherit", "inherit"], shell: true, env }).on("exit", code =>
+  process.exit(code ?? 0)
+);

@@ -1,11 +1,9 @@
 /**
- * Shared Express app factory — used by local/Render (`index.ts`) and Vercel (`api/index.ts`).
+ * Shared Express app factory. The host (`index.ts`) owns the HTTP server.
  * Does not call listen(); the host owns the HTTP server.
  */
 import express, { type Express } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
-import { registerOAuthRoutes } from "./oauth";
-import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic } from "./vite";
@@ -66,8 +64,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
     res.json({ ok: true });
   });
 
-  registerStorageProxy(app);
-  registerOAuthRoutes(app);
   registerCountryRoutes(app);
 
   app.get("/api/health", (_req, res) => {
@@ -92,7 +88,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
             stack: error?.stack,
             method: type,
             path: path,
-            userId: (ctx as { user?: { id?: number | string } | null })
+            userId: (ctx as { user?: { id?: string } | null })
               ?.user?.id ?? null,
             extra: { code },
           });

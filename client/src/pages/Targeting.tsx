@@ -280,19 +280,6 @@ export default function Targeting() {
       const order = await createCheckout.mutateAsync({ tier: "build" });
       const loaded = await loadRazorpayScript();
       if (!loaded || !window.Razorpay) {
-        // Sandbox auto-verify when script missing
-        if (order.sandbox) {
-          await verifyPayment.mutateAsync({
-            orderId: order.orderId,
-            paymentId: `pay_mock_${Date.now()}`,
-            signature: "sandbox",
-          });
-          await utils.credits.getBalance.invalidate();
-          toast.success("Payment recorded — 1 build credit added.");
-          setPaying(false);
-          await runPipeline();
-          return;
-        }
         toast.error("Could not load Razorpay. Try again.");
         setPaying(false);
         return;

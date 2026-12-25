@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 import {
   CreditCard,
   FileText,
-  Gift,
   LogOut,
   MoreHorizontal,
   Settings,
@@ -17,7 +16,6 @@ import { useLocation } from "wouter";
 const navItems = [
   { icon: FileText, label: "Builder", path: "/builder/target" },
   { icon: Zap, label: "ATS", path: "/dashboard/ats" },
-  { icon: Gift, label: "Refer", path: "/dashboard/affiliate" },
   { icon: CreditCard, label: "Credits", path: "/dashboard/billing" },
 ];
 

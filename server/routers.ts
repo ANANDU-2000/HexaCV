@@ -1,10 +1,9 @@
-import { COOKIE_NAME } from "@shared/const";
 import { isValidCountryCode, getCountryContext } from "@shared/countriesData";
-import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
+import { setAdminClaim } from "./_core/auth";
 import { generateResumeSuggestions, improveBulletPoints, calculateKeywordAlignment, improveSummary, improveProjectBullets, generateLinkedInAbout, atsAudit, generateInterviewQuestions, generateRecruiterOutreach } from "./aiSuggestions";
 import { generateCoverLetter, COVER_LETTER_TONES, COVER_LETTER_LENGTHS } from "./coverLetterGenerator";
 import { analyzeResume } from "./aiResumeAnalyzer";
@@ -38,14 +37,14 @@ import {
 } from "./credits";
 
 async function resolveTrackedAiOpts(ctx: {
-  user?: { id: number } | null;
+  user?: { id: string } | null;
 }): Promise<{
-  userId: number | null;
+  userId: string | null;
   planTier: "guest" | "free" | "paid";
   guestKey?: string;
 }> {
   let planTier: "guest" | "free" | "paid" = "guest";
-  let userId: number | null = null;
+  let userId: string | null = null;
   if (ctx.user?.id) {
     userId = ctx.user.id;
     const sub = await db.getSubscription(ctx.user.id);
@@ -74,12 +73,10 @@ async function resolveTrackedAiOpts(ctx: {
 // ---------------------------------------------------------------------------
 
 /**
- * True only when every country field present in the content JSON is valid.
- * A code is canonical if it is present in the shared master list (the 250+
- * ISO alpha-2 set) OR in the DB countries table (which admins can extend via
- * the existing admin endpoints). Unknown/malformed codes are rejected.
+ * True only when every country field present in the content JSON is a code in
+ * the shared master list. Unknown/malformed codes are rejected.
  */
-async function isContentCountryFieldsValid(rawContent: string): Promise<boolean> {
+function isContentCountryFieldsValid(rawContent: string): boolean {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawContent);
@@ -93,23 +90,12 @@ async function isContentCountryFieldsValid(rawContent: string): Promise<boolean>
     (parsed as Record<string, unknown>).header;
   if (!header || typeof header !== "object") return true;
   const h = header as Record<string, unknown>;
-  const fields: unknown[] = [];
-  if ("countryCode" in h) fields.push(h.countryCode);
-  if ("targetCountryCode" in h) fields.push(h.targetCountryCode);
-  const needsDbCheck: string[] = [];
-  for (const code of fields) {
-    if (code === null || code === undefined) continue;
-    if (typeof code !== "string") return false;
-    if (!isValidCountryCode(code)) needsDbCheck.push(code);
-  }
-  if (needsDbCheck.length === 0) return true;
-  try {
-    const dbCountries = await db.getCountries();
-    const dbCodes = new Set((dbCountries || []).map((c) => String(c.code).toUpperCase()));
-    return needsDbCheck.every((c) => dbCodes.has(c.toUpperCase()));
-  } catch {
-    return false; // on DB lookup failure, err toward rejecting the unknown code
-  }
+  return [h.countryCode, h.targetCountryCode].every(
+    code =>
+      code === null ||
+      code === undefined ||
+      (typeof code === "string" && isValidCountryCode(code))
+  );
 }
 
 /** Zod post-check used by AI procedures that accept country codes. */
@@ -126,17 +112,6 @@ export const appRouter = router({
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, cookieOptions);
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true, sameSite: "lax", secure: false });
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true, sameSite: "none", secure: true });
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true });
-      ctx.res.clearCookie(COOKIE_NAME);
-      return {
-        success: true,
-      } as const;
-    }),
     setEvaluationOptOut: protectedProcedure
       .input(z.object({ optOut: z.boolean() }))
       .mutation(async ({ input, ctx }) => {
@@ -274,7 +249,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ input, ctx }) => {
         const id = nanoid();
-        if (!(await isContentCountryFieldsValid(input.content))) {
+        if (!isContentCountryFieldsValid(input.content)) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message:
@@ -309,7 +284,7 @@ export const appRouter = router({
         if (input.title !== undefined) updateData.title = input.title;
         if (input.templateId !== undefined) updateData.templateId = input.templateId;
         if (input.content !== undefined) {
-          if (!(await isContentCountryFieldsValid(input.content))) {
+          if (!isContentCountryFieldsValid(input.content)) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message:
@@ -481,7 +456,7 @@ export const appRouter = router({
           input.buildId
             ? await getBuild(input.buildId, userId)
             : null;
-        if (!build) {
+        if (!build || build.stage === "done") {
           build = await createBuild({
             userId,
             role: input.jobTitle,
@@ -1151,236 +1126,6 @@ export const appRouter = router({
   });
   })(),
 
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Organization Router
-//   organization: router({
-//     list: protectedProcedure.query(async ({ ctx }) => {
-//       return db.getUserOrganizations(ctx.user.id);
-//     }),
-//     create: protectedProcedure
-//       .input(z.object({ name: z.string(), slug: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const id = nanoid();
-//         const org = await db.createOrganization({
-//           id,
-//           name: input.name,
-//           slug: input.slug,
-//           primaryColor: "#1e40af",
-//           secondaryColor: "#0d9488",
-//           logoUrl: "https://www.hexastacksolutions.com/logo.png",
-//           customDomain: `${input.slug}.hexacv.com`
-//         });
-//         await db.addOrganizationMember({
-//           id: nanoid(),
-//           organizationId: id,
-//           userId: ctx.user.id,
-//           role: "owner"
-//         });
-//         return org;
-//       }),
-//     update: protectedProcedure
-//       .input(z.object({
-//         id: z.string(),
-//         name: z.string().optional(),
-//         logoUrl: z.string().optional(),
-//         primaryColor: z.string().optional(),
-//         secondaryColor: z.string().optional(),
-//         customDomain: z.string().optional()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.id);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to update organization");
-//         }
-//         return db.updateOrganization(input.id, input);
-//       }),
-//     members: protectedProcedure
-//       .input(z.object({ orgId: z.string() }))
-//       .query(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const isMember = members.some(m => m.userId === ctx.user.id);
-//         if (!isMember) {
-//           throw new Error("Unauthorized to view members");
-//         }
-//         return members;
-//       }),
-//     invite: protectedProcedure
-//       .input(z.object({ orgId: z.string(), email: z.string(), role: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to invite members");
-//         }
-//         const invitee = db.mockDb.users.find(u => u.email === input.email);
-//         if (!invitee) {
-//           throw new Error("No HexaCv user found with that email yet. Have them sign in once first!");
-//         }
-//         return db.addOrganizationMember({
-//           id: nanoid(),
-//           organizationId: input.orgId,
-//           userId: invitee.id,
-//           role: input.role
-//         });
-//       }),
-//     removeMember: protectedProcedure
-//       .input(z.object({ orgId: z.string(), memberId: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to remove members");
-//         }
-//         return db.removeOrganizationMember(input.orgId, input.memberId);
-//       })
-//   }),
-
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Marketplace Router
-//   marketplace: router({
-//     list: publicProcedure
-//       .input(z.object({ type: z.string().optional() }))
-//       .query(async ({ input }) => {
-//         return db.listMarketplaceItems(input.type);
-//       }),
-//     publish: protectedProcedure
-//       .input(z.object({
-//         title: z.string(),
-//         description: z.string(),
-//         type: z.string(),
-//         content: z.string(),
-//         price: z.number(),
-//         isPremium: z.boolean()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         return db.createMarketplaceItem({
-//           id: nanoid(),
-//           authorId: ctx.user.id,
-//           title: input.title,
-//           description: input.description,
-//           type: input.type,
-//           content: input.content,
-//           price: input.price,
-//           isPremium: input.isPremium
-//         });
-//       }),
-//     download: publicProcedure
-//       .input(z.object({ id: z.string() }))
-//       .mutation(async ({ input }) => {
-//         return db.incrementDownloads(input.id);
-//       }),
-//     rate: protectedProcedure
-//       .input(z.object({ id: z.string(), rating: z.number() }))
-//       .mutation(async ({ input, ctx }) => {
-//         return db.rateMarketplaceItem(input.id, input.rating);
-//       })
-//   }),
-
-  // SaaS: Affiliate Router
-  affiliate: router({
-    getStats: protectedProcedure.query(async ({ ctx }) => {
-      return db.getReferralsByReferrer(ctx.user.id);
-    }),
-    trackClick: publicProcedure
-      .input(z.object({ referrerId: z.number(), email: z.string() }))
-      .mutation(async ({ input }) => {
-        return db.trackReferralClick(input.referrerId, input.email);
-      })
-  }),
-
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Recruiter Router
-//   recruiter: router({
-//     createJob: protectedProcedure
-//       .input(z.object({
-//         orgId: z.string(),
-//         title: z.string(),
-//         description: z.string(),
-//         requirements: z.string()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to create job for this organization");
-//         }
-//         return db.createRecruiterJob({
-//           id: nanoid(),
-//           organizationId: input.orgId,
-//           title: input.title,
-//           description: input.description,
-//           requirements: input.requirements
-//         });
-//       }),
-//     listJobs: publicProcedure
-//       .input(z.object({ orgId: z.string().optional() }))
-//       .query(async ({ input }) => {
-//         return db.listRecruiterJobs(input.orgId);
-//       }),
-//     listApplications: protectedProcedure
-//       .input(z.object({ jobId: z.string() }))
-//       .query(async ({ input, ctx }) => {
-//         const job = await db.getRecruiterJob(input.jobId);
-//         if (!job) throw new Error("Recruiter job vacancy not found");
-//         const members = await db.getOrganizationMembers(job.organizationId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to view applications for this vacancy");
-//         }
-//         return db.listJobApplications(input.jobId);
-//       }),
-//     submitApplication: publicProcedure
-//       .input(z.object({
-//         jobId: z.string(),
-//         applicantName: z.string(),
-//         applicantEmail: z.string(),
-//         resumeContent: z.string()
-//       }))
-//       .mutation(async ({ input }) => {
-//         const job = await db.getRecruiterJob(input.jobId);
-//         if (!job) throw new Error("Recruiter job listing not found");
-//
-//         let parsedResume: any;
-//         try {
-//           parsedResume = JSON.parse(input.resumeContent);
-//         } catch {
-//           // fallback mock resume structure if plain text is submitted
-//           parsedResume = {
-//             sections: [
-//               { type: "skills", content: { skills: [{ category: "Skills", skills: input.resumeContent.split(/\s*,\s*/) }] } },
-//               { type: "experience", content: { experiences: [{ role: "Candidate", company: "General", description: [input.resumeContent] }] } }
-//             ]
-//           };
-//         }
-//
-//         const scoreObj = await calculateKeywordAlignment(parsedResume, job.requirements);
-//         return db.createJobApplication({
-//           id: nanoid(),
-//           jobId: input.jobId,
-//           applicantName: input.applicantName,
-//           applicantEmail: input.applicantEmail,
-//           matchScore: scoreObj.score,
-//           resumeContent: input.resumeContent,
-//           status: "pending"
-//         });
-//       }),
-//     updateStatus: protectedProcedure
-//       .input(z.object({ id: z.string(), status: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const app = await db.getJobApplication(input.id);
-//         if (!app) throw new Error("Application not found");
-//         const job = await db.getRecruiterJob(app.jobId);
-//         if (!job) throw new Error("Recruiter job vacancy not found");
-//         const members = await db.getOrganizationMembers(job.organizationId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to modify application status");
-//         }
-//         return db.updateApplicationStatus(input.id, input.status);
-//       })
-//   }),
-
   // SaaS: Billing & Support Router (Razorpay only)
   billing: router({
     getSubscription: protectedProcedure.query(async ({ ctx }) => {
@@ -1413,7 +1158,6 @@ export const appRouter = router({
             currency: order.currency,
             tier: order.tier,
             paymentOrderId: order.paymentOrderId,
-            sandbox: order.sandbox,
             url: null as string | null,
           };
         } catch (e: any) {
@@ -1538,7 +1282,7 @@ export const appRouter = router({
       )
       .mutation(async ({ input, ctx }) => {
         const updatedBy =
-          ctx.user.email || ctx.user.openId || `user-${ctx.user.id}`;
+          ctx.user.email || ctx.user.id;
         const row = await upsertModelRoute({ ...input, updatedBy });
         return { success: true as const, route: row };
       }),
@@ -1554,32 +1298,27 @@ export const appRouter = router({
     manualGrantSubscription: adminProcedure
       .input(
         z.object({
-          userId: z.number().int().positive(),
-          tier: z.string().min(1),
+          userId: z.string().min(1).max(128),
+          tier: z.enum(["free", "pro", "enterprise"]),
           reason: z.string().min(1),
         })
       )
       .mutation(async ({ input, ctx }) => {
+        if (!(await db.getUser(input.userId))) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
+        }
         console.log(
           `[Admin] manualGrantSubscription by user=${ctx.user.id} target=${input.userId} tier=${input.tier} reason=${input.reason}`
         );
-        const sub = await db.updateSubscription(input.userId, input.tier);
-        const price =
-          input.tier === "enterprise" ? 9900 : input.tier === "pro" ? 1900 : 0;
-        if (price > 0) {
-          const crmUsers = await db.getCRMUsersList();
-          const target = crmUsers.find(u => u.id === input.userId);
-          if (target?.email) {
-            await db.rewardReferralConversion(target.email, input.userId, price);
-          }
-        }
-        return sub;
+        return db.updateSubscription(input.userId, input.tier, {
+          provider: "admin",
+        });
       }),
 
     setUserRole: adminProcedure
       .input(
         z.object({
-          userId: z.number().int().positive(),
+          userId: z.string().min(1).max(128),
           role: z.enum(["user", "admin"]),
           reason: z.string().min(1),
         })
@@ -1594,14 +1333,14 @@ export const appRouter = router({
             });
           }
         }
+        if (!(await db.getUser(input.userId))) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
+        }
         console.log(
           `[Admin] setUserRole by user=${ctx.user.id} target=${input.userId} role=${input.role} reason=${input.reason}`
         );
-        const updated = await db.setUserRole(input.userId, input.role);
-        if (!updated) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
-        }
-        return updated;
+        await setAdminClaim(input.userId, input.role === "admin");
+        return db.setUserRole(input.userId, input.role);
       }),
 
     listPaymentOrders: adminProcedure.query(async () => {
