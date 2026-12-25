@@ -16,6 +16,8 @@ export default defineConfig({
     environment: "node",
     // The first import of the tRPC router takes several seconds on a cold run.
     testTimeout: 20_000,
+    // The first import of the router can be slow on a cold cache.
+    hookTimeout: 30_000,
     // Tests never touch a real database.
     env: { DATA_STORE: "memory" },
     include: [

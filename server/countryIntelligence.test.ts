@@ -10,8 +10,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 // Env before any server module import so ENV (read at module load) captures it.
-process.env.JWT_SECRET = "country-test-secret-at-least-32-bytes!!";
-process.env.VITE_APP_ID = "country-test-app-id";
 process.env.AI_PAUSED = "";
 
 import type { TrpcContext } from "./_core/context";
