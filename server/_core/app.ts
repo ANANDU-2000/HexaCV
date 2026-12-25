@@ -11,6 +11,7 @@ import { configureSecurity } from "../middleware/security";
 import { registerRazorpayWebhook } from "../razorpayWebhook";
 import { registerCountryRoutes } from "../countryRoutes";
 import { reportClientError, reportServerError } from "./errorReporter";
+import { handleJobRefresh } from "../jobs/cronRoute";
 
 export type CreateAppOptions = {
   /** Serve Vite `dist/public` SPA (local/Render). Off on Vercel (static CDN). */
@@ -69,6 +70,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ ok: true, service: "hexacv" });
   });
+
+  app.post("/api/jobs/refresh", handleJobRefresh);
 
   app.use(
     "/api/trpc",

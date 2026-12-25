@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import {
+  Briefcase,
   Activity,
   AlertCircle,
   BarChart3,
@@ -31,11 +32,12 @@ import {
   Users,
   X,
 } from "lucide-react";
+import AdminJobSources from "@/components/AdminJobSources";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
 
-type AdminTab = "crm" | "users" | "guests" | "api" | "routing" | "payments" | "audit" | "tickets";
+type AdminTab = "crm" | "users" | "guests" | "api" | "routing" | "payments" | "audit" | "tickets" | "jobs";
 
 type AdminStats = {
   totalUsers?: number;
@@ -88,6 +90,7 @@ const tabs: { id: AdminTab; label: string; icon: LucideIcon }[] = [
   { id: "payments", label: "Payments Received", icon: Receipt },
   { id: "audit", label: "Audit Logs", icon: ShieldCheck },
   { id: "tickets", label: "Support Tickets", icon: LifeBuoy },
+  { id: "jobs", label: "Job sources", icon: Briefcase },
 ];
 
 const formatDate = (value?: string | Date) => {
@@ -1346,6 +1349,7 @@ export default function AdminCRM() {
     payments: renderPayments,
     audit: renderAudit,
     tickets: renderTickets,
+    jobs: () => <AdminJobSources />,
   };
 
   return (

@@ -35,6 +35,7 @@ import {
   updateBuildStage,
   getBuild,
 } from "./credits";
+import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
 
 async function resolveTrackedAiOpts(ctx: {
   user?: { id: string } | null;
@@ -109,6 +110,9 @@ const optionalCountryCode = z
 
 export const appRouter = router({
   system: systemRouter,
+  jobs: jobsRouter,
+  profile: profileRouter,
+  jobSources: jobSourcesRouter,
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),

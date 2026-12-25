@@ -21,7 +21,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
+  Briefcase, Bookmark, UserRound, FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
   BarChart3, Globe, KeyRound, Receipt, LifeBuoy, Activity, Brain, ClipboardList, GitCompare, Mail
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -32,6 +32,9 @@ import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 
 const menuItems = [
+  { icon: Briefcase, label: "Jobs", path: "/jobs" },
+  { icon: Bookmark, label: "Saved jobs", path: "/saved" },
+  { icon: UserRound, label: "Career profile", path: "/profile" },
   { icon: FileText, label: "Resume Builder", path: "/builder/target" },
   { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
   { icon: Brain, label: "AI Analyzer", path: "/dashboard/analyzer" },
@@ -51,6 +54,7 @@ const adminMenuItems = [
   { icon: Receipt, label: "Payments Received", path: "/admin?tab=payments", tab: "payments" },
   { icon: ShieldCheck, label: "Audit Logs", path: "/admin?tab=audit", tab: "audit" },
   { icon: LifeBuoy, label: "Support Tickets", path: "/admin?tab=tickets", tab: "tickets" },
+  { icon: Briefcase, label: "Job sources", path: "/admin?tab=jobs", tab: "jobs" },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";

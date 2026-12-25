@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { runIngestion } from "../jobs/ingest";
 import { createServer } from "http";
 import net from "net";
 import { createApp } from "./app";
@@ -61,6 +62,12 @@ async function startServer() {
 
   server.listen(port, "0.0.0.0", () => {
     console.log(`Server running on http://0.0.0.0:${port}/`);
+    // Local runs start with an empty store, so pull real listings once.
+    if (process.env.NODE_ENV !== "production" && process.env.JOBS_INGEST_ON_START === "true") {
+      runIngestion()
+        .then(result => console.log("[jobs] loaded", result))
+        .catch(error => console.warn("[jobs] load failed:", error));
+    }
   });
 }
 

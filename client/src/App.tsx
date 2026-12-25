@@ -18,12 +18,20 @@ import Refund from "./pages/Refund";
 import CookiePolicy from "./pages/Cookie";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
+import Jobs from "./pages/Jobs";
+import JobPage from "./pages/JobPage";
+import SavedJobs from "./pages/SavedJobs";
+import CareerProfilePage from "./pages/CareerProfilePage";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Landing} />
+      <Route path="/jobs" component={Jobs} />
+      <Route path="/jobs/:id" component={JobPage} />
+      <Route path="/saved" component={SavedJobs} />
+      <Route path="/profile" component={CareerProfilePage} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/terms" component={Terms} />

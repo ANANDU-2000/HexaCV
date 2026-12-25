@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "admin:grant": "tsx scripts/set-admin.mts",
-    "dev:local": "node scripts/dev-local.mjs"
+    "dev:local": "node scripts/dev-local.mjs",
+    "jobs:ingest": "tsx scripts/ingest-jobs.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

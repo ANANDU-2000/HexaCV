@@ -1,0 +1,127 @@
+/** Small pieces shared by the job screens. */
+import { useAuth } from "@/_core/hooks/useAuth";
+import { getLoginUrl } from "@/const";
+import { cn } from "@/lib/utils";
+import { Button } from "@/shared/ui/button";
+import type { JobMatch, JobSummary } from "@shared/jobs";
+import { Check, HelpCircle, X } from "lucide-react";
+import { Link, useLocation } from "wouter";
+
+export const WORK_MODE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Not stated" };
+const LEVEL_LABEL = { intern: "Internship", entry: "Entry level", mid: "Mid level", senior: "Senior", unknown: null };
+
+export const selectClass =
+  "h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function ago(iso: string): string {
+  const days = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days} days ago`;
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "Posted" only when the source gave a date; otherwise when we first saw it. */
+export const listedWhen = (job: JobSummary) =>
+  job.postedAt ? `Posted ${ago(job.postedAt)}` : `Found ${ago(job.firstSeenAt)}`;
+
+export function Chip({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "have" | "missing" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-1 text-xs",
+        tone === "have" && "border-primary/30 bg-primary/10 text-primary",
+        tone === "missing" && "border-dashed border-border text-muted-foreground",
+        tone === "plain" && "border-border bg-muted text-foreground"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function ToggleChip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "h-11 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        pressed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function skillSummary(match: JobMatch): string | null {
+  const total = match.matched.length + match.missing.length;
+  return total ? `You have ${match.matched.length} of ${total} skills named in this listing` : null;
+}
+
+export function JobCard({ job, match }: { job: JobSummary; match: JobMatch | null }) {
+  const differs = match?.checks.filter(c => c.status === "differs") ?? [];
+  const summary = match && skillSummary(match);
+  return (
+    <Link
+      href={`/jobs/${job.id}`}
+      className="block rounded-xl border border-border bg-card p-4 no-underline transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <h2 className="font-display text-lg leading-snug text-foreground">{job.title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {job.company} · {job.location}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {job.workMode !== "unknown" && <Chip>{WORK_MODE_LABEL[job.workMode]}</Chip>}
+        {LEVEL_LABEL[job.level] && <Chip>{LEVEL_LABEL[job.level]}</Chip>}
+        {job.minYears !== null && <Chip>{job.minYears}+ yrs</Chip>}
+        {job.salary && <Chip>{job.salary}</Chip>}
+      </div>
+      {summary && <p className="mt-3 text-sm font-medium text-primary">{summary}</p>}
+      {differs.map(check => (
+        <p key={check.label} className="mt-1 text-sm text-muted-foreground">
+          {check.label}: {check.detail}
+        </p>
+      ))}
+      <p className="mt-3 text-xs text-muted-foreground">{listedWhen(job)}</p>
+    </Link>
+  );
+}
+
+export function MatchChecks({ match }: { match: JobMatch }) {
+  const icons = {
+    meets: <Check className="h-4 w-4 shrink-0 text-primary" aria-label="Meets" />,
+    differs: <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Differs" />,
+    unknown: <HelpCircle className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Unknown" />,
+  };
+  return (
+    <ul className="space-y-2">
+      {match.checks.map(check => (
+        <li key={check.label} className="flex items-start gap-2 text-sm">
+          <span className="mt-0.5">{icons[check.status]}</span>
+          <span>
+            <span className="font-medium">{check.label}.</span> {check.detail}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** For pages that only make sense with an account. */
+export function SignInPrompt({ title, body }: { title: string; body: string }) {
+  const { loading } = useAuth();
+  const [location] = useLocation();
+  if (loading) return null;
+  return (
+    <div className="mx-auto max-w-md rounded-xl border border-border bg-card p-6 text-center">
+      <h2 className="font-display text-xl">{title}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{body}</p>
+      <Button asChild className="mt-5 h-11 w-full">
+        <a href={getLoginUrl(location)}>Log in or sign up</a>
+      </Button>
+    </div>
+  );
+}

@@ -1,0 +1,190 @@
+/** What the person can do and wants. Only they change it. */
+import { useAuth } from "@/_core/hooks/useAuth";
+import DashboardLayout from "@/components/DashboardLayout";
+import { SignInPrompt, ToggleChip, selectClass } from "@/components/jobs/parts";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { CITIES, WORK_MODES, type CareerProfile } from "@shared/jobs";
+import { SKILL_NAMES, canonicalSkill } from "@shared/skills";
+import { X } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Link } from "wouter";
+
+const MODE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
+
+const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter(v => v !== value) : [...list, value]);
+
+function ProfileForm({ initial }: { initial: CareerProfile }) {
+  const utils = trpc.useUtils();
+  const [form, setForm] = useState(initial);
+  const [roles, setRoles] = useState(initial.targetRoles.join(", "));
+  const [skill, setSkill] = useState("");
+  const update = (patch: Partial<CareerProfile>) => setForm(current => ({ ...current, ...patch }));
+
+  const addSkills = (names: string[]) =>
+    setForm(current => ({
+      ...current,
+      skills: Array.from(new Set([...current.skills, ...names.map(canonicalSkill).filter(Boolean)])).slice(0, 60),
+    }));
+  const addTyped = () => {
+    addSkills(skill.split(",").map(s => s.slice(0, 40)));
+    setSkill("");
+  };
+
+  const fromResume = async () => {
+    const found = await utils.profile.skillsFromResume.fetch();
+    if (!found) return toast.info("You don't have a saved resume yet.");
+    if (!found.skills.length) return toast.info(`No known skills found in “${found.resumeTitle}”.`);
+    addSkills(found.skills);
+    toast.success(`Added from “${found.resumeTitle}”. Remove anything that isn't true, then save.`);
+  };
+
+  const save = trpc.profile.save.useMutation({
+    onSuccess: saved => {
+      utils.profile.get.setData(undefined, saved);
+      utils.jobs.invalidate();
+      setForm(saved);
+      toast.success("Profile saved.");
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  return (
+    <form
+      className="space-y-6"
+      onSubmit={event => {
+        event.preventDefault();
+        const { updatedAt, ...input } = form;
+        save.mutate({
+          ...input,
+          cities: input.cities as (typeof CITIES)[number][],
+          targetRoles: roles.split(",").map(r => r.trim().slice(0, 60)).filter(Boolean).slice(0, 5),
+        });
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="headline">Headline</Label>
+        <Input id="headline" maxLength={120} className="h-11" placeholder="Computer science graduate, web development" value={form.headline} onChange={e => update({ headline: e.target.value })} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="skill">Skills</Label>
+        <div className="flex gap-2">
+          <Input
+            id="skill"
+            list="skill-names"
+            className="h-11"
+            placeholder="Type a skill and press Enter"
+            value={skill}
+            onChange={e => setSkill(e.target.value)}
+            onKeyDown={e => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              addTyped();
+            }}
+          />
+          <Button type="button" variant="outline" className="h-11" onClick={addTyped}>
+            Add
+          </Button>
+        </div>
+        <datalist id="skill-names">
+          {SKILL_NAMES.map(name => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        <div className="flex flex-wrap gap-2">
+          {form.skills.map(name => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => update({ skills: form.skills.filter(s => s !== name) })}
+              className="inline-flex h-9 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-3 text-sm text-primary"
+              aria-label={`Remove ${name}`}
+            >
+              {name} <X className="h-3.5 w-3.5" />
+            </button>
+          ))}
+        </div>
+        <Button type="button" variant="ghost" className="h-11 px-2" onClick={fromResume}>
+          Add skills from my latest resume
+        </Button>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="years">Years of full-time experience</Label>
+        <select
+          id="years"
+          className={`${selectClass} w-full`}
+          value={form.yearsExperience ?? ""}
+          onChange={e => update({ yearsExperience: e.target.value === "" ? null : Number(e.target.value) })}
+        >
+          <option value="">Choose</option>
+          <option value="0">None yet (fresher)</option>
+          {Array.from({ length: 15 }, (_, i) => i + 1).map(n => (
+            <option key={n} value={n}>
+              {n} {n === 1 ? "year" : "years"}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Cities you'd work in</legend>
+        <div className="flex flex-wrap gap-2">
+          {CITIES.map(city => (
+            <ToggleChip key={city} pressed={form.cities.includes(city)} onClick={() => update({ cities: toggle(form.cities, city) })}>
+              {city}
+            </ToggleChip>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Work mode</legend>
+        <div className="flex flex-wrap gap-2">
+          {WORK_MODES.map(mode => (
+            <ToggleChip key={mode} pressed={form.workModes.includes(mode)} onClick={() => update({ workModes: toggle(form.workModes, mode) })}>
+              {MODE_LABEL[mode]}
+            </ToggleChip>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="space-y-2">
+        <Label htmlFor="roles">Roles you want (up to five, separated by commas)</Label>
+        <Input id="roles" className="h-11" placeholder="Frontend developer, Data analyst" value={roles} onChange={e => setRoles(e.target.value)} />
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button type="submit" className="h-12 flex-1" disabled={save.isPending}>
+          {save.isPending ? "Saving…" : "Save profile"}
+        </Button>
+        <Button asChild variant="outline" className="h-12">
+          <Link href="/jobs">See jobs</Link>
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function CareerProfilePage() {
+  const { user } = useAuth();
+  const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
+
+  return (
+    <DashboardLayout>
+      <div className="mx-auto max-w-2xl">
+        <h1 className="font-display text-3xl">Career profile</h1>
+        <p className="mt-1 mb-6 text-sm text-muted-foreground">Used to compare jobs with what you can do.</p>
+        {!user && <SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." />}
+        {user && profile.isLoading && <Skeleton className="h-96 rounded-xl" />}
+        {profile.isError && <p className="text-sm">{profile.error.message}</p>}
+        {user && profile.data && <ProfileForm initial={profile.data} />}
+      </div>
+    </DashboardLayout>
+  );
+}

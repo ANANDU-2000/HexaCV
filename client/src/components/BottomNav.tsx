@@ -2,24 +2,30 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Sheet, SheetContent, SheetTrigger } from "@/shared/ui/sheet";
 import { cn } from "@/lib/utils";
 import {
+  Bookmark,
+  Briefcase,
   CreditCard,
   FileText,
   LogOut,
   MoreHorizontal,
   Settings,
   ShieldCheck,
+  UserRound,
   Zap,
 } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "wouter";
 
 const navItems = [
+  { icon: Briefcase, label: "Jobs", path: "/jobs" },
+  { icon: Bookmark, label: "Saved", path: "/saved" },
   { icon: FileText, label: "Builder", path: "/builder/target" },
-  { icon: Zap, label: "ATS", path: "/dashboard/ats" },
-  { icon: CreditCard, label: "Credits", path: "/dashboard/billing" },
+  { icon: UserRound, label: "Profile", path: "/profile" },
 ];
 
 const moreItems = [
+  { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
+  { icon: CreditCard, label: "Credits", path: "/dashboard/billing" },
   { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true },
   { icon: Settings, label: "Settings", path: "/dashboard/settings" },
 ];
@@ -34,7 +40,7 @@ export function BottomNav() {
 
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 h-16 bg-surface-elevated border-t border-border pb-[env(safe-area-inset-bottom)]">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 h-16 bg-card border-t border-border pb-[env(safe-area-inset-bottom)]">
         <div className="flex h-full items-center justify-around px-2">
           {navItems.map((item) => {
             const active = isActive(item.path);

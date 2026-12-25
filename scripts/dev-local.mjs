@@ -24,6 +24,8 @@ const env = {
   RAZORPAY_KEY_ID: "",
   RAZORPAY_KEY_SECRET: "",
   AI_PAUSED: "true",
+  // Real public job listings, loaded into the in-memory store.
+  JOBS_INGEST_ON_START: "true",
 };
 
 // stdin is closed: tsx watch can stall when it inherits a pipe that never ends.

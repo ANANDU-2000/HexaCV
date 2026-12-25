@@ -1,0 +1,83 @@
+/** Filtering, sorting and paging over the job index. */
+import type { CareerProfile, JobDetail, JobMatch, JobSummary, WorkMode } from "@shared/jobs";
+import { canMatch, compareMatches, matchJob } from "@shared/matching";
+import { getStore } from "../store";
+import { readIndex, type IndexEntry } from "./jobIndex";
+
+export const PAGE_SIZE = 20;
+
+export type JobFilters = {
+  q?: string;
+  city?: string;
+  workMode?: Exclude<WorkMode, "unknown">;
+  /** Hide senior roles and ones asking for more than two years. */
+  earlyCareer?: boolean;
+  techOnly?: boolean;
+  postedWithinDays?: number;
+  sort?: "newest" | "match";
+  page?: number;
+};
+
+export function publicSummary(entry: IndexEntry): JobSummary {
+  const { sourceId, dedupeKey, contentHash, hidden, ...summary } = entry;
+  return summary;
+}
+
+export function isEarlyCareer(job: JobSummary): boolean {
+  return job.level !== "senior" && job.level !== "mid" && (job.minYears === null || job.minYears <= 2);
+}
+
+const dateOf = (job: JobSummary) => job.postedAt ?? job.firstSeenAt;
+
+function passes(job: JobSummary, filters: JobFilters, words: string[], since: string | null): boolean {
+  if (filters.techOnly && !job.isTech) return false;
+  if (filters.earlyCareer && !isEarlyCareer(job)) return false;
+  if (filters.city && !job.cities.includes(filters.city)) return false;
+  if (filters.workMode && job.workMode !== filters.workMode) return false;
+  if (since && dateOf(job) < since) return false;
+  if (words.length) {
+    const haystack = `${job.title} ${job.company} ${job.location} ${job.skills.join(" ")}`.toLowerCase();
+    if (!words.every(word => haystack.includes(word))) return false;
+  }
+  return true;
+}
+
+export async function searchJobs(filters: JobFilters, profile: CareerProfile | null, now = new Date()) {
+  const index = await readIndex();
+  const words = (filters.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const since = filters.postedWithinDays
+    ? new Date(now.getTime() - filters.postedWithinDays * 86_400_000).toISOString()
+    : null;
+  const matching = canMatch(profile) ? profile : null;
+
+  const rows: Array<{ job: JobSummary; match: JobMatch | null }> = index.entries
+    .filter(entry => !entry.hidden && passes(entry, filters, words, since))
+    .map(entry => {
+      const job = publicSummary(entry);
+      return { job, match: matching ? matchJob(job, matching) : null };
+    });
+
+  rows.sort((a, b) => {
+    if (filters.sort === "match" && a.match && b.match) {
+      const best = compareMatches(a.match, b.match);
+      if (best) return best;
+    }
+    return dateOf(b.job).localeCompare(dateOf(a.job));
+  });
+
+  const page = Math.max(1, filters.page ?? 1);
+  return {
+    items: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    total: rows.length,
+    page,
+    pageSize: PAGE_SIZE,
+    updatedAt: index.builtAt,
+  };
+}
+
+export async function getJob(id: string): Promise<JobDetail | null> {
+  const doc = await getStore().get<JobDetail & { sourceId?: string; closedAt?: string }>("jobs", id);
+  if (!doc) return null;
+  const { sourceId, closedAt, ...job } = doc;
+  return job;
+}
