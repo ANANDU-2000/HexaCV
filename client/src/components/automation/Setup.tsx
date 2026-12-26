@@ -15,8 +15,10 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
+import { resumeSections } from "@shared/applications";
 import type { SendRules } from "@shared/automation";
 import { CITIES, type CareerProfile } from "@shared/jobs";
+import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
 import { Check, Minus, Plus, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -63,7 +65,7 @@ export default function Setup({ data }: { data: Overview }) {
             </h2>
             <div className="mt-3">
               {step.id === "cv" && <CvStep resumes={resumes.data} onDone={next} />}
-              {step.id === "roles" && <RolesStep profile={profile.data} onDone={next} />}
+              {step.id === "roles" && <RolesStep profile={profile.data} cv={resumes.data.find(cv => cv.id === resumeId)} onDone={next} />}
               {step.id === "gmail" && <GmailStep data={data} />}
               {step.id === "limits" && <LimitsStep data={data} resumeId={resumeId} onDone={next} />}
               {step.id === "activate" && <ActivateStep data={data} ready={steps.slice(0, -1).every(s => s.done)} />}
@@ -173,12 +175,14 @@ function CvStep({ resumes, onDone }: { resumes: Resume[]; onDone: () => void }) 
   );
 }
 
-function RolesStep({ profile, onDone }: { profile: CareerProfile; onDone: () => void }) {
+function RolesStep({ profile, cv, onDone }: { profile: CareerProfile; cv?: Resume; onDone: () => void }) {
   const utils = trpc.useUtils();
-  const [roles, setRoles] = useState(profile.targetRoles.join(", "));
-  const [cities, setCities] = useState<string[]>(profile.cities);
+  // A CV saved before the profile existed still fills the blanks here, for the person to check.
+  const [filled] = useState(() => (cv && fillBlanks(profile, suggestProfile(resumeSections(cv.content)))) || profile);
+  const [roles, setRoles] = useState(filled.targetRoles.join(", "));
+  const [cities, setCities] = useState<string[]>(filled.cities);
   const [remote, setRemote] = useState(!profile.workModes.length || profile.workModes.includes("remote"));
-  const [years, setYears] = useState<number | null>(profile.yearsExperience);
+  const [years, setYears] = useState<number | null>(filled.yearsExperience);
   const save = trpc.profile.save.useMutation({ onError });
   const confirm = trpc.automation.confirmProfile.useMutation({ onError });
 
@@ -191,7 +195,7 @@ function RolesStep({ profile, onDone }: { profile: CareerProfile; onDone: () => 
     const workModes = remote
       ? modes.length ? Array.from(new Set([...modes, "remote" as const])) : []
       : modes.filter(mode => mode !== "remote");
-    const { updatedAt: _, ...rest } = profile;
+    const { updatedAt: _, ...rest } = filled;
     await save.mutateAsync({
       ...rest,
       cities: cities as (typeof CITIES)[number][],
