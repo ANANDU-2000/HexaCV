@@ -6,9 +6,9 @@ import { canMatch, matchJob } from "@shared/matching";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
 import { findApplicationForJob } from "../applications/store";
-import { getCreditBalance } from "../credits";
+import { getUsage } from "../credits";
 import * as db from "../db";
-import { isEffectivelyPaid } from "../subscriptionGrace";
+import { isEffectivelyPaid } from "../billing/plans";
 import { explainMatch } from "./explain";
 import { runIngestion } from "./ingest";
 import { readIndex } from "./jobIndex";
@@ -81,8 +81,8 @@ export const jobsRouter = router({
     if (isAiPaused()) {
       throw new TRPCError({ code: "PRECONDITION_FAILED", message: "AI is temporarily unavailable. Try again shortly." });
     }
-    if ((await getCreditBalance(ctx.user.id)) < 1) {
-      throw new TRPCError({ code: "PAYMENT_REQUIRED", message: "You need a build credit to use AI explanations." });
+    if ((await getUsage(ctx.user.id)).remaining < 1) {
+      throw new TRPCError({ code: "PAYMENT_REQUIRED", message: "You're out of credits. A Pro pass adds more." });
     }
     const job = await getJob(input.id);
     if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "That job is no longer available." });

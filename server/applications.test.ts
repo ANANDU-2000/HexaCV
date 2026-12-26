@@ -3,7 +3,7 @@ import { applyChanges, mergeContent, resumeSections } from "@shared/applications
 import type { TrpcContext } from "./_core/context";
 import { appendCredit, getCreditBalance } from "./credits";
 import * as db from "./db";
-import { resetStoreForTests } from "./store";
+import { getStore, resetStoreForTests } from "./store";
 import { isSafeRewrite } from "./applications/guard";
 import { appRouter } from "./routers";
 
@@ -109,6 +109,9 @@ describe("keeping rewrites honest", () => {
 });
 
 describe("applications", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeEach(() => getStore().set("config", "plans", { free: { creditsPerMonth: 0 } }));
+
   it("drafts once per credit, keeps only supported lines and lets the person choose", async () => {
     const { me, id } = await setUp();
     const before = await me.applications.get({ id });

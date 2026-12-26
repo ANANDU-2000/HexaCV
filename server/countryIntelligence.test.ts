@@ -167,6 +167,8 @@ describe("Phase 5 — server-side canonical validation", () => {
   it("4c. accepts valid country codes on AI procedures (no LLM needed — hits credit gate)", async () => {
     // generateFullResume is `aiProcedure` + in-mutation auth/credit; input parsing
     // runs first, so a VALID code passes zod and we stop at the credit gate.
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
     const caller = appRouter.createCaller(ctxWith(userRow()));
     await expect(
       caller.ai.generateFullResume({

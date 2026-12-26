@@ -34,9 +34,9 @@ const STATIC_ROUTES: RouteSpec[] = [
   { path: "/" },
   {
     path: "/pricing",
-    title: "Pricing — ₹99 per resume build, first free | HexaCv",
+    title: "Pricing — free to start, Pro ₹299 for 30 days | HexaCv",
     description:
-      "HexaCv pricing: your first resume build is free, then ₹99 per resume. Bundles from ₹249. No subscription.",
+      "HexaCV is free to start with 2 credits a month. The Pro pass is ₹299 for 30 days and 60 credits, with no auto-renewal.",
   },
   { path: "/terms", title: "Terms of Service | HexaCv" },
   { path: "/privacy", title: "Privacy Policy | HexaCv" },

@@ -9,6 +9,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useProCheckout } from "@/lib/checkout";
+import { DEFAULT_PLANS, rupees } from "@shared/plans";
 import { trpc } from "@/lib/trpc";
 import { loadEntryDraft } from "@/lib/entryDraft";
 import {
@@ -41,26 +43,6 @@ const STATIC_ROLES = [
   "Business Analyst",
 ];
 
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 export default function Targeting() {
   const { isAuthenticated, user } = useAuth();
   const [, setLocation] = useLocation();
@@ -75,7 +57,6 @@ export default function Targeting() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [building, setBuilding] = useState(false);
   const [buildId, setBuildId] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
   const [confirmPayOpen, setConfirmPayOpen] = useState(false);
 
   const balanceQuery = trpc.credits.getBalance.useQuery(undefined, {
@@ -83,8 +64,10 @@ export default function Targeting() {
   });
   const startBuild = trpc.resume.startBuild.useMutation();
   const generate = trpc.ai.generateFullResume.useMutation();
-  const createCheckout = trpc.billing.createCheckoutSession.useMutation();
-  const verifyPayment = trpc.billing.verifyRazorpayPayment.useMutation();
+  const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
+  const { pro } = plans.data ?? DEFAULT_PLANS;
+  // After paying, carry on with the build the person asked for.
+  const { buy, busy: paying } = useProCheckout({ onPaid: () => void runPipeline() });
   const utils = trpc.useUtils();
 
   useEffect(() => {
@@ -213,8 +196,9 @@ export default function Targeting() {
   const balance = balanceQuery.data?.balance ?? 0;
   const ctaLabel = !isAuthenticated
     ? "Sign in to build your resume"
-    : balanceQuery.data?.ctaLabel ||
-      (balance > 0 ? "Build my resume — free" : "Build my resume — ₹99");
+    : balanceQuery.data && balance < 1
+      ? "Build my resume — get Pro"
+      : "Build my resume";
 
   const experienceDetails = (): string => {
     const draft = loadEntryDraft();
@@ -260,69 +244,15 @@ export default function Targeting() {
       setLocation(`/builder/ai?fromPipeline=1&role=${encodeURIComponent(role)}`);
     } catch (e: any) {
       const msg = e?.message || "Generation failed";
-      if (String(msg).includes("PAYMENT_REQUIRED") || String(msg).includes("₹99")) {
-        toast.error("No credits left — complete payment to continue.");
+      if (e?.data?.code === "PAYMENT_REQUIRED") {
         setBuilding(false);
         setBuildId(null);
-        await payForBuild();
+        setConfirmPayOpen(true);
         return;
       }
       toast.error(msg);
       setBuilding(false);
       setBuildId(null);
-    }
-  };
-
-  const payForBuild = async () => {
-    setConfirmPayOpen(false);
-    setPaying(true);
-    try {
-      const order = await createCheckout.mutateAsync({ tier: "build" });
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        toast.error("Could not load Razorpay. Try again.");
-        setPaying(false);
-        return;
-      }
-      const rzp = new window.Razorpay({
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        name: "HexaCv",
-        description: "1 resume build — ₹99",
-        order_id: order.orderId,
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            await verifyPayment.mutateAsync({
-              orderId: response.razorpay_order_id,
-              paymentId: response.razorpay_payment_id,
-              signature: response.razorpay_signature,
-            });
-            await utils.credits.getBalance.invalidate();
-            toast.success("Payment successful — building your resume.");
-            setPaying(false);
-            await runPipeline();
-          } catch (err: any) {
-            toast.error(err?.message || "Payment verification failed");
-            setPaying(false);
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setPaying(false);
-            toast.message("Payment closed — your draft is saved.");
-          },
-        },
-        prefill: { name: user?.name || "", email: user?.email || "" },
-      });
-      rzp.open();
-    } catch (e: any) {
-      toast.error(e?.message || "Could not start payment");
-      setPaying(false);
     }
   };
 
@@ -626,7 +556,7 @@ export default function Targeting() {
               Confirm &amp; Pay
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              One build credit for a resume tailored to this role.
+              You're out of credits. A Pro pass adds {pro.credits} of them.
             </p>
 
             <div className="mt-6 rounded-2xl border border-border bg-card p-5">
@@ -637,9 +567,9 @@ export default function Targeting() {
                 {role.trim() || "Untitled role"} · {effectiveMarket}
               </p>
               <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-                <span className="text-sm text-muted-foreground">Price</span>
+                <span className="text-sm text-muted-foreground">Pro, {pro.days} days</span>
                 <span className="font-display text-lg font-semibold text-foreground">
-                  ₹99{" "}
+                  {rupees(pro.pricePaise)}{" "}
                   <span className="text-xs font-normal text-muted-foreground">
                     (Inclusive of taxes)
                   </span>
@@ -651,10 +581,17 @@ export default function Targeting() {
               type="button"
               className="mt-6 min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
               disabled={paying}
-              onClick={() => void payForBuild()}
+              onClick={() => {
+                setConfirmPayOpen(false);
+                void buy();
+              }}
             >
               {paying ? "Opening payment…" : "Pay Securely with Razorpay"}
             </Button>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              By paying you agree to the <a href="/terms" className="underline">Terms</a> and{" "}
+              <a href="/refund" className="underline">Refund Policy</a>.
+            </p>
 
             <div className="mt-6 space-y-2.5">
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -663,7 +600,7 @@ export default function Targeting() {
               </p>
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                No credit used if the build fails
+                Paid once, never renews by itself
               </p>
             </div>
           </main>

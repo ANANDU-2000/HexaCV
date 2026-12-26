@@ -32,7 +32,7 @@ export function contentSecurityPolicy(isProduction: boolean): string {
 
   const scriptSrc = isProduction
     ? "'self' https://checkout.razorpay.com https://apis.google.com"
-    : "'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com";
+    : "'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://apis.google.com";
   const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect}${
     isProduction ? "" : ` ws: wss:${emulator}`
   }`;
@@ -43,7 +43,7 @@ export function contentSecurityPolicy(isProduction: boolean): string {
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc}`,
     "img-src 'self' data: blob:",
-    `frame-src https://checkout.razorpay.com https://hexacv.firebaseapp.com${emulator}`,
+    `frame-src https://checkout.razorpay.com https://api.razorpay.com https://hexacv.firebaseapp.com${emulator}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -118,4 +118,5 @@ export function configureSecurity(app: Express) {
   app.use('/api/trpc/ai', rateLimiter(30, 60 * 60 * 1000)); // 30 requests per hour
   app.use('/api/trpc/jobs.explain', rateLimiter(20, 60 * 60 * 1000));
   app.use('/api/trpc/applications.draft', rateLimiter(20, 60 * 60 * 1000));
+  app.use('/api/trpc/billing.createCheckoutSession', rateLimiter(20, 60 * 60 * 1000));
 }

@@ -1,23 +1,25 @@
 import { Link } from 'wouter';
 import { ArrowRight, CheckCircle2, Download, Sparkles } from 'lucide-react';
+import { DEFAULT_PLANS, rupees } from '@shared/plans';
 
-// Matches the live ₹99-per-build model (Pricing.tsx / Razorpay build: 9900).
+const { free, pro } = DEFAULT_PLANS;
+
 const TIERS = [
   {
-    name: 'First build',
+    name: 'Free',
     price: '₹0',
     period: '',
-    desc: 'Included with every new account. Sign up and build your first resume free.',
+    desc: `${free.creditsPerMonth} credits every month for tailored applications, resume builds and AI checks.`,
     badge: 'Free',
     highlight: false,
     icon: Sparkles,
   },
   {
-    name: 'Each build',
-    price: '₹99',
-    period: ' / resume',
-    desc: 'Pay only when you need another — or buy 3 builds for ₹249 and save.',
-    badge: 'Most used',
+    name: 'Pro pass',
+    price: rupees(pro.pricePaise),
+    period: ` / ${pro.days} days`,
+    desc: `${pro.credits} credits. Paid once, never renews by itself.`,
+    badge: 'Pro',
     highlight: true,
     icon: CheckCircle2,
   },
@@ -25,7 +27,7 @@ const TIERS = [
     name: 'PDF + Word',
     price: 'Included',
     period: '',
-    desc: 'Every build exports an ATS-friendly PDF and a Word file for quick edits.',
+    desc: 'Every resume exports as an ATS-friendly PDF and a Word file for quick edits.',
     badge: '',
     highlight: false,
     icon: Download,
@@ -41,10 +43,10 @@ export default function PricingTeaser() {
     >
       <div className="mb-10 text-center">
         <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-          Simple pricing, no subscription
+          Simple pricing, no auto-renewal
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-          Your first build is free. After that, ₹99 per resume — pay only when you build.
+          Start free. Get a Pro pass when you're applying to many jobs.
         </p>
       </div>
 

@@ -20,7 +20,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I use it as a guest, and what does it cost?',
-    a: 'You can start as a guest with no sign-up, and guest drafts stay on your device. Your first build is free on every new account. After that, each resume build is ₹99 — no subscription and no recurring charges.',
+    a: 'You can start as a guest with no sign-up, and guest drafts stay on your device. A free account includes 2 credits a month. The Pro pass is ₹299 for 30 days and 60 credits, paid once with no renewal.',
   },
   {
     q: 'What export formats do I get?',

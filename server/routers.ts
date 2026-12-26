@@ -20,15 +20,15 @@ import { buildAdminUsageStats } from "./usageTracker";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
 import {
   createRazorpayOrder,
-  getPaymentProvider,
   verifyAndFulfillCheckout,
   listPaymentOrders,
+  listUserPayments,
+  paymentMode,
   adminRefundPaymentOrder,
 } from "./payments/razorpay";
-import { isEffectivelyPaid } from "./subscriptionGrace";
+import { getPlans, isEffectivelyPaid } from "./billing/plans";
 import {
-  getCreditBalance,
-  grantSignupFreeCredit,
+  getUsage,
   consumeBuildCredit,
   releaseBuildCredit,
   createBuild,
@@ -140,27 +140,14 @@ export const appRouter = router({
       .input(z.object({ guestSessionId: z.string() }))
       .mutation(async ({ input, ctx }) => {
         const result = await db.convertGuestSession(input.guestSessionId, ctx.user.id);
-        // Ensure free credit exists (idempotent) for converted accounts
-        await grantSignupFreeCredit(ctx.user.id);
         return result;
       }),
   }),
 
-  // V6: per-build credits
   credits: router({
     getBalance: protectedProcedure.query(async ({ ctx }) => {
-      const balance = await getCreditBalance(ctx.user.id);
-      return {
-        balance,
-        ctaLabel:
-          balance > 0
-            ? "Build my resume — free"
-            : "Build my resume — ₹99",
-      };
-    }),
-    ensureSignupCredit: protectedProcedure.mutation(async ({ ctx }) => {
-      const balance = await grantSignupFreeCredit(ctx.user.id);
-      return { balance };
+      const usage = await getUsage(ctx.user.id);
+      return { balance: usage.remaining, plan: usage.plan };
     }),
   }),
 
@@ -419,11 +406,11 @@ export const appRouter = router({
     // in generateFullResume; these micro-tools are gated but not metered here.
     const aiCreditProtectedProcedure = aiProtectedProcedure.use(
       async ({ next, ctx }) => {
-        const balance = await getCreditBalance(ctx.user!.id);
+        const balance = (await getUsage(ctx.user!.id)).remaining;
         if (balance < 1) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
         return next();
@@ -450,11 +437,11 @@ export const appRouter = router({
           });
         }
         const userId = ctx.user.id;
-        const balance = await getCreditBalance(userId);
+        const balance = (await getUsage(userId)).remaining;
         if (balance < 1) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -474,7 +461,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -680,7 +667,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -810,7 +797,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -860,7 +847,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -948,7 +935,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -1054,7 +1041,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -1134,53 +1121,34 @@ export const appRouter = router({
 
   // SaaS: Billing & Support Router (Razorpay only)
   billing: router({
-    getSubscription: protectedProcedure.query(async ({ ctx }) => {
-      return db.getSubscription(ctx.user.id);
-    }),
+    /** Price and limits, for the public pricing page. */
+    plans: publicProcedure.query(() => getPlans()),
 
-    getPaymentProvider: protectedProcedure.query(async () => {
-      return { provider: getPaymentProvider() };
-    }),
-    
-    createCheckoutSession: protectedProcedure
-      .input(z.object({ tier: z.string() }))
-      .mutation(async ({ input, ctx }) => {
-        const tier = input.tier.toLowerCase();
-        if (tier === "free") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot checkout free tier" });
-        }
-        // V6: "build" = ₹99 one-time credit; pro/enterprise kept for legacy
+    status: protectedProcedure.query(async ({ ctx }) => ({
+      ...(await getUsage(ctx.user.id)),
+      mode: paymentMode(),
+    })),
 
-        try {
-          const order = await createRazorpayOrder({
-            userId: ctx.user.id,
-            tier,
-          });
-          return {
-            provider: "razorpay" as const,
-            keyId: order.keyId,
-            orderId: order.orderId,
-            amount: order.amount,
-            currency: order.currency,
-            tier: order.tier,
-            paymentOrderId: order.paymentOrderId,
-            url: null as string | null,
-          };
-        } catch (e: any) {
-          console.error("Razorpay order creation error:", e);
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: `Razorpay order failed: ${e.message}`,
-          });
-        }
-      }),
+    history: protectedProcedure.query(({ ctx }) => listUserPayments(ctx.user.id)),
+
+    createCheckoutSession: protectedProcedure.mutation(async ({ ctx }) => {
+      try {
+        return await createRazorpayOrder({ userId: ctx.user.id });
+      } catch (e: any) {
+        console.error("Razorpay order creation error:", e.message);
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Payments aren't available right now. Nothing was charged.",
+        });
+      }
+    }),
 
     verifyRazorpayPayment: protectedProcedure
       .input(
         z.object({
-          orderId: z.string().min(1),
-          paymentId: z.string().min(1),
-          signature: z.string().min(1),
+          orderId: z.string().min(1).max(100),
+          paymentId: z.string().min(1).max(100),
+          signature: z.string().min(1).max(200),
         })
       )
       .mutation(async ({ input, ctx }) => {
@@ -1191,16 +1159,10 @@ export const appRouter = router({
             paymentId: input.paymentId,
             signature: input.signature,
           });
-          return {
-            ok: true,
-            duplicate: result.duplicate,
-            tier: result.order?.tier,
-          };
+          return { ok: true, duplicate: result.duplicate };
         } catch (e: any) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: e.message || "Payment verification failed",
-          });
+          console.error("Razorpay verification failed:", e.message);
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Payment couldn't be verified." });
         }
       }),
   }),
@@ -1316,9 +1278,7 @@ export const appRouter = router({
         console.log(
           `[Admin] manualGrantSubscription by user=${ctx.user.id} target=${input.userId} tier=${input.tier} reason=${input.reason}`
         );
-        return db.updateSubscription(input.userId, input.tier, {
-          provider: "admin",
-        });
+        return db.updateSubscription(input.userId, input.tier);
       }),
 
     setUserRole: adminProcedure

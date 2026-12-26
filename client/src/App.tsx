@@ -15,6 +15,7 @@ import Register from "./pages/Register";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refund from "./pages/Refund";
+import { PaymentFailed, PaymentSuccess } from "./pages/BillingResult";
 import CookiePolicy from "./pages/Cookie";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
@@ -43,6 +44,8 @@ function Router() {
       <Route path="/terms" component={Terms} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/refund" component={Refund} />
+      <Route path="/billing/success" component={PaymentSuccess} />
+      <Route path="/billing/failed" component={PaymentFailed} />
       <Route path="/cookies" component={CookiePolicy} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/builder/review-draft" component={ParseReview} />

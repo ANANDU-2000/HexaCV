@@ -258,7 +258,7 @@ export default function AdminCRM() {
   const refundPaymentMutation = trpc.admin.refundPayment.useMutation({
     onSuccess: (data) => {
       toast.success(
-        data.duplicate ? "Already refunded" : "Refund processed — tier revoked to free"
+        data.duplicate ? "Already refunded" : "Refund processed — that pass was removed"
       );
       setRefundTargetId(null);
       setRefundReason("");

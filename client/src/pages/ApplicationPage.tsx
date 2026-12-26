@@ -121,7 +121,7 @@ export default function ApplicationPage() {
     onError: error => {
       if (error.data?.code !== "PAYMENT_REQUIRED") return onError(error);
       toast.error(error.message, {
-        action: { label: "Get credits", onClick: () => setLocation("/dashboard/billing") },
+        action: { label: "See Pro", onClick: () => setLocation("/dashboard/billing") },
       });
     },
   });
@@ -297,7 +297,7 @@ export default function ApplicationPage() {
                         {draft.isPending ? "Writing your draft…" : "Draft with AI"}
                       </Button>
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Uses 1 build credit, which covers {data.draftsLeft} drafts of this application.
+                        Uses 1 credit, which covers {data.draftsLeft} drafts of this application.
                       </p>
                     </>
                   )}

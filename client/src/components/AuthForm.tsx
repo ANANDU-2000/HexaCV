@@ -161,7 +161,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </h1>
           <p className="mb-7 text-center text-sm leading-relaxed text-muted-foreground">
             {isSignUp
-              ? "Your first build is free. Drafts on this device move to your account."
+              ? "Free to start. Drafts on this device move to your account."
               : "Drafts on this device move to your account when you log in."}
           </p>
 

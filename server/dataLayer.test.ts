@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import * as credits from "./credits";
 import * as db from "./db";
 import { createMemoryStore } from "./store/memory";
-import { resetStoreForTests } from "./store";
+import { getStore, resetStoreForTests } from "./store";
 
 beforeEach(() => resetStoreForTests());
 
@@ -44,10 +44,10 @@ describe("memory store follows Firestore rules", () => {
 });
 
 describe("accounts", () => {
-  it("creates a profile with one free credit, once", async () => {
+  it("creates a profile once, with the free monthly credits", async () => {
     await db.syncUser(identity("u1"));
     await db.syncUser(identity("u1"));
-    expect(await credits.getCreditBalance("u1")).toBe(1);
+    expect((await credits.getUsage("u1")).remaining).toBe(2);
     expect((await db.getUser("u1"))?.role).toBe("user");
   });
 
@@ -66,6 +66,9 @@ describe("accounts", () => {
 });
 
 describe("credits", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeEach(() => getStore().set("config", "plans", { free: { creditsPerMonth: 0 } }));
+
   it("lets only one of two concurrent builds spend the last credit", async () => {
     await credits.grantSignupFreeCredit("u1");
     const results = await Promise.all([

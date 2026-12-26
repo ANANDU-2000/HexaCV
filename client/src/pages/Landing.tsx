@@ -126,12 +126,12 @@ export default function Landing() {
                 <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
                   HexaCv rewrites your resume for the exact job you applied to — grounded in
                   your real experience, nothing invented, formatted for Gulf &amp; India
-                  hiring. First build free, then ₹99. No subscription.
+                  hiring. Free to start, Pro ₹299 for 30 days.
                 </p>
 
                 {/* Pricing strip — above cards on mobile priority */}
                 <p className="mt-5 inline-flex rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground">
-                  ₹99 per resume, first one free — no subscription
+                  Free to start · Pro ₹299 for 30 days, no auto-renewal
                 </p>
 
                 <div className="mt-6 flex flex-col gap-4">
@@ -323,7 +323,7 @@ export default function Landing() {
               Start with what you already have
             </h2>
             <p className="mt-3 text-base text-white/80">
-              Upload a resume or paste your experience. First build free — then ₹99. No subscription.
+              Upload a resume or paste your experience. Free to start. Pro is ₹299 for 30 days and never renews by itself.
             </p>
             <div className="mx-auto mt-8 w-full max-w-sm">
               <Button

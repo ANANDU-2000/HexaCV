@@ -109,7 +109,7 @@ export default function Dashboard() {
 
         {/* Subscriptions upgrade grid */}
         <Route path="/dashboard/billing">
-          <BillingPortal resumesCount={resumes.length} />
+          <BillingPortal />
         </Route>
 
         {/* Account configurations & User Settings */}

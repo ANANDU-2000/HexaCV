@@ -265,6 +265,12 @@ describe("Phase 3 — identity comes only from a verified ID token", () => {
 });
 
 describe("Phase 3 — credit enforcement on AI generation", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeAll(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   it("authenticated user without credits cannot run paid generation", async () => {
     // user-98 is never credited anywhere in this suite, so its balance stays 0.
     const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-98" })));
@@ -290,6 +296,11 @@ describe("Phase 3 — credit enforcement on AI generation", () => {
 });
 
 describe("Phase 3 — credit consume / release / retry semantics", () => {
+  beforeAll(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   it("a failed build releases the consumed credit (net zero)", async () => {
     const credits = await import("./credits");
     // Fresh user: never touched elsewhere in the suite.

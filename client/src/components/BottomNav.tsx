@@ -27,7 +27,7 @@ const navItems = [
 const moreItems = [
   { icon: Bookmark, label: "Saved jobs", path: "/saved" },
   { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
-  { icon: CreditCard, label: "Credits", path: "/dashboard/billing" },
+  { icon: CreditCard, label: "Billing", path: "/dashboard/billing" },
   { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true },
   { icon: Settings, label: "Settings", path: "/dashboard/settings" },
 ];

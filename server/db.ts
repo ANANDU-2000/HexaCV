@@ -3,9 +3,8 @@
  * getStore() (Firestore); user ids are Firebase Auth uids.
  */
 import { createHash, randomUUID } from "crypto";
-import { grantSignupFreeCredit } from "./credits";
 import { getStore } from "./store";
-import { resolveSubscriptionWithGrace } from "./subscriptionGrace";
+import { getPassView, isActivePass, type Pass } from "./billing/plans";
 
 export * from "./countryData";
 
@@ -63,7 +62,6 @@ export async function syncUser(identity: {
       lastSignedIn: now,
     };
     await store.set("users", user.id, user);
-    await grantSignupFreeCredit(user.id);
     return user;
   }
 
@@ -339,10 +337,10 @@ export async function deleteJobDescription(
 // ——— Subscriptions ———
 
 export async function getSubscription(userId: string) {
-  return resolveSubscriptionWithGrace(userId);
+  return getPassView(userId);
 }
 
-export { updateSubscription } from "./subscriptionGrace";
+export { setPass as updateSubscription } from "./billing/plans";
 
 // ——— Support tickets ———
 
@@ -567,12 +565,12 @@ export async function getCRMUsersList() {
   return Promise.all(
     users.map(async ({ adminRevoked: _adminRevoked, ...user }) => {
       const [sub, resumesCount] = await Promise.all([
-        store.get<{ tier: string; status: string }>("subscriptions", user.id),
+        store.get<Pass>("subscriptions", user.id),
         store.count("resumes", [["userId", "==", user.id]]),
       ]);
       return {
         ...user,
-        tier: sub && sub.status !== "cancelled" ? sub.tier : "free",
+        tier: isActivePass(sub) ? sub.tier : "free",
         resumesCount,
       };
     })

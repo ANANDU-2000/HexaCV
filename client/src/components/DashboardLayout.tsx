@@ -42,7 +42,7 @@ const menuItems = [
   { icon: ClipboardList, label: "JD Analyzer", path: "/dashboard/jd-analyzer" },
   { icon: GitCompare, label: "Resume Matcher", path: "/dashboard/matcher" },
   { icon: Mail, label: "Cover Letter AI", path: "/dashboard/cover-letter" },
-  { icon: CreditCard, label: "Buy credits", path: "/dashboard/billing" },
+  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing" },
   { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true }
 ];
 
@@ -117,8 +117,8 @@ function DashboardLayoutContent({
     creditBalance == null
       ? null
       : creditBalance > 0
-        ? `${creditBalance} build${creditBalance === 1 ? "" : "s"} left`
-        : "0 credits — ₹99 per build";
+        ? `${creditBalance} credit${creditBalance === 1 ? "" : "s"} left`
+        : "Out of credits";
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const { state, toggleSidebar } = useSidebar();

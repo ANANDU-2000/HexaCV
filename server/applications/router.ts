@@ -14,7 +14,7 @@ import { isAiPaused } from "../apiKeyManager";
 import { consumeBuildCredit, releaseBuildCredit } from "../credits";
 import * as db from "../db";
 import { safeApplyUrl } from "../jobs/normalize";
-import { isEffectivelyPaid } from "../subscriptionGrace";
+import { isEffectivelyPaid } from "../billing/plans";
 import { draftApplication, jobSkills } from "./draft";
 import {
   ApplicationError,
@@ -99,7 +99,7 @@ export const applicationsRouter = router({
     ),
 
   /**
-   * Drafts the resume changes, answers and cover letter. One build credit per
+   * Drafts the resume changes, answers and cover letter. One credit per
    * application, taken on the first draft and given back if it fails.
    */
   draft: protectedProcedure
@@ -134,7 +134,7 @@ export const applicationsRouter = router({
         const firstDraft = !app.draftedAt;
         if (firstDraft && !(await consumeBuildCredit(userId, app.id)).ok) {
           await unlock();
-          throw new TRPCError({ code: "PAYMENT_REQUIRED", message: "You need a build credit to draft with AI." });
+          throw new TRPCError({ code: "PAYMENT_REQUIRED", message: "You're out of credits. A Pro pass adds more." });
         }
 
         try {
