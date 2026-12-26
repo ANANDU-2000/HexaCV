@@ -25,3 +25,5 @@ export async function confirmedIds(userId: string): Promise<Set<string>> {
   const rows = await getStore().list<{ id: string }>(CONTACTS, { where: [["userId", "==", userId]] });
   return new Set(rows.map(row => row.id));
 }
+
+export const forgetContact = (userId: string, contact: Contact) => getStore().delete(CONTACTS, contactId(userId, contact));

@@ -187,7 +187,7 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
   if (
     used.today >= Math.min(rule.dailyLimit, settings.maxDailyLimit) ||
     used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) ||
-    used.month >= settings.maxMonthlyLimit
+    used.month >= Math.min(rule.monthlyLimit, settings.maxMonthlyLimit)
   ) {
     await postpone(item.manual ? new Date(now.getTime() + 86_400_000) : nextSendTime(now, rule, localParts(now, rule.timezone).day));
     return null;

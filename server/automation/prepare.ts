@@ -20,7 +20,7 @@ import { getPost } from "../hiring/posts";
 import { AI_BUDGET_MESSAGE, aiBudgetSpent } from "../usageTracker";
 import { getJob } from "../jobs/search";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
-import { findCandidates, type Candidate } from "./match";
+import { APPLIED, findCandidates, type Candidate } from "./match";
 import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
 import { nextSendTime } from "./time";
 import { usage } from "./usage";
@@ -43,8 +43,6 @@ export const cvSections = (app: Application) => applyChanges(app.sections, app.c
 
 /** Unanswered questions at once, so AI work isn't spent on ones nobody looks at. */
 const MAX_ASKING = 3;
-
-const APPLIED = ["applied", "replied", "interview", "offer", "rejected", "withdrawn"];
 
 async function stillOpen(userId: string, c: Candidate): Promise<boolean> {
   return c.jobId ? (await getJob(c.jobId))?.status === "open" : !!(await getPost(userId, c.postId!));
@@ -96,6 +94,8 @@ async function prepareOne(
     company: candidate.company,
     to: candidate.to!,
     test,
+    why: candidate.reasons.slice(0, 3),
+    quote: candidate.note ?? null,
     status: ask ? "confirm" : "scheduled",
     scheduledAt,
     claimedAt: null,
@@ -140,13 +140,14 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   const test = rule.safeMode || settings.forceSafeMode;
   const items = (await listItems(userId)).filter(i => i.test === test);
   const used = usage(items, now, rule.timezone);
-  const monthLeft = settings.maxMonthlyLimit - used.month - used.waiting;
+  const monthly = Math.min(rule.monthlyLimit, settings.maxMonthlyLimit);
+  const monthLeft = monthly - used.month - used.waiting;
   let room = Math.min(
     Math.min(rule.dailyLimit, settings.maxDailyLimit) - used.today - used.waiting,
     Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting,
     monthLeft
   );
-  const monthNote = monthLeft <= 0 ? `You've reached the ${settings.maxMonthlyLimit} emails allowed in 30 days.` : null;
+  const monthNote = monthLeft <= 0 ? `You've reached the ${monthly} emails allowed in 30 days.` : null;
   const budget = Math.min(PER_PERSON_PER_RUN, limit);
   let asking = items.filter(i => i.status === "confirm").length;
   if (budget <= 0 || (room <= 0 && (test || asking >= MAX_ASKING))) {

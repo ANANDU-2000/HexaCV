@@ -3,7 +3,7 @@ export const SECTION_LABEL = {
   today: "Home",
   jobs: "Find Jobs",
   saved: "Saved jobs",
-  recommended: "Recommended",
+  recommended: "For you",
   gaps: "Career gaps",
   interview: "Interview practice",
   assistant: "Assistant",

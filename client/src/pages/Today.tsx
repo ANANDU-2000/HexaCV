@@ -1,12 +1,16 @@
-/** The signed-in home: what is waiting, where applications stand, and jobs worth a look. */
+/**
+ * The signed-in home. With Auto Apply on it is the agent's day; until then it
+ * points to setting it up, and shows what is waiting and jobs worth a look.
+ */
 import { useAuth } from "@/_core/hooks/useAuth";
+import AgentHome from "@/components/automation/AgentHome";
+import { setupSteps } from "@/lib/setup";
 import { SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
-import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { ChevronRight, CircleDashed } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "wouter";
 
@@ -33,47 +37,23 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
   );
 }
 
-/** Auto Apply's state, with the one switch that matters from here. */
-function AutoApply() {
-  const utils = trpc.useUtils();
-  const overview = trpc.automation.overview.useQuery();
-  const done = { onSuccess: () => utils.automation.overview.invalidate(), onError: (error: { message: string }) => toast.error(error.message) };
-  const pause = trpc.automation.pause.useMutation(done);
-  const resume = trpc.automation.resume.useMutation(done);
-  const data = overview.data;
-  if (!data) return null;
-
-  const status = data.rule.status;
-  const next = data.items.filter(i => i.status === "scheduled").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-  const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+/** How far setting up Auto Apply has got, and the way in. */
+function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
+  const next = steps.find(step => !step.done);
+  if (!next) return null;
+  const done = steps.filter(step => step.done).length;
   return (
-    <Section title="Sending" more={{ href: "/auto-apply", label: "Auto Apply settings" }}>
-      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
-          <p className="font-medium">Auto Apply is {status === "active" ? "on" : status === "paused" ? "paused" : "off"}</p>
-          <p className="text-sm text-muted-foreground">
-            {next.length ? `${next.length} email${next.length > 1 ? "s" : ""} waiting` : "No emails waiting"}
-            {data.rule.note ? ` · ${data.rule.note}` : ""}
-          </p>
-        </div>
-        {status === "active" && (
-          <Button variant="outline" className="h-11" disabled={pause.isPending} onClick={() => pause.mutate()}>
-            Pause
-          </Button>
-        )}
-        {status === "paused" && (
-          <Button className="h-11" disabled={resume.isPending} onClick={() => resume.mutate()}>
-            Resume
-          </Button>
-        )}
-      </div>
-      {!!data.counts.asking && (
-        <Row href="/auto-apply" title={`${data.counts.asking} waiting for your yes`} detail="Check the address, then it goes" />
-      )}
-      {next.slice(0, 3).map(item => (
-        <Row key={item.id} href={`/applications/${item.applicationId}`} title={item.title} detail={`${item.company} · ${when(item.scheduledAt)}${item.test ? " · test, to you" : ""}`} />
-      ))}
-    </Section>
+    <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
+      <p className="text-sm opacity-90">
+        Auto Apply is off · {done} of {steps.length} steps done
+      </p>
+      <h2 className="mt-2 font-display text-[1.6rem] leading-tight">
+        Set it up once. It finds, writes and sends while you do something else.
+      </h2>
+      <Button asChild variant="accent" className="mt-4 h-12 w-full sm:w-auto">
+        <Link href="/auto-apply">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
+      </Button>
+    </section>
   );
 }
 
@@ -96,6 +76,7 @@ export default function Today() {
   const applications = trpc.applications.list.useQuery(undefined, enabled);
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
   const jobs = trpc.jobs.search.useQuery({ earlyCareer: true, techOnly: true, sort: "match" }, enabled);
+  const agent = trpc.automation.overview.useQuery(undefined, { ...enabled, refetchInterval: 60_000 });
   useEffect(() => {
     document.title = "Home | HexaCV";
   }, []);
@@ -117,16 +98,43 @@ export default function Today() {
   }
 
   const apps = applications.data ?? [];
-  const waiting = needsAttention(apps);
-  const loading = applications.isLoading || resumes.isLoading || jobs.isLoading;
-  const steps = loading
-    ? []
-    : [
-        { done: !!resumes.data?.length, href: "/cv", title: "Add your CV", detail: "Upload one or write it here." },
-        { done: !!jobs.data?.hasProfile, href: "/profile", title: "Check your job preferences", detail: "Roles, cities and experience, read from your CV." },
-        { done: apps.length > 0, href: "/jobs", title: "Prepare your first application", detail: "Open a job and choose Prepare." },
-      ];
-  const todo = steps.filter(s => !s.done);
+  const overview = agent.data;
+  // What the agent has queued or is asking about is already on its own line, not the person's to apply for.
+  const queued = new Set(
+    overview?.items.filter(i => ["confirm", "scheduled", "sending", "failed", "check"].includes(i.status)).map(i => i.applicationId)
+  );
+  const waiting = needsAttention(apps).filter(({ app, kind }) => !(kind === "ready" && queued.has(app.id)));
+  const firstName = user.name?.split(" ")[0] ?? "";
+  const followUps = waiting.length > 0 && (
+    <Section title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
+      {waiting.slice(0, 5).map(({ app, kind }) => (
+        <Row
+          key={app.id}
+          href={`/applications/${app.id}`}
+          title={app.title}
+          detail={app.company}
+          note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
+        />
+      ))}
+    </Section>
+  );
+
+  if (agent.isLoading) {
+    return (
+      <div className="mx-auto w-full max-w-2xl py-2">
+        <Skeleton className="h-64 rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (overview && overview.rule.status !== "off") {
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-6 pb-4">
+        <AgentHome data={overview} name={firstName} />
+        {followUps}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 pb-4">
@@ -134,42 +142,14 @@ export default function Today() {
         <p className="text-sm text-muted-foreground">
           {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         </p>
-        <h1 className="font-display text-3xl">{user.name ? `Hi, ${user.name.split(" ")[0]}` : "Home"}</h1>
+        <h1 className="font-display text-3xl">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
       </div>
 
-      {loading && <Skeleton className="h-32 rounded-xl" />}
+      {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
+      {overview && resumes.data && <SetupCard steps={setupSteps(overview, resumes.data.length > 0)} />}
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
-      {todo.length > 0 && (
-        <Section title="Get set up">
-          {todo.map(step => (
-            <Link key={step.href} href={step.href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
-              <CircleDashed className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{step.title}</span>
-                <span className="block text-sm text-muted-foreground">{step.detail}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            </Link>
-          ))}
-        </Section>
-      )}
-
-      {waiting.length > 0 && (
-        <Section title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
-          {waiting.slice(0, 5).map(({ app, kind }) => (
-            <Row
-              key={app.id}
-              href={`/applications/${app.id}`}
-              title={app.title}
-              detail={app.company}
-              note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
-            />
-          ))}
-        </Section>
-      )}
-
-      <AutoApply />
+      {followUps}
 
       {apps.length > 0 && (
         <section>

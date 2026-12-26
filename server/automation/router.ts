@@ -2,7 +2,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { mergeContent, resumeSections, type Application } from "@shared/applications";
-import type { QueueItem } from "@shared/automation";
+import type { LeftOut, LeftReason, QueueItem } from "@shared/automation";
 import { getStore } from "../store";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { resumeHasRealContent } from "../contentValidation";
@@ -10,12 +10,13 @@ import * as db from "../db";
 import { connectionStatus } from "../gmail/connection";
 import { getProfile } from "../jobs/profile";
 import { readIndex } from "../jobs/jobIndex";
-import { ApplicationError, getApplication } from "../applications/store";
+import { ApplicationError, getApplication, patchApplication } from "../applications/store";
+import { aiBudgetSpent } from "../usageTracker";
 import { getRule, patchRule, planAllows } from "./access";
 import { workRestriction } from "@shared/workRules";
-import { rememberContact } from "./contacts";
+import { forgetContact, rememberContact } from "./contacts";
 import { itemsFor, listingFor, recipientFor, scheduleSend, sendNow } from "./manual";
-import { findCandidates } from "./match";
+import { reviewJobs } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
 import { cancelItem, setDelivery } from "./send";
 import { getSettings, saveSettings } from "./settings";
@@ -28,6 +29,7 @@ const rulesInput = z
     resumeId: z.string().min(1, "Choose a CV.").max(64),
     dailyLimit: z.number().int().min(1).max(100),
     weeklyLimit: z.number().int().min(1).max(500),
+    monthlyLimit: z.number().int().min(1).max(1000).optional(),
     startTime: time,
     endTime: time,
     timezone: z.string().max(60).refine(isTimezone, "That time zone isn't known."),
@@ -58,6 +60,21 @@ async function ownItem(userId: string, id: string): Promise<QueueItem> {
   return item;
 }
 
+/** How many were left out for each reason, most first. */
+function reasonCounts(leftOut: LeftOut[]) {
+  const counts = new Map<LeftReason, number>();
+  for (const { reason } of leftOut) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  return Array.from(counts, ([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+}
+
+/** The one city that would let the most left-out jobs in. */
+function cityToAdd(leftOut: LeftOut[]) {
+  const counts = new Map<string, number>();
+  for (const job of leftOut) for (const city of job.wouldFit ?? []) counts.set(city, (counts.get(city) ?? 0) + 1);
+  const [best] = Array.from(counts).sort((a, b) => b[1] - a[1]);
+  return best ? { city: best[0], count: best[1] } : null;
+}
+
 /** Everything that must be true before anything can be sent on someone's behalf. */
 async function readyToSend(userId: string, resumeId: string) {
   const settings = await getSettings();
@@ -86,7 +103,10 @@ export const automationRouter = router({
       recentActivity(userId),
       readIndex(),
     ]);
-    const candidates = await findCandidates(userId, settings, now);
+    const [{ matched: candidates, leftOut }, allowed] = await Promise.all([
+      reviewJobs(userId, settings, now),
+      planAllows(userId, settings),
+    ]);
     const test = rule.safeMode || settings.forceSafeMode;
     const used = usage(items.filter(i => i.test === test), now, rule.timezone);
     const count = (status: QueueItem["status"]) => items.filter(i => i.status === status).length;
@@ -102,8 +122,15 @@ export const automationRouter = router({
         maxAgeDays: settings.maxAgeDays,
         forceSafeMode: settings.forceSafeMode,
       },
-      allowed: await planAllows(userId, settings),
+      allowed,
       gmail,
+      aiSpent: await aiBudgetSpent(userId, allowed),
+      review: {
+        found: candidates.length + leftOut.length,
+        suitable: candidates.length,
+        leftOut: reasonCounts(leftOut),
+        addCity: cityToAdd(leftOut),
+      },
       counts: {
         discovered: index.entries.filter(e => !e.hidden).length,
         suitable: candidates.length,
@@ -120,6 +147,36 @@ export const automationRouter = router({
       byHand: candidates.filter(c => !c.to).slice(0, 10),
       activity,
     };
+  }),
+
+  /** The jobs behind the counts, for Find Jobs. */
+  jobs: protectedProcedure.query(async ({ ctx }) => {
+    const { matched, leftOut } = await reviewJobs(ctx.user.id, await getSettings(), new Date());
+    return { matched: matched.slice(0, 100), leftOut: leftOut.slice(0, 200), items: (await listItems(ctx.user.id)).slice(0, 100) };
+  }),
+
+  /** The person checked the roles and places read from their CV. */
+  confirmProfile: protectedProcedure.mutation(async ({ ctx }) => {
+    await patchRule(ctx.user.id, { confirmedAt: new Date().toISOString() });
+    return { success: true };
+  }),
+
+  /** Gmail took it but it came back: don't use that address again without asking. */
+  bounced: protectedProcedure.input(itemId).mutation(async ({ input, ctx }) => {
+    const item = await ownItem(ctx.user.id, input.id);
+    if (item.bouncedAt) return { success: true };
+    const moved = await moveItem(input.id, ["sent"], { bouncedAt: new Date().toISOString() });
+    if (!moved) fail("Only a sent email can bounce.");
+    const entry = (await readIndex()).entries.find(e => e.id === item.jobId);
+    if (entry) await forgetContact(ctx.user.id, { company: entry.company, source: entry.source, email: item.to });
+    await setDelivery(moved!, "failed");
+    if (!item.test) {
+      await patchApplication(ctx.user.id, item.applicationId, app =>
+        app.status === "applied" ? { status: "ready", appliedAt: null } : {}
+      );
+    }
+    await logActivity(ctx.user.id, "bounced", `${item.title} at ${item.company}, to ${item.to}`);
+    return { success: true };
   }),
 
   /** What the application page needs to offer the right way of sending. */
@@ -177,6 +234,7 @@ export const automationRouter = router({
       ...input,
       dailyLimit: Math.min(input.dailyLimit, settings.maxDailyLimit),
       weeklyLimit: Math.min(input.weeklyLimit, settings.maxWeeklyLimit),
+      monthlyLimit: Math.min(input.monthlyLimit ?? rule.monthlyLimit, settings.maxMonthlyLimit),
       ...(goingLive && { status: "off", consentAt: null, note: "Activate again to send to employers." }),
     });
     return { success: true, needsActivation: goingLive };

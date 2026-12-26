@@ -6,6 +6,8 @@ export type SendRules = {
   resumeId: string;
   dailyLimit: number;
   weeklyLimit: number;
+  /** Most emails in any 30 days; the admin's limit still applies. */
+  monthlyLimit: number;
   /** "HH:mm" in the person's time zone. */
   startTime: string;
   endTime: string;
@@ -18,6 +20,8 @@ export type AutomationRule = SendRules & {
   status: AutomationStatus;
   /** When the person authorised automatic sending. */
   consentAt: string | null;
+  /** When the person confirmed the roles and places in setup. */
+  confirmedAt: string | null;
   /** Why nothing is happening, when that is so. */
   note: string | null;
   updatedAt: string;
@@ -27,12 +31,14 @@ export const DEFAULT_RULE: AutomationRule = {
   resumeId: "",
   dailyLimit: 3,
   weeklyLimit: 10,
+  monthlyLimit: 200,
   startTime: "09:00",
   endTime: "18:00",
   timezone: "Asia/Kolkata",
   safeMode: true,
   status: "off",
   consentAt: null,
+  confirmedAt: null,
   note: null,
   updatedAt: "",
 };
@@ -94,6 +100,12 @@ export type QueueItem = {
   byPerson?: boolean;
   /** The person confirmed they may work where the listing requires. */
   mayWork?: boolean;
+  /** Why the job suited them, as it was when the email was prepared. */
+  why?: string[];
+  /** The listing's words the address came with. */
+  quote?: string | null;
+  /** The person said the email came back. */
+  bouncedAt?: string | null;
   /** The application address. In safe mode the email goes to the person instead. */
   to: string;
   test: boolean;
@@ -108,6 +120,30 @@ export type QueueItem = {
   error: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Why a job in the person's line of work was not applied to. */
+export type LeftReason = "experience" | "place" | "permit" | "company" | "preference" | "role" | "applied" | "declined";
+
+export const LEFT_LABEL: Record<LeftReason, string> = {
+  experience: "Ask for more experience",
+  place: "Not in your places",
+  permit: "Need a permit or citizenship you don't have",
+  company: "Companies you left out",
+  preference: "Don't fit your other preferences",
+  role: "A different role from the ones you want",
+  applied: "You already applied",
+  declined: "You said no",
+};
+
+export type LeftOut = {
+  jobId: string | null;
+  postId: string | null;
+  title: string;
+  company: string;
+  reason: LeftReason;
+  /** Cities that would have made it fit, when only the place ruled it out. */
+  wouldFit?: string[];
 };
 
 export type ActivityEntry = { id: string; userId: string; at: string; action: string; detail: string };

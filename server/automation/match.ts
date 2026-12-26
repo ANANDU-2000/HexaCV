@@ -1,14 +1,16 @@
 /** Which jobs qualify for this person, from the job list and their own posts. */
-import type { AutomationSettings } from "@shared/automation";
+import type { AutomationSettings, LeftOut, LeftReason } from "@shared/automation";
 import { freshnessOf } from "@shared/freshness";
 import type { HiringPost } from "@shared/hiring";
-import type { CareerProfile, JobSummary } from "@shared/jobs";
-import { blockers } from "@shared/matching";
+import { CITIES, type CareerProfile, type JobSummary } from "@shared/jobs";
+import { blockers, matchJob } from "@shared/matching";
+import { roleFamily } from "@shared/roles";
 import { checkJob, matchingRole, nearRole } from "@shared/recommend";
 import { workRestriction } from "@shared/workRules";
+import { listApplications } from "../applications/store";
 import { listPosts } from "../hiring/posts";
 import { confirmedIds, contactId } from "./contacts";
-import { roleKey } from "./queue";
+import { listItems, roleKey } from "./queue";
 import { getProfile } from "../jobs/profile";
 import { publicSummary } from "../jobs/search";
 import { readIndex } from "../jobs/jobIndex";
@@ -25,6 +27,8 @@ export type Candidate = {
   /** Close to a target role rather than matching its words. */
   close?: boolean;
   applyUrl: string;
+  /** The words the address came with. */
+  note?: string | null;
   postedAt: string | null;
   reasons: string[];
 };
@@ -81,36 +85,109 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
 /** Sends by itself, then waits for a yes, then website only. */
 const readiness = (c: Candidate) => (!c.to ? 0 : c.confirm ? 1 : 2);
 
-export async function findCandidates(userId: string, settings: AutomationSettings, now: Date): Promise<Candidate[]> {
+/** Close enough to what they do that leaving it out is worth saying. */
+function related(job: JobSummary, profile: CareerProfile, matched: string[]): boolean {
+  if (matchingRole(job.title, profile.targetRoles)) return true;
+  const family = roleFamily(job.title);
+  return (family !== null && profile.targetRoles.some(role => roleFamily(role) === family)) || matched.length >= 2;
+}
+
+/** The one reason shown for a related job that didn't qualify. */
+function whyNot(job: JobSummary, profile: CareerProfile, chosenByThem: boolean): Omit<LeftOut, "jobId" | "postId" | "title" | "company"> | null {
+  const match = checkJob(job, profile);
+  if (!chosenByThem && !related(job, profile, match.matched)) return null;
+  const ruled = new Set(blockers(match).map(check => check.label));
+  if (profile.workModes.length === 1 && profile.workModes[0] === "remote" && job.workMode !== "remote") ruled.add("Work mode");
+  const reason: LeftReason = ruled.has("Work permit")
+    ? "permit"
+    : ruled.has("Experience") || ruled.has("Level")
+      ? "experience"
+      : ruled.has("Location") || ruled.has("Work mode")
+        ? "place"
+        : ruled.has("Company")
+          ? "company"
+          : ruled.size
+            ? "preference"
+            : "role";
+  if (reason !== "place" || ruled.size !== 1 || !ruled.has("Location")) return { reason };
+  const wouldFit = CITIES.filter(
+    city => job.cities.includes(city) && qualifies(job, { ...profile, cities: [...profile.cities, city] }, chosenByThem)
+  );
+  return { reason, ...(wouldFit.length && { wouldFit }) };
+}
+
+/** Every current listing in the person's line of work: the ones that qualify, and why the rest don't. */
+export async function sortJobs(userId: string, settings: AutomationSettings, now: Date) {
   const [profile, posts, index, confirmed] = await Promise.all([getProfile(userId), listPosts(userId), readIndex(), confirmedIds(userId)]);
   const tooOld = (postedAt: string | null) => (freshnessOf(postedAt, now).ageDays ?? 0) > settings.maxAgeDays;
+  const leftOut: LeftOut[] = [];
 
   const own: Candidate[] = [];
   for (const post of posts) {
     if (deadlinePassed(post.deadline, now) || (post.postedOn && tooOld(post.postedOn))) continue;
-    const reasons = qualifies(postAsJob(post), profile, true);
-    if (!reasons) continue;
+    const job = postAsJob(post);
     const { title, company, email: to, applyUrl, postedOn: postedAt, id } = post;
-    own.push({ jobId: null, postId: id, title, company, to, applyUrl, postedAt, reasons });
+    const reasons = qualifies(job, profile, true);
+    if (reasons) own.push({ jobId: null, postId: id, title, company, to, applyUrl, postedAt, reasons });
+    else leftOut.push({ jobId: null, postId: id, title, company, ...whyNot(job, profile, true)! });
   }
 
   const listed: Candidate[] = [];
   for (const entry of index.entries) {
     // A listing with no publication date can't be shown to be current.
     if (entry.hidden || !entry.postedAt || tooOld(entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
-    const reasons = qualifies(publicSummary(entry), profile, false);
-    if (!reasons) continue;
-    const { id, title, company, applyUrl, postedAt, source, walkIn } = entry;
+    const job = publicSummary(entry);
+    const reasons = qualifies(job, profile, false);
+    const { id, title, company, applyUrl, postedAt, source, walkIn, emailNote: note } = entry;
+    if (!reasons) {
+      const why = whyNot(job, profile, false);
+      if (why) leftOut.push({ jobId: id, postId: null, title, company, ...why });
+      continue;
+    }
     const to = entry.applyEmail ?? null;
     const confirm = !!to && entry.emailBasis === "contact" && !confirmed.has(contactId(userId, { company, source, email: to }));
     if (walkIn) reasons.unshift("Walk-in drive: attend in person");
     const close = !!profile.targetRoles.length && !matchingRole(title, profile.targetRoles);
-    listed.push({ jobId: id, postId: null, title, company, to, confirm, close, applyUrl, postedAt, reasons });
+    listed.push({ jobId: id, postId: null, title, company, to, confirm, close, applyUrl, note, postedAt, reasons });
   }
   listed.sort((a, b) => b.postedAt!.localeCompare(a.postedAt!));
 
   const seen = new Set<string>();
-  return [...own, ...listed]
-    .filter(c => !seen.has(roleKey(c)) && !!seen.add(roleKey(c)))
+  const first = (c: { company: string; title: string }) => !seen.has(roleKey(c)) && !!seen.add(roleKey(c));
+  const candidates = [...own, ...listed]
+    .filter(first)
     .sort((a, b) => readiness(b) - readiness(a) || Number(!!a.close) - Number(!!b.close));
+  return { candidates, leftOut: leftOut.filter(first) };
+}
+
+export const findCandidates = async (userId: string, settings: AutomationSettings, now: Date) =>
+  (await sortJobs(userId, settings, now)).candidates;
+
+export const APPLIED = ["applied", "replied", "interview", "offer", "rejected", "withdrawn"];
+
+/**
+ * What the person sees: the jobs they can apply to and the ones left out.
+ * A role they applied to elsewhere, or said no to, counts as left out.
+ */
+export async function reviewJobs(userId: string, settings: AutomationSettings, now: Date) {
+  const [{ candidates, leftOut }, items, applications] = await Promise.all([
+    sortJobs(userId, settings, now),
+    listItems(userId),
+    listApplications(userId),
+  ]);
+  const handled = new Set(items.filter(i => i.status !== "cancelled").map(roleKey));
+  const declined = new Set(items.filter(i => i.status === "cancelled" && i.byPerson).map(roleKey));
+  const applied = new Set(applications.filter(a => APPLIED.includes(a.status)).map(roleKey));
+
+  const matched: Candidate[] = [];
+  for (const candidate of candidates) {
+    const key = roleKey(candidate);
+    const reason: LeftReason | null = handled.has(key) ? null : declined.has(key) ? "declined" : applied.has(key) ? "applied" : null;
+    if (!reason) matched.push(candidate);
+    else {
+      const { jobId, postId, title, company } = candidate;
+      leftOut.push({ jobId, postId, title, company, reason });
+    }
+  }
+  return { matched, leftOut };
 }

@@ -101,7 +101,7 @@ One person's AI calls are capped at $2 (Pro) and $0.25 (free) in any 30 days (`A
 1. **Safety fixes (done):** the two recipient faults, the work-permit blocker, no dropped or inflated skill levels.
 2. **Infopark and Technopark sources (built, not deployed):** adapters in `server/jobs/providers.ts` with a switch per source; new listings only, at most 2 requests a second; the recipient rules above; a permission request to both parks (the owner sends it); the supply report.
 3. **Complete the email workflow (built, not deployed):** broader title matching for entry-level roles, monthly limit and higher admin caps, AI budget checked before model calls, the recheck before sending, cross-source duplicates, disconnect cancels queued sends.
-4. **Set up once, then watch:** one activation flow from the existing screens; Home as in [home-mockup.html](home-mockup.html); Find Jobs shows matched, left out with the reason, processed.
+4. **Set up once, then watch (built, not deployed):** one setup flow on the Auto Apply page (CV, roles and places, Gmail, limits, turn on); Home as in [home-mockup.html](home-mockup.html); Find Jobs, "For you", shows matched, left out with the reason, and done. Counts are worked out when the screen opens, by the same rules each run uses; no history per run is kept. Checked in a browser on made-up data only.
 5. **Admin:** sends succeeded and failed, AI cost per application, source health.
 6. **Go live, each only on the owner's yes:** test send to their own inbox; deploy and secrets; Google verification (started during stage 3); live Razorpay.
 7. **Supply beyond Kerala:** other IT parks, employers posting directly, JSearch with a new key. Research starts during stage 3.
@@ -123,7 +123,7 @@ From reading the code and two small probes. Every row still needs its own test.
 | Address but no CV instructions | done | asks the person once, or never for general mailboxes |
 | CV edited after scheduling | done | written again from the new CV; an email you edited is left to you |
 | Gmail token expires, rate limit, timeout | done | test |
-| Monthly limit | done | 200 in any 30 days, set by the admin |
+| Monthly limit | done | 200 in any 30 days; the admin sets the ceiling and each person can lower it |
 | AI budget used up | done | $2 (Pro) or $0.25 (free) per person in any 30 days |
 | You pause | done | test |
 | Two workers, same job | done | one send at a time per person |

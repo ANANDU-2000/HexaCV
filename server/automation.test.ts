@@ -374,6 +374,57 @@ describe("automatic sending", () => {
     expect((await items()).map(i => i.company)).toEqual(["Exact"]);
   });
 
+  it("counts what it found and says why the rest was left out", async () => {
+    await list([
+      ["a", "React Developer", { company: "Open" }],
+      ["b", "React Developer", { company: "Far", cities: ["Chennai"], location: "Chennai" }],
+      ["c", "Senior React Developer", { company: "Senior", level: "senior", minYears: 6 }],
+      ["d", "Sales Executive", { company: "Unrelated", skills: ["Excel"] }],
+    ]);
+    const { review } = await caller().automation.overview();
+    expect(review).toMatchObject({ found: 3, suitable: 1, addCity: { city: "Chennai", count: 1 } });
+    expect(review.leftOut.map(r => r.reason).sort()).toEqual(["experience", "place"]);
+
+    // Once it has gone it still counts as one they could apply to; a "no" moves it out.
+    await run(MORNING);
+    const [item] = await items();
+    await caller().automation.cancel({ id: item.id });
+    const after = await caller().automation.jobs();
+    expect(after.matched).toEqual([]);
+    expect(after.leftOut.find(j => j.company === "Open")?.reason).toBe("declined");
+  });
+
+  it("keeps to the person's own monthly limit", async () => {
+    await patchRule(USER, { monthlyLimit: 1 });
+    await post("Acme");
+    await post("Globex");
+    await prepareAndSend();
+    await run(later(24 * 60));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("marks a bounced email, and asks again before using that address", async () => {
+    await list([["a", "React Developer", { company: "Beta", applyEmail: "hr@beta.in", emailBasis: "contact" }]]);
+    await run(MORNING);
+    const [asked] = await items();
+    await caller().automation.confirm({ id: asked.id });
+    await run(new Date(Math.max(Date.now(), MORNING.getTime()) + 3 * 86_400_000));
+    expect(sent).toHaveLength(1);
+    expect(await getStore().list("confirmedContacts", {})).toHaveLength(1);
+
+    await caller().automation.bounced({ id: asked.id });
+    const [item] = await items();
+    expect(item.status).toBe("sent");
+    expect(item.bouncedAt).toBeTruthy();
+    expect((await getApplication(USER, item.applicationId)).status).toBe("ready");
+    expect(await getStore().list("confirmedContacts", {})).toHaveLength(0);
+  });
+
+  it("remembers that the roles and places were checked", async () => {
+    await caller().automation.confirmProfile();
+    expect((await caller().automation.overview()).rule.confirmedAt).toBeTruthy();
+  });
+
   it("keeps to the limit for 30 days", async () => {
     await saveSettings({ ...(await getSettings()), maxMonthlyLimit: 1 });
     await post("Acme");
