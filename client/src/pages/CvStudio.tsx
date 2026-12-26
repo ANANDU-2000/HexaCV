@@ -1,18 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
-import { FilePlus2, Loader2 } from "lucide-react";
+import { ChevronRight, FilePlus2, Loader2, Upload } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
+import DashboardLayout from "@/components/DashboardLayout";
 import ResumeHubCard from "@/components/ResumeHubCard";
+import { Button } from "@/shared/ui/button";
 import type { Resume } from "@shared/types";
 
 /** Guest soft-cap is 3 drafts; banner at 2/3 (see ResumeBuilder / useResumeStorage). */
 const GUEST_DRAFT_CAP = 3;
 const GUEST_BANNER_AT = 2;
 
-export default function DashboardHome() {
-  const { user, isAuthenticated } = useAuth();
+/** Every CV tool in one list, so none of them needs its own menu entry. */
+const TOOLS = [
+  { href: "/dashboard/matcher", title: "Match a CV to a job", detail: "Paste a job description and see what lines up." },
+  { href: "/dashboard/ats", title: "ATS check", detail: "See whether screening software can read your CV." },
+  { href: "/dashboard/analyzer", title: "CV review", detail: "Strengths, gaps and what to fix first." },
+  { href: "/dashboard/jd-analyzer", title: "Read a job description", detail: "Pull out the skills and requirements it asks for." },
+  { href: "/dashboard/cover-letter", title: "Cover letter", detail: "Draft one from your CV for a role." },
+];
+
+/** The layout waits for sign-in to settle, so the list loads from the right place. */
+export default function CvStudio() {
+  return (
+    <DashboardLayout>
+      <CvList />
+    </DashboardLayout>
+  );
+}
+
+function CvList() {
+  const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const storage = useResumeStorage();
 
@@ -34,6 +54,7 @@ export default function DashboardHome() {
   }, [storage]);
 
   useEffect(() => {
+    document.title = "CV Studio | HexaCV";
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; refresh after mutations
   }, []);
@@ -45,9 +66,7 @@ export default function DashboardHome() {
     setLocation(`/dashboard/builder/edit?id=${encodeURIComponent(id)}`);
   };
 
-  const handleNewResume = () => {
-    setLocation("/builder/target");
-  };
+  const handleNewResume = () => setLocation("/builder/target");
 
   const confirmDelete = async () => {
     if (!pendingDeleteId) return;
@@ -81,17 +100,20 @@ export default function DashboardHome() {
   };
 
   return (
-    <div className="flex flex-col gap-5 font-sans">
-      {/* Greeting */}
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-          {user?.name?.split(" ")[0]
-            ? `Hi, ${user.name.split(" ")[0]}`
-            : "Your resumes"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Open a draft or start a new one.
-        </p>
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-4 font-sans">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl">CV Studio</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Your CVs, and the tools to improve them.</p>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Button variant="accent" className="h-12 flex-1" onClick={handleNewResume}>
+            <FilePlus2 className="h-4 w-4" /> New CV
+          </Button>
+          <Button variant="outline" className="h-12 flex-1" onClick={() => setLocation("/builder/upload")}>
+            <Upload className="h-4 w-4" /> Upload a CV
+          </Button>
+        </div>
       </div>
 
       {/* [guest-banner] Persistent at 2/3 of the 3-draft guest cap */}
@@ -116,16 +138,6 @@ export default function DashboardHome() {
         </div>
       )}
 
-      {/* [layout] Primary CTA */}
-      <button
-        type="button"
-        onClick={handleNewResume}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-accent-warm text-base font-bold text-white transition hover:bg-accent-warm/90 active:scale-[0.99]"
-      >
-        <FilePlus2 className="h-5 w-5" />
-        New resume
-      </button>
-
       {/* Loading skeletons */}
       {loading && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -138,20 +150,12 @@ export default function DashboardHome() {
         </div>
       )}
 
-      {/* [empty-state] Landing Step 3 voice — not "No resumes yet" */}
       {!loading && resumes.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-card px-6 py-16 text-center">
-          <p className="max-w-sm text-base font-medium text-foreground">
-            Upload a resume or write from scratch. Improve clarity and ATS compatibility —
-            starting with one draft.
+        <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
+          <p className="font-display text-lg">No CV yet</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            Upload the one you have, or write one here. Applications are tailored from it.
           </p>
-          <button
-            type="button"
-            onClick={handleNewResume}
-            className="min-h-11 rounded-[18px] bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
-            New resume
-          </button>
         </div>
       )}
 
@@ -168,6 +172,21 @@ export default function DashboardHome() {
           ))}
         </div>
       )}
+
+      <section>
+        <h2 className="font-display text-xl">Check and improve</h2>
+        <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {TOOLS.map(tool => (
+            <Link key={tool.href} href={tool.href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{tool.title}</span>
+                <span className="block text-sm text-muted-foreground">{tool.detail}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* Delete confirmation modal */}
       {pendingDeleteId && (

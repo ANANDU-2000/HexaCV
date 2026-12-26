@@ -61,13 +61,27 @@ export function skillSummary(match: JobMatch): string | null {
   return total ? `You have ${match.matched.length} of ${total} skills named in this listing` : null;
 }
 
-export function JobCard({ job, match }: { job: JobSummary; match: JobMatch | null }) {
+export function JobCard({
+  job,
+  match,
+  href = `/jobs/${job.id}`,
+  selected = false,
+}: {
+  job: JobSummary;
+  match: JobMatch | null;
+  href?: string;
+  selected?: boolean;
+}) {
   const differs = match?.checks.filter(c => c.status === "differs") ?? [];
   const summary = match && skillSummary(match);
   return (
     <Link
-      href={`/jobs/${job.id}`}
-      className="block rounded-xl border border-border bg-card p-4 no-underline transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      href={href}
+      aria-current={selected ? "true" : undefined}
+      className={cn(
+        "block rounded-xl border bg-card p-4 no-underline transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
+      )}
     >
       <h2 className="font-display text-lg leading-snug text-foreground">{job.title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">

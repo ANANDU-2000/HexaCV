@@ -1,8 +1,17 @@
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getDefaultTemplate } from "@/lib/templates";
-import { Resume } from "@shared/types";
+import { Resume, type ResumeSection } from "@shared/types";
+import { resumeSections } from "@shared/applications";
 import { useCallback } from "react";
+
+/**
+ * Saved CVs come as {sections}, as a bare list, or as one flat object; the
+ * preview and editor need a list.
+ */
+function savedSections(content: unknown): ResumeSection[] {
+  return resumeSections(typeof content === "string" ? content : JSON.stringify(content));
+}
 
 export function useResumeStorage() {
   const { isAuthenticated } = useAuth();
@@ -46,14 +55,13 @@ export function useResumeStorage() {
       try {
         const cloudResumes = await utils.resume.list.fetch();
         return cloudResumes.map(r => {
-          const parsedContent = typeof r.content === 'string' ? JSON.parse(r.content) : r.content;
           return {
             id: r.id,
             userId: String(r.userId),
             title: r.title,
             templateId: r.templateId,
             jobDescriptionId: r.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(r.content),
             createdAt: new Date(r.createdAt),
             updatedAt: new Date(r.updatedAt)
           };
@@ -94,14 +102,13 @@ export function useResumeStorage() {
           if (!res) {
             throw new Error("Failed to update resume");
           }
-          const parsedContent = typeof res.content === 'string' ? JSON.parse(res.content) : res.content;
           return {
             id: res.id,
             userId: String(res.userId),
             title: res.title,
             templateId: res.templateId,
             jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(res.content),
             createdAt: new Date(res.createdAt),
             updatedAt: new Date(res.updatedAt)
           };
@@ -113,14 +120,13 @@ export function useResumeStorage() {
             jobDescriptionId: resume.jobDescriptionId || undefined,
           });
           await utils.resume.list.invalidate();
-          const parsedContent = typeof res.content === 'string' ? JSON.parse(res.content) : res.content;
           return {
             id: res.id,
             userId: String(res.userId),
             title: res.title,
             templateId: res.templateId,
             jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(res.content),
             createdAt: new Date(res.createdAt),
             updatedAt: new Date(res.updatedAt)
           };

@@ -1,5 +1,7 @@
-/** Default post-auth / guest destination when a redirect is missing or gated. */
+/** Where a guest lands when the page they asked for needs an account. */
 export const SAFE_GUEST_FALLBACK = "/builder/target";
+/** Where signing in lands when no page was asked for: the Today screen. */
+export const HOME_AFTER_LOGIN = "/dashboard";
 
 /** An in-app path, never another site. */
 function localPathname(path: string): string | null {
@@ -41,7 +43,7 @@ export function postLoginHref(redirect: string): string {
   const path = redirect.trim();
   const lower = localPathname(path);
   if (!lower || lower === "/" || /^\/(login|register|url)(\/|$)/.test(lower)) {
-    return SAFE_GUEST_FALLBACK;
+    return HOME_AFTER_LOGIN;
   }
   return path;
 }

@@ -1,25 +1,26 @@
 /** The tracker: every application and where it stands. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Chip, SignInPrompt, ToggleChip, ago } from "@/components/jobs/parts";
+import { Chip, SignInPrompt, ago } from "@/components/jobs/parts";
+import { followUpDue } from "@/lib/today";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus, type ApplicationSummary } from "@shared/applications";
+import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus } from "@shared/applications";
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link } from "wouter";
-
-/** Today as yyyy-mm-dd in the person's own time zone. */
-const today = () => new Date().toLocaleDateString("en-CA");
-
-const followUpDue = (a: ApplicationSummary) =>
-  !!a.followUpDate && a.followUpDate <= today() && (a.status === "applied" || a.status === "interview");
+import { useEffect } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 
 export default function Applications() {
   const { user } = useAuth();
   const query = trpc.applications.list.useQuery(undefined, { enabled: !!user });
-  const [filter, setFilter] = useState<ApplicationStatus | "all">("all");
+  // The chosen stage lives in the address, so Today can link straight to it.
+  const [, navigate] = useLocation();
+  const asked = new URLSearchParams(useSearch()).get("status");
+  const filter: ApplicationStatus | "all" = APPLICATION_STATUSES.find(s => s === asked) ?? "all";
+  const setFilter = (next: ApplicationStatus | "all") =>
+    navigate(next === "all" ? "/applications" : `/applications?status=${next}`, { replace: true });
   useEffect(() => {
     document.title = "Applications | HexaCV";
   }, []);
@@ -48,16 +49,35 @@ export default function Applications() {
           {query.isError && <p className="text-sm">{query.error.message}</p>}
 
           {all.length > 0 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-              <ToggleChip pressed={filter === "all"} onClick={() => setFilter("all")}>
-                All {all.length}
-              </ToggleChip>
-              {APPLICATION_STATUSES.filter(s => count(s) > 0 || s === filter).map(status => (
-                <ToggleChip key={status} pressed={filter === status} onClick={() => setFilter(status)}>
-                  {STATUS_LABEL[status]} {count(status)}
-                </ToggleChip>
-              ))}
+            <div className="grid grid-cols-4 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-8" role="group" aria-label="Filter by stage">
+              {(["all", ...APPLICATION_STATUSES] as const).map(status => {
+                const total = status === "all" ? all.length : count(status);
+                const active = filter === status;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(status)}
+                    className={cn(
+                      "flex min-h-16 flex-col items-center justify-center px-1 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                      active ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
+                    )}
+                  >
+                    <span className={cn("font-display text-xl", !active && !total && "text-muted-foreground")}>{total}</span>
+                    <span className={cn("text-[11px] leading-tight", !active && "text-muted-foreground")}>
+                      {status === "all" ? "All" : STATUS_LABEL[status]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          )}
+
+          {all.length > 0 && !shown.length && (
+            <p className="rounded-xl border border-border p-6 text-center text-sm text-muted-foreground">
+              Nothing at this stage.
+            </p>
           )}
 
           {query.data?.length === 0 && (

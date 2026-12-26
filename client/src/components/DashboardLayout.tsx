@@ -21,29 +21,26 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, Send, UserRound, FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
-  BarChart3, Globe, KeyRound, Receipt, LifeBuoy, Activity, Brain, ClipboardList, GitCompare, Mail
+  Briefcase, Bookmark, Send, UserRound, FileText, Users, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings,
+  BarChart3, Globe, House, KeyRound, Receipt, LifeBuoy, Activity
 } from "lucide-react";
-import { CSSProperties, useEffect, useRef, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import { SECTION_LABEL, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 
 const menuItems = [
-  { icon: Briefcase, label: "Jobs", path: "/jobs" },
-  { icon: Send, label: "Applications", path: "/applications" },
-  { icon: Bookmark, label: "Saved jobs", path: "/saved" },
-  { icon: UserRound, label: "Career profile", path: "/profile" },
-  { icon: FileText, label: "Resume Builder", path: "/builder/target" },
-  { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
-  { icon: Brain, label: "AI Analyzer", path: "/dashboard/analyzer" },
-  { icon: ClipboardList, label: "JD Analyzer", path: "/dashboard/jd-analyzer" },
-  { icon: GitCompare, label: "Resume Matcher", path: "/dashboard/matcher" },
-  { icon: Mail, label: "Cover Letter AI", path: "/dashboard/cover-letter" },
-  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing" },
-  { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true }
+  { icon: House, label: "Today", path: "/dashboard", section: "today" },
+  { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
+  { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
+  { icon: Send, label: "Applications", path: "/applications", section: "applications" },
+  { icon: FileText, label: "CV Studio", path: "/cv", section: "cv" },
+  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
+  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
+  { icon: ShieldCheck, label: "Admin", path: "/admin", section: "admin", adminOnly: true },
 ];
 
 const adminMenuItems = [
@@ -59,7 +56,7 @@ const adminMenuItems = [
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
-const DEFAULT_WIDTH = 280;
+const DEFAULT_WIDTH = 240;
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 480;
 
@@ -130,13 +127,17 @@ function DashboardLayoutContent({
   const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "crm";
   const isAdminRoute = currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin") || currentPath === "/url";
   const visibleMenuItems = isAdminRoute ? adminMenuItems : menuItems;
-  const activeMenuItem = visibleMenuItems.find(item => {
-    if (isAdminRoute) return "tab" in item && item.tab === activeAdminTab;
-    // Pages under a menu item (one job, one application) keep its name.
-    const path = currentPath.startsWith("/apply/") ? "/applications" : currentPath;
-    return path === item.path || path.startsWith(`${item.path}/`);
-  });
+  // Pages under a section (one job, a CV tool) keep its name and highlight.
+  const section = sectionFor(currentPath);
+  const title = isAdminRoute
+    ? adminMenuItems.find(item => item.tab === activeAdminTab)?.label
+    : section && SECTION_LABEL[section];
   const isMobile = useIsMobile();
+
+  // A layout effect, so a page that sets a more exact title does so afterwards and wins.
+  useLayoutEffect(() => {
+    if (title) document.title = `${title} | HexaCV`;
+  }, [location, title]);
 
   useEffect(() => {
     if (isCollapsed) {
@@ -186,17 +187,15 @@ function DashboardLayoutContent({
             <div className="flex items-center gap-3 px-2 transition-all w-full">
               <button
                 onClick={toggleSidebar}
-                className="h-8 w-8 flex items-center justify-center hover:bg-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+                className="h-8 w-8 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
                 aria-label="Toggle navigation"
               >
-                <PanelLeft className="h-4 w-4 text-muted-foreground" />
+                <PanelLeft className="h-4 w-4 text-sidebar-foreground/70" />
               </button>
               {!isCollapsed ? (
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-semibold tracking-tight truncate">
-                    {isAdminRoute ? "Admin Console" : "Navigation"}
-                  </span>
-                </div>
+                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="truncate font-display text-lg text-sidebar-foreground no-underline">
+                  {isAdminRoute ? "Admin" : "HexaCV"}
+                </Link>
               ) : null}
             </div>
           </SidebarHeader>
@@ -208,7 +207,7 @@ function DashboardLayoutContent({
                 if (!isAdminRoute && (item as any).adminOnly && user?.role !== 'admin') return null;
                 const isActive = isAdminRoute
                   ? "tab" in item && item.tab === activeAdminTab
-                  : currentPath === item.path;
+                  : "section" in item && item.section === section;
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
@@ -218,7 +217,7 @@ function DashboardLayoutContent({
                       className={`h-10 transition-all font-normal`}
                     >
                       <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-primary" : ""}`}
+                        className={`h-4 w-4 ${isActive ? "text-sidebar-primary" : ""}`}
                       />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
@@ -237,9 +236,9 @@ function DashboardLayoutContent({
             {user || isAdminRoute ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-accent/50 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <Avatar className="h-9 w-9 border shrink-0 bg-blue-600 text-white">
-                      <AvatarFallback className="text-xs font-bold">
+                  <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-sidebar-accent transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Avatar className="h-9 w-9 shrink-0">
+                      <AvatarFallback className="bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground">
                         {user?.name?.charAt(0).toUpperCase() || "A"}
                       </AvatarFallback>
                     </Avatar>
@@ -247,13 +246,13 @@ function DashboardLayoutContent({
                       <p className="text-sm font-medium truncate leading-none">
                         {user?.name || "Admin User"}
                       </p>
-                      <p className="text-xs text-muted-foreground truncate mt-1.5">
+                      <p className="text-xs text-sidebar-foreground/70 truncate mt-1.5">
                         {user?.email || "No email"}
                       </p>
                     </div>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 bg-white">
+                <DropdownMenuContent align="end" className="w-48">
                   {!isAdminRoute && (
                     <DropdownMenuItem
                       onClick={() => setLocation("/dashboard/settings")}
@@ -273,21 +272,12 @@ function DashboardLayoutContent({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <button 
+              <button
                 onClick={() => setLocation("/login")}
-                className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent/50 bg-slate-100 border border-slate-200 transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full items-center gap-3 rounded-lg border border-sidebar-foreground/20 px-2 py-2 text-left transition-colors hover:bg-sidebar-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center"
               >
-                <Avatar className="h-9 w-9 border shrink-0 bg-blue-100 text-blue-600">
-                  <AvatarFallback className="text-xs font-bold">G</AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
-                  <p className="text-xs font-bold text-slate-800 leading-none">
-                    Guest User
-                  </p>
-                  <p className="text-[10px] text-blue-600 font-medium truncate mt-1">
-                    Sign In to sync ➔
-                  </p>
-                </div>
+                <LogIn className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="text-sm font-medium group-data-[collapsible=icon]:hidden">Log in or sign up</span>
               </button>
             )}
           </SidebarFooter>
@@ -305,15 +295,9 @@ function DashboardLayoutContent({
       <SidebarInset>
         {isMobile && (
           <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col gap-1">
-                  <span className="tracking-tight text-foreground font-display">
-                    {activeMenuItem?.label ?? "Menu"}
-                  </span>
-                </div>
-              </div>
+            <div className="flex items-center gap-2 pl-2">
+              {isAdminRoute && <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />}
+              <span className="font-display tracking-tight text-foreground">{title ?? "HexaCV"}</span>
             </div>
             {creditPillLabel && (
               <span className="mr-2 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground">

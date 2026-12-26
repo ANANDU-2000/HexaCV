@@ -1,149 +1,115 @@
+/** Phone tabs: Today, Jobs, Applications, CV and Me. */
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Sheet, SheetContent, SheetTrigger } from "@/shared/ui/sheet";
+import { getLoginUrl } from "@/const";
+import { sectionFor, type Section } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import {
   Bookmark,
   Briefcase,
   CreditCard,
   FileText,
+  House,
+  LogIn,
   LogOut,
-  MoreHorizontal,
   Send,
   Settings,
   ShieldCheck,
   UserRound,
-  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 
-const navItems = [
-  { icon: Briefcase, label: "Jobs", path: "/jobs" },
-  { icon: Send, label: "Applications", path: "/applications" },
-  { icon: FileText, label: "Builder", path: "/builder/target" },
-  { icon: UserRound, label: "Profile", path: "/profile" },
+type Item = { icon: LucideIcon; label: string; path: string; section: Section };
+
+const tabs: Item[] = [
+  { icon: House, label: "Today", path: "/dashboard", section: "today" },
+  { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
+  { icon: Send, label: "Applications", path: "/applications", section: "applications" },
+  { icon: FileText, label: "CV", path: "/cv", section: "cv" },
 ];
 
-const moreItems = [
-  { icon: Bookmark, label: "Saved jobs", path: "/saved" },
-  { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
-  { icon: CreditCard, label: "Billing", path: "/dashboard/billing" },
-  { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true },
-  { icon: Settings, label: "Settings", path: "/dashboard/settings" },
+const meItems: Item[] = [
+  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
+  { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
+  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
+  { icon: Settings, label: "Settings", path: "/dashboard/settings", section: "settings" },
+  { icon: ShieldCheck, label: "Admin", path: "/admin", section: "admin" },
 ];
+
+const tabClass = "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 no-underline";
 
 export function BottomNav() {
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [location, setLocation] = useLocation();
+  const [open, setOpen] = useState(false);
+  const [location] = useLocation();
   const { user, logout } = useAuth();
-
-  const isActive = (path: string) =>
-    location === path || (path === "/admin" && location.startsWith("/admin"));
+  const section = sectionFor(location);
+  const inMe = meItems.some(item => item.section === section);
+  const row = "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-foreground no-underline hover:bg-muted";
 
   return (
-    <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 h-16 bg-card border-t border-border pb-[env(safe-area-inset-bottom)]">
-        <div className="flex h-full items-center justify-around px-2">
-          {navItems.map((item) => {
-            const active = isActive(item.path);
-            return (
-              <button
-                key={item.path}
-                onClick={() => setLocation(item.path)}
-                className="flex flex-col items-center justify-center gap-0.5 h-full min-w-0 flex-1"
-              >
-                <item.icon
-                  strokeWidth={1.5}
-                  className={cn(
-                    "h-6 w-6",
-                    active ? "text-primary" : "text-muted-foreground"
-                  )}
-                />
-                <span
-                  className={cn(
-                    "text-[10px] leading-tight",
-                    active
-                      ? "text-primary font-medium"
-                      : "text-muted-foreground"
-                  )}
+    <nav
+      aria-label="Main"
+      className="fixed bottom-0 left-0 right-0 z-50 h-16 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="flex h-full items-center px-2">
+        {tabs.map(tab => {
+          const active = tab.section === section;
+          return (
+            <Link key={tab.path} href={tab.path} aria-current={active ? "page" : undefined} className={tabClass}>
+              <tab.icon strokeWidth={active ? 2 : 1.5} className={cn("h-6 w-6", active ? "text-primary" : "text-muted-foreground")} />
+              <span className={cn("text-[11px] leading-tight", active ? "font-semibold text-primary" : "text-muted-foreground")}>
+                {tab.label}
+              </span>
+            </Link>
+          );
+        })}
+
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <button type="button" className={tabClass}>
+              <UserRound strokeWidth={inMe ? 2 : 1.5} className={cn("h-6 w-6", inMe ? "text-primary" : "text-muted-foreground")} />
+              <span className={cn("text-[11px] leading-tight", inMe ? "font-semibold text-primary" : "text-muted-foreground")}>Me</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="gap-1 rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <SheetTitle className="px-3 pb-2 font-display text-lg">{user?.name || "Me"}</SheetTitle>
+            {meItems.map(item => {
+              if (item.section === "admin" && user?.role !== "admin") return null;
+              return (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  onClick={() => setOpen(false)}
+                  aria-current={item.section === section ? "page" : undefined}
+                  className={cn(row, item.section === section && "bg-muted font-semibold")}
                 >
+                  <item.icon strokeWidth={1.5} className="h-5 w-5 text-muted-foreground" />
                   {item.label}
-                </span>
+                </Link>
+              );
+            })}
+            <div className="my-1 border-t border-border" />
+            {user ? (
+              <button
+                type="button"
+                className={cn(row, "text-destructive")}
+                onClick={() => {
+                  setOpen(false);
+                  logout();
+                }}
+              >
+                <LogOut strokeWidth={1.5} className="h-5 w-5" /> Log out
               </button>
-            );
-          })}
-
-          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetTrigger asChild>
-              <button className="flex flex-col items-center justify-center gap-0.5 h-full min-w-0 flex-1">
-                <MoreHorizontal
-                  strokeWidth={1.5}
-                  className="h-6 w-6 text-muted-foreground"
-                />
-                <span className="text-[10px] leading-tight text-muted-foreground">
-                  More
-                </span>
-              </button>
-            </SheetTrigger>
-            <SheetContent
-              side="bottom"
-              className="rounded-t-xl p-6 pb-[env(safe-area-inset-bottom)]"
-            >
-              <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-border" />
-
-              <div className="space-y-1">
-                {moreItems.map((item) => {
-                  if ((item as any).adminOnly && user?.role !== "admin")
-                    return null;
-                  const active = isActive(item.path!);
-                  return (
-                    <button
-                      key={item.path}
-                      onClick={() => {
-                        setLocation(item.path!);
-                        setSheetOpen(false);
-                      }}
-                      className={cn(
-                        "flex items-center gap-3 w-full px-3 py-3 rounded-lg hover:bg-accent transition-colors text-left",
-                        active && "text-primary"
-                      )}
-                    >
-                      <item.icon
-                        strokeWidth={1.5}
-                        className={cn(
-                          "h-5 w-5",
-                          active ? "text-primary" : "text-muted-foreground"
-                        )}
-                      />
-                      <span
-                        className={cn(
-                          "text-sm",
-                          active ? "font-medium" : "text-foreground"
-                        )}
-                      >
-                        {item.label}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                <div className="border-t border-border my-2" />
-
-                <button
-                  onClick={() => {
-                    logout();
-                    setSheetOpen(false);
-                  }}
-                  className="flex items-center gap-3 w-full px-3 py-3 rounded-lg hover:bg-accent transition-colors text-left text-destructive"
-                >
-                  <LogOut strokeWidth={1.5} className="h-5 w-5" />
-                  <span className="text-sm font-medium">Log out</span>
-                </button>
-              </div>
-            </SheetContent>
-          </Sheet>
-        </div>
-      </nav>
-    </>
+            ) : (
+              <Link href={getLoginUrl(location)} className={row}>
+                <LogIn strokeWidth={1.5} className="h-5 w-5 text-muted-foreground" /> Log in or sign up
+              </Link>
+            )}
+          </SheetContent>
+        </Sheet>
+      </div>
+    </nav>
   );
 }

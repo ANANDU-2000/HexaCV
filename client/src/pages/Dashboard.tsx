@@ -11,7 +11,7 @@ import CoverLetterPanel from "@/components/CoverLetterPanel";
 import BillingPortal from "@/components/BillingPortal";
 import AdminCRM from "@/components/AdminCRM";
 import UserSettings from "@/components/UserSettings";
-import DashboardHome from "@/pages/DashboardHome";
+import Today from "@/pages/Today";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 /** Preserve ?id= when retiring /dashboard/builder/edit → /builder */
@@ -35,9 +35,8 @@ export default function Dashboard() {
   return (
     <DashboardLayout>
       <Switch>
-        {/* Dashboard home / overview */}
         <Route path="/dashboard">
-          <DashboardHome />
+          <Today />
         </Route>
 
         {/* STEP 6: hub retired — redirect bookmarked /dashboard/builder/* → /builder/* */}

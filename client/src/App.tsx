@@ -20,20 +20,21 @@ import CookiePolicy from "./pages/Cookie";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 import Jobs from "./pages/Jobs";
-import JobPage from "./pages/JobPage";
 import SavedJobs from "./pages/SavedJobs";
 import CareerProfilePage from "./pages/CareerProfilePage";
 import Applications from "./pages/Applications";
 import ApplicationPage from "./pages/ApplicationPage";
 import NewApplication from "./pages/NewApplication";
+import CvStudio from "./pages/CvStudio";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Landing} />
-      <Route path="/jobs" component={Jobs} />
-      <Route path="/jobs/:id" component={JobPage} />
+      {/* One route for list and job, so the two-pane view keeps its place. */}
+      <Route path="/jobs/:id?" component={Jobs} />
+      <Route path="/cv" component={CvStudio} />
       <Route path="/saved" component={SavedJobs} />
       <Route path="/profile" component={CareerProfilePage} />
       <Route path="/applications" component={Applications} />
