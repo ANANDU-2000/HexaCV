@@ -4,6 +4,7 @@
  */
 import { MESSAGES_PER_CREDIT } from "@shared/career";
 import { chatChargeId } from "../career/assistant";
+import { listCvFiles, removeCvFile } from "../cv/originals";
 import { getStore } from "../store";
 
 type Row = Record<string, unknown>;
@@ -13,6 +14,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
   ["resumes", row => row.id as string],
   ["resumeHistory", row => row.id as string],
   ["applications", row => row.id as string],
+  ["cvFiles", row => row.id as string],
   ["hiringPosts", row => row.id as string],
   ["savedJobs", (row, userId) => `${userId}_${row.jobId}`],
   ["jobDescriptions", row => row.id as string],
@@ -78,6 +80,11 @@ export async function deleteAccountData(userId: string): Promise<{ deleted: numb
     await store.delete(collection, id);
     deleted++;
   };
+  // The uploaded files themselves, before their records go.
+  for (const file of await listCvFiles(userId)) {
+    await removeCvFile(userId, file.id);
+    deleted++;
+  }
 
   // Written first: a still-valid sign-in token must not recreate the account.
   await store.set("deletedAccounts", userId, { id: userId, deletedAt: new Date() });

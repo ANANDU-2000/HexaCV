@@ -147,6 +147,17 @@ export default function ApplicationPage() {
     onError,
   });
 
+  const pdf = trpc.applications.pdf.useMutation({
+    onSuccess: ({ name, base64 }) => {
+      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const link = Object.assign(document.createElement("a"), { href: url, download: name });
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+    onError,
+  });
+
   const edit = (patch: Partial<Form>) => {
     setForm(current => (current ? { ...current, ...patch } : current));
     setDirty(true);
@@ -495,6 +506,22 @@ export default function ApplicationPage() {
                 }}
               >
                 Save this CV as a resume version
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 h-11 sm:ml-2"
+                disabled={pdf.isPending}
+                onClick={async () => {
+                  try {
+                    if (dirty) await save.mutateAsync({ id, ...form });
+                  } catch {
+                    return; // the save error is already on screen
+                  }
+                  pdf.mutate({ id });
+                }}
+              >
+                Download this CV (PDF)
               </Button>
               <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
                 Notes

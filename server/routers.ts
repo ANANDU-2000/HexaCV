@@ -13,6 +13,7 @@ import { resumeHasRealContent } from "./contentValidation";
 import { nanoid } from "nanoid";
 import { extractText, parseResumeWithLLM } from "./fileParser";
 import { isResumeParseTextTooLong, validateResumeUpload } from "./uploadValidation";
+import { keepCvFile, listCvFiles, readCvFile, removeCvFile } from "./cv/originals";
 import { isAiPaused } from "./apiKeyManager";
 import { TRPCError } from "@trpc/server";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
@@ -172,6 +173,21 @@ export const appRouter = router({
       return db.listResumes(ctx.user.id);
     }),
     
+    files: protectedProcedure.query(async ({ ctx }) =>
+      (await listCvFiles(ctx.user.id)).map(({ userId: _, ...file }) => file)
+    ),
+
+    downloadFile: protectedProcedure.input(z.object({ id: z.string().regex(/^[a-f0-9]{32}$/) })).mutation(async ({ input, ctx }) => {
+      const found = await readCvFile(ctx.user.id, input.id);
+      if (!found) throw new TRPCError({ code: "NOT_FOUND", message: "That file is no longer stored." });
+      return { name: found.file.name, mimeType: found.file.mimeType, base64: found.bytes.toString("base64") };
+    }),
+
+    deleteFile: protectedProcedure.input(z.object({ id: z.string().regex(/^[a-f0-9]{32}$/) })).mutation(async ({ input, ctx }) => {
+      await removeCvFile(ctx.user.id, input.id);
+      return { success: true };
+    }),
+
     parse: publicProcedure
       .input(z.object({
         filename: z.string().trim().min(1).max(255),
@@ -189,6 +205,13 @@ export const appRouter = router({
         const validated = validateResumeUpload(input);
         if (!validated.ok) {
           throw new TRPCError({ code: "BAD_REQUEST", message: validated.error });
+        }
+
+        // A signed-in person's file is kept as uploaded. Parsing goes on if that fails.
+        if (ctx.user) {
+          await keepCvFile(ctx.user.id, input.filename, validated.extension, validated.buffer).catch(error =>
+            console.warn("[cv] could not keep the upload:", (error as Error).message)
+          );
         }
 
         // resume.parse routes text through the LLM, so it honors the AI_PAUSED

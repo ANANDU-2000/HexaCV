@@ -43,6 +43,8 @@ export type ResumeChange = {
 
 export type AnswerDraft = { question: string; answer: string };
 
+export type ApplicationEmail = { subject: string; body: string; source: "ai" | "template" };
+
 export type ApplicationJob = {
   title: string;
   company: string;

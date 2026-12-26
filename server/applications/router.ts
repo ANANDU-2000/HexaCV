@@ -16,6 +16,7 @@ import { isAiPaused } from "../apiKeyManager";
 import { consumeBuildCredit, releaseBuildCredit } from "../credits";
 import * as db from "../db";
 import { safeApplyUrl } from "../jobs/normalize";
+import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { isEffectivelyPaid } from "../billing/plans";
 import { draftApplication, jobSkills } from "./draft";
 import {
@@ -211,6 +212,20 @@ export const applicationsRouter = router({
         return view(saved);
       })
     ),
+
+  /** The tailored CV, with the accepted changes, as a PDF. */
+  pdf: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
+    run(async () => {
+      const app = await getApplication(ctx.user.id, input.id);
+      const sections = applyChanges(app.sections, app.changes, jobSkills(app));
+      try {
+        return { name: cvFileName(sections, app.job.company), base64: renderCvPdf(sections).toString("base64") };
+      } catch (error) {
+        if (error instanceof PdfError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
+        throw error;
+      }
+    })
+  ),
 
   /** Keeps the tailored version, with the accepted changes, as its own resume. */
   saveAsResume: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
