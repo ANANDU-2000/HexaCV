@@ -3,8 +3,20 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 
+/** Limits are worth telling the user; anything else unexpected is not. */
+const LIMIT_MESSAGE = /quota|capacity|budget/i;
+
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
+  errorFormatter({ shape, error }) {
+    // A `cause` means something threw by itself (a provider, the database):
+    // its text can carry internal detail. Errors written for people have none.
+    if (error.code !== "INTERNAL_SERVER_ERROR" || !error.cause || LIMIT_MESSAGE.test(error.message)) {
+      return shape;
+    }
+    const { stack: _, ...data } = shape.data;
+    return { ...shape, message: "Something went wrong. Please try again.", data };
+  },
 });
 
 export const router = t.router;

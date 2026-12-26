@@ -13,6 +13,7 @@
     "check": "tsc --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:integration": "npx --yes firebase-tools@15.30.0 emulators:exec --only auth,firestore --project demo-hexacv \"vitest run -c vitest.integration.config.ts\"",
     "admin:grant": "tsx scripts/set-admin.mts",
     "dev:local": "node scripts/dev-local.mjs",
     "jobs:ingest": "tsx scripts/ingest-jobs.mts",

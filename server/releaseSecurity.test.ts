@@ -1,5 +1,7 @@
-import express from "express";
+import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import superjson from "superjson";
 import type { AddressInfo } from "node:net";
+import express from "express";
 import { describe, expect, it } from "vitest";
 import { cleanEntry } from "./_core/errorReporter";
 import { redact } from "./_core/redact";
@@ -99,5 +101,27 @@ describe("logs", () => {
     });
     expect(entry.url).toBe("https://www.hexacv.online/jobs");
     expect(entry.message).toHaveLength(500);
+  });
+});
+
+describe("rate limit response", () => {
+  it("is an error the tRPC client can read, alone or in a batch", async () => {
+    const app = express();
+    app.use("/api/trpc", rateLimiter(0, 60_000));
+    const server = app.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const client = createTRPCClient<any>({
+        links: [httpBatchLink({ url: `http://127.0.0.1:${port}/api/trpc`, transformer: superjson })],
+      }) as any;
+      const failures = await Promise.allSettled([client.auth.me.query(), client.jobs.search.query()]);
+      for (const f of failures) {
+        expect(f.status).toBe("rejected");
+        expect((f as PromiseRejectedResult).reason.message).toBe("Too many requests. Please try again later.");
+        expect((f as PromiseRejectedResult).reason.data?.code).toBe("TOO_MANY_REQUESTS");
+      }
+    } finally {
+      server.close();
+    }
   });
 });

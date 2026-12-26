@@ -80,7 +80,7 @@ export default function JDAnalyzerPanel() {
         <div className="rounded-xl border overflow-hidden" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
           <div className="p-4 space-y-4">
             <div>
-              <h2 className="text-lg font-bold" style={{ color: T.text }}>Job Description Analyzer</h2>
+              <h1 className="text-lg font-bold" style={{ color: T.text }}>Job Description Analyzer</h1>
               <p className="text-xs mt-1" style={{ color: T.muted }}>
                 Understand the requirements, skills and ATS keywords in a job description.
               </p>
@@ -88,6 +88,7 @@ export default function JDAnalyzerPanel() {
             <div className="space-y-1.5">
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Job Description</p>
               <textarea
+                aria-label="Job description"
                 value={jobDescription}
                 onChange={(e) => setJobDescription(e.target.value)}
                 placeholder="Paste the job description here..."
@@ -103,6 +104,7 @@ export default function JDAnalyzerPanel() {
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Target Country (optional)</p>
               <input
                 type="text"
+                aria-label="Target country (optional)"
                 value={targetCountry}
                 onChange={(e) => setTargetCountry(e.target.value)}
                 placeholder="e.g. US, CA, AE"
@@ -115,6 +117,7 @@ export default function JDAnalyzerPanel() {
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Job Title (optional)</p>
               <input
                 type="text"
+                aria-label="Job title (optional)"
                 value={providedJobTitle}
                 onChange={(e) => setProvidedJobTitle(e.target.value)}
                 placeholder="e.g. Senior Software Engineer"

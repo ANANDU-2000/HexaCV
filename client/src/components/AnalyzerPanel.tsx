@@ -76,6 +76,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
 
   return (
     <div className="flex flex-col sm:flex-row gap-6">
+      <h1 className="sr-only">AI resume analyzer</h1>
       {/* Left: controls + score */}
       <div className="w-full sm:w-[35%] shrink-0 space-y-4">
         <div className="rounded-xl border overflow-hidden" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
@@ -83,7 +84,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Select Resume</p>
               <Select value={selectedResumeId} onValueChange={(val) => { setSelectedResumeId(val); onSelectResume(val); }}>
-                <SelectTrigger style={{ backgroundColor: T.elevated, borderColor: T.outlineVariant, color: T.text }}>
+                <SelectTrigger aria-label="Resume" style={{ backgroundColor: T.elevated, borderColor: T.outlineVariant, color: T.text }}>
                   <SelectValue placeholder="Choose resume..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -97,6 +98,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Target Role (optional)</p>
               <input
                 type="text"
+                aria-label="Target role (optional)"
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
                 placeholder="e.g. Senior Software Engineer"

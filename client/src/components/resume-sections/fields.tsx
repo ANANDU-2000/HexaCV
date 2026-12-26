@@ -499,6 +499,7 @@ export function ReferenceFields({
           </Field>
           <Field label="Phone" labelClassName={cls.label} className="col-span-2 sm:col-span-2">
             <Input
+              aria-label="Phone"
               placeholder="e.g. +1 (555) 019-2834"
               value={ref.phone}
               className={cn(

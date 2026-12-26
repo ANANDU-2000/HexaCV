@@ -36,6 +36,12 @@ npm run check
 npm test
 ```
 
+Sign-in and database tests on the Firebase emulators (needs Java 21 or later):
+
+```powershell
+npm run test:integration
+```
+
 ```powershell
 npm run build
 ```

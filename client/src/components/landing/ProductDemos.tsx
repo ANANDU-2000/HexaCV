@@ -66,7 +66,7 @@ export function TailorDemo() {
         <span>Project: library booking site</span>
         <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground">
           {on ? "Using new" : "Using yours"}
-          <Switch checked={on} onCheckedChange={setOn} />
+          <Switch aria-label="Use the new project wording" checked={on} onCheckedChange={setOn} />
         </span>
       </label>
       {versions.map(([name, line, used]) => (

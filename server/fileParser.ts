@@ -1,10 +1,10 @@
 import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
-import { trackedInvokeLLM } from "./usageTracker";
+import { trackedInvokeLLM, type TrackedInvokeOptions } from "./usageTracker";
 import { EXTRACT_PARSE_RULES } from "./ai/grounding";
 import { ParsedResume } from "../shared/types";
 import { nanoid } from "nanoid";
-import {
+import { resumeHasRealContent,
   isPlaceholderText,
   isAiGeneratedPhrase,
   textGroundedInSource,
@@ -859,7 +859,10 @@ function deduplicateParsedResume(parsed: ParsedResume): ParsedResume {
  * One timed json_schema attempt, then heuristic — no sequential json_object
  * retry (that doubled latency on the same slow/failing provider).
  */
-export async function parseResumeWithLLM(text: string): Promise<ParsedResume> {
+export async function parseResumeWithLLM(
+  text: string,
+  opts?: TrackedInvokeOptions
+): Promise<ParsedResume> {
   if (!text || !text.trim()) {
     throw new Error(
       "We couldn't extract text from this document. It may be scanned or image-based. Please upload a text-based PDF or DOCX file."
@@ -1093,7 +1096,7 @@ export async function parseResumeWithLLM(text: string): Promise<ParsedResume> {
       },
       temperature: 0.1,
       },
-      { timeoutMs: EXTRACT_TIMEOUT_MS }
+      { ...opts, timeoutMs: EXTRACT_TIMEOUT_MS }
     );
 
     const content = response.choices[0]?.message.content;
@@ -1101,10 +1104,13 @@ export async function parseResumeWithLLM(text: string): Promise<ParsedResume> {
       const parsed = JSON.parse(content);
       const deduped = deduplicateParsedResume(parsed);
       const result = validateParsedAgainstSource(text, deduped);
-      console.info(
-        `[parseResumeWithLLM] attempt=json_schema status=ok latencyMs=${Date.now() - t0}`
-      );
-      return result;
+      // Valid JSON with nothing in it would replace the resume with a blank one.
+      if (resumeHasRealContent(result)) {
+        console.info(
+          `[parseResumeWithLLM] attempt=json_schema status=ok latencyMs=${Date.now() - t0}`
+        );
+        return result;
+      }
     }
     console.warn(
       `[parseResumeWithLLM] attempt=json_schema status=empty_content latencyMs=${Date.now() - t0}`
@@ -1127,6 +1133,21 @@ export async function parseResumeWithLLM(text: string): Promise<ParsedResume> {
     `[parseResumeWithLLM] attempt=heuristic status=ok latencyMs=${Date.now() - heuristicStarted} totalMs=${Date.now() - t0}`
   );
   return result;
+}
+
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.?";
+const DATE = `(?:(?:${MONTH}\\s*|\\d{1,2}/)?(?:19|20)\\d{2})`;
+/** "Jun 2025 - Nov 2025", "06/2025 to Present", "2023–2025". */
+const DATE_RANGE = new RegExp(`(${DATE})\\s*(?:-|–|—|\\bto\\b)\\s*(${DATE}|present|current)`, "i");
+
+/** A job is current only when the resume says so. */
+function jobDates(match: RegExpMatchArray | null) {
+  const endDate = match?.[2] ?? "";
+  return {
+    startDate: match?.[1] ?? "",
+    endDate,
+    current: /present|current/i.test(endDate),
+  };
 }
 
 /**
@@ -1184,8 +1205,11 @@ function fallbackHeuristicParser(text: string): ParsedResume {
 
     const lowerWord = cleanWord.toLowerCase();
     const isKnownDomain = KNOWN_DOMAINS.some(d => lowerWord.includes(d));
+    // Without "http" or "www" it must look like a domain: "B.Tech" and
+    // "Node.js" are not web addresses.
     const isUrl =
-      /^(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/[^\s]*)?$/.test(
+      /^(https?:\/\/|www\.)([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(cleanWord) ||
+      /^([a-z0-9-]{2,}\.)+(com|in|io|dev|me|net|org|app|co|ai|xyz|tech|site|online|page|info)(\/\S*)?$/i.test(
         cleanWord
       );
 
@@ -1253,9 +1277,17 @@ function fallbackHeuristicParser(text: string): ParsedResume {
     } else if (currentSection === "experience") {
       const isBullet =
         line.startsWith("•") || line.startsWith("-") || line.startsWith("*");
-      const dateRangeRegex =
-        /(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|present|current|\d{4})\s*(?:[-–—to]+|present|current)\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|present|current|\d{4})/i;
+      const dateRangeRegex = DATE_RANGE;
       const hasDate = dateRangeRegex.test(line);
+      // Dates on their own line belong to the job named above them.
+      const last = experiences[experiences.length - 1];
+      if (hasDate && last && !last.startDate && !currentBullets.length) {
+        const match = line.match(dateRangeRegex)!;
+        if (!line.replace(match[0], "").replace(/[|,()\s-]/g, "")) {
+          Object.assign(last, jobDates(match));
+          continue;
+        }
+      }
       const isHeader =
         !isBullet &&
         (hasDate ||
@@ -1271,7 +1303,7 @@ function fallbackHeuristicParser(text: string): ParsedResume {
 
         let company = "";
         let role = line;
-        let dates: string[] = [];
+        let dates = jobDates(null);
 
         const dateMatch = line.match(dateRangeRegex);
         let cleanedLine = line;
@@ -1279,7 +1311,7 @@ function fallbackHeuristicParser(text: string): ParsedResume {
           const dateStr = dateMatch[0];
           cleanedLine = line.replace(dateStr, "").trim();
           cleanedLine = cleanedLine.replace(/^[|,\s-]+|[|,\s-]+$/g, "").trim();
-          dates = dateStr.split(/[-–—to]+/i).map(d => d.trim());
+          dates = jobDates(dateMatch);
         }
 
         if (cleanedLine.includes(" at ")) {
@@ -1304,11 +1336,7 @@ function fallbackHeuristicParser(text: string): ParsedResume {
           id: `exp-${nanoid(4)}`,
           company,
           role,
-          startDate: dates[0] || "",
-          endDate: dates[1] || "",
-          current:
-            (dates[1] || "").toLowerCase() === "present" ||
-            (!dates[1] && dates[0] !== ""),
+          ...dates,
           description: [],
         });
       } else {
@@ -1351,23 +1379,21 @@ function fallbackHeuristicParser(text: string): ParsedResume {
         );
 
       if (isEduDegreeLine) {
-        let degree = "";
-        let institution = line;
-        if (line.includes(" - ")) {
-          const parts = line.split(" - ");
-          institution = parts[0].trim();
-          degree = parts[1].trim();
-        } else if (line.includes(",")) {
-          const parts = line.split(",");
-          institution = parts[0].trim();
-          degree = parts[1].trim();
-        }
+        const year = line.match(/\b(19|20)\d{2}\b/)?.[0] ?? "";
+        const parts = line
+          .split(/\s+[-–—|]\s+|,/)
+          .map(part => part.trim())
+          .filter(part => part && !/^(19|20)\d{2}$/.test(part));
+        const place = parts.findIndex(part => /university|college|school|institute|academy|board/i.test(part));
+        const at = place === -1 ? 0 : place;
+        const institution = parts[at] ?? line;
+        const degree = parts.find((_, index) => index !== at) ?? "";
         educations.push({
           id: `edu-${nanoid(4)}`,
           institution,
           degree,
           field: "",
-          graduationDate: "",
+          graduationDate: year,
           gpa: "",
         });
       } else {
@@ -1399,7 +1425,8 @@ function fallbackHeuristicParser(text: string): ParsedResume {
           ? `${lastProj.description}\n${bulletText}`
           : bulletText;
       } else {
-        if (line.length < 50 || projects.length === 0) {
+        const sentence = /[.!]$/.test(line) || /^(a|an|the) /i.test(line);
+        if (projects.length === 0 || (line.length < 50 && !sentence)) {
           let name = line;
           let description = "";
           let link = "";

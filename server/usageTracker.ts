@@ -31,9 +31,12 @@ export type TrackedInvokeOptions = {
   userId?: string | null;
   planTier?: AiPlanTier;
   guestKey?: string;
-  /** Fail the underlying invokeLLM call after this many ms (e.g. extract parse). */
+  /** Give up and cancel the request after this many ms. Defaults to DEFAULT_TIMEOUT_MS. */
   timeoutMs?: number;
 };
+
+/** Shorter than the function's 120s limit, so a failed call can still be refunded. */
+const DEFAULT_TIMEOUT_MS = 60_000;
 
 /** In-memory call timestamps per model (A3 RPM/RPD). */
 const callTimestampsByModel = new Map<string, number[]>();
@@ -567,24 +570,20 @@ export async function trackedInvokeLLM(
   }
 
   const invokeParams: InvokeParams = { ...params, model: selectedModel };
-  const timeoutMs = opts?.timeoutMs;
+  const timeoutMs = opts?.timeoutMs || DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   try {
-    const result =
-      timeoutMs && timeoutMs > 0
-        ? await Promise.race([
-            invokeLLM(invokeParams),
-            new Promise<never>((_, reject) => {
-              setTimeout(() => {
-                reject(
-                  new Error(
-                    `LLM call timed out after ${timeoutMs}ms (stage "${stage}")`
-                  )
-                );
-              }, timeoutMs);
-            }),
-          ])
-        : await invokeLLM(invokeParams);
+    const result = await Promise.race([
+      invokeLLM({ ...invokeParams, signal: controller.signal }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`LLM call timed out after ${timeoutMs}ms (stage "${stage}")`));
+          controller.abort();
+        }, timeoutMs);
+      }),
+    ]).finally(() => clearTimeout(timer));
     const model = result.model || selectedModel;
     const tokensIn = result.usage?.prompt_tokens ?? 0;
     const tokensOut = result.usage?.completion_tokens ?? 0;

@@ -1,6 +1,6 @@
 # Implementation status
 
-26 December 2026, branch `feat/job-assistant`. **Built and tested locally. Not pushed, not deployed.** The live site is still the old front end with its backend suspended.
+26 December 2026. `feat/job-assistant` is merged into `main`; fixes on top of it are on `fix/post-merge-hardening`. **Built and tested locally. This version has not been deployed or checked in production.**
 
 ## What was already working
 
@@ -75,7 +75,13 @@ Not built (release 2 or later): Chrome autofill extension, blog and content mana
 
 ## Known limitations
 
-- Never run against real Firestore, a real AI key or a real Razorpay account. Tests use an in-memory store and mocks.
+- Never run against a real Firebase project or AI model. Firestore is tested on the emulator only; Razorpay only up to opening a test checkout.
+- The small AI tools need a credit balance but do not use a credit; the daily quota limits them.
+- Two full resume generations for the same build can run at once on one credit.
+- Several AI steps of up to 60 seconds each can together pass the function's 120 second limit.
+- Without AI, the built-in resume parser is approximate. Users should check the result.
+- All API calls share a limit of 150 per 15 minutes per IP address, so people behind one office or campus address share it.
+- Vercel installs with `npm install`, which ignores `pnpm-lock.yaml` and the `wouter` patch. Two lockfiles are kept.
 - Rate limits are counted per server instance (up to 5), and reset on restart.
 - The visitor's IP depends on an assumed proxy count. Check it after deploy.
 - Admin reports read whole collections. Fine for thousands of records; they will get slow and cost more beyond that.

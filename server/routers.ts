@@ -38,8 +38,15 @@ import { applicationsRouter } from "./applications/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
 
+/** Limits are worth telling the user; provider errors are not. */
+function publicReason(error: unknown): string {
+  const message = (error as Error | null)?.message ?? "";
+  return /quota|capacity|budget/i.test(message) ? message : "Please try again.";
+}
+
 async function resolveTrackedAiOpts(ctx: {
   user?: { id: string } | null;
+  req?: { ip?: string };
 }): Promise<{
   userId: string | null;
   planTier: "guest" | "free" | "paid";
@@ -55,7 +62,8 @@ async function resolveTrackedAiOpts(ctx: {
   return {
     userId,
     planTier,
-    guestKey: userId == null ? "anonymous-web" : undefined,
+    // Each visitor has their own guest allowance.
+    guestKey: userId == null ? `ip:${ctx.req?.ip ?? "unknown"}` : undefined,
   };
 }
 
@@ -165,7 +173,10 @@ export const appRouter = router({
         // (see client/src/lib/base64.ts). Keep base64 until tRPC transport supports it cleanly.
         base64: z.string(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user?.suspended) {
+          throw new TRPCError({ code: "FORBIDDEN", message: SUSPENDED_MSG });
+        }
         // Server-authoritative gate on extension / size / encoding. Runs before
         // any parsing or LLM work, so an oversized or malformed upload never
         // reaches costly extraction (Step 4 — resume.parse upload size hardening).
@@ -194,7 +205,7 @@ export const appRouter = router({
           });
         }
 
-        return parseResumeWithLLM(rawText);
+        return parseResumeWithLLM(rawText, await resolveTrackedAiOpts(ctx));
       }),
     
     get: protectedProcedure
@@ -493,8 +504,7 @@ export const appRouter = router({
           await updateBuildStage(build.id, "failed", {
             errorMessage: error?.message || "Generation failed",
           });
-          // Limits are worth telling the user; provider errors are not.
-          const reason = /quota|capacity|budget/i.test(error?.message ?? "") ? error.message : "Please try again.";
+          const reason = publicReason(error);
           throw new TRPCError({
             code: "INTERNAL_SERVER_ERROR",
             message: `We hit a snag on the AI pipeline — no credit used. ${reason}`,
@@ -528,7 +538,7 @@ export const appRouter = router({
         if (!resumeObj) {
           throw new Error("Valid resume data is required");
         }
-        return generateResumeSuggestions(resumeObj, input.jobDescription);
+        return generateResumeSuggestions(resumeObj, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
     improveBullets: aiCreditProtectedProcedure
@@ -705,7 +715,7 @@ export const appRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message:
               "We hit a snag generating the cover letter — no credit used. " +
-              (error?.message || "Please try again."),
+              publicReason(error),
           });
         }
       }),
@@ -717,8 +727,8 @@ export const appRouter = router({
         skills: aiText(),
         experienceHighlights: aiText(),
       }))
-      .mutation(async ({ input }) => {
-        return generateLinkedInAbout(input);
+      .mutation(async ({ input, ctx }) => {
+        return generateLinkedInAbout(input, await resolveTrackedAiOpts(ctx));
       }),
 
     calculateScore: aiCreditProtectedProcedure
@@ -726,9 +736,9 @@ export const appRouter = router({
         resumeContent: aiRequiredText(),
         jobDescription: aiRequiredText(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
         const resumeObj = JSON.parse(input.resumeContent);
-        return calculateKeywordAlignment(resumeObj, input.jobDescription);
+        return calculateKeywordAlignment(resumeObj, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
     atsAudit: aiCreditProtectedProcedure
@@ -736,8 +746,8 @@ export const appRouter = router({
         resumeText: aiRequiredText(),
         jobDescription: aiRequiredText(),
       }))
-      .mutation(async ({ input }) => {
-        return atsAudit(input.resumeText, input.jobDescription);
+      .mutation(async ({ input, ctx }) => {
+        return atsAudit(input.resumeText, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
     // Phase 6 — AI Resume Analyzer. A paid, metered AI operation: auth +
@@ -824,7 +834,7 @@ export const appRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message:
               "We hit a snag analyzing your resume — no credit used. " +
-              (error?.message || "Please try again."),
+              publicReason(error),
           });
         }
       }),
@@ -878,7 +888,7 @@ export const appRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message:
               "We hit a snag analyzing the job description — no credit used. " +
-              (error?.message || "Please try again."),
+              publicReason(error),
           });
         }
       }),
@@ -966,7 +976,7 @@ export const appRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message:
               "We hit a snag matching the resume — no credit used. " +
-              (error?.message || "Please try again."),
+              publicReason(error),
           });
         }
       }),
@@ -976,8 +986,8 @@ export const appRouter = router({
         resumeText: aiRequiredText(),
         jobDescription: aiRequiredText(),
       }))
-      .mutation(async ({ input }) => {
-        return generateInterviewQuestions(input.resumeText, input.jobDescription);
+      .mutation(async ({ input, ctx }) => {
+        return generateInterviewQuestions(input.resumeText, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
     /**
@@ -1076,7 +1086,7 @@ export const appRouter = router({
             code: "INTERNAL_SERVER_ERROR",
             message:
               "We hit a snag optimizing the resume — no credit used. " +
-              (error?.message || "Please try again."),
+              publicReason(error),
           });
         }
       }),
@@ -1089,8 +1099,8 @@ export const appRouter = router({
         companyName: aiRequiredText(),
         roleSummary: aiRequiredText(),
       }))
-      .mutation(async ({ input }) => {
-        return generateRecruiterOutreach(input);
+      .mutation(async ({ input, ctx }) => {
+        return generateRecruiterOutreach(input, await resolveTrackedAiOpts(ctx));
       }),
 
     /** C5 — thumbs up/down on AI rewrite quality */

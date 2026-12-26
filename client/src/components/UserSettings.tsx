@@ -122,6 +122,7 @@ function Privacy() {
           </span>
         </span>
         <Switch
+          aria-label="Keep my ratings of AI rewrites"
           checked={!user?.evaluationOptOut}
           disabled={setOptOut.isPending}
           onCheckedChange={keep => setOptOut.mutate({ optOut: !keep })}

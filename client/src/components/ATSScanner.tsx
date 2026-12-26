@@ -66,6 +66,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
 
   return (
     <div className="flex flex-col sm:flex-row gap-6">
+      <h1 className="sr-only">ATS resume check</h1>
       {/* Left: JD input + score */}
       <div className="w-full sm:w-[35%] shrink-0 space-y-4">
         <div className="rounded-xl border overflow-hidden" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
@@ -81,7 +82,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Select Resume</p>
               <Select value={selectedResumeId} onValueChange={(val) => { setSelectedResumeId(val); onSelectResume(val); }}>
-                <SelectTrigger style={{ backgroundColor: T.elevated, borderColor: T.outlineVariant, color: T.text }}>
+                <SelectTrigger aria-label="Resume" style={{ backgroundColor: T.elevated, borderColor: T.outlineVariant, color: T.text }}>
                   <SelectValue placeholder="Choose resume..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -94,6 +95,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
             <div className="space-y-1.5">
               <p className="text-xs font-semibold" style={{ color: T.muted }}>Paste Job Description</p>
               <textarea
+                aria-label="Job description"
                 value={jobDescription}
                 onChange={(e) => setJobDescription(e.target.value)}
                 placeholder="Paste job description..."
