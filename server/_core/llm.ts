@@ -1,4 +1,5 @@
 import { ENV } from "./env";
+import { redact } from "./redact";
 
 export type Role = "system" | "user" | "assistant" | "tool" | "function";
 
@@ -504,7 +505,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       if (!response.ok) {
         const errorText = await response.text();
         const err = new Error(
-          `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
+          `LLM invoke failed: ${response.status} ${response.statusText} – ${redact(errorText, 200)}`
         );
         if (response.status === 401 || response.status === 403 || response.status === 429) {
           console.warn(`LLM key failed (${response.status}), trying next configured key...`);

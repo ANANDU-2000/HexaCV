@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import type { JobSummary } from "@shared/jobs";
 import { getStore } from "../store";
+import { getBlockedJobs } from "./blocked";
 
 export type IndexEntry = JobSummary & {
   sourceId: string;
@@ -78,6 +79,8 @@ export async function readIndex(): Promise<{ entries: IndexEntry[]; builtAt: str
     const shard = await store.get<Shard>(COLLECTION, `${meta!.version}-${i}`);
     if (shard) entries.push(...(JSON.parse(shard.payload) as IndexEntry[]));
   }
+  const blocked = await getBlockedJobs();
+  for (const entry of entries) if (blocked.has(entry.id)) entry.hidden = true;
   cache = { at: Date.now(), entries, builtAt: meta?.builtAt ?? null };
   return cache;
 }

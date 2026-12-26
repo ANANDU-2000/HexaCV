@@ -14,6 +14,7 @@ const footerLinks = {
     { label: "Terms of Service", href: "/terms" },
     { label: "Cookie Policy", href: "/cookies" },
     { label: "Refund Policy", href: "/refund" },
+    { label: "Contact and support", href: "/contact" },
   ],
 };
 

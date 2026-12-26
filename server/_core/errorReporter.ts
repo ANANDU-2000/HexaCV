@@ -1,14 +1,16 @@
 /**
- * Runtime error reporting — appends errors to the `runtime-errors/` folder so
- * they can be reviewed and fixed manually. Writing must never throw or break the app.
+ * Runtime error reporting. Entries are redacted first. In production they go to
+ * stderr, which the host collects; in development they are appended to the
+ * `runtime-errors/` folder. Writing must never throw or break the app.
  *
- * Layout:
+ * Local layout:
  *   runtime-errors/server/<YYYY-MM-DD>.jsonl   — server-side errors (Express, tRPC, process)
  *   runtime-errors/client/<YYYY-MM-DD>.jsonl   — client errors reported via /api/runtime-error
  */
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { redact, stripQuery } from "./redact";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ERRORS_DIR = path.join(ROOT, "runtime-errors");
@@ -32,7 +34,22 @@ type ErrorEntry = {
   extra?: unknown;
 };
 
-async function writeEntry(entry: ErrorEntry): Promise<void> {
+export function cleanEntry(entry: ErrorEntry): ErrorEntry {
+  return {
+    ...entry,
+    message: redact(entry.message, 500),
+    stack: entry.stack && redact(entry.stack, 4000),
+    path: entry.path && stripQuery(entry.path),
+    url: entry.url && stripQuery(entry.url),
+  };
+}
+
+async function writeEntry(raw: ErrorEntry): Promise<void> {
+  const entry = cleanEntry(raw);
+  if (process.env.NODE_ENV === "production") {
+    console.error(JSON.stringify({ severity: "ERROR", ...entry }));
+    return;
+  }
   try {
     const dir = path.join(ERRORS_DIR, entry.kind);
     await mkdir(dir, { recursive: true });

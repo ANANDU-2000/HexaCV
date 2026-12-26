@@ -76,32 +76,31 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-// Custom simple memory-based rate limiter.
-//
-// Keep in mind (Phase 4 audit):
-//  - In-memory: one bucket set per process. If the app ever runs more than one
-//    instance (or restarts), counters reset. HexaCv currently runs a single
-//    Render node, so this is acceptable today; do NOT relax the limits.
-//  - With `trust proxy` configured (server/_core/app.ts, Render = 1 hop), req.ip
-//    is the real client IP behind Render's reverse proxy, so the bucket is not
-//    shared across all visitors. Verify was done in Phase 4.
-//  - Upgrade path (documented, NOT built): move to a shared store (Redis) or a
-//    user-keyed limiter if multi-instance / per-user crediting is needed. Do not
-//    ship a fake Redis config — add the real dependency only when it is needed.
-const ipRequestCounts = new Map<string, { count: number; resetTime: number }>();
+// In-memory rate limiter. Each limiter keeps its own counts, per IP address.
+// Counts are per server instance, so these are a brake on abuse, not a quota:
+// paid AI use is limited by credits, daily quotas and the spend ceiling.
+type Window = { count: number; resetTime: number };
 
-export function rateLimiter(limit: number, windowMs: number) {
+export function rateLimiter(limit: number, windowMs: number, cost: (req: Request) => number = () => 1) {
+  const windows = new Map<string, Window>();
   return (req: Request, res: Response, next: NextFunction) => {
+    const units = cost(req);
+    if (units === 0) return next();
+
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
-
-    let record = ipRequestCounts.get(ip);
-    if (!record || now > record.resetTime) {
-      record = { count: 0, resetTime: now + windowMs };
+    if (windows.size > 10_000) {
+      windows.forEach((w, key) => {
+        if (now > w.resetTime) windows.delete(key);
+      });
     }
 
-    record.count++;
-    ipRequestCounts.set(ip, record);
+    let record = windows.get(ip);
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + windowMs };
+      windows.set(ip, record);
+    }
+    record.count += units;
 
     if (record.count > limit) {
       res.status(429).json({ error: 'Too many requests. Please try again later.' });
@@ -112,16 +111,41 @@ export function rateLimiter(limit: number, windowMs: number) {
   };
 }
 
+/** The procedures a tRPC path asks for: "a.b,c.d" is a batch of two. */
+export function trpcProcedures(path: string): string[] {
+  let list = path.replace(/^\//, '');
+  try {
+    list = decodeURIComponent(list);
+  } catch {
+    // Malformed paths are rejected earlier; count them as written.
+  }
+  return list.split(',').filter(Boolean);
+}
+
+/** Calls allowed per hour and IP. A trailing dot covers a whole router. */
+export const PROCEDURE_LIMITS: Array<[name: string, perHour: number]> = [
+  ['ai.', 30],
+  ['jobs.explain', 20],
+  ['applications.draft', 20],
+  ['billing.createCheckoutSession', 20],
+  ['resume.parse', 15],
+  ['support.create', 10],
+  ['backup.save', 30],
+  ['account.export', 5],
+  ['account.delete', 5],
+];
+
 export function configureSecurity(app: Express) {
   // Apply security headers to all routes
   app.use(securityHeaders);
 
-  // Apply global rate limiting to all api endpoints
-  app.use('/api', rateLimiter(150, 15 * 60 * 1000)); // 150 requests per 15 minutes
+  // All API calls. Razorpay's webhooks are signed and must not be turned away.
+  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (req.path.startsWith('/webhooks/') ? 0 : 1)));
+  app.use('/api/runtime-error', rateLimiter(20, 15 * 60 * 1000));
 
-  // Apply strict rate limiting on AI procedures
-  app.use('/api/trpc/ai', rateLimiter(30, 60 * 60 * 1000)); // 30 requests per hour
-  app.use('/api/trpc/jobs.explain', rateLimiter(20, 60 * 60 * 1000));
-  app.use('/api/trpc/applications.draft', rateLimiter(20, 60 * 60 * 1000));
-  app.use('/api/trpc/billing.createCheckoutSession', rateLimiter(20, 60 * 60 * 1000));
+  // Costly or sensitive procedures, counted even inside a batched request.
+  for (const [name, perHour] of PROCEDURE_LIMITS) {
+    const matches = (p: string) => (name.endsWith('.') ? p.startsWith(name) : p === name);
+    app.use('/api/trpc', rateLimiter(perHour, 60 * 60 * 1000, req => trpcProcedures(req.path).filter(matches).length));
+  }
 }

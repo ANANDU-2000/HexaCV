@@ -1,0 +1,64 @@
+# Deployment checklist
+
+Nothing here has been run. The branch `feat/job-assistant` is not pushed or deployed.
+
+## Before the first deploy
+
+- [ ] Firebase project `hexacv` is on the Blaze plan and has a budget alert.
+- [ ] Firestore exists in `asia-south1`.
+- [ ] Email/password and Google sign-in are on; `www.hexacv.online` is an authorised domain.
+- [ ] The five secrets are set ([ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)).
+- [ ] Vercel has the `VITE_` variables. Vercel is on Pro if you will charge.
+- [ ] Privacy, Terms and Refund pages reviewed by a lawyer; support email set.
+- [ ] `npm run check`, `npm test`, `npm run build` and `npm run build:functions` pass.
+- [ ] Domain auto-renew is on (`hexacv.online` expires 2027-01-13).
+
+## Deploy, in this order
+
+1. Database rules (deny all browser access) and indexes:
+
+```powershell
+npx firebase-tools deploy --only firestore
+```
+
+2. The server and the scheduled job refresh:
+
+```powershell
+npx firebase-tools deploy --only functions
+```
+
+3. Check the server directly:
+
+```powershell
+curl.exe https://asia-south1-hexacv.cloudfunctions.net/api/api/health
+```
+
+4. Merge to `main` (this starts the Vercel build), only after step 3 answers `{"ok":true}`. `vercel.json` sends `/api` to the function.
+
+## Verify after deploy
+
+- [ ] `https://www.hexacv.online/api/health` answers 200.
+- [ ] `/robots.txt`, `/sitemap.xml` and `/pricing` show their own content.
+- [ ] Sign up, sign in with Google, upload a CV, search jobs, save one.
+- [ ] Jobs appear within an hour (or press **Refresh now** in Admin).
+- [ ] A test-mode payment turns the pass on; the Razorpay webhook shows 200; a refund from Admin turns it off.
+- [ ] `/admin?tab=health` shows no failing check.
+- [ ] `/admin?tab=seo` shows every page passing.
+- [ ] Account settings: download data, then delete a throwaway account.
+- [ ] **Visitor IP.** Rate limits use it, and the number of proxies in front is assumed to be 2. Send 25 requests to `/api/runtime-error` from one network, then one from another: only the first network should get 429. If both do, set `TRUST_PROXY_HOPS` in `functions.env` and redeploy. The function URL can also be called directly, bypassing Vercel.
+- [ ] Function logs show no resume text, tokens or keys.
+
+## Back up and recover
+
+Turn on Firestore point-in-time recovery, or schedule exports, before real users arrive. Neither is set up.
+
+## Roll back
+
+- Website: Vercel, Deployments, promote the previous one.
+- Server: check out the previous commit and deploy functions again.
+- AI misbehaving or costly: Admin, AI cost, **Pause AI**.
+- Payments misbehaving: in Razorpay, deactivate the API key. Checkout then fails and no pass can be turned on.
+
+## The old Render service
+
+It is suspended and nothing here points to it. Its Postgres database was not touched. Export anything you need before deleting it.

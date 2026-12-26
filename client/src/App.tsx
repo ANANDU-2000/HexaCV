@@ -18,6 +18,7 @@ import Privacy from "./pages/Privacy";
 import Refund from "./pages/Refund";
 import { PaymentFailed, PaymentSuccess } from "./pages/BillingResult";
 import CookiePolicy from "./pages/Cookie";
+import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 import Jobs from "./pages/Jobs";
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/billing/success" component={PaymentSuccess} />
       <Route path="/billing/failed" component={PaymentFailed} />
       <Route path="/cookies" component={CookiePolicy} />
+      <Route path="/contact" component={Contact} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/builder/review-draft" component={ParseReview} />
       <Route path="/builder/target" component={Targeting} />
@@ -62,7 +64,6 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/dashboard/:sub*" component={Dashboard} />
       <Route path="/admin" component={Dashboard} />
-      <Route path="/url" component={Dashboard} />
       <Route path="/resume-examples/:country/:role" component={ResumeExampleLanding} />
 
       {SEO_PAGES.map(page => (

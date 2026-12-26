@@ -21,6 +21,8 @@ export type User = {
   loginMethod: string | null;
   role: UserRole;
   evaluationOptOut: boolean;
+  /** Set by an admin. A suspended account can only export or delete its data. */
+  suspended?: boolean;
   createdAt: Date;
   updatedAt: Date;
   lastSignedIn: Date;
@@ -42,10 +44,12 @@ export async function syncUser(identity: {
   name: string | null;
   loginMethod: string | null;
   adminClaim: boolean;
-}): Promise<User> {
+}): Promise<User | null> {
   const store = getStore();
   const now = new Date();
   const existing = await store.get<UserDoc>("users", identity.id);
+  // A token issued before the account was deleted stays valid for up to an hour.
+  if (!existing && (await store.get("deletedAccounts", identity.id))) return null;
   const role: UserRole =
     identity.adminClaim && !existing?.adminRevoked ? "admin" : "user";
 
@@ -520,59 +524,7 @@ export async function convertGuestSession(
 
 // ——— Admin ———
 
-/** Counts and money come from stored records only. */
-export async function getAnalyticsSummary() {
-  const store = getStore();
-  const since = new Date(Date.now() - 30 * DAY_MS);
-  const [
-    totalUsers,
-    totalGuests,
-    converted,
-    activeAccounts,
-    activeGuests,
-    resumesCreated,
-    paidOrders,
-  ] = await Promise.all([
-    store.count("users"),
-    store.count("guestSessions"),
-    store.count("guestSessions", [["converted", "==", true]]),
-    store.count("users", [["lastSignedIn", ">=", since]]),
-    store.count("guestSessions", [["lastActiveAt", ">=", since]]),
-    store.count("resumes"),
-    store.list<{ amountPaise: number }>("paymentOrders", {
-      where: [["status", "==", "verified"]],
-    }),
-  ]);
-
-  return {
-    totalUsers,
-    totalGuests,
-    conversionRate: totalGuests
-      ? Math.round((converted / totalGuests) * 100)
-      : 0,
-    activeUsers: activeAccounts + activeGuests,
-    resumesCreated,
-    revenueRupees: paidOrders.reduce((sum, o) => sum + o.amountPaise, 0) / 100,
-  };
-}
-
-export async function getCRMUsersList() {
-  const store = getStore();
-  const users = await store.list<UserDoc>("users", {
-    orderBy: ["createdAt", "desc"],
-    limit: 500,
-  });
-  return Promise.all(
-    users.map(async ({ adminRevoked: _adminRevoked, ...user }) => {
-      const [sub, resumesCount] = await Promise.all([
-        store.get<Pass>("subscriptions", user.id),
-        store.count("resumes", [["userId", "==", user.id]]),
-      ]);
-      return {
-        ...user,
-        tier: isActivePass(sub) ? sub.tier : "free",
-        resumesCount,
-      };
-    })
-  );
+/** A suspended account keeps its data but can only export or delete it. */
+export async function setUserSuspended(userId: string, suspended: boolean): Promise<void> {
+  await patchUser(userId, { suspended });
 }

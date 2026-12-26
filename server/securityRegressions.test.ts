@@ -133,7 +133,7 @@ describe("Phase 3 — AI_PAUSED kill switch", () => {
       await expect(
         caller.resume.parse({
           filename: "r.pdf",
-          base64: Buffer.from("hello").toString("base64"),
+          base64: Buffer.from("%PDF-1.4 hello").toString("base64"),
         })
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     } finally {

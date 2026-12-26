@@ -21,14 +21,14 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, Send, UserRound, FileText, Users, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings,
-  BarChart3, Globe, House, KeyRound, Receipt, LifeBuoy, Activity
+  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { SECTION_LABEL, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
+import { ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 
@@ -43,17 +43,12 @@ const menuItems = [
   { icon: ShieldCheck, label: "Admin", path: "/admin", section: "admin", adminOnly: true },
 ];
 
-const adminMenuItems = [
-  { icon: BarChart3, label: "CRM Dashboard", path: "/admin?tab=crm", tab: "crm" },
-  { icon: Users, label: "Logged-in Users", path: "/admin?tab=users", tab: "users" },
-  { icon: Globe, label: "Guest Users", path: "/admin?tab=guests", tab: "guests" },
-  { icon: KeyRound, label: "API Key Usage", path: "/admin?tab=api", tab: "api" },
-  { icon: Activity, label: "Model routing & usage", path: "/admin?tab=routing", tab: "routing" },
-  { icon: Receipt, label: "Payments Received", path: "/admin?tab=payments", tab: "payments" },
-  { icon: ShieldCheck, label: "Audit Logs", path: "/admin?tab=audit", tab: "audit" },
-  { icon: LifeBuoy, label: "Support Tickets", path: "/admin?tab=tickets", tab: "tickets" },
-  { icon: Briefcase, label: "Job sources", path: "/admin?tab=jobs", tab: "jobs" },
-];
+const adminMenuItems = ADMIN_TABS.map(tab => ({
+  icon: tab.icon,
+  label: tab.label,
+  path: `/admin?tab=${tab.id}`,
+  tab: tab.id as string,
+}));
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 240;
@@ -124,8 +119,8 @@ function DashboardLayoutContent({
   const sidebarRef = useRef<HTMLDivElement>(null);
   const currentPath = location.split("?")[0];
   const currentSearch = location.includes("?") ? location.split("?")[1] : search;
-  const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "crm";
-  const isAdminRoute = currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin") || currentPath === "/url";
+  const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "overview";
+  const isAdminRoute = currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin");
   const visibleMenuItems = isAdminRoute ? adminMenuItems : menuItems;
   // Pages under a section (one job, a CV tool) keep its name and highlight.
   const section = sectionFor(currentPath);

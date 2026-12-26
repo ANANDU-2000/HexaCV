@@ -124,6 +124,7 @@ scripts/_render-env-payload.json
 scripts/_sync-render-env-tmp.mjs
 
 # Firebase
+functions-dist/
 firebase-debug.log
 firestore-debug.log
 .firebase/

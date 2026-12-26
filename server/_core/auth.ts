@@ -31,6 +31,15 @@ export async function authenticateRequest(req: Request): Promise<User | null> {
   });
 }
 
+/** Removes the sign-in itself. Already gone counts as done. */
+export async function deleteAuthUser(uid: string): Promise<void> {
+  try {
+    await getAuth(getFirebaseApp()).deleteUser(uid);
+  } catch (error) {
+    if ((error as { code?: string }).code !== "auth/user-not-found") throw error;
+  }
+}
+
 /** The admin role is a custom claim; it reaches the user's next ID token. */
 export async function setAdminClaim(uid: string, isAdmin: boolean): Promise<void> {
   await getAuth(getFirebaseApp()).setCustomUserClaims(

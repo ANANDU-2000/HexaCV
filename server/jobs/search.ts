@@ -2,6 +2,7 @@
 import type { CareerProfile, JobDetail, JobMatch, JobSummary, WorkMode } from "@shared/jobs";
 import { canMatch, compareMatches, matchJob } from "@shared/matching";
 import { getStore } from "../store";
+import { getBlockedJobs } from "./blocked";
 import { readIndex, type IndexEntry } from "./jobIndex";
 
 export const PAGE_SIZE = 20;
@@ -77,7 +78,7 @@ export async function searchJobs(filters: JobFilters, profile: CareerProfile | n
 
 export async function getJob(id: string): Promise<JobDetail | null> {
   const doc = await getStore().get<JobDetail & { sourceId?: string; closedAt?: string }>("jobs", id);
-  if (!doc) return null;
+  if (!doc || (await getBlockedJobs()).has(id)) return null;
   const { sourceId, closedAt, ...job } = doc;
   return job;
 }

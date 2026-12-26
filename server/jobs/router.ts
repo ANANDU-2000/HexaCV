@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CITIES, JOB_SOURCE_TYPES, WORK_MODES } from "@shared/jobs";
 import { canMatch, matchJob } from "@shared/matching";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { writeAudit } from "../admin/audit";
 import { isAiPaused } from "../apiKeyManager";
 import { findApplicationForJob } from "../applications/store";
 import { getUsage } from "../credits";
@@ -155,9 +156,11 @@ export const jobSourcesRouter = router({
           message: "A company board needs its board name (letters, numbers, - or _) and a company name.",
         })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       try {
-        return await addSource(input.type, input.token, input.type === "jsearch" ? "" : input.company);
+        const source = await addSource(input.type, input.token, input.type === "jsearch" ? "" : input.company);
+        await writeAudit({ actorId: ctx.user.id, action: "source.add", targetId: source.id });
+        return source;
       } catch (error) {
         throw new TRPCError({ code: "CONFLICT", message: (error as Error).message });
       }
@@ -165,15 +168,17 @@ export const jobSourcesRouter = router({
 
   setEnabled: adminProcedure
     .input(z.object({ id: z.string().max(120), enabled: z.boolean() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const source = (await listSources()).find(s => s.id === input.id);
       if (!source) throw new TRPCError({ code: "NOT_FOUND" });
       await saveSource({ ...source, enabled: input.enabled });
+      await writeAudit({ actorId: ctx.user.id, action: input.enabled ? "source.on" : "source.off", targetId: source.id });
       return { success: true };
     }),
 
-  remove: adminProcedure.input(z.object({ id: z.string().max(120) })).mutation(async ({ input }) => {
+  remove: adminProcedure.input(z.object({ id: z.string().max(120) })).mutation(async ({ input, ctx }) => {
     await removeSource(input.id);
+    await writeAudit({ actorId: ctx.user.id, action: "source.remove", targetId: input.id });
     return { success: true };
   }),
 
@@ -185,8 +190,9 @@ export const jobSourcesRouter = router({
         searchMonthlyLimit: z.number().int().min(0).max(100_000),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       await saveJobSettings(input);
+      await writeAudit({ actorId: ctx.user.id, action: "source.schedule" });
       return { success: true };
     }),
 

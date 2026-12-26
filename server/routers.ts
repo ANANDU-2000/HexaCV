@@ -1,9 +1,8 @@
 import { isValidCountryCode, getCountryContext } from "@shared/countriesData";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, router, SUSPENDED_MSG } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
-import { setAdminClaim } from "./_core/auth";
 import { generateResumeSuggestions, improveBulletPoints, calculateKeywordAlignment, improveSummary, improveProjectBullets, generateLinkedInAbout, atsAudit, generateInterviewQuestions, generateRecruiterOutreach } from "./aiSuggestions";
 import { generateCoverLetter, COVER_LETTER_TONES, COVER_LETTER_LENGTHS } from "./coverLetterGenerator";
 import { analyzeResume } from "./aiResumeAnalyzer";
@@ -14,9 +13,8 @@ import { resumeHasRealContent } from "./contentValidation";
 import { nanoid } from "nanoid";
 import { extractText, parseResumeWithLLM } from "./fileParser";
 import { isResumeParseTextTooLong, validateResumeUpload } from "./uploadValidation";
-import { getAllApiKeys, saveApiKey, testApiKey as testApiKeyFunc, isAiPaused, upsertModelRoute } from "./apiKeyManager";
+import { isAiPaused } from "./apiKeyManager";
 import { TRPCError } from "@trpc/server";
-import { buildAdminUsageStats } from "./usageTracker";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
 import {
   createRazorpayOrder,
@@ -37,6 +35,8 @@ import {
 } from "./credits";
 import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
 import { applicationsRouter } from "./applications/router";
+import { accountRouter } from "./account/router";
+import { adminRouter } from "./admin/router";
 
 async function resolveTrackedAiOpts(ctx: {
   user?: { id: string } | null;
@@ -115,6 +115,7 @@ export const appRouter = router({
   profile: profileRouter,
   jobSources: jobSourcesRouter,
   applications: applicationsRouter,
+  account: accountRouter,
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -137,7 +138,7 @@ export const appRouter = router({
         return { success: true as const, user: updated };
       }),
     convertGuest: protectedProcedure
-      .input(z.object({ guestSessionId: z.string() }))
+      .input(z.object({ guestSessionId: z.string().max(128) }))
       .mutation(async ({ input, ctx }) => {
         const result = await db.convertGuestSession(input.guestSessionId, ctx.user.id);
         return result;
@@ -220,8 +221,8 @@ export const appRouter = router({
     startBuild: protectedProcedure
       .input(
         z.object({
-          role: z.string().optional(),
-          region: z.string().optional(),
+          role: z.string().max(200).optional(),
+          region: z.string().max(100).optional(),
         })
       )
       .mutation(async ({ input, ctx }) => {
@@ -235,10 +236,10 @@ export const appRouter = router({
       
     create: protectedProcedure
       .input(z.object({
-        title: z.string(),
+        title: z.string().max(200),
         templateId: z.literal("classic-ats-blue"),
-        content: z.string(), // JSON string representing the Resume content
-        jobDescriptionId: z.string().optional(),
+        content: z.string().max(300_000), // JSON string representing the Resume content
+        jobDescriptionId: z.string().max(64).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const id = nanoid();
@@ -261,11 +262,11 @@ export const appRouter = router({
       
     update: protectedProcedure
       .input(z.object({
-        id: z.string(),
-        title: z.string().optional(),
-        templateId: z.string().optional(),
-        content: z.string().optional(),
-        jobDescriptionId: z.string().nullable().optional(),
+        id: z.string().max(64),
+        title: z.string().max(200).optional(),
+        templateId: z.string().max(40).optional(),
+        content: z.string().max(300_000).optional(),
+        jobDescriptionId: z.string().max(64).nullable().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getResume(input.id);
@@ -339,9 +340,9 @@ export const appRouter = router({
       
     create: protectedProcedure
       .input(z.object({
-        title: z.string(),
-        description: z.string(),
-        keywords: z.array(z.string()),
+        title: z.string().max(200),
+        description: z.string().max(100_000),
+        keywords: z.array(z.string().max(100)).max(200),
       }))
       .mutation(async ({ input, ctx }) => {
         const id = nanoid();
@@ -376,7 +377,10 @@ export const appRouter = router({
     const aiText = () => z.string().max(AI_MAX_TEXT);
     const aiRequiredText = () => z.string().trim().min(1).max(AI_MAX_TEXT);
 
-    const aiProcedure = publicProcedure.use(async ({ next }) => {
+    const aiProcedure = publicProcedure.use(async ({ next, ctx }) => {
+      if (ctx.user?.suspended) {
+        throw new TRPCError({ code: "FORBIDDEN", message: SUSPENDED_MSG });
+      }
       if (isAiPaused()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -420,12 +424,12 @@ export const appRouter = router({
     return router({
     generateFullResume: aiProcedure
       .input(z.object({
-        jobTitle: z.string(),
-        experienceDetails: z.string(),
-        experienceLevel: z.string().optional(),
-        market: z.string().optional(),
-        jobDescription: z.string().optional(),
-        buildId: z.string().optional(),
+        jobTitle: z.string().max(200),
+        experienceDetails: z.string().max(JD_MAX_TEXT),
+        experienceLevel: z.string().max(100).optional(),
+        market: z.string().max(100).optional(),
+        jobDescription: z.string().max(JD_MAX_TEXT).optional(),
+        buildId: z.string().max(64).optional(),
         // Phase 5 — target country code for regional ATS/AI context.
         targetCountryCode: optionalCountryCode,
       }))
@@ -484,16 +488,16 @@ export const appRouter = router({
           await updateBuildStage(build.id, "done");
           return { ...result, buildId: build.id };
         } catch (error: any) {
-          console.error("AI Generation error:", error);
+          console.error("AI Generation error:", error?.name ?? "unknown");
           await releaseBuildCredit(userId, build.id);
           await updateBuildStage(build.id, "failed", {
             errorMessage: error?.message || "Generation failed",
           });
+          // Limits are worth telling the user; provider errors are not.
+          const reason = /quota|capacity|budget/i.test(error?.message ?? "") ? error.message : "Please try again.";
           throw new TRPCError({
             code: "INTERNAL_SERVER_ERROR",
-            message:
-              `We hit a snag on the AI pipeline — no credit used. ` +
-              `${error?.message || "Please try again."}`,
+            message: `We hit a snag on the AI pipeline — no credit used. ${reason}`,
           });
         }
       }),
@@ -1172,7 +1176,11 @@ export const appRouter = router({
       return db.listSupportTickets(ctx.user.id);
     }),
     create: protectedProcedure
-      .input(z.object({ title: z.string(), description: z.string(), priority: z.string().default("medium") }))
+      .input(z.object({
+        title: z.string().trim().min(1).max(150),
+        description: z.string().trim().min(1).max(5000),
+        priority: z.enum(["low", "medium", "high"]).default("medium"),
+      }))
       .mutation(async ({ input, ctx }) => {
         return db.createSupportTicket(ctx.user.id, input.title, input.description, input.priority);
       })
@@ -1181,15 +1189,15 @@ export const appRouter = router({
   backup: router({
     save: protectedProcedure
       .input(z.object({
-        type: z.string(),
-        name: z.string(),
-        content: z.string(),
+        type: z.string().max(40),
+        name: z.string().max(200),
+        content: z.string().max(300_000),
       }))
       .mutation(async ({ input, ctx }) => {
         return db.saveCloudBackup(ctx.user.id, input.type, input.name, input.content);
       }),
     list: protectedProcedure
-      .input(z.object({ type: z.string() }))
+      .input(z.object({ type: z.string().max(40) }))
       .query(async ({ input, ctx }) => {
         return db.listCloudBackups(ctx.user.id, input.type);
       }),
@@ -1200,143 +1208,7 @@ export const appRouter = router({
       }),
   }),
 
-  // SaaS Admin & CRM Router
-  admin: router({
-    getDashboardStats: adminProcedure.query(async () => {
-      return db.getAnalyticsSummary();
-    }),
-    getUsers: adminProcedure.query(async () => {
-      return db.getCRMUsersList();
-    }),
-    getTickets: adminProcedure.query(async () => {
-      return db.listSupportTickets();
-    }),
-    resolveTicket: adminProcedure
-      .input(z.object({ id: z.string(), status: z.string() }))
-      .mutation(async ({ input }) => {
-        return db.resolveSupportTicket(input.id, input.status);
-      }),
-    getApiKeys: adminProcedure.query(async () => {
-      return getAllApiKeys();
-    }),
-    updateApiKey: adminProcedure
-      .input(z.object({ keyName: z.string(), value: z.string() }))
-      .mutation(async ({ input }) => {
-        saveApiKey(input.keyName, input.value);
-        return { success: true, keyName: input.keyName };
-      }),
-    testApiKey: adminProcedure
-      .input(z.object({ keyName: z.string() }))
-      .mutation(async ({ input }) => {
-        return testApiKeyFunc(input.keyName);
-      }),
-
-    getUsageStats: adminProcedure.query(async () => {
-      return buildAdminUsageStats();
-    }),
-
-    setModelRoute: adminProcedure
-      .input(
-        z.object({
-          id: z.string().optional(),
-          stage: z.string().min(1),
-          tier: z.string().min(1),
-          provider: z.string().min(1),
-          model: z.string().min(1),
-          rpmLimit: z.number().int().positive(),
-          rpdLimit: z.number().int().positive(),
-          priority: z.number().int(),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        const updatedBy =
-          ctx.user.email || ctx.user.id;
-        const row = await upsertModelRoute({ ...input, updatedBy });
-        return { success: true as const, route: row };
-      }),
-
-    setAiPaused: adminProcedure
-      .input(z.object({ paused: z.boolean() }))
-      .mutation(async ({ input }) => {
-        saveApiKey("AI_PAUSED", input.paused ? "true" : "false");
-        return { success: true as const, aiPaused: isAiPaused() };
-      }),
-
-    /** Manual tier grant — admin only. Paid upgrades otherwise go through Razorpay fulfill. */
-    manualGrantSubscription: adminProcedure
-      .input(
-        z.object({
-          userId: z.string().min(1).max(128),
-          tier: z.enum(["free", "pro", "enterprise"]),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        if (!(await db.getUser(input.userId))) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
-        }
-        console.log(
-          `[Admin] manualGrantSubscription by user=${ctx.user.id} target=${input.userId} tier=${input.tier} reason=${input.reason}`
-        );
-        return db.updateSubscription(input.userId, input.tier);
-      }),
-
-    setUserRole: adminProcedure
-      .input(
-        z.object({
-          userId: z.string().min(1).max(128),
-          role: z.enum(["user", "admin"]),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        if (input.userId === ctx.user.id && input.role === "user") {
-          const adminCount = await db.countAdmins();
-          if (adminCount <= 1) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "Cannot demote the only remaining admin",
-            });
-          }
-        }
-        if (!(await db.getUser(input.userId))) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
-        }
-        console.log(
-          `[Admin] setUserRole by user=${ctx.user.id} target=${input.userId} role=${input.role} reason=${input.reason}`
-        );
-        await setAdminClaim(input.userId, input.role === "admin");
-        return db.setUserRole(input.userId, input.role);
-      }),
-
-    listPaymentOrders: adminProcedure.query(async () => {
-      return listPaymentOrders(100);
-    }),
-
-    refundPayment: adminProcedure
-      .input(
-        z.object({
-          paymentOrderId: z.string().min(1),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        try {
-          return await adminRefundPaymentOrder({
-            paymentOrderId: input.paymentOrderId,
-            reason: input.reason,
-            adminUserId: ctx.user.id,
-          });
-        } catch (e: any) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: e?.message || "Refund failed",
-          });
-        }
-      }),
-  }),
+  admin: adminRouter,
 });
 
-
 export type AppRouter = typeof appRouter;
-

@@ -5,6 +5,17 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": [
+    {
+      "codebase": "default",
+      "source": "functions-dist",
+      "runtime": "nodejs22",
+      "predeploy": [
+        "npm run build:functions",
+        "npm --prefix \"$RESOURCE_DIR\" install --omit=dev --no-audit --no-fund"
+      ]
+    }
+  ],
   "emulators": {
     "auth": {
       "port": 9099,

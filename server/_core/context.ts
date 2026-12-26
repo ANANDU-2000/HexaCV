@@ -1,4 +1,5 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
+import { loadAiPause } from "../apiKeyManager";
 import * as db from "../db";
 import type { User } from "../db";
 import { authenticateRequest } from "./auth";
@@ -43,6 +44,7 @@ export async function createContext(
   }
 
   if (!user) trackGuest(opts.req);
+  await loadAiPause().catch(error => console.warn("[Context] Could not read the AI switch:", error));
 
   return { req: opts.req, res: opts.res, user };
 }

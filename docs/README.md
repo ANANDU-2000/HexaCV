@@ -37,9 +37,10 @@ how to start work in Cursor.
 | [`ai/MODELS_AND_KEYS.md`](./ai/MODELS_AND_KEYS.md) | Provider order, env keys, model IDs |
 | [`ai/ADMIN_AND_ENV.md`](./ai/ADMIN_AND_ENV.md) | Admin / owner / CRM env map |
 | [`architecture/DATA_MODEL.md`](./architecture/DATA_MODEL.md) | App-level shapes + illustrative SQL (live schema = `drizzle/schema.ts`) |
-| [`ops/BUILD_AND_DEPLOYMENT.md`](./ops/BUILD_AND_DEPLOYMENT.md) | Build + deploy |
-| [`ops/VERCEL_ENV.md`](./ops/VERCEL_ENV.md) | Vercel env key checklist (Clerk / Razorpay / AI) |
-| [`ops/PRODUCTION_CHECKLIST.md`](./ops/PRODUCTION_CHECKLIST.md) | Production checklist |
+| [`ENVIRONMENT_SETUP.md`](./ENVIRONMENT_SETUP.md) | Services, variables and secrets |
+| [`DEPLOYMENT_CHECKLIST.md`](./DEPLOYMENT_CHECKLIST.md) | Deploy, verify, roll back |
+| [`TEST_REPORT.md`](./TEST_REPORT.md) | What was tested and what was not |
+| [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | What is built, removed and left |
 | [`ai/AI_PROMPT_GUIDE.md`](./ai/AI_PROMPT_GUIDE.md) | AI prompt guide |
 | [`tasks/NEXT.md`](./tasks/NEXT.md) | Next coding task pointer — **always current** |
 | [`tasks/BACKLOG_CHECKLIST.md`](./tasks/BACKLOG_CHECKLIST.md) | Living page/feature/flow/validate matrix |

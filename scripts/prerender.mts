@@ -45,6 +45,7 @@ const STATIC_ROUTES: RouteSpec[] = [
   { path: "/privacy", title: "Privacy Policy | HexaCV" },
   { path: "/refund", title: "Refund Policy | HexaCV" },
   { path: "/cookies", title: "Cookie Policy | HexaCV" },
+  { path: "/contact", title: "Contact and support | HexaCV" },
 ];
 
 const ld = (data: object) =>

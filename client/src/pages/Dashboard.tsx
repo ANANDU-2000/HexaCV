@@ -9,7 +9,7 @@ import ResumeJobMatcherPanel from "@/components/ResumeJobMatcherPanel";
 import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
 import CoverLetterPanel from "@/components/CoverLetterPanel";
 import BillingPortal from "@/components/BillingPortal";
-import AdminCRM from "@/components/AdminCRM";
+import AdminArea from "@/components/admin/AdminArea";
 import UserSettings from "@/components/UserSettings";
 import Today from "@/pages/Today";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -116,15 +116,12 @@ export default function Dashboard() {
           <UserSettings />
         </Route>
 
-        {/* Master CRM admin views */}
+        {/* Admin area */}
         <Route path="/dashboard/admin">
-          <AdminCRM />
+          <Redirect to="/admin" />
         </Route>
         <Route path="/admin">
-          <AdminCRM />
-        </Route>
-        <Route path="/url">
-          <AdminCRM />
+          <AdminArea />
         </Route>
       </Switch>
     </DashboardLayout>

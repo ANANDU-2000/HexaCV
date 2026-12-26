@@ -6,8 +6,10 @@ import express, { type Express } from "express";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic } from "./vite";
+import { serveStatic } from "./static";
 import { configureSecurity } from "../middleware/security";
+import { jsonBody } from "../middleware/bodyLimit";
+import { stripQuery } from "./redact";
 import { registerRazorpayWebhook } from "../razorpayWebhook";
 import { registerCountryRoutes } from "../countryRoutes";
 import { reportClientError, reportServerError } from "./errorReporter";
@@ -22,13 +24,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const { serveClient = false } = options;
   const app = express();
 
-  // Trust proxy — required for req.ip to reflect the real client IP behind a
-  // reverse proxy.  On Render the Node process sits behind exactly one proxy
-  // hop.  In local dev there is no proxy, so trust proxy stays off (default).
-  // "1" means: trust the first X-Forwarded-For / X-Real-IP header value.
-  if (process.env.RENDER || process.env.TRUST_PROXY) {
-    app.set("trust proxy", 1);
-  }
+  // Behind a proxy, req.ip must be the visitor, or everyone shares one rate
+  // limit. Cloud Functions reached through Vercel is two hops; check it after a
+  // deploy and set TRUST_PROXY_HOPS if it differs. Off locally.
+  const hops = Number(
+    process.env.TRUST_PROXY_HOPS ??
+      (process.env.K_SERVICE ? 2 : process.env.RENDER || process.env.TRUST_PROXY ? 1 : 0)
+  );
+  if (hops > 0) app.set("trust proxy", hops);
 
   app.use((req, res, next) => {
     try {
@@ -36,7 +39,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       next();
     } catch (err) {
       if (err instanceof URIError) {
-        console.warn(`Malformed URI sequence in request URL: ${req.url}`);
+        console.warn(`Malformed URI sequence in request URL: ${stripQuery(req.url)}`);
         res.status(400).send("Bad Request: Malformed URI");
         return;
       }
@@ -46,10 +49,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   configureSecurity(app);
 
+  // Answers are per person: keep them out of shared and browser caches.
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
+
   registerRazorpayWebhook(app);
 
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.use("/api", jsonBody());
 
   // Runtime error reporting — client sends window/global errors here.
   app.post("/api/runtime-error", (req, res) => {
@@ -112,6 +120,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
       res: { status: (code: number) => { json: (body: unknown) => void } },
       _next: unknown
     ) => {
+      // A body that is too large or not JSON is the caller's mistake.
+      const status = (err as { status?: number } | null)?.status;
+      if (status && status >= 400 && status < 500) {
+        res.status(status).json({ error: status === 413 ? "That request is too large." : "Bad request" });
+        return;
+      }
       const e = err instanceof Error ? err : new Error(String(err));
       reportServerError({
         message: e.message || "Express error",

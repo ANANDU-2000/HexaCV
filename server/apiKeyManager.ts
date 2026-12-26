@@ -1,5 +1,3 @@
-import fs from "fs";
-import path from "path";
 import { randomUUID } from "crypto";
 import { ENV } from "./_core/env";
 import { getStore } from "./store";
@@ -24,10 +22,9 @@ export type ApiKeyMeta = {
   description: string;
   providerUrl: string;
   isConfigured: boolean;
-  maskedValue: string;
 };
 
-export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured" | "maskedValue">[] = [
+export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured">[] = [
   {
     keyName: "GEMINI_API_KEY",
     label: "Google Gemini Primary API Key",
@@ -107,71 +104,19 @@ export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured" | "maskedValue">[]
   },
 ];
 
-export function maskKey(val: string): string {
-  if (!val) return "";
-  if (val.length <= 8) return "••••••••";
-  return `${val.slice(0, 6)}...${val.slice(-4)}`;
-}
-
 export function getAllApiKeys(): ApiKeyMeta[] {
   return API_KEYS_SCHEMA.map((schema) => {
     const rawVal = process.env[schema.keyName] || "";
     const isConfigured = Boolean(rawVal && rawVal.trim().length > 0 && !rawVal.includes("change_me"));
-    return {
-      ...schema,
-      isConfigured,
-      maskedValue: maskKey(rawVal),
-    };
+    return { ...schema, isConfigured };
   });
 }
 
-export function saveApiKey(keyName: string, value: string): void {
-  const trimmed = value.trim();
-  process.env[keyName] = trimmed;
-
-  // Sync to runtime ENV object if applicable
-  const envMap: Record<string, string> = {
-    GEMINI_API_KEY: "geminiApiKey",
-    GEMINI_API_KEY_2: "geminiApiKey2",
-    GROK_API_KEY: "grokApiKey",
-    OPENROUTER_API_KEY: "openrouterApiKey",
-    OPENCODE_API_KEY: "opencodeApiKey",
-    BYNARA_API_KEY: "bynaraApiKey",
-    TOKENROUTER_API_KEY: "tokenrouterApiKey",
-    OPENAI_API_KEY: "openaiApiKey",
-    OPENAI_MODEL: "openaiModel",
-    OPENAI_API_URL: "openaiApiUrl",
-    HUGGINGFACE_API_KEY: "huggingfaceApiKey",
-  };
-
-
-  const internalKey = envMap[keyName];
-  if (internalKey && internalKey in ENV) {
-    (ENV as any)[internalKey] = trimmed;
-  }
-
-  // Update .env file on disk
-  try {
-    const envPath = path.join(process.cwd(), ".env");
-    let content = "";
-    if (fs.existsSync(envPath)) {
-      content = fs.readFileSync(envPath, "utf-8");
-    }
-
-    const regex = new RegExp(`^${keyName}=.*$`, "m");
-    if (regex.test(content)) {
-      content = content.replace(regex, `${keyName}=${trimmed}`);
-    } else {
-      content += `\n${keyName}=${trimmed}`;
-    }
-
-    fs.writeFileSync(envPath, content.trim() + "\n", "utf-8");
-  } catch (err) {
-    console.error(`[saveApiKey] Failed to update .env on disk for ${keyName}:`, err);
-  }
-}
-
 export async function testApiKey(keyName: string): Promise<{ success: boolean; message: string }> {
+  // Only the listed keys: never probe other environment variables by name.
+  if (!API_KEYS_SCHEMA.some(k => k.keyName === keyName)) {
+    return { success: false, message: "Unknown key." };
+  }
   const keyVal = process.env[keyName];
   if (!keyVal || !keyVal.trim()) {
     return { success: false, message: `${keyName} is empty or not configured.` };
@@ -207,16 +152,33 @@ export async function testApiKey(keyName: string): Promise<{ success: boolean; m
       return { success: false, message: `OpenRouter returned HTTP ${res.status}` };
     }
 
-    return { success: true, message: `${keyName} format check passed and is configured.` };
+    return { success: true, message: `${keyName} is set. There is no live check for it.` };
   } catch (err: any) {
     return { success: false, message: `Connection test failed: ${err.message || String(err)}` };
   }
 }
 
-/** Global AI kill switch — set AI_PAUSED=true|1|yes to short-circuit all ai.* procedures. */
+/**
+ * Global AI switch. AI_PAUSED=true|1|yes on the server always wins; otherwise
+ * the admin's stored choice applies, refreshed at most twice a minute.
+ */
+const PAUSE_CACHE_MS = 30_000;
+let storedPause = { paused: false, at: 0 };
+
+export async function loadAiPause(): Promise<void> {
+  if (Date.now() - storedPause.at < PAUSE_CACHE_MS) return;
+  const doc = await getStore().get<{ paused?: boolean }>("config", "ai");
+  storedPause = { paused: Boolean(doc?.paused), at: Date.now() };
+}
+
+export async function setAiPaused(paused: boolean): Promise<void> {
+  await getStore().set("config", "ai", { paused });
+  storedPause = { paused, at: Date.now() };
+}
+
 export function isAiPaused(): boolean {
   const v = (process.env.AI_PAUSED ?? "").trim().toLowerCase();
-  return v === "1" || v === "true" || v === "yes";
+  return v === "1" || v === "true" || v === "yes" || storedPause.paused;
 }
 
 // ==========================================
