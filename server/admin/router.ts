@@ -11,7 +11,7 @@ import { adminRefundPaymentOrder, listPaymentOrders } from "../payments/razorpay
 import { buildAdminUsageStats } from "../usageTracker";
 import { listAudit, writeAudit } from "./audit";
 import { getHealth } from "./health";
-import { getOverview, listUsers, userActivity } from "./reports";
+import { featureUsage, getOverview, listUsers, userActivity } from "./reports";
 
 const userId = z.string().min(1).max(128);
 const reason = z.string().trim().min(3).max(500);
@@ -166,6 +166,10 @@ export const adminRouter = router({
     }),
 
   usage: adminProcedure.query(() => buildAdminUsageStats()),
+
+  featureUsage: adminProcedure
+    .input(z.object({ days: z.number().int().min(1).max(31) }))
+    .query(({ input }) => featureUsage(input.days)),
 
   setAiPaused: adminProcedure.input(z.object({ paused: z.boolean() })).mutation(async ({ input, ctx }) => {
     await setAiPaused(input.paused);

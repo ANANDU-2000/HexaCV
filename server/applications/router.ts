@@ -1,10 +1,12 @@
 /** tRPC routes for the application studio and tracker. All need a signed-in user. */
 import { TRPCError } from "@trpc/server";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import {
   APPLICATION_STATUSES,
   MAX_DRAFTS,
   MAX_QUESTIONS,
+  applyChanges,
   mergeContent,
   resumeText,
 } from "@shared/applications";
@@ -183,6 +185,12 @@ export const applicationsRouter = router({
           .nullable()
           .optional(),
         status: z.enum(APPLICATION_STATUSES).optional(),
+        interviewAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
+          .nullable()
+          .optional(),
+        outcomeNote: z.string().max(1000).optional(),
       })
     )
     .mutation(({ input, ctx }) =>
@@ -198,6 +206,23 @@ export const applicationsRouter = router({
         return view(saved);
       })
     ),
+
+  /** Keeps the tailored version, with the accepted changes, as its own resume. */
+  saveAsResume: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
+    run(async () => {
+      const app = await getApplication(ctx.user.id, input.id);
+      const sections = applyChanges(app.sections, app.changes, jobSkills(app));
+      const resume = await db.createResume({
+        id: nanoid(),
+        userId: ctx.user.id,
+        title: `${app.job.title} - ${app.job.company}`.slice(0, 200),
+        templateId: "classic-ats-blue",
+        content: JSON.stringify({ sections }),
+        jobDescriptionId: null,
+      });
+      return { resumeId: resume.id };
+    })
+  ),
 
   remove: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
     run(async () => {

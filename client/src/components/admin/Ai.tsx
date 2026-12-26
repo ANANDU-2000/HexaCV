@@ -73,6 +73,66 @@ function RouteRow({ route }: { route: Route }) {
   );
 }
 
+const FEATURE: Record<string, string> = {
+  career_chat: "Career assistant",
+  career_roadmap: "Learning roadmaps",
+  interview_questions: "Interview questions",
+  interview_evaluate: "Interview feedback",
+  application_tailor: "Application drafts",
+  cover_letter_generator: "Cover letters",
+  job_match_explain: "Job match explanations",
+  extract: "Resume parsing",
+};
+
+function Features() {
+  const [days, setDays] = useState(7);
+  const query = trpc.admin.featureUsage.useQuery({ days });
+  const data = query.data;
+  return (
+    <Card
+      title="AI use by feature"
+      action={
+        <label className="flex items-center gap-2 text-xs font-semibold">
+          Period
+          <select className="min-h-11 rounded-md border border-border bg-background px-2" value={days} onChange={e => setDays(Number(e.target.value))}>
+            <option value={1}>Today</option>
+            <option value={7}>7 days</option>
+            <option value={30}>30 days</option>
+          </select>
+        </label>
+      }
+    >
+      <State query={query} empty={data?.features.length === 0 && "No AI calls in this period."}>
+        {data && (
+          <>
+            <p className={muted}>
+              Started in this period: {data.created.chats} chats, {data.created.interviews} interview sets, {data.created.roadmaps} roadmaps.
+            </p>
+            <ul className="divide-y divide-border">
+              {data.features.map(f => (
+                <li key={f.stage} className="py-2 text-sm">
+                  <span className="font-semibold">{FEATURE[f.stage] ?? f.stage}</span>
+                  <span className={`${muted} block`}>
+                    {f.calls} calls · {f.failed} failed · {f.users} people · ${f.costUsd.toFixed(4)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-3 text-sm font-semibold">Each day (UTC)</h3>
+            <ul className="divide-y divide-border">
+              {data.daily.map(d => (
+                <li key={d.date} className={`${muted} py-1`}>
+                  {d.date}: {d.calls} calls, {d.failed} failed, ${d.costUsd.toFixed(4)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </State>
+    </Card>
+  );
+}
+
 export default function Ai() {
   const utils = trpc.useUtils();
   const query = trpc.admin.usage.useQuery(undefined, { refetchInterval: 30_000 });
@@ -102,6 +162,7 @@ export default function Ai() {
           >
             <p className={muted}>Pausing stops every AI feature. No credits are used while paused.</p>
           </Card>
+          <Features />
           <Card title="Model routes">
             <ul className="divide-y divide-border">
               {data.routes.map(route => <RouteRow key={route.id} route={route} />)}

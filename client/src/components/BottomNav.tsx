@@ -12,6 +12,10 @@ import {
   House,
   LogIn,
   LogOut,
+  MessageCircle,
+  Mic,
+  Sparkles,
+  Target,
   Send,
   Settings,
   ShieldCheck,
@@ -31,6 +35,10 @@ const tabs: Item[] = [
 ];
 
 const meItems: Item[] = [
+  { icon: Sparkles, label: "Recommended", path: "/recommended", section: "recommended" },
+  { icon: Target, label: "Career gaps", path: "/gaps", section: "gaps" },
+  { icon: Mic, label: "Interview practice", path: "/interview", section: "interview" },
+  { icon: MessageCircle, label: "Assistant", path: "/assistant", section: "assistant" },
   { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
   { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
   { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
@@ -73,7 +81,7 @@ export function BottomNav() {
               <span className={cn("text-[11px] leading-tight", inMe ? "font-semibold text-primary" : "text-muted-foreground")}>Me</span>
             </button>
           </SheetTrigger>
-          <SheetContent side="bottom" className="gap-1 rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetContent side="bottom" className="max-h-[85dvh] gap-1 overflow-y-auto rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <SheetTitle className="px-3 pb-2 font-display text-lg">{user?.name || "Me"}</SheetTitle>
             {meItems.map(item => {
               if (item.section === "admin" && user?.role !== "admin") return null;

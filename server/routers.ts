@@ -34,6 +34,7 @@ import {
   getBuild,
 } from "./credits";
 import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
+import { assistantRouter, careerRouter, interviewRouter } from "./career/router";
 import { applicationsRouter } from "./applications/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
@@ -123,6 +124,9 @@ export const appRouter = router({
   profile: profileRouter,
   jobSources: jobSourcesRouter,
   applications: applicationsRouter,
+  career: careerRouter,
+  interview: interviewRouter,
+  assistant: assistantRouter,
   account: accountRouter,
   
   auth: router({
@@ -319,6 +323,42 @@ export const appRouter = router({
         return db.getResumeHistory(input.resumeId, ctx.user.id);
       }),
       
+    /** Puts an earlier saved version back. What is there now is kept in history first. */
+    restoreVersion: protectedProcedure
+      .input(z.object({ resumeId: z.string().max(64), versionId: z.string().max(64) }))
+      .mutation(async ({ input, ctx }) => {
+        const existing = await db.getResume(input.resumeId);
+        if (!existing || existing.userId !== ctx.user.id || existing.deletedAt) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
+        }
+        const history = await db.getResumeHistory(input.resumeId, ctx.user.id);
+        const version = history.find(v => v.id === input.versionId);
+        if (!version) throw new TRPCError({ code: "NOT_FOUND", message: "Version not found." });
+        if (history[0]?.content !== existing.content) {
+          await db.saveResumeHistory(ctx.user.id, existing.id, existing.title, existing.templateId, existing.content);
+        }
+        const updated = await db.updateResume(existing.id, ctx.user.id, { content: version.content });
+        await db.saveResumeHistory(ctx.user.id, existing.id, existing.title, existing.templateId, version.content);
+        return updated;
+      }),
+
+    duplicate: protectedProcedure
+      .input(z.object({ id: z.string().max(64), title: z.string().trim().min(1).max(200) }))
+      .mutation(async ({ input, ctx }) => {
+        const existing = await db.getResume(input.id);
+        if (!existing || existing.userId !== ctx.user.id || existing.deletedAt) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
+        }
+        return db.createResume({
+          id: nanoid(),
+          userId: ctx.user.id,
+          title: input.title,
+          templateId: existing.templateId,
+          content: existing.content,
+          jobDescriptionId: existing.jobDescriptionId,
+        });
+      }),
+
     delete: protectedProcedure
       .input(z.object({ id: z.string() }))
       .mutation(async ({ input, ctx }) => {

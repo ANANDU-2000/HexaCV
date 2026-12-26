@@ -15,6 +15,7 @@ const GUEST_BANNER_AT = 2;
 
 /** Every CV tool in one list, so none of them needs its own menu entry. */
 const TOOLS = [
+  { href: "/cv/versions", title: "Versions and comparison", detail: "Copy a CV for a job, compare and restore." },
   { href: "/dashboard/matcher", title: "Match a CV to a job", detail: "Paste a job description and see what lines up." },
   { href: "/dashboard/ats", title: "ATS check", detail: "See which of a job's keywords your CV has." },
   { href: "/dashboard/analyzer", title: "CV review", detail: "Strengths, gaps and what to fix first." },

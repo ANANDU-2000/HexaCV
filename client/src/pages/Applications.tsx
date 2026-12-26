@@ -2,7 +2,8 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Chip, SignInPrompt, ago } from "@/components/jobs/parts";
-import { followUpDue } from "@/lib/today";
+import { followUpDue, localToday } from "@/lib/today";
+import { applicationStats } from "@shared/applicationStats";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -28,6 +29,7 @@ export default function Applications() {
   const all = query.data ?? [];
   const shown = filter === "all" ? all : all.filter(a => a.status === filter);
   const count = (status: ApplicationStatus) => all.filter(a => a.status === status).length;
+  const stats = applicationStats(all, localToday());
 
   return (
     <DashboardLayout>
@@ -72,6 +74,26 @@ export default function Applications() {
                 );
               })}
             </div>
+          )}
+
+          {stats.sent > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {stats.sent} sent · {stats.interviews} reached an interview ({stats.interviewRate}%) · {stats.offers} offers · {stats.rejected} not selected
+            </p>
+          )}
+          {stats.upcoming.length > 0 && (
+            <section className="rounded-xl border border-primary/40 p-4">
+              <h2 className="font-display text-lg">Coming interviews</h2>
+              <ul className="mt-1 text-sm">
+                {stats.upcoming.map(a => (
+                  <li key={a.id}>
+                    <Link href={`/applications/${a.id}`} className="underline">
+                      {new Date(a.interviewAt!).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}: {a.title}, {a.company}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {all.length > 0 && !shown.length && (

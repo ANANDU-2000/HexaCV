@@ -46,6 +46,7 @@ curl.exe https://asia-south1-hexacv.cloudfunctions.net/api/api/health
 - [ ] `/admin?tab=health` shows no failing check.
 - [ ] `/admin?tab=seo` shows every page passing.
 - [ ] Account settings: download data, then delete a throwaway account.
+- [ ] With a real model: make a learning plan, an interview set with feedback and an assistant chat, and check each spends the expected credit. Try **Pause AI** once.
 - [ ] **Visitor IP.** Rate limits use it, and the number of proxies in front is assumed to be 2. Send 25 requests to `/api/runtime-error` from one network, then one from another: only the first network should get 429. If both do, set `TRUST_PROXY_HOPS` in `functions.env` and redeploy. The function URL can also be called directly, bypassing Vercel.
 - [ ] Function logs show no resume text, tokens or keys.
 
