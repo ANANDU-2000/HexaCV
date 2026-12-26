@@ -59,11 +59,11 @@ export const HOME_FAQ: Faq[] = [
   },
   {
     q: "Can I track job applications?",
-    a: "Yes. Each application keeps its stage, follow-up and interview dates, notes and how it ended. Jobs found elsewhere can be added too. Reminders appear inside HexaCV; no emails are sent.",
+    a: "Yes. Each application keeps its stage, follow-up and interview dates, notes and how it ended. Jobs found elsewhere can be added too. Reminders appear inside HexaCV, not by email.",
   },
   {
     q: "Does HexaCV apply to jobs for me, or promise an interview?",
-    a: "Neither. You submit on the employer's own site, and no tool can promise an interview or a job.",
+    a: "Only if you switch on Auto Apply. It emails your CV from your own Gmail to addresses that employers give for applications, within limits you set, and you can cancel or stop it at any time. Website applications you submit yourself. No tool can promise an interview or a job.",
   },
   {
     q: "Is my personal information secure?",

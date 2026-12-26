@@ -2,6 +2,7 @@ import { Link, useSearch } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Ai from "./Ai";
 import Audit from "./Audit";
+import AutoApply from "./AutoApply";
 import Health from "./Health";
 import Jobs from "./Jobs";
 import Overview from "./Overview";
@@ -15,6 +16,7 @@ const VIEWS: Record<AdminTab, () => React.ReactNode> = {
   overview: Overview,
   users: Users,
   jobs: Jobs,
+  autoApply: AutoApply,
   payments: Payments,
   ai: Ai,
   seo: Seo,

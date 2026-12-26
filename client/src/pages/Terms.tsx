@@ -11,8 +11,25 @@ const SECTIONS: LegalSection[] = [
     body: (
       <p>
         HexaCV helps you find job listings, compare them with your profile, tailor a resume, write a cover letter and track
-        applications. You apply on the employer's own page; we do not submit applications for you.
+        applications. You submit website applications yourself. We email an application for you only through Auto Apply, after you
+        switch it on.
       </p>
+    ),
+  },
+  {
+    title: "Auto Apply",
+    body: (
+      <>
+        <p>
+          When you activate Auto Apply you authorise HexaCV to prepare applications from your CV and profile and email them from your
+          Gmail, without asking about each one, within the limits and hours you set. You can cancel a waiting email, pause, stop or
+          disconnect at any time. A sent email cannot be recalled.
+        </p>
+        <p>
+          Emails are yours: check your CV and profile are true, use Test mode first, and keep to Gmail's rules. Do not use it to send
+          bulk or repeated mail. We may limit or stop sending to prevent abuse.
+        </p>
+      </>
     ),
   },
   {

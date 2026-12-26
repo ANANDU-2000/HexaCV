@@ -10,7 +10,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <ul>
         <li>Your account: name, email address and how you sign in.</li>
-        <li>What you add: resume text, career profile, saved jobs, applications, notes and cover letters.</li>
+        <li>What you add: resume text, career profile, saved jobs, applications, notes, cover letters and hiring posts you paste, including any recruiter address in them.</li>
+        <li>Auto Apply: your rules, each email we queue or send for you (address, subject, text, time and Gmail message ID) and a log of what happened.</li>
         <li>Career tools: your assistant chats, interview practice answers and feedback, and learning plans. You can delete each one.</li>
         <li>Payments: the order, amount, date and Razorpay payment ID. We never see your card, UPI or bank details.</li>
         <li>Use of the service: credits spent, AI calls (which feature, which model, size and cost) and support requests.</li>
@@ -20,7 +21,33 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: "Uploaded files",
-    body: <p>When you upload a resume we read its text and do not keep the file.</p>,
+    body: (
+      <p>
+        When you upload a resume while signed in, we read its text and keep the original file, privately, so it is never lost. We keep
+        your five most recent uploads and remove them when you delete your account. Without an account the file is not kept.
+      </p>
+    ),
+  },
+  {
+    id: "gmail",
+    title: "Gmail and automatic sending",
+    body: (
+      <>
+        <p>
+          If you connect Gmail, we ask only for permission to send email and to see your address. We cannot read, search or delete your
+          mail. We store the permission as an encrypted token, use it only to send the applications you authorised, and delete it when
+          you disconnect or delete your account. You can also remove access in your Google Account.
+        </p>
+        <p>
+          HexaCV's use of information received from Google APIs adheres to the Google API Services User Data Policy, including the
+          Limited Use requirements. We do not use it for advertising, sell it or use it to train AI models.
+        </p>
+        <p>
+          Each email carries your CV to the address shown to you. Once it is sent, the recipient holds it under their own practices and
+          we cannot recall it.
+        </p>
+      </>
+    ),
   },
   {
     title: "What we use it for",
@@ -35,7 +62,9 @@ const SECTIONS: LegalSection[] = [
     title: "Who else handles it",
     body: (
       <ul>
-        <li>Google Firebase and Google Cloud: sign-in, our server and our database, which is in Mumbai, India.</li>
+        <li>Google Firebase and Google Cloud: sign-in, our server, file storage and our database, which is in Mumbai, India.</li>
+        <li>Gmail: sends the applications from your account, if you connect it.</li>
+        <li>Employers and recruiters: receive the emails and CVs you authorise us to send.</li>
         <li>AI providers, reached through OpenRouter: receive the resume, profile, job text, chat messages or interview answers needed to answer a request. Their servers may be outside India.</li>
         <li>Razorpay: processes payments.</li>
         <li>Vercel: serves this website and passes requests to our server.</li>
