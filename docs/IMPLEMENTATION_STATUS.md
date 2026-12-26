@@ -1,6 +1,6 @@
 # Implementation status
 
-26 December 2026. `main` includes the job assistant and its fixes. Career tools are on `feat/career-intelligence`. **Built and tested locally. This version has not been deployed or checked in production.**
+26 December 2026. Auto Apply is on `feat/auto-apply`, not pushed or merged. **Built and tested locally with stand-ins for Google and the AI. No real email has been sent, and this version has not been deployed.** See [TEST_REPORT.md](TEST_REPORT.md) and [AUTO_APPLY_ARCHITECTURE.md](AUTO_APPLY_ARCHITECTURE.md).
 
 ## What was already working
 
@@ -33,7 +33,8 @@ Everything removed is still in Git history.
 - **Sign-in:** Firebase (Google, email), guest work carried over.
 - **Jobs:** Greenhouse, Lever and JSearch listings, normalised, de-duplicated and expired; search, filters, saved jobs, career profile.
 - **Matching:** eligibility separate from skills ("5 of 6 listed skills"), no percentages.
-- **Applications:** tailored resume with a review of changes, cover letter, answers, tracker with follow-up dates. The user applies on the employer's page.
+- **Applications:** tailored resume with a review of changes, cover letter, answers, tracker with follow-up dates. Website applications are submitted by the user.
+- **Auto Apply** (`/auto-apply`): hiring posts, Gmail sending, rules, send queue, scheduled worker, admin settings.
 - **Recommendations and gaps** (`/recommended`, `/gaps`): listed jobs ranked by shared skills and roles, and missing skills grouped by importance, both without AI. AI writes only the 30, 60 and 90-day plan.
 - **Interview practice** (`/interview`): five questions per topic, up to three feedback tries per question, history and progress.
 - **Career assistant** (`/assistant`): saved chats; job cards come only from our listings and links are stripped.
@@ -73,6 +74,7 @@ Before launch (yours):
 
 - Deploy, following [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md).
 - Secrets, Razorpay test keys and webhook, support email.
+- OpenRouter key, and the Google client in [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md); Google verification before public use.
 - Firebase Blaze and budget alert; Vercel Pro if charging.
 - Legal review of Privacy, Terms, Refund and Cookie text.
 - GA4 property and Search Console.
@@ -101,5 +103,7 @@ Not built (release 2 or later): Chrome autofill extension, blog and content mana
 - A payment confirmed only by webhook records no GA `purchase`. Use the order records for money.
 - Account deletion keeps payment records and anonymous AI cost rows. It is not a single transaction; if it fails part way, run it again.
 - One resume template.
+- The older `/builder` editor still sits beside the newer CV tools.
+- Original uploaded files can be kept but there is no screen to download or delete them one by one.
 - No database backups are configured.
 - The deployed function pins direct dependencies only.

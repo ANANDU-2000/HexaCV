@@ -115,19 +115,38 @@ export function levelOf(title: string): JobLevel {
   return "unknown";
 }
 
-/** The smallest "N years of experience" the description asks for. */
+const YEARS = /\b(\d{1,2})(?:\.\d)?\s*(\+|plus)?\s*(?:(-|–|—|to)\s*\d{1,2}(?:\.\d)?\s*(\+)?\s*)?(?:years?|yrs?)\b/gi;
+/** Years that describe the company, an age or a contract, not what the applicant needs. */
+const NOT_ASKED_BEFORE = /(\b(last|past|founded|for over|for more than|for nearly|in our|period of)|(^|\n)\s*for)\s*$/i;
+const NOT_ASKED_AFTER = /^\s*(ago\b|of age\b|old\b|in business\b|of (building|innovation|history|growth|trust|operations?)\b)/i;
+
+/**
+ * The years of experience the description asks for. Separate requirements add up
+ * to the largest one; "5 years, or 2 with a degree" counts as the smaller. A wrong
+ * low figure would put someone forward for a job they can't get, so when unsure
+ * this errs high.
+ */
 export function minYearsOf(description: string): number | null {
-  const found: number[] = [];
-  const pattern =
-    /\b(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*(?:\+)?\s*)?(?:years?|yrs?)\b(?=([^.\n]{0,60}))/gi;
-  for (const match of Array.from(description.matchAll(pattern))) {
-    const before = description.slice(Math.max(0, match.index - 60), match.index);
-    // "20 years of building trust" is about the company, not the applicant.
-    if (!/experience|exp\b/i.test(before + match[0] + match[2])) continue;
-    const years = Number(match[1]);
-    if (years <= 20) found.push(years);
+  const required: number[] = [];
+  const preferred: number[] = [];
+  for (const line of description.split(/[\n;•]|\.(?=\s)/)) {
+    const found: number[] = [];
+    for (const match of Array.from(line.matchAll(YEARS))) {
+      const before = line.slice(Math.max(0, match.index - 60), match.index);
+      const after = line.slice(match.index + match[0].length, match.index + match[0].length + 60);
+      if (NOT_ASKED_BEFORE.test(before) || NOT_ASKED_AFTER.test(after)) continue;
+      // "6+ years" and "3-6 years" read as requirements; a bare "5 years" needs to mention experience.
+      const phrased = match[2] || match[3] || match[4] || /(minimum|at least)\s*(of\s*)?$/i.test(before);
+      if (!phrased && !/experience|\bexp\b/i.test(before + match[0] + after)) continue;
+      const years = Number(match[1]);
+      if (years <= 20) found.push(years);
+    }
+    if (!found.length) continue;
+    const asked = /\bor\b/i.test(line) ? Math.min(...found) : Math.max(...found);
+    (/\b(preferred|nice to have|good to have|a plus|bonus)\b/i.test(line) ? preferred : required).push(asked);
   }
-  if (found.length) return Math.min(...found);
+  const asked = required.length ? required : preferred;
+  if (asked.length) return Math.max(...asked);
   return /\bfreshers?\b|no prior experience/i.test(description) ? 0 : null;
 }
 

@@ -77,6 +77,16 @@ describe("reading listings", () => {
     expect(minYearsOf("5+ years experience, or 2 years of experience with a degree")).toBe(2);
     expect(minYearsOf("Over 20 years of building trust with customers")).toBeNull();
     expect(minYearsOf("Freshers are welcome")).toBe(0);
+    // Taken from real listings that were once read as stating nothing, or far too little.
+    expect(minYearsOf("MBA (Finance) with 3–6 years in FP&A or business finance")).toBe(3);
+    expect(minYearsOf("8+ years in DevOps, SRE, or Platform engineering roles")).toBe(8);
+    expect(minYearsOf("6+ years in performance marketing")).toBe(6);
+    expect(minYearsOf("• Overall 10+ years of manual testing\n• 2+ years of experience with Zuora")).toBe(10);
+    expect(minYearsOf("8 to 10 years Exp, Chartered Accountant\n5 years of experience in a team")).toBe(8);
+    expect(minYearsOf("1+ years of experience. 5+ years preferred.")).toBe(1);
+    expect(minYearsOf("For 10+ years we have served customers")).toBeNull();
+    expect(minYearsOf("We were founded 5 years ago")).toBeNull();
+    expect(minYearsOf("You must be 18+ years of age")).toBeNull();
     expect(levelOf("Software Engineer II")).toBe("mid");
     expect(levelOf("SDE-1")).toBe("entry");
     expect(levelOf("Site Reliability Engineer- II")).toBe("mid");

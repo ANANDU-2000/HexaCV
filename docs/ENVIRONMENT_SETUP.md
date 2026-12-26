@@ -28,7 +28,7 @@ Leave `VITE_API_URL` unset: the site calls `/api` on its own domain.
 
 ## Server secrets (Firebase Secret Manager)
 
-You type these yourself. All five must exist before a deploy.
+You type these yourself. All seven must exist before a deploy.
 
 ```powershell
 npx firebase-tools login
@@ -54,9 +54,17 @@ npx firebase-tools functions:secrets:set RAZORPAY_WEBHOOK_SECRET
 npx firebase-tools functions:secrets:set RAPIDAPI_KEY
 ```
 
-A changed secret takes effect at the next deploy of the functions.
+```powershell
+npx firebase-tools functions:secrets:set GOOGLE_CLIENT_SECRET
+```
 
-The other AI providers in `.env.example` are not bound to the deployed functions. To use one, add it to `server/functions.ts`.
+```powershell
+npx firebase-tools functions:secrets:set TOKEN_ENCRYPTION_KEY
+```
+
+The last two are for Gmail sending: see [GMAIL_OAUTH_SETUP.md](GMAIL_OAUTH_SETUP.md).
+
+A changed secret takes effect at the next deploy of the functions.
 
 ## Server settings (not secret)
 
