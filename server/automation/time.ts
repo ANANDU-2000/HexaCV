@@ -1,0 +1,47 @@
+/** Sending hours in the person's own time zone. */
+type Window = { startTime: string; endTime: string; timezone: string };
+
+export function isTimezone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function localParts(at: Date, timezone: string): { day: string; minutes: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(at)
+      .map(p => [p.type, p.value])
+  );
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+
+export function inWindow(at: Date, window: Window): boolean {
+  const { minutes } = localParts(at, window.timezone);
+  return minutes >= toMinutes(window.startTime) && minutes < toMinutes(window.endTime);
+}
+
+const STEP = 5 * 60_000;
+
+/** `from` if it is inside sending hours, else the next time that is. */
+export function nextSendTime(from: Date, window: Window, afterDay?: string): Date {
+  // Stepping through real instants keeps daylight-saving changes right.
+  for (let t = from.getTime(), end = t + 9 * 86_400_000; t < end; t += STEP) {
+    const at = new Date(t);
+    if (inWindow(at, window) && (!afterDay || localParts(at, window.timezone).day > afterDay)) return at;
+  }
+  return new Date(from.getTime() + 86_400_000);
+}

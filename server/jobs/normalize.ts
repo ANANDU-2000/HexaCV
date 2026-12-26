@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { CITIES, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
 import { extractSkills } from "@shared/skills";
+import { findEmails } from "../recipients";
 
 export const MAX_DESCRIPTION = 20_000;
 
@@ -41,6 +42,8 @@ export type NormalizedJob = {
   source: JobSourceType;
   publisher: string | null;
   applyUrl: string;
+  /** An address the listing gives for applications. */
+  applyEmail: string | null;
   description: string;
 };
 
@@ -191,6 +194,7 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
     source,
     publisher: raw.publisher?.trim() || null,
     applyUrl,
+    applyEmail: findEmails(description).emails[0]?.email ?? null,
     description,
   };
 }

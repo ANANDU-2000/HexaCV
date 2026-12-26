@@ -1,0 +1,187 @@
+/** Sends what is due, after checking again that it still should go. */
+import type { AutomationSettings, QueueItem } from "@shared/automation";
+import { ApplicationError, getApplication, patchApplication } from "../applications/store";
+import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
+import { GmailError, type GmailDeps } from "../gmail/client";
+import { openSender } from "../gmail/connection";
+import { getPost } from "../hiring/posts";
+import { getProfile } from "../jobs/profile";
+import { publicSummary } from "../jobs/search";
+import { readIndex } from "../jobs/jobIndex";
+import { getStore } from "../store";
+import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
+import { deadlinePassed, postAsJob, qualifies } from "./match";
+import { cvSections } from "./prepare";
+import { listByStatus, listItems, logActivity, moveItem, removeItem } from "./queue";
+import { inWindow, localParts, nextSendTime } from "./time";
+import { usage } from "./usage";
+
+const MAX_ATTEMPTS = 3;
+const RETRY_MINUTES = 15;
+const PER_RUN = 20;
+/** A send still marked "sending" after this was interrupted. */
+const STALE_MS = 10 * 60_000;
+
+const label = (item: QueueItem) => `${item.title} at ${item.company}`;
+
+export async function setDelivery(item: QueueItem, status: "scheduled" | "sent" | "failed" | "cancelled" | "check", messageId: string | null = null) {
+  try {
+    await patchApplication(item.userId, item.applicationId, app => ({
+      delivery: { status, to: item.to, test: item.test, at: new Date().toISOString(), messageId },
+      ...(status === "sent" && !item.test && ["draft", "ready"].includes(app.status)
+        ? { status: "applied", appliedAt: new Date().toISOString() }
+        : {}),
+    }));
+  } catch (error) {
+    if (!(error instanceof ApplicationError)) throw error;
+  }
+}
+
+export async function cancelItem(item: QueueItem, reason: string) {
+  const moved = await moveItem(item.id, ["scheduled", "failed", "check"], { status: "cancelled", error: reason });
+  if (!moved) return false;
+  await setDelivery(moved, "cancelled");
+  await logActivity(item.userId, "cancelled", `${label(item)}: ${reason}`);
+  return true;
+}
+
+/** Why this item should no longer be sent, or null. */
+async function noLongerValid(item: QueueItem, now: Date): Promise<string | null> {
+  const profile = await getProfile(item.userId);
+  if (item.jobId) {
+    const entry = (await readIndex()).entries.find(e => e.id === item.jobId);
+    if (!entry || entry.hidden) return "The job is no longer listed.";
+    if (entry.applyEmail !== item.to) return "The listing no longer gives that address.";
+    if (!qualifies(publicSummary(entry), profile, false)) return "It no longer matches your preferences.";
+  } else {
+    const post = await getPost(item.userId, item.postId!);
+    if (!post) return "You deleted the post.";
+    if (post.email !== item.to) return "The post no longer has that address.";
+    if (deadlinePassed(post.deadline, now)) return "The closing date has passed.";
+    if (!qualifies(postAsJob(post), profile, true)) return "It no longer matches your preferences.";
+  }
+  const app = await getStore().get<{ userId: string; status: string }>("applications", item.applicationId);
+  if (!app || app.userId !== item.userId) return "You deleted the application.";
+  if (!item.test && !["draft", "ready"].includes(app.status)) return "You already applied or closed it.";
+  return null;
+}
+
+async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSettings, now: Date, gmail?: GmailDeps) {
+  const postpone = (to: Date) => moveItem(item.id, ["scheduled"], { scheduledAt: to.toISOString() });
+
+  if (rule.status !== "active") return false;
+  // A test never turns into a real send, or a real one into a test: queue it afresh.
+  if (item.test !== (rule.safeMode || settings.forceSafeMode)) {
+    await removeItem(item.id);
+    await logActivity(item.userId, "removed", `${label(item)}: safe mode changed`);
+    return false;
+  }
+  if (!(await planAllows(item.userId, settings))) {
+    await patchRule(item.userId, { status: "paused", note: "Auto Apply needs a Pro pass." });
+    return false;
+  }
+  const invalid = await noLongerValid(item, now);
+  if (invalid) {
+    await cancelItem(item, invalid);
+    return false;
+  }
+  if (!inWindow(now, rule)) {
+    await postpone(nextSendTime(now, rule));
+    return false;
+  }
+  const used = usage((await listItems(item.userId)).filter(i => i.test === item.test), now, rule.timezone);
+  if (
+    used.today >= Math.min(rule.dailyLimit, settings.maxDailyLimit) ||
+    used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit)
+  ) {
+    await postpone(nextSendTime(now, rule, localParts(now, rule.timezone).day));
+    return false;
+  }
+
+  const app = await getApplication(item.userId, item.applicationId);
+  let pdf: Buffer;
+  try {
+    pdf = renderCvPdf(cvSections(app));
+  } catch (error) {
+    if (!(error instanceof PdfError)) throw error;
+    await moveItem(item.id, ["scheduled"], { status: "failed", error: error.message });
+    await setDelivery(item, "failed");
+    return false;
+  }
+  if (!app.email) {
+    await cancelItem(item, "The email text is missing.");
+    return false;
+  }
+
+  // Only one run can take an item from "scheduled" to "sending".
+  const claimed = await moveItem(item.id, ["scheduled"], {
+    status: "sending",
+    claimedAt: now.toISOString(),
+    attempts: item.attempts + 1,
+  });
+  if (!claimed) return false;
+
+  try {
+    const sender = await openSender(item.userId, gmail);
+    const { messageId } = await sender.send({
+      to: item.test ? sender.email : item.to,
+      subject: item.test ? `[Test, would go to ${item.to}] ${app.email.subject}` : app.email.subject,
+      body: app.email.body,
+      attachment: { name: cvFileName(cvSections(app), item.company), mimeType: "application/pdf", bytes: pdf },
+    });
+    await moveItem(item.id, ["sending"], { status: "sent", sentAt: now.toISOString(), messageId, error: null });
+    await setDelivery(item, "sent", messageId);
+    await logActivity(item.userId, "sent", `${label(item)}${item.test ? " (test, to yourself)" : `, to ${item.to}`}`);
+    return true;
+  } catch (error) {
+    const kind = error instanceof GmailError ? error.kind : "refused";
+    const message = (error as Error).message.slice(0, 300);
+    if (kind === "auth") {
+      // Nothing was sent. Hold everything until Gmail is connected again.
+      await moveItem(item.id, ["sending"], { status: "scheduled", claimedAt: null, attempts: item.attempts });
+      await patchRule(item.userId, { status: "paused", note: message });
+    } else if (kind === "retry" && claimed.attempts < MAX_ATTEMPTS) {
+      const later = new Date(now.getTime() + RETRY_MINUTES * claimed.attempts * 60_000);
+      await moveItem(item.id, ["sending"], { status: "scheduled", claimedAt: null, scheduledAt: later.toISOString(), error: message });
+    } else {
+      const status = kind === "unknown" ? "check" : "failed";
+      await moveItem(item.id, ["sending"], { status, error: message });
+      await setDelivery(item, status);
+    }
+    await logActivity(item.userId, "not sent", `${label(item)}: ${message}`);
+    return false;
+  }
+}
+
+/** A run that died mid-send leaves it unknown whether the email went. Never resend it unasked. */
+export async function recoverStale(now: Date) {
+  for (const item of await listByStatus("sending")) {
+    if (now.getTime() - Date.parse(item.claimedAt ?? item.updatedAt) < STALE_MS) continue;
+    const moved = await moveItem(item.id, ["sending"], { status: "check", error: "Sending was interrupted." });
+    if (moved) await setDelivery(moved, "check");
+  }
+}
+
+export async function sendDue(settings: AutomationSettings, now: Date, gmail?: GmailDeps) {
+  if (!settings.enabled) return 0;
+  const due = (await listByStatus("scheduled"))
+    .filter(i => Date.parse(i.scheduledAt) <= now.getTime())
+    .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+
+  const served = new Set<string>();
+  let sent = 0;
+  for (const item of due) {
+    if (served.size >= PER_RUN) break;
+    // One email per person per run, so messages go out spaced apart.
+    if (served.has(item.userId)) continue;
+    const rule = await getRule(item.userId);
+    if (rule.status !== "active") continue;
+    served.add(item.userId);
+    try {
+      if (await sendOne(item, rule, settings, now, gmail)) sent++;
+    } catch (error) {
+      console.error("[automation] send failed:", (error as Error).message);
+    }
+  }
+  return sent;
+}

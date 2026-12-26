@@ -28,7 +28,7 @@ export const postApplicationId = (userId: string, postId: string) => `${userId}_
 
 export class ApplicationError extends Error {
   constructor(
-    readonly code: "NOT_FOUND" | "PRECONDITION_FAILED",
+    readonly code: "NOT_FOUND" | "PRECONDITION_FAILED" | "PAYMENT_REQUIRED" | "INTERNAL_SERVER_ERROR",
     message: string
   ) {
     super(message);

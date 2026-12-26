@@ -1,0 +1,319 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TrpcContext } from "./_core/context";
+import { patchApplication, getApplication } from "./applications/store";
+import { patchRule } from "./automation/access";
+import { listItems } from "./automation/queue";
+import { getSettings, saveSettings } from "./automation/settings";
+import { runAutomation } from "./automation/worker";
+import type { PrepareDeps } from "./automation/prepare";
+import * as db from "./db";
+import { SEND_SCOPE, type GmailDeps } from "./gmail/client";
+import { finishConnect, receiveCallback, startConnect } from "./gmail/connection";
+import { removePost, savePost } from "./hiring/posts";
+import { writeIndex, type IndexEntry } from "./jobs/jobIndex";
+import { saveProfile } from "./jobs/profile";
+import { appRouter } from "./routers";
+import { getStore, resetStoreForTests } from "./store";
+import { EMPTY_PROFILE } from "@shared/jobs";
+
+beforeAll(() => {
+  vi.stubEnv("GOOGLE_CLIENT_ID", "id");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
+  vi.stubEnv("GOOGLE_REDIRECT_URI", "http://localhost:3100/api/gmail/callback");
+  vi.stubEnv("TOKEN_ENCRYPTION_KEY", Buffer.alloc(32, 9).toString("base64"));
+});
+afterAll(() => vi.unstubAllEnvs());
+
+const USER = "asha";
+const ME = "asha@gmail.com";
+/** Monday 10:00 in India. */
+const MORNING = new Date("2027-01-04T04:30:00.000Z");
+const later = (minutes: number, from = MORNING) => new Date(from.getTime() + minutes * 60_000);
+
+const sent: string[] = [];
+let sendAnswer: () => Response = () => new Response(JSON.stringify({ id: `msg-${sent.length}` }), { status: 200 });
+let tokenAnswer: (() => Response) | null = null;
+const idToken = `x.${Buffer.from(JSON.stringify({ email: ME })).toString("base64url")}.y`;
+const gmail: GmailDeps = {
+  fetch: (async (url: unknown, init?: RequestInit) => {
+    if (String(url).includes("/token")) {
+      return (
+        tokenAnswer?.() ??
+        new Response(JSON.stringify({ refresh_token: "r", access_token: "a", id_token: idToken, scope: SEND_SCOPE }))
+      );
+    }
+    sent.push(Buffer.from(JSON.parse(String(init?.body)).raw, "base64url").toString());
+    return sendAnswer();
+  }) as typeof fetch,
+};
+
+const prepare: PrepareDeps = {
+  draft: (userId, id) => patchApplication(userId, id, () => ({ draftedAt: "2027-01-04T00:00:00.000Z" })),
+  compose: async () => ({ subject: "Application for React Developer", body: "Hello", source: "template" }),
+};
+
+const run = (now: Date) => runAutomation({ now, prepare, gmail });
+/** Prepare, then run again once the review delay has passed. */
+const prepareAndSend = async () => {
+  await run(MORNING);
+  return run(later(31));
+};
+const items = () => listItems(USER);
+const caller = () =>
+  appRouter.createCaller({ user: { id: USER, role: "user", name: "Asha", email: ME }, req: {}, res: {} } as unknown as TrpcContext);
+
+const post = (company: string, over: { title?: string; email?: string } = {}) => {
+  const email = over.email ?? `jobs@${company.toLowerCase()}.in`;
+  return savePost(USER, {
+    title: over.title ?? "React Developer",
+    company,
+    location: "Kochi",
+    text: `We are hiring a ${over.title ?? "React Developer"} at ${company}, Kochi. Freshers welcome. Send your resume to ${email}`,
+    sourceUrl: "",
+    postedOn: null,
+    deadline: "",
+    salary: "",
+    applyUrl: "",
+    email,
+    confirmEmail: false,
+  });
+};
+
+async function setUp({ safeMode = false, dailyLimit = 3 } = {}) {
+  resetStoreForTests();
+  sent.length = 0;
+  sendAnswer = () => new Response(JSON.stringify({ id: `msg-${sent.length}` }), { status: 200 });
+  tokenAnswer = null;
+  await db.syncUser({ id: USER, email: ME, name: "Asha", loginMethod: "password" } as Parameters<typeof db.syncUser>[0]);
+  await db.createResume({
+    id: "cv1",
+    userId: USER,
+    title: "CV",
+    templateId: "classic-ats-blue",
+    content: JSON.stringify({
+      sections: [
+        { id: "h", type: "header", order: 1, visible: true, content: { header: { name: "Asha Nair", email: ME, phone: "", location: "Kochi", links: [] } } },
+        { id: "s", type: "skills", order: 2, visible: true, content: { skills: [{ category: "Web", skills: ["React", "JavaScript"] }] } },
+      ],
+    }),
+    jobDescriptionId: null,
+  });
+  const { updatedAt: _, ...profile } = EMPTY_PROFILE;
+  await saveProfile(USER, { ...profile, skills: ["React", "JavaScript"], yearsExperience: 0, cities: ["Kochi"], targetRoles: ["React Developer"] });
+  const state = new URL(await startConnect(USER)).searchParams.get("state")!;
+  await finishConnect(USER, await receiveCallback(state, "code", gmail));
+  await saveSettings({ ...(await getSettings()), requirePaid: false });
+  await patchRule(USER, { resumeId: "cv1", safeMode, dailyLimit, status: "active", consentAt: MORNING.toISOString() });
+}
+
+describe("automatic sending", () => {
+  beforeEach(() => setUp());
+
+  it("waits for the review delay, sends once, and never again", async () => {
+    await post("Acme");
+    expect(await run(MORNING)).toEqual({ sent: 0, prepared: 1 });
+    expect(await run(later(10))).toEqual({ sent: 0, prepared: 0 });
+    expect(await run(later(31))).toEqual({ sent: 1, prepared: 0 });
+    expect(await run(later(60))).toEqual({ sent: 0, prepared: 0 });
+    await run(later(24 * 60));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("To: jobs@acme.in");
+    expect(sent[0]).toContain('filename="Asha-Nair-Acme-CV.pdf"');
+    const [item] = await items();
+    expect(item).toMatchObject({ status: "sent", messageId: "msg-1" });
+    const app = await getApplication(USER, item.applicationId);
+    expect(app.status).toBe("applied");
+    expect(app.delivery).toMatchObject({ status: "sent", messageId: "msg-1", test: false });
+  });
+
+  it("in safe mode sends only to the person, and does not count as applied", async () => {
+    await setUp({ safeMode: true });
+    await post("Acme");
+    await prepareAndSend();
+    expect(sent[0]).toContain(`To: ${ME}`);
+    expect(sent[0]).not.toContain("To: jobs@acme.in");
+    const [item] = await items();
+    expect(item.test).toBe(true);
+    expect((await getApplication(USER, item.applicationId)).status).toBe("ready");
+  });
+
+  it("does not mail the same role or address twice", async () => {
+    await post("Acme");
+    await post("Acme");
+    await post("Acme", { title: "React Engineer", email: "jobs@acme.in" });
+    await prepareAndSend();
+    await run(later(90));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("keeps to the daily limit", async () => {
+    await setUp({ dailyLimit: 1 });
+    await post("Acme");
+    await post("Globex");
+    await prepareAndSend();
+    await run(later(120));
+    expect(sent).toHaveLength(1);
+    // The next day there is room again.
+    await run(later(24 * 60));
+    await run(later(24 * 60 + 31));
+    expect(sent).toHaveLength(2);
+  });
+
+  it("holds an email that falls outside sending hours", async () => {
+    await post("Acme");
+    const evening = new Date("2027-01-04T15:00:00.000Z");
+    await run(evening);
+    await run(later(60, evening));
+    expect(sent).toHaveLength(0);
+    const [item] = await items();
+    expect(item.scheduledAt).toBe("2027-01-05T03:30:00.000Z");
+  });
+
+  it("sends nothing while paused, and stop cancels what is waiting", async () => {
+    await post("Acme");
+    await run(MORNING);
+    await caller().automation.pause();
+    await run(later(31));
+    expect(sent).toHaveLength(0);
+    await expect(caller().automation.stop()).resolves.toEqual({ cancelled: 1 });
+    expect((await items())[0].status).toBe("cancelled");
+  });
+
+  it("can cancel one email before it goes", async () => {
+    await post("Acme");
+    await run(MORNING);
+    const [item] = await items();
+    await caller().automation.cancel({ id: item.id });
+    await run(later(31));
+    expect(sent).toHaveLength(0);
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("cancels when the post is deleted", async () => {
+    const saved = await post("Acme");
+    await run(MORNING);
+    await removePost(USER, saved.id);
+    await run(later(31));
+    expect(sent).toHaveLength(0);
+    expect((await items())[0]).toMatchObject({ status: "cancelled", error: "You deleted the post." });
+  });
+
+  it("never prepares a senior role for a fresher", async () => {
+    await post("Acme", { title: "Senior React Developer" });
+    await run(MORNING);
+    expect(await items()).toEqual([]);
+  });
+
+  it("pauses when Gmail access has ended, without losing the email", async () => {
+    await post("Acme");
+    await run(MORNING);
+    tokenAnswer = () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+    await run(later(31));
+    expect(sent).toHaveLength(0);
+    expect((await items())[0]).toMatchObject({ status: "scheduled", attempts: 0 });
+    expect((await caller().automation.overview()).rule.status).toBe("paused");
+    await expect(caller().automation.resume()).rejects.toThrow(/Connect Gmail/);
+  });
+
+  it("records a refusal as failed, never as sent", async () => {
+    sendAnswer = () => new Response(JSON.stringify({ error: { message: "Invalid" } }), { status: 400 });
+    await post("Acme");
+    await prepareAndSend();
+    const [item] = await items();
+    expect(item).toMatchObject({ status: "failed", sentAt: null, messageId: null });
+    expect((await getApplication(USER, item.applicationId)).status).toBe("ready");
+  });
+
+  it("never resends when it is unclear whether the email went", async () => {
+    sendAnswer = () => new Response("{}", { status: 500 });
+    await post("Acme");
+    await prepareAndSend();
+    await run(later(120));
+    await run(later(24 * 60));
+    expect(sent).toHaveLength(1);
+    expect((await items())[0].status).toBe("check");
+  });
+
+  it("asks for authorisation again before writing to employers", async () => {
+    await setUp({ safeMode: true });
+    const { rule } = await caller().automation.overview();
+    const { status: _, consentAt: __, note: ___, updatedAt: ____, ...rules } = rule;
+    await expect(caller().automation.save({ ...rules, safeMode: false })).resolves.toMatchObject({ needsActivation: true });
+    await post("Acme");
+    await prepareAndSend();
+    expect(sent).toHaveLength(0);
+  });
+
+  it("marks the application applied when the person finds the unclear email in Sent", async () => {
+    sendAnswer = () => new Response("{}", { status: 500 });
+    await post("Acme");
+    await prepareAndSend();
+    const [item] = await items();
+    await caller().automation.resolve({ id: item.id, sent: true });
+    expect((await getApplication(USER, item.applicationId)).status).toBe("applied");
+  });
+
+  it("retries a busy Gmail a limited number of times", async () => {
+    sendAnswer = () => new Response(JSON.stringify({ error: { message: "slow" } }), { status: 429 });
+    await post("Acme");
+    await run(MORNING);
+    for (const minutes of [31, 50, 90, 120, 180]) await run(later(minutes));
+    expect(sent).toHaveLength(3);
+    expect((await items())[0]).toMatchObject({ status: "failed", attempts: 3 });
+  });
+
+  it("treats an interrupted send as unclear", async () => {
+    await post("Acme");
+    await run(MORNING);
+    const [item] = await items();
+    await getStore().set("automationQueue", item.id, { ...item, status: "sending", claimedAt: later(20).toISOString() });
+    await run(later(31));
+    await run(later(40));
+    expect(sent).toHaveLength(0);
+    expect((await items())[0].status).toBe("check");
+  });
+
+  it("sends to the address a current listing gives, and skips old listings", async () => {
+    const entry = (id: string, company: string, postedAt: string): IndexEntry => ({
+      id, title: "React Developer", company, location: "Kochi", cities: ["Kochi"], workMode: "onsite", level: "entry",
+      minYears: 0, isTech: true, skills: ["React"], employmentType: null, salary: null, postedAt, source: "lever",
+      publisher: null, applyUrl: "https://example.com/a", applyEmail: `careers@${company.toLowerCase()}.in`,
+      firstSeenAt: postedAt, lastSeenAt: postedAt, sourceId: "s", dedupeKey: id, contentHash: id, hidden: false,
+    });
+    const rows = [entry("a".repeat(32), "Fresh", "2027-01-03T00:00:00.000Z"), entry("b".repeat(32), "Stale", "2026-10-01T00:00:00.000Z")];
+    await writeIndex(rows);
+    for (const row of rows) await getStore().set("jobs", row.id, { ...row, description: "React role. Send your resume to us.", status: "open" });
+    await prepareAndSend();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("To: careers@fresh.in");
+  });
+
+  it("needs a Pro pass when the admin says so", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await post("Acme");
+    await run(MORNING);
+    expect(await items()).toEqual([]);
+    expect((await caller().automation.overview()).rule.note).toBe("Auto Apply needs a Pro pass.");
+  });
+
+  it("is off until the person authorises it", async () => {
+    await patchRule(USER, { status: "off", consentAt: null });
+    await post("Acme");
+    await run(MORNING);
+    expect(await items()).toEqual([]);
+    await caller().automation.activate({ consent: true });
+    await run(MORNING);
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("removes queue, rules and activity with the account", async () => {
+    await post("Acme");
+    await run(MORNING);
+    const { deleteAccountData } = await import("./account/data");
+    await deleteAccountData(USER);
+    for (const collection of ["automationQueue", "automationLog", "automationRules", "gmailConnections", "hiringPosts"]) {
+      expect(await getStore().list(collection)).toEqual([]);
+    }
+  });
+});

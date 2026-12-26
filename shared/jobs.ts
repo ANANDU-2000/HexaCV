@@ -28,6 +28,8 @@ export type JobSummary = {
   /** Where the listing was published, when a search source reports it. */
   publisher: string | null;
   applyUrl: string;
+  /** An address the listing gives for applications, when it gives one. */
+  applyEmail?: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
 };

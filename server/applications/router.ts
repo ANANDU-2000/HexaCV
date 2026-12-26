@@ -12,13 +12,12 @@ import {
 } from "@shared/applications";
 import { extractSkills } from "@shared/skills";
 import { protectedProcedure, router } from "../_core/trpc";
-import { isAiPaused } from "../apiKeyManager";
-import { consumeBuildCredit, releaseBuildCredit } from "../credits";
 import * as db from "../db";
 import { safeApplyUrl } from "../jobs/normalize";
 import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { isEffectivelyPaid } from "../billing/plans";
-import { draftApplication, jobSkills } from "./draft";
+import { jobSkills } from "./draft";
+import { writeDraft } from "./draftService";
 import {
   ApplicationError,
   createApplication,
@@ -29,7 +28,6 @@ import {
   type ApplicationRecord,
 } from "./store";
 
-const LOCK_MS = 3 * 60_000;
 const MIN_DESCRIPTION = 80;
 
 const applicationId = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/);
@@ -117,62 +115,7 @@ export const applicationsRouter = router({
         questions: z.array(z.string().trim().min(1).max(200)).max(MAX_QUESTIONS),
       })
     )
-    .mutation(({ input, ctx }) =>
-      run(async () => {
-        const userId = ctx.user.id;
-        if (isAiPaused()) {
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "AI is temporarily unavailable. Try again shortly." });
-        }
-        const paid = isEffectivelyPaid(await db.getSubscription(userId));
-
-        const app = await patchApplication(userId, input.id, current => {
-          if (current.job.description.length < MIN_DESCRIPTION) {
-            throw new ApplicationError("PRECONDITION_FAILED", "This job has too little description to tailor to.");
-          }
-          if (current.draftCount >= MAX_DRAFTS) {
-            throw new ApplicationError("PRECONDITION_FAILED", `You've used all ${MAX_DRAFTS} drafts for this application.`);
-          }
-          if (current.draftingUntil && current.draftingUntil > Date.now()) {
-            throw new ApplicationError("PRECONDITION_FAILED", "A draft is already being written.");
-          }
-          return { draftingUntil: Date.now() + LOCK_MS };
-        });
-
-        const unlock = () => patchApplication(userId, app.id, () => ({ draftingUntil: null }));
-        const firstDraft = !app.draftedAt;
-        if (firstDraft && !(await consumeBuildCredit(userId, app.id)).ok) {
-          await unlock();
-          throw new TRPCError({ code: "PAYMENT_REQUIRED", message: "You're out of credits. A Pro pass adds more." });
-        }
-
-        try {
-          const draft = await draftApplication(app, input.questions, {
-            userId,
-            planTier: paid ? "paid" : "free",
-          });
-          if (!draft.changes.length && !draft.coverLetter && !draft.answers.some(a => a.answer)) {
-            throw new Error("Nothing usable came back");
-          }
-          const saved = await patchApplication(userId, app.id, current => ({
-            changes: draft.changes,
-            answers: draft.answers,
-            coverLetter: draft.coverLetter || current.coverLetter,
-            draftedAt: new Date().toISOString(),
-            draftCount: current.draftCount + 1,
-            draftingUntil: null,
-          }));
-          return view(saved);
-        } catch (error) {
-          console.warn("[applications] draft failed:", (error as Error).message);
-          if (firstDraft) await releaseBuildCredit(userId, app.id);
-          await unlock();
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: `Couldn't write the draft${firstDraft ? ", so no credit was used" : ""}. Try again.`,
-          });
-        }
-      })
-    ),
+    .mutation(({ input, ctx }) => run(async () => view(await writeDraft(ctx.user.id, input.id, input.questions)))),
 
   save: protectedProcedure
     .input(

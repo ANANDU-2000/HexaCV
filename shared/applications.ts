@@ -45,6 +45,16 @@ export type AnswerDraft = { question: string; answer: string };
 
 export type ApplicationEmail = { subject: string; body: string; source: "ai" | "template" };
 
+/** An email application: what became of the message. */
+export type Delivery = {
+  status: "scheduled" | "sent" | "failed" | "cancelled" | "check";
+  to: string;
+  /** Sent to the person's own inbox as a test, not to the employer. */
+  test: boolean;
+  at: string;
+  messageId: string | null;
+};
+
 export type ApplicationJob = {
   title: string;
   company: string;
@@ -66,6 +76,8 @@ export type Application = {
   changes: ResumeChange[];
   coverLetter: string;
   answers: AnswerDraft[];
+  email?: ApplicationEmail | null;
+  delivery?: Delivery | null;
   draftedAt: string | null;
   draftCount: number;
   notes: string;

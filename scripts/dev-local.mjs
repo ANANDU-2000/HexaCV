@@ -38,6 +38,8 @@ const env = {
   TOKEN_ENCRYPTION_KEY: file.TOKEN_ENCRYPTION_KEY ?? "",
   // Analytics stays off locally unless an id is set for this run.
   VITE_GA_MEASUREMENT_ID: process.env.VITE_GA_MEASUREMENT_ID ?? "",
+  // Checks the send queue every minute, as Cloud Scheduler does when deployed.
+  LOCAL_SCHEDULER: "true",
   // Real public job listings, loaded into the in-memory store.
   JOBS_INGEST_ON_START: "true",
 };

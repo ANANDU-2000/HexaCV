@@ -39,6 +39,7 @@ import { assistantRouter, careerRouter, interviewRouter } from "./career/router"
 import { applicationsRouter } from "./applications/router";
 import { hiringRouter } from "./hiring/router";
 import { gmailRouter } from "./gmail/router";
+import { automationRouter } from "./automation/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
 
@@ -129,6 +130,7 @@ export const appRouter = router({
   applications: applicationsRouter,
   hiring: hiringRouter,
   gmail: gmailRouter,
+  automation: automationRouter,
   career: careerRouter,
   interview: interviewRouter,
   assistant: assistantRouter,

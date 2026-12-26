@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { runIngestion } from "../jobs/ingest";
+import { runAutomation } from "../automation/worker";
 import { createServer } from "http";
 import net from "net";
 import { createApp } from "./app";
@@ -62,6 +63,14 @@ async function startServer() {
 
   server.listen(port, "0.0.0.0", () => {
     console.log(`Server running on http://0.0.0.0:${port}/`);
+    // Stands in for Cloud Scheduler on a local run. The queue itself is in the store.
+    if (process.env.NODE_ENV !== "production" && process.env.LOCAL_SCHEDULER === "true") {
+      setInterval(() => {
+        runAutomation()
+          .then(result => result && (result.sent || result.prepared) && console.log("[automation] run", result))
+          .catch(error => console.warn("[automation] run failed:", error));
+      }, 60_000);
+    }
     // Local runs start with an empty store, so pull real listings once.
     if (process.env.NODE_ENV !== "production" && process.env.JOBS_INGEST_ON_START === "true") {
       runIngestion({ boardsOnly: true })

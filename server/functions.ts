@@ -1,7 +1,7 @@
 /**
  * Cloud Functions entry. "api" is the same Express app that runs locally;
- * "ingestJobs" refreshes job listings on a schedule. Each gets only the
- * secrets it uses, from Secret Manager.
+ * "ingestJobs" refreshes job listings and "autoApply" prepares and sends the
+ * queued emails, both on a schedule. Each gets only the secrets it uses, from Secret Manager.
  */
 import "./_core/productionEnv";
 import { defineSecret } from "firebase-functions/params";
@@ -9,6 +9,7 @@ import { onRequest } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { createApp } from "./_core/app";
 import { runIngestion } from "./jobs/ingest";
+import { runAutomation } from "./automation/worker";
 
 const REGION = "asia-south1";
 
@@ -46,5 +47,20 @@ export const ingestJobs = onSchedule(
     // Only sources that are due are fetched, so most runs do little.
     const result = await runIngestion();
     console.log("[jobs] refresh", result ?? { busy: true });
+  }
+);
+
+export const autoApply = onSchedule(
+  {
+    schedule: "every 5 minutes",
+    region: REGION,
+    memory: "512MiB",
+    timeoutSeconds: 540,
+    maxInstances: 1,
+    secrets: [openRouterKey, googleClientSecret, tokenEncryptionKey],
+  },
+  async () => {
+    const result = await runAutomation();
+    console.log("[automation] run", result ?? { busy: true });
   }
 );
