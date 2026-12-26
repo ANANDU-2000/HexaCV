@@ -79,6 +79,10 @@ export const applicationsRouter = router({
           .string()
           .regex(/^[a-f0-9]{32}$/)
           .optional(),
+        postId: z
+          .string()
+          .regex(/^[a-f0-9]{32}$/)
+          .optional(),
         job: z
           .object({
             title: z.string().trim().min(2).max(150),
@@ -92,8 +96,9 @@ export const applicationsRouter = router({
     )
     .mutation(({ input, ctx }) =>
       run(async () => {
-        const { resumeId, jobId, job } = input;
+        const { resumeId, jobId, postId, job } = input;
         if (jobId) return { id: await createApplication(ctx.user.id, { resumeId, jobId }) };
+        if (postId) return { id: await createApplication(ctx.user.id, { resumeId, postId }) };
         if (!job) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a job or describe one." });
         const applyUrl = job.applyUrl ? safeApplyUrl(job.applyUrl) : null;
         return { id: await createApplication(ctx.user.id, { resumeId, job: { ...job, applyUrl } }) };

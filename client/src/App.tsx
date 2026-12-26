@@ -25,6 +25,7 @@ import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 const Jobs = lazy(() => import("./pages/Jobs"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
+const HiringPosts = lazy(() => import("./pages/HiringPosts"));
 const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
 const Applications = lazy(() => import("./pages/Applications"));
 const ApplicationPage = lazy(() => import("./pages/ApplicationPage"));
@@ -57,6 +58,7 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Landing} />
       {/* One route for list and job, so the two-pane view keeps its place. */}
+      <Route path="/jobs/add" component={HiringPosts} />
       <Route path="/jobs/:id?" component={Jobs} />
       <Route path="/cv" component={CvStudio} />
       <Route path="/cv/versions" component={ResumeVersions} />

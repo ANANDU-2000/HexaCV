@@ -9,6 +9,7 @@ import {
 } from "@shared/applications";
 import { resumeHasRealContent } from "../contentValidation";
 import * as db from "../db";
+import { getPost } from "../hiring/posts";
 import { getJob } from "../jobs/search";
 import { getStore } from "../store";
 
@@ -23,6 +24,7 @@ export type ApplicationRecord = Application & {
 
 /** One application per person per listed job. */
 export const jobApplicationId = (userId: string, jobId: string) => `${userId}_${jobId}`;
+export const postApplicationId = (userId: string, postId: string) => `${userId}_p${postId}`;
 
 export class ApplicationError extends Error {
   constructor(
@@ -46,7 +48,7 @@ export async function findApplicationForJob(userId: string, jobId: string): Prom
 
 export async function createApplication(
   userId: string,
-  input: { resumeId: string } & ({ jobId: string } | { job: ApplicationJob })
+  input: { resumeId: string } & ({ jobId: string } | { postId: string } | { job: ApplicationJob })
 ): Promise<string> {
   const store = getStore();
   let id: string;
@@ -62,6 +64,13 @@ export async function createApplication(
     if (!listed) throw new ApplicationError("NOT_FOUND", "That job is no longer available.");
     const { title, company, location, applyUrl, description } = listed;
     job = { title, company, location, applyUrl, description };
+  } else if ("postId" in input) {
+    id = postApplicationId(userId, input.postId);
+    if (await store.get(COLLECTION, id)) return id;
+    const post = await getPost(userId, input.postId);
+    if (!post) throw new ApplicationError("NOT_FOUND", "That hiring post was deleted.");
+    const { title, company, location, text } = post;
+    job = { title, company, location, applyUrl: post.applyUrl || null, description: text };
   } else {
     id = `${userId}_m${randomUUID().replace(/-/g, "")}`;
     job = input.job;

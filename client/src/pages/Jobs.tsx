@@ -195,7 +195,12 @@ export default function Jobs() {
   return (
     <DashboardLayout>
       <div className={cn("mx-auto pb-4", wide ? "max-w-6xl" : "max-w-3xl")}>
-        <h1 className="font-display text-3xl">Jobs in India</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="font-display text-3xl">Jobs in India</h1>
+          <Button asChild variant="outline" className="h-11">
+            <Link href="/jobs/add">Add a hiring post</Link>
+          </Button>
+        </div>
         <p className="mt-1 text-sm text-muted-foreground">
           From company careers pages{data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}. You apply on the employer's site.
         </p>

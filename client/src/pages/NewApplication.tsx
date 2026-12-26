@@ -17,7 +17,11 @@ const EMPTY_JOB = { title: "", company: "", location: "", applyUrl: "", descript
 export default function NewApplication() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
-  const jobId = new URLSearchParams(useSearch()).get("job") ?? "";
+  const query = new URLSearchParams(useSearch());
+  const jobId = query.get("job") ?? "";
+  const postId = query.get("post") ?? "";
+  const posts = trpc.hiring.list.useQuery(undefined, { enabled: !!user && !!postId });
+  const post = posts.data?.find(p => p.id === postId);
   const listed = trpc.jobs.get.useQuery({ id: jobId }, { enabled: !!jobId, retry: false });
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
   const utils = trpc.useUtils();
@@ -47,7 +51,7 @@ export default function NewApplication() {
   const chosen = resumeId || resumes.data?.[0]?.id || "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate(jobId ? { resumeId: chosen, jobId } : { resumeId: chosen, job });
+    create.mutate(jobId ? { resumeId: chosen, jobId } : postId ? { resumeId: chosen, postId } : { resumeId: chosen, job });
   };
   const field = (key: keyof typeof EMPTY_JOB) => ({
     id: `job-${key}`,
@@ -59,7 +63,7 @@ export default function NewApplication() {
     <DashboardLayout>
       <div className="mx-auto max-w-2xl">
         <Link
-          href={jobId ? `/jobs/${jobId}` : "/applications"}
+          href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/applications"}
           className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Back
@@ -73,6 +77,7 @@ export default function NewApplication() {
         )}
         {user && (resumes.isLoading || (jobId && listed.isLoading)) && <Skeleton className="mt-5 h-48 rounded-xl" />}
         {listed.isError && <p className="mt-5 text-sm">{listed.error.message}</p>}
+        {postId && posts.data && !post && <p className="mt-5 text-sm">That hiring post was deleted.</p>}
 
         {user && resumes.data?.length === 0 && (
           <div className="mt-5 rounded-xl border border-border bg-card p-6 text-center">
@@ -84,13 +89,22 @@ export default function NewApplication() {
           </div>
         )}
 
-        {user && !!resumes.data?.length && (!jobId || listed.data) && (
+        {user && !!resumes.data?.length && (!jobId || listed.data) && (!postId || post) && (
           <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-border bg-card p-4">
             {listed.data && (
               <div>
                 <p className="font-display text-lg">{listed.data.job.title}</p>
                 <p className="text-sm text-muted-foreground">
                   {listed.data.job.company} · {listed.data.job.location}
+                </p>
+              </div>
+            )}
+
+            {post && (
+              <div>
+                <p className="font-display text-lg">{post.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {post.company} {post.location && `· ${post.location}`}
                 </p>
               </div>
             )}
@@ -106,7 +120,7 @@ export default function NewApplication() {
               </select>
             </label>
 
-            {!jobId && (
+            {!jobId && !postId && (
               <>
                 <label className="flex flex-col gap-1 text-sm font-medium">
                   Job title
