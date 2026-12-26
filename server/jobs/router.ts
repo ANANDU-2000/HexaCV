@@ -27,6 +27,7 @@ import {
   saveSource,
   searchRequestsThisMonth,
 } from "./sources";
+import { sourceHealth } from "./sourceHealth";
 
 const jobId = z.string().regex(/^[a-f0-9]{32}$/);
 
@@ -144,8 +145,11 @@ export const jobSourcesRouter = router({
       searchRequestsThisMonth(),
       readIndex(),
     ]);
+    const order = { failing: 0, check: 1, ok: 2, off: 3 };
     return {
-      sources,
+      sources: sources
+        .map(source => ({ ...source, health: sourceHealth(source, settings, index.entries) }))
+        .sort((a, b) => order[a.health.state] - order[b.health.state]),
       settings,
       searchConfigured: isJSearchConfigured(),
       searchRequestsThisMonth: requests,

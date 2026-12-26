@@ -214,6 +214,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
         // Listings still waiting are fetched on the next hourly run, not hours later.
         lastRunAt: fetched.more ? null : stamp,
         lastStatus: found.size ? "ok" : "empty",
+        lastOkAt: found.size ? stamp : (source.lastOkAt ?? null),
         lastError: null,
         jobCount: Array.from(next.values()).filter(e => e.sourceId === source.id).length,
       });

@@ -63,6 +63,13 @@ describe("who an AI call is counted against", () => {
     expect((await usageRows()).map(r => r.userId)).toEqual(Array(5).fill("u1"));
   });
 
+  it("records which application a call was for", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({})));
+    await usage.trackedInvokeLLM("t", { messages: [{ role: "user", content: "hi" }] }, { userId: "u4", applicationId: "app-1" });
+    const rows = await store.getStore().list<{ applicationId: string | null }>("aiUsage");
+    expect(rows.map(r => r.applicationId)).toEqual(["app-1"]);
+  });
+
   it("counts a signed-in resume upload against that person", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({})));
     await caller("u2").resume.parse({

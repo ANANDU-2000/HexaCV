@@ -142,9 +142,13 @@ describe("refreshing jobs", () => {
     });
     expect(failed).toMatchObject({ failed: 1, closed: 0, open: 6 });
 
+    const before = (await listSources()).find(s => s.id === "greenhouse-acme")?.lastOkAt;
+    expect(before).toBeTruthy();
     expect(await runIngestion({ force: true, deps: serving([]) })).toMatchObject({ closed: 0, open: 6 });
     const source = (await listSources()).find(s => s.id === "greenhouse-acme");
     expect(source?.lastStatus).toBe("empty");
+    // Neither the failure nor the empty answer counts as bringing jobs.
+    expect(source?.lastOkAt).toBe(before);
   });
 
   it("waits for the schedule unless forced", async () => {

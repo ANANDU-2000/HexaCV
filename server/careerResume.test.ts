@@ -72,6 +72,22 @@ describe("admin usage", () => {
     expect(report.features).toEqual([{ stage: "career_chat", calls: 2, failed: 1, costUsd: 0.01, users: 1 }]);
     expect(JSON.stringify(report)).not.toContain("Fixed bugs");
   });
+
+  it("adds up what each application's AI calls cost", async () => {
+    const call = (stage: string, costUsd: number, applicationId?: string, status: "success" | "error" = "success") =>
+      logUsage({ stage, provider: "p", model: "m", userId: "me", tokensIn: 1, tokensOut: 1, costUsd, latencyMs: 1, status, applicationId });
+    await call("application_tailor", 0.004, "a1");
+    await call("target", 0.001, "a1");
+    await call("application_email", 0.001, "a2");
+    await call("application_email", 0, "a3", "error");
+    await call("application_email", 0.002);
+    const admin = appRouter.createCaller({ user: { id: "boss", role: "admin" }, req: {}, res: {} } as unknown as TrpcContext);
+    const { applications } = await admin.admin.featureUsage({ days: 7 });
+    expect(applications).toMatchObject({ count: 2, unlinkedCalls: 1 });
+    expect(applications.costUsd).toBeCloseTo(0.006);
+    expect(applications.averageUsd).toBeCloseTo(0.003);
+    expect(applications.highestUsd).toBeCloseTo(0.005);
+  });
 });
 
 describe("Word export", () => {

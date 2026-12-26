@@ -8,6 +8,13 @@ import { Input } from "@/shared/ui/input";
 import type { JobSourceType } from "@shared/jobs";
 import { Card, muted, State, when } from "./parts";
 
+const STATE = {
+  failing: { label: "Failing", className: "text-destructive" },
+  check: { label: "Check", className: "text-accent-warm" },
+  ok: { label: "OK", className: "text-primary" },
+  off: { label: "Off", className: "text-muted-foreground" },
+};
+
 const TYPE_LABEL = { greenhouse: "Greenhouse", lever: "Lever", jsearch: "JSearch", technopark: "Technopark", infopark: "Infopark" };
 
 function Sources() {
@@ -114,16 +121,26 @@ function Sources() {
             )}
             <Button type="submit" className="min-h-11" disabled={add.isPending}>Add source</Button>
           </form>
-          <ul className="mt-3 divide-y divide-border">
+          <p className="mt-3 text-sm font-semibold">
+            {(["failing", "check", "ok", "off"] as const)
+              .map(state => `${list.data.sources.filter(s => s.health.state === state).length} ${STATE[state].label.toLowerCase()}`)
+              .join(" · ")}
+          </p>
+          <ul className="divide-y divide-border">
             {list.data.sources.map(source => (
               <li key={source.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold">{source.company || source.token}</p>
-                  <p className={muted}>
-                    {TYPE_LABEL[source.type]} · {source.jobCount} jobs · last run {when(source.lastRunAt)} ·{" "}
-                    {source.enabled ? (source.lastStatus ?? "waiting") : "off"}
+                  <p className="break-words text-sm font-semibold">
+                    {source.company || (source.type === "jsearch" ? source.token : TYPE_LABEL[source.type])}{" "}
+                    <span className={STATE[source.health.state].className}>· {STATE[source.health.state].label}</span>
                   </p>
-                  {source.lastError && <p className="break-words text-xs text-destructive">{source.lastError}</p>}
+                  <p className={muted}>
+                    {TYPE_LABEL[source.type]} · {source.health.open} open · {source.health.newThisWeek} new in 7 days ·{" "}
+                    {source.health.byEmail} take a CV by email
+                    {source.health.needYes > 0 && ` · ${source.health.needYes} more need a yes`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Last brought jobs {when(source.lastOkAt)}</p>
+                  {source.health.note && <p className={`break-words text-xs ${STATE[source.health.state].className}`}>{source.health.note}</p>}
                 </div>
                 <div className="flex gap-1">
                   <Button variant="ghost" className="min-h-11" onClick={() => setEnabled.mutate({ id: source.id, enabled: !source.enabled })}>

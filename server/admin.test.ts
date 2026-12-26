@@ -196,4 +196,31 @@ describe("applications and email for admins", () => {
     expect(result.applications).toHaveLength(1);
     expect(JSON.stringify(result)).not.toMatch(/hr@acme|Secret/);
   });
+
+  it("counts real and test sends apart, and groups why they failed without addresses", async () => {
+    const stamp = new Date().toISOString();
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString();
+    const item = (id: string, over: Record<string, unknown>) =>
+      getStore().set("automationQueue", id, {
+        id, userId: "asha", company: "Acme", title: id, to: "hr@acme.test", test: false, status: "sent",
+        scheduledAt: stamp, sentAt: stamp, updatedAt: stamp, error: null, ...over,
+      });
+    await item("sent", {});
+    await item("bounced", { bouncedAt: stamp });
+    await item("test", { test: true });
+    await item("before", { sentAt: old, updatedAt: old });
+    await item("failed", { status: "failed", sentAt: null, error: "Mailbox <hr@acme.test> refused it" });
+    await item("again", { status: "failed", sentAt: null, error: "Mailbox <jobs@other.test> refused it" });
+    await item("unsure", { status: "check", sentAt: null, error: "No answer" });
+    await item("asking", { status: "confirm", sentAt: null });
+
+    await expect(callerFor(asha).automation.admin.sends({ days: 7 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const report = await callerFor(owner).automation.admin.sends({ days: 7 });
+    expect(report).toMatchObject({
+      accepted: 2, people: 1, failed: 2, unsure: 1, bounced: 1, asking: 1, waiting: 0, test: { accepted: 1, failed: 0 },
+    });
+    expect(report.reasons[0]).toEqual({ reason: "Mailbox <(address)> refused it", count: 2 });
+    expect(JSON.stringify(report)).not.toContain("@");
+    expect(JSON.stringify((await callerFor(owner).automation.admin.get()).problems)).not.toContain("@");
+  });
 });

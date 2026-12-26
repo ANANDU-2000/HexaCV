@@ -25,10 +25,13 @@ export type UsageLogInput = {
   costUsd: number;
   latencyMs: number;
   status: "success" | "error";
+  applicationId?: string | null;
 };
 
 export type TrackedInvokeOptions = {
   userId?: string | null;
+  /** The application this call was made for, so its cost can be added up. */
+  applicationId?: string;
   planTier?: AiPlanTier;
   guestKey?: string;
   /** Give up and cancel the request after this many ms. Defaults to DEFAULT_TIMEOUT_MS. */
@@ -504,6 +507,7 @@ export async function logUsage(
     costUsd: entry.costUsd.toFixed(6),
     latencyMs: entry.latencyMs,
     status: entry.status,
+    applicationId: entry.applicationId ?? null,
     createdAt: new Date(),
   };
 
@@ -639,6 +643,7 @@ export async function trackedInvokeLLM(
       costUsd: result.usage?.cost ?? estimateCostUsd(model, tokensIn, tokensOut),
       latencyMs: Date.now() - started,
       status: "success",
+      applicationId: opts?.applicationId,
     });
     return result;
   } catch (error) {

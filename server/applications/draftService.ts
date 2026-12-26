@@ -43,7 +43,7 @@ export async function writeDraft(userId: string, id: string, questions: string[]
   }
 
   try {
-    const draft = await draftApplication(app, questions, { userId, planTier: paid ? "paid" : "free" });
+    const draft = await draftApplication(app, questions, { userId, planTier: paid ? "paid" : "free", applicationId: app.id });
     if (!draft.changes.length && !draft.coverLetter && !draft.answers.some(a => a.answer)) {
       throw new Error("Nothing usable came back");
     }

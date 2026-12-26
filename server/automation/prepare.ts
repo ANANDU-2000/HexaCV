@@ -35,7 +35,7 @@ export type PrepareDeps = {
 export const livePrepare: PrepareDeps = {
   draft: (userId, id) => writeDraft(userId, id, []),
   compose: (userId, app, instructions) =>
-    composeEmail(app, { instructions, useAi: true, opts: { userId, planTier: "paid" } }),
+    composeEmail(app, { instructions, useAi: true, opts: { userId, planTier: "paid", applicationId: app.id } }),
 };
 
 /** The CV as it would be attached right now. */

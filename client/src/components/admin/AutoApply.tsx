@@ -1,4 +1,4 @@
-/** Limits and switches for Auto Apply, and the emails that went wrong. */
+/** How sending went, the limits and switches, and the emails that went wrong. */
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -41,6 +41,57 @@ function Rows({ rows, empty }: { rows: { id: string; userId: string; company: st
   );
 }
 
+function Sends() {
+  const [days, setDays] = useState(7);
+  const query = trpc.automation.admin.sends.useQuery({ days }, { refetchInterval: 60_000 });
+  const data = query.data;
+  return (
+    <Card
+      title="Sends"
+      action={
+        <label className="flex items-center gap-2 text-xs font-semibold">
+          Period
+          <select className="min-h-11 rounded-md border border-border bg-background px-2" value={days} onChange={e => setDays(Number(e.target.value))}>
+            <option value={1}>24 hours</option>
+            <option value={7}>7 days</option>
+            <option value={30}>30 days</option>
+          </select>
+        </label>
+      }
+    >
+      <State query={query}>
+        {data && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Accepted by Gmail" value={data.accepted} note={`For ${data.people} ${data.people === 1 ? "person" : "people"}`} />
+              <Stat label="Failed" value={data.failed} />
+              <Stat label="Unsure" value={data.unsure} note="Never resent by itself" />
+              <Stat label="Bounced" value={data.bounced} note="As people report it" />
+            </div>
+            <p className={muted}>
+              Now: {data.waiting} waiting to go, {data.asking} waiting for a yes. Test emails in this period: {data.test.accepted}{" "}
+              accepted, {data.test.failed} failed or unsure.
+            </p>
+            {data.reasons.length > 0 && (
+              <div>
+                <h3 className="text-sm font-semibold">Why emails did not go</h3>
+                <ul className="divide-y divide-border">
+                  {data.reasons.map(r => (
+                    <li key={r.reason} className="flex justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0 break-words">{r.reason}</span>
+                      <span className="tabular-nums">{r.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </State>
+    </Card>
+  );
+}
+
 export default function AutoApply() {
   const utils = trpc.useUtils();
   const query = trpc.automation.admin.get.useQuery();
@@ -66,12 +117,7 @@ export default function AutoApply() {
     <State query={query}>
       {data && settings && (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Waiting" value={data.counts.scheduled} />
-            <Stat label="Sent" value={data.counts.sent} />
-            <Stat label="Failed" value={data.counts.failed} />
-            <Stat label="Unconfirmed" value={data.counts.check} />
-          </div>
+          <Sends />
 
           <Card title="Settings">
             <form onSubmit={submit} className="space-y-4">

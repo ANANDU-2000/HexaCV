@@ -3,6 +3,7 @@ import { isAiPaused } from "../apiKeyManager";
 import { countAdmins } from "../db";
 import { readIndex } from "../jobs/jobIndex";
 import { isJSearchConfigured } from "../jobs/providers";
+import { sourceHealth } from "../jobs/sourceHealth";
 import { getJobSettings, listSources } from "../jobs/sources";
 import { getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
 import { getAiQuotaConfig, getGlobalSpendUsdToday } from "../usageTracker";
@@ -18,7 +19,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
     getGlobalSpendUsdToday(),
   ]);
   const ageHours = index.builtAt ? (Date.now() - Date.parse(index.builtAt)) / 3_600_000 : null;
-  const failing = sources.filter(s => s.enabled && s.lastStatus === "error");
+  const troubled = sources.filter(s => ["failing", "check"].includes(sourceHealth(s, settings, index.entries).state));
   const ceiling = getAiQuotaConfig().dailySpendCeilingUsd;
   const mode = paymentMode();
   const checks: HealthCheck[] = [
@@ -54,9 +55,9 @@ export async function getHealth(): Promise<HealthCheck[]> {
           state: ageHours > settings.intervalHours * 2 ? "fail" : "ok",
           detail: `Last refresh ${Math.round(ageHours)} h ago; every ${settings.intervalHours} h expected.`,
         },
-    failing.length
-      ? { name: "Job sources", state: "warn", detail: `${failing.length} failing: ${failing.map(s => s.company || s.token).join(", ")}` }
-      : { name: "Job sources", state: "ok", detail: `${sources.filter(s => s.enabled).length} on, none failing.` },
+    troubled.length
+      ? { name: "Job sources", state: "warn", detail: `${troubled.length} to look at: ${troubled.map(s => s.company || s.token).join(", ")}` }
+      : { name: "Job sources", state: "ok", detail: `${sources.filter(s => s.enabled).length} on, all answering.` },
     admins > 0
       ? { name: "Admins", state: "ok", detail: `${admins} admin account${admins === 1 ? "" : "s"}.` }
       : { name: "Admins", state: "fail", detail: "No admin account." },

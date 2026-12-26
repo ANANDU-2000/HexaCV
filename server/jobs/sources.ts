@@ -9,6 +9,8 @@ export type JobSource = {
   company: string;
   enabled: boolean;
   lastRunAt: string | null;
+  /** When it last brought jobs. Missing on sources saved before this was kept. */
+  lastOkAt?: string | null;
   lastStatus: "ok" | "empty" | "error" | "skipped" | null;
   lastError: string | null;
   jobCount: number;
@@ -86,6 +88,7 @@ function newSource(type: JobSourceType, token: string, company: string): JobSour
     company,
     enabled: true,
     lastRunAt: null,
+    lastOkAt: null,
     lastStatus: null,
     lastError: null,
     jobCount: 0,

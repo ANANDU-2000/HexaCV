@@ -190,6 +190,36 @@ export async function userActivity(userId: string) {
   };
 }
 
+type UsageRow = {
+  stage: string;
+  status: string;
+  costUsd: string;
+  userId: string | null;
+  day: string;
+  applicationId?: string | null;
+};
+
+/** What the AI cost for each application: every call made for it, added up. */
+function perApplication(rows: UsageRow[]) {
+  const costs = new Map<string, number>();
+  let unlinked = 0;
+  for (const row of rows) {
+    if (row.status === "error") continue;
+    if (row.applicationId) costs.set(row.applicationId, (costs.get(row.applicationId) ?? 0) + (Number(row.costUsd) || 0));
+    else if (row.stage === "application_tailor" || row.stage === "application_email") unlinked++;
+  }
+  const all = Array.from(costs.values());
+  const costUsd = all.reduce((sum, usd) => sum + usd, 0);
+  return {
+    count: all.length,
+    costUsd,
+    averageUsd: all.length ? costUsd / all.length : 0,
+    highestUsd: all.length ? Math.max(...all) : 0,
+    /** Writing calls recorded without an application, so left out of the average. */
+    unlinkedCalls: unlinked,
+  };
+}
+
 /** AI use by feature and by day. Counts and cost only: no prompts, answers or resumes are read. */
 export async function featureUsage(days: number) {
   const store = getStore();
@@ -197,9 +227,7 @@ export async function featureUsage(days: number) {
   const day = from.toISOString().slice(0, 10);
   const since = from.toISOString().slice(0, 10) + "T00:00:00.000Z";
   const [rows, chats, interviews, roadmaps] = await Promise.all([
-    store.list<{ stage: string; status: string; costUsd: string; userId: string | null; day: string }>("aiUsage", {
-      where: [["day", ">=", day]],
-    }),
+    store.list<UsageRow>("aiUsage", { where: [["day", ">=", day]] }),
     ...["conversations", "interviews", "roadmaps"].map(c => store.count(c, [["createdAt", ">=", since]])),
   ] as const);
 
@@ -219,6 +247,7 @@ export async function featureUsage(days: number) {
   }
   return {
     days,
+    applications: perApplication(rows),
     created: { chats: chats as number, interviews: interviews as number, roadmaps: roadmaps as number },
     features: Array.from(features, ([stage, f]) => ({ stage, ...f, users: f.users.size })).sort((a, b) => b.calls - a.calls),
     daily: Array.from(daily, ([date, d]) => ({ date, ...d })).sort((a, b) => b.date.localeCompare(a.date)),

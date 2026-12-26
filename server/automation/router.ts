@@ -18,6 +18,7 @@ import { forgetContact, rememberContact } from "./contacts";
 import { itemsFor, listingFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { reviewJobs } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
+import { sendReport, withoutAddresses } from "./report";
 import { cancelItem, setDelivery } from "./send";
 import { getSettings, saveSettings } from "./settings";
 import { isTimezone, nextSendTime } from "./time";
@@ -337,7 +338,7 @@ export const automationRouter = router({
 
   admin: router({
     get: adminProcedure.query(async () => {
-      const waiting = await Promise.all((["scheduled", "sending", "sent", "failed", "check"] as const).map(listByStatus));
+      const troubled = (await Promise.all((["failed", "check"] as const).map(listByStatus))).flat();
       const [emails, applications] = await Promise.all([
         getStore().list<QueueItem>(QUEUE, { orderBy: ["updatedAt", "desc"], limit: 30 }),
         getStore().list<Application & { userId: string }>("applications", { orderBy: ["createdAt", "desc"], limit: 30 }),
@@ -351,19 +352,19 @@ export const automationRouter = router({
         applications: applications.map(({ id, userId, job, status, createdAt }) => ({
           id, userId, company: job.company, title: job.title, status, createdAt,
         })),
-        counts: {
-          scheduled: waiting[0].length + waiting[1].length,
-          sent: waiting[2].length,
-          failed: waiting[3].length,
-          check: waiting[4].length,
-        },
         // Who and what, never the address or the message.
-        problems: [...waiting[3], ...waiting[4]]
+        problems: troubled
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, 30)
-          .map(({ id, userId, company, status, error, updatedAt }) => ({ id, userId, company, status, error, updatedAt })),
+          .map(({ id, userId, company, status, error, updatedAt }) => ({
+            id, userId, company, status, error: error && withoutAddresses(error), updatedAt,
+          })),
       };
     }),
+
+    sends: adminProcedure
+      .input(z.object({ days: z.number().int().min(1).max(31) }))
+      .query(({ input }) => sendReport(input.days)),
 
     save: adminProcedure
       .input(

@@ -135,6 +135,7 @@ const FEATURE: Record<string, string> = {
   job_match_explain: "Job match explanations",
   extract: "Resume parsing",
   application_email: "Application emails",
+  target: "Checking CVs and emails",
 };
 
 function Features() {
@@ -158,6 +159,23 @@ function Features() {
       <State query={query} empty={data?.features.length === 0 && "No AI calls in this period."}>
         {data && (
           <>
+            <div className="mb-3 grid grid-cols-2 gap-3">
+              <Stat
+                label="AI cost per application"
+                value={data.applications.count ? `$${data.applications.averageUsd.toFixed(4)}` : "—"}
+                note={
+                  data.applications.count
+                    ? `Average of ${data.applications.count}; the highest was $${data.applications.highestUsd.toFixed(4)}`
+                    : "No applications were written in this period"
+                }
+              />
+              <Stat label="Spent on applications" value={`$${data.applications.costUsd.toFixed(4)}`} note="Estimate, all their AI calls" />
+            </div>
+            {data.applications.unlinkedCalls > 0 && (
+              <p className={muted}>
+                {data.applications.unlinkedCalls} earlier writing calls were not linked to an application and are not in the average.
+              </p>
+            )}
             <p className={muted}>
               Started in this period: {data.created.chats} chats, {data.created.interviews} interview sets, {data.created.roadmaps} roadmaps.
             </p>
@@ -166,7 +184,7 @@ function Features() {
                 <li key={f.stage} className="py-2 text-sm">
                   <span className="font-semibold">{FEATURE[f.stage] ?? f.stage}</span>
                   <span className={`${muted} block`}>
-                    {f.calls} calls · {f.failed} failed · {f.users} people · ${f.costUsd.toFixed(4)}
+                    {f.calls} calls · {f.failed} failed · {f.users} {f.users === 1 ? "person" : "people"} · ${f.costUsd.toFixed(4)}
                   </span>
                 </li>
               ))}

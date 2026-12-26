@@ -145,7 +145,7 @@ export const applicationsRouter = router({
       const tailored = { ...app, sections: applyChanges(app.sections, app.changes, jobSkills(app)) };
       const email = await composeEmail(tailored, {
         useAi: !!app.draftedAt && !isAiPaused(),
-        opts: { userId, planTier: paid ? "paid" : "free" },
+        opts: { userId, planTier: paid ? "paid" : "free", applicationId: app.id },
       });
       return view(await patchApplication(userId, app.id, current => ({ email: replaceable(current) ? email : current.email })));
     })
