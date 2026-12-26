@@ -230,6 +230,19 @@ describe("refunds", () => {
     expect(await daysLeft()).toBe(30);
   });
 
+  it("says the Razorpay balance is too small and keeps the pass", async () => {
+    const stored = await findPaymentOrderByRazorpayOrderId("order_1");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.endsWith("/balance")
+        ? new Response(JSON.stringify({ balance: 29194 }))
+        : new Response("invalid request sent", { status: 400 })
+    ));
+    const input = { paymentOrderId: stored!.id, reason: "test", adminUserId: "a1" };
+    await expect(adminRefundPaymentOrder(input)).rejects.toThrow("₹291.94");
+    vi.unstubAllGlobals();
+    expect(await daysLeft()).toBe(30);
+  });
+
   it("ends the pass from the admin refund", async () => {
     const stored = await findPaymentOrderByRazorpayOrderId("order_1");
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));

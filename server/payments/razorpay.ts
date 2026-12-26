@@ -304,6 +304,24 @@ export async function listUserPayments(userId: string) {
     }));
 }
 
+/**
+ * Razorpay pays refunds out of the account balance (the payment less its fee,
+ * until more money comes in), and its refusal does not always say so.
+ */
+async function balanceShortfall(auth: string, amountPaise: number): Promise<string | null> {
+  try {
+    const res = await fetch("https://api.razorpay.com/v1/balance", {
+      headers: { Authorization: `Basic ${auth}` },
+    });
+    const { balance } = (await res.json()) as { balance?: number };
+    if (typeof balance !== "number" || balance >= amountPaise) return null;
+    const rupees = (paise: number) => `₹${(paise / 100).toFixed(2)}`;
+    return `Your Razorpay balance (${rupees(balance)}) is less than this refund (${rupees(amountPaise)}). Add funds in Razorpay or wait for more payments, then try again.`;
+  } catch {
+    return null;
+  }
+}
+
 /** Admin refund through the Razorpay refund API, then revoke. */
 export async function adminRefundPaymentOrder(params: {
   paymentOrderId: string;
@@ -342,7 +360,8 @@ export async function adminRefundPaymentOrder(params: {
   );
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
-    throw new Error(`Razorpay refund API ${res.status}: ${errText}`);
+    const short = await balanceShortfall(auth, order.amountPaise);
+    throw new Error(short ?? `Razorpay refund API ${res.status}: ${errText}`);
   }
 
   const revoked = await revokeRefundedOrder(order.razorpayOrderId);

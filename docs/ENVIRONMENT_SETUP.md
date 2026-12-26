@@ -89,6 +89,7 @@ After the first one, admins can make others admin from `/admin?tab=users`. The l
 4. Keep automatic capture on.
 5. Price and limits default to ₹299, 30 days, 60 credits (2 free a month). To change them without a deploy, create the Firestore document `config/plans`, for example `{ "pro": { "pricePaise": 29900, "days": 30, "credits": 60 }, "free": { "creditsPerMonth": 2 } }`.
 6. Going live: in Live mode, add `https://www.hexacv.online` under Account & Settings, Websites (approval takes 24 to 48 hours, and the new site with its policy pages must be online first). Then finish any KYC, set live keys as secrets, set `RAZORPAY_LIVE=true` in `functions.env`, recreate the webhook in live mode, redeploy.
+7. Refunds are paid from your Razorpay balance, which starts as each payment less its fee. If Admin says the balance is too small, add funds in Razorpay or wait for more payments.
 
 ## Search
 

@@ -26,11 +26,11 @@ const env = {
   VITE_FIREBASE_AUTH_DOMAIN: "demo-hexacv.firebaseapp.com",
   VITE_FIREBASE_APP_ID: "demo-app",
   VITE_FIREBASE_AUTH_EMULATOR_URL: "http://127.0.0.1:9099",
-  // No real money or AI calls from a local test run.
+  // No real money from a local test run, and AI only when LOCAL_AI=true asks for it.
   RAZORPAY_KEY_ID: testKeys ? file.RAZORPAY_KEY_ID : "",
   RAZORPAY_KEY_SECRET: testKeys ? file.RAZORPAY_KEY_SECRET : "",
   RAZORPAY_LIVE: "",
-  AI_PAUSED: "true",
+  AI_PAUSED: file.LOCAL_AI === "true" && file.OPENROUTER_API_KEY ? "false" : "true",
   // Analytics stays off locally unless an id is set for this run.
   VITE_GA_MEASUREMENT_ID: process.env.VITE_GA_MEASUREMENT_ID ?? "",
   // Real public job listings, loaded into the in-memory store.

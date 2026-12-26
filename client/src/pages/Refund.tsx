@@ -8,11 +8,11 @@ const SECTIONS = [
   },
   {
     title: "2. When you get a refund",
-    body: "Ask within 7 days of paying and, if you have used no more than 2 credits of that pass, we refund the full amount. A payment taken twice, or taken without the pass turning on, is refunded in full.",
+    body: "Ask within 7 days of paying, before you use any credit from the pass, and we refund the full amount. A payment taken twice, or taken without the pass turning on, is refunded in full.",
   },
   {
     title: "3. When you don't",
-    body: "After 7 days, or once more than 2 credits of the pass are used. Not getting an interview or a job is not a reason for a refund.",
+    body: "There is no refund once you have used any credit from the pass, or after 7 days. Not getting an interview or a job is not a reason for a refund.",
   },
   {
     title: "4. What happens to your pass",
