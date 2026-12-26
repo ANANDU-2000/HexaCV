@@ -1,10 +1,19 @@
-import fs from "fs";
-import path from "path";
 import { randomUUID } from "crypto";
-import { eq } from "drizzle-orm";
 import { ENV } from "./_core/env";
-import { getDb, mockDb } from "./db";
-import { modelRouting, type ModelRoutingDb } from "../drizzle/schema";
+import { getStore } from "./store";
+
+export type ModelRoute = {
+  id: string;
+  stage: string;
+  tier: string;
+  provider: string;
+  model: string;
+  rpmLimit: number;
+  rpdLimit: number;
+  priority: number;
+  updatedAt: Date;
+  updatedBy: string | null;
+};
 
 export type ApiKeyMeta = {
   keyName: string;
@@ -13,11 +22,9 @@ export type ApiKeyMeta = {
   description: string;
   providerUrl: string;
   isConfigured: boolean;
-  maskedValue: string;
-  value: string;
 };
 
-export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured" | "maskedValue" | "value">[] = [
+export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured">[] = [
   {
     keyName: "GEMINI_API_KEY",
     label: "Google Gemini Primary API Key",
@@ -75,13 +82,6 @@ export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured" | "maskedValue" | 
     providerUrl: "https://platform.openai.com/api-keys",
   },
   {
-    keyName: "BUILT_IN_FORGE_API_KEY",
-    label: "Forge Platform API Key",
-    category: "AI & LLM",
-    description: "Built-in Forge key for OpenAI LLM, voice transcription, storage, and Google Maps proxy.",
-    providerUrl: "https://manus.im",
-  },
-  {
     keyName: "HUGGINGFACE_API_KEY",
     label: "HuggingFace API Token",
     category: "AI & LLM",
@@ -102,123 +102,21 @@ export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured" | "maskedValue" | 
     description: "Razorpay Key Secret — server only.",
     providerUrl: "https://dashboard.razorpay.com/app/keys",
   },
-  {
-    keyName: "JWT_SECRET",
-    label: "JWT Session Secret",
-    category: "Security & Auth",
-    description: "Encryption secret key for signing user authentication JWT cookies.",
-    providerUrl: "",
-  },
-  {
-    keyName: "VITE_APP_ID",
-    label: "OAuth Application ID",
-    category: "Security & Auth",
-    description: "Unique application client ID for Manus / OAuth single sign-on integration.",
-    providerUrl: "",
-  },
-  {
-    keyName: "OWNER_OPEN_ID",
-    label: "Owner OpenID (server)",
-    category: "Security & Auth",
-    description: "Server-side owner OpenID — promotes user to admin on upsert. Keep in sync with VITE_OWNER_OPEN_ID.",
-    providerUrl: "",
-  },
-  {
-    keyName: "VITE_OWNER_OPEN_ID",
-    label: "Owner OpenID (client)",
-    category: "Security & Auth",
-    description: "Client-facing owner OpenID; mirror OWNER_OPEN_ID.",
-    providerUrl: "",
-  },
-  {
-    keyName: "ADMIN_EMAIL",
-    label: "Admin Portal Email",
-    category: "Security & Auth",
-    description: "CRM mock admin email until Clerk migration — not a full auth system.",
-    providerUrl: "",
-  },
-  {
-    keyName: "ADMIN_PASSWORD",
-    label: "Admin Portal Password",
-    category: "Security & Auth",
-    description: "CRM mock admin password until Clerk migration.",
-    providerUrl: "",
-  },
 ];
-
-export function maskKey(val: string): string {
-  if (!val) return "";
-  if (val.length <= 8) return "••••••••";
-  return `${val.slice(0, 6)}...${val.slice(-4)}`;
-}
 
 export function getAllApiKeys(): ApiKeyMeta[] {
   return API_KEYS_SCHEMA.map((schema) => {
     const rawVal = process.env[schema.keyName] || "";
     const isConfigured = Boolean(rawVal && rawVal.trim().length > 0 && !rawVal.includes("change_me"));
-    return {
-      ...schema,
-      isConfigured,
-      maskedValue: maskKey(rawVal),
-      value: rawVal,
-    };
+    return { ...schema, isConfigured };
   });
 }
 
-export function saveApiKey(keyName: string, value: string): void {
-  const trimmed = value.trim();
-  process.env[keyName] = trimmed;
-
-  // Sync to runtime ENV object if applicable
-  const envMap: Record<string, string> = {
-    GEMINI_API_KEY: "geminiApiKey",
-    GEMINI_API_KEY_2: "geminiApiKey2",
-    GROK_API_KEY: "grokApiKey",
-    OPENROUTER_API_KEY: "openrouterApiKey",
-    OPENCODE_API_KEY: "opencodeApiKey",
-    BYNARA_API_KEY: "bynaraApiKey",
-    TOKENROUTER_API_KEY: "tokenrouterApiKey",
-    OPENAI_API_KEY: "openaiApiKey",
-    OPENAI_MODEL: "openaiModel",
-    OPENAI_API_URL: "openaiApiUrl",
-    BUILT_IN_FORGE_API_KEY: "forgeApiKey",
-    HUGGINGFACE_API_KEY: "huggingfaceApiKey",
-    JWT_SECRET: "cookieSecret",
-    VITE_APP_ID: "appId",
-    VITE_OWNER_OPEN_ID: "ownerOpenId",
-    OWNER_OPEN_ID: "ownerOpenId",
-    ADMIN_EMAIL: "adminEmail",
-    ADMIN_PASSWORD: "adminPassword",
-  };
-
-
-  const internalKey = envMap[keyName];
-  if (internalKey && internalKey in ENV) {
-    (ENV as any)[internalKey] = trimmed;
-  }
-
-  // Update .env file on disk
-  try {
-    const envPath = path.join(process.cwd(), ".env");
-    let content = "";
-    if (fs.existsSync(envPath)) {
-      content = fs.readFileSync(envPath, "utf-8");
-    }
-
-    const regex = new RegExp(`^${keyName}=.*$`, "m");
-    if (regex.test(content)) {
-      content = content.replace(regex, `${keyName}=${trimmed}`);
-    } else {
-      content += `\n${keyName}=${trimmed}`;
-    }
-
-    fs.writeFileSync(envPath, content.trim() + "\n", "utf-8");
-  } catch (err) {
-    console.error(`[saveApiKey] Failed to update .env on disk for ${keyName}:`, err);
-  }
-}
-
 export async function testApiKey(keyName: string): Promise<{ success: boolean; message: string }> {
+  // Only the listed keys: never probe other environment variables by name.
+  if (!API_KEYS_SCHEMA.some(k => k.keyName === keyName)) {
+    return { success: false, message: "Unknown key." };
+  }
   const keyVal = process.env[keyName];
   if (!keyVal || !keyVal.trim()) {
     return { success: false, message: `${keyName} is empty or not configured.` };
@@ -254,16 +152,33 @@ export async function testApiKey(keyName: string): Promise<{ success: boolean; m
       return { success: false, message: `OpenRouter returned HTTP ${res.status}` };
     }
 
-    return { success: true, message: `${keyName} format check passed and is configured.` };
+    return { success: true, message: `${keyName} is set. There is no live check for it.` };
   } catch (err: any) {
     return { success: false, message: `Connection test failed: ${err.message || String(err)}` };
   }
 }
 
-/** Global AI kill switch — set AI_PAUSED=true|1|yes to short-circuit all ai.* procedures. */
+/**
+ * Global AI switch. AI_PAUSED=true|1|yes on the server always wins; otherwise
+ * the admin's stored choice applies, refreshed at most twice a minute.
+ */
+const PAUSE_CACHE_MS = 30_000;
+let storedPause = { paused: false, at: 0 };
+
+export async function loadAiPause(): Promise<void> {
+  if (Date.now() - storedPause.at < PAUSE_CACHE_MS) return;
+  const doc = await getStore().get<{ paused?: boolean }>("config", "ai");
+  storedPause = { paused: Boolean(doc?.paused), at: Date.now() };
+}
+
+export async function setAiPaused(paused: boolean): Promise<void> {
+  await getStore().set("config", "ai", { paused });
+  storedPause = { paused, at: Date.now() };
+}
+
 export function isAiPaused(): boolean {
   const v = (process.env.AI_PAUSED ?? "").trim().toLowerCase();
-  return v === "1" || v === "true" || v === "yes";
+  return v === "1" || v === "true" || v === "yes" || storedPause.paused;
 }
 
 // ==========================================
@@ -274,12 +189,12 @@ const MODEL_ROUTING_CACHE_MS = 5 * 60_000;
 
 type ModelRoutingCache = {
   loadedAt: number;
-  rows: ModelRoutingDb[];
+  rows: ModelRoute[];
 };
 
 let modelRoutingCache: ModelRoutingCache | null = null;
 
-function buildDefaultSeedRows(): ModelRoutingDb[] {
+function buildDefaultSeedRows(): ModelRoute[] {
   const now = new Date();
   const specs: Array<{
     provider: string;
@@ -304,7 +219,7 @@ function buildDefaultSeedRows(): ModelRoutingDb[] {
   ];
 
   const seen = new Set<string>();
-  const rows: ModelRoutingDb[] = [];
+  const rows: ModelRoute[] = [];
   for (const stageSpec of stages) {
     for (const s of specs) {
       if (!s.model || !stageSpec.tiers.includes(s.tier)) continue;
@@ -330,8 +245,8 @@ function buildDefaultSeedRows(): ModelRoutingDb[] {
 
 /** Ensure C1 stage rows exist when DB already has default-only seeds. */
 async function ensurePipelineStageRoutingRows(
-  existing: ModelRoutingDb[]
-): Promise<ModelRoutingDb[]> {
+  existing: ModelRoute[]
+): Promise<ModelRoute[]> {
   const needed = ["extract", "target", "rewrite"] as const;
   const missing = needed.filter(
     (st) => !existing.some((r) => r.stage === st)
@@ -340,7 +255,7 @@ async function ensurePipelineStageRoutingRows(
 
   const defaults = existing.filter((r) => r.stage === "default");
   const now = new Date();
-  const toInsert: ModelRoutingDb[] = [];
+  const toInsert: ModelRoute[] = [];
   for (const stage of missing) {
     const allowPremium = stage === "rewrite";
     const source = defaults.filter((r) =>
@@ -360,48 +275,34 @@ async function ensurePipelineStageRoutingRows(
 
   if (toInsert.length === 0) return existing;
 
-  const db = await getDb();
-  if (!db) {
-    mockDb.modelRouting = [...existing, ...toInsert];
-    return [...existing, ...toInsert];
-  }
-  try {
-    await db.insert(modelRouting).values(toInsert);
-  } catch (error) {
-    console.warn("[model_routing] C1 stage seed insert failed:", error);
-  }
+  await saveRoutes(toInsert);
   return [...existing, ...toInsert];
 }
 
-async function seedDefaultModelRouting(): Promise<ModelRoutingDb[]> {
-  const rows = buildDefaultSeedRows();
-  const db = await getDb();
-  if (!db) {
-    mockDb.modelRouting = [...rows];
-    return rows;
-  }
+/** Defaults still route calls if they cannot be saved. */
+async function saveRoutes(rows: ModelRoute[]): Promise<void> {
   try {
-    await db.insert(modelRouting).values(rows);
+    await Promise.all(rows.map(row => getStore().set("modelRouting", row.id, row)));
   } catch (error) {
-    console.warn("[model_routing] seed insert failed:", error);
+    console.warn("[model_routing] could not save default routes:", error);
   }
+}
+
+async function seedDefaultModelRouting(): Promise<ModelRoute[]> {
+  const rows = buildDefaultSeedRows();
+  await saveRoutes(rows);
   return rows;
 }
 
-async function fetchAllModelRoutingRows(): Promise<ModelRoutingDb[]> {
-  const db = await getDb();
-  if (!db) {
-    return [...(mockDb.modelRouting || [])] as ModelRoutingDb[];
-  }
+async function fetchAllModelRoutingRows(): Promise<ModelRoute[]> {
   try {
-    return (await db.select().from(modelRouting)) as ModelRoutingDb[];
+    return await getStore().list<ModelRoute>("modelRouting");
   } catch (error) {
-    console.warn("[model_routing] select failed, using mock/seed:", error);
-    return [...(mockDb.modelRouting || [])] as ModelRoutingDb[];
+    console.warn("[model_routing] read failed, using defaults:", error);
+    return [];
   }
 }
 
-/** Invalidate cache so next ensure reloads from DB/mock. */
 export function clearModelRoutingCache(): void {
   modelRoutingCache = null;
 }
@@ -457,12 +358,6 @@ export function getOrderedModelsForStage(stage: string): string[] {
   return out;
 }
 
-/** Test/admin helper: replace mock rows and clear cache. */
-export function setMockModelRoutingForTests(rows: ModelRoutingDb[]): void {
-  mockDb.modelRouting = [...rows];
-  clearModelRoutingCache();
-}
-
 export type UpsertModelRouteInput = {
   id?: string;
   stage: string;
@@ -478,9 +373,9 @@ export type UpsertModelRouteInput = {
 /** Insert or update a model_routing row and invalidate cache. */
 export async function upsertModelRoute(
   input: UpsertModelRouteInput
-): Promise<ModelRoutingDb> {
+): Promise<ModelRoute> {
   const now = new Date();
-  const row: ModelRoutingDb = {
+  const row: ModelRoute = {
     id: input.id || randomUUID(),
     stage: input.stage,
     tier: input.tier,
@@ -493,47 +388,14 @@ export async function upsertModelRoute(
     updatedBy: input.updatedBy ?? null,
   };
 
-  const dbConn = await getDb();
-  if (!dbConn) {
-    const list = [...(mockDb.modelRouting || [])] as ModelRoutingDb[];
-    const idx = list.findIndex((r) => r.id === row.id);
-    if (idx >= 0) list[idx] = row;
-    else list.push(row);
-    mockDb.modelRouting = list;
-    clearModelRoutingCache();
-    return row;
-  }
-
-  try {
-    if (input.id) {
-      await dbConn
-        .update(modelRouting)
-        .set({
-          stage: row.stage,
-          tier: row.tier,
-          provider: row.provider,
-          model: row.model,
-          rpmLimit: row.rpmLimit,
-          rpdLimit: row.rpdLimit,
-          priority: row.priority,
-          updatedAt: row.updatedAt,
-          updatedBy: row.updatedBy,
-        })
-        .where(eq(modelRouting.id, input.id));
-    } else {
-      await dbConn.insert(modelRouting).values(row);
-    }
-  } catch (error) {
-    console.warn("[model_routing] upsert failed:", error);
-    throw error;
-  }
+  await getStore().set("modelRouting", row.id, row);
 
   clearModelRoutingCache();
   return row;
 }
 
 /** Snapshot of cached routes (call ensureModelRoutingLoaded first). */
-export function getCachedModelRoutingRows(): ModelRoutingDb[] {
+export function getCachedModelRoutingRows(): ModelRoute[] {
   return [...(modelRoutingCache?.rows ?? [])];
 }
 
@@ -543,7 +405,7 @@ export function getCachedModelRoutingRows(): ModelRoutingDb[] {
  */
 export function getModelRoutingRowByModel(
   model: string
-): ModelRoutingDb | undefined {
+): ModelRoute | undefined {
   const key = (model || "").trim();
   if (!key) return undefined;
   const matched = (modelRoutingCache?.rows ?? []).filter((r) => r.model === key);

@@ -1,8 +1,17 @@
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getDefaultTemplate } from "@/lib/templates";
-import { Resume } from "@shared/types";
+import { Resume, type ResumeSection } from "@shared/types";
+import { resumeSections } from "@shared/applications";
 import { useCallback } from "react";
+
+/**
+ * Saved CVs come as {sections}, as a bare list, or as one flat object; the
+ * preview and editor need a list.
+ */
+function savedSections(content: unknown): ResumeSection[] {
+  return resumeSections(typeof content === "string" ? content : JSON.stringify(content));
+}
 
 export function useResumeStorage() {
   const { isAuthenticated } = useAuth();
@@ -46,14 +55,13 @@ export function useResumeStorage() {
       try {
         const cloudResumes = await utils.resume.list.fetch();
         return cloudResumes.map(r => {
-          const parsedContent = typeof r.content === 'string' ? JSON.parse(r.content) : r.content;
           return {
             id: r.id,
             userId: String(r.userId),
             title: r.title,
             templateId: r.templateId,
             jobDescriptionId: r.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(r.content),
             createdAt: new Date(r.createdAt),
             updatedAt: new Date(r.updatedAt)
           };
@@ -94,14 +102,13 @@ export function useResumeStorage() {
           if (!res) {
             throw new Error("Failed to update resume");
           }
-          const parsedContent = typeof res.content === 'string' ? JSON.parse(res.content) : res.content;
           return {
             id: res.id,
             userId: String(res.userId),
             title: res.title,
             templateId: res.templateId,
             jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(res.content),
             createdAt: new Date(res.createdAt),
             updatedAt: new Date(res.updatedAt)
           };
@@ -113,14 +120,13 @@ export function useResumeStorage() {
             jobDescriptionId: resume.jobDescriptionId || undefined,
           });
           await utils.resume.list.invalidate();
-          const parsedContent = typeof res.content === 'string' ? JSON.parse(res.content) : res.content;
           return {
             id: res.id,
             userId: String(res.userId),
             title: res.title,
             templateId: res.templateId,
             jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: parsedContent?.sections || parsedContent || [],
+            sections: savedSections(res.content),
             createdAt: new Date(res.createdAt),
             updatedAt: new Date(res.updatedAt)
           };
@@ -304,44 +310,55 @@ export function useResumeStorage() {
     }
   }, [isAuthenticated, getLocalBackups, saveLocalBackups, deleteBackupMutation, utils]);
 
-  // Migrates local guest data to the cloud on registration
+  // Moves guest drafts into the account. Only what uploaded leaves this device.
   const syncGuestDataToCloud = useCallback(async () => {
-    const localResumes = getLocalResumes();
-    const resumesToUpload = localResumes.slice(0, 3);
-    for (const r of resumesToUpload) {
+    let moved = 0;
+    let failed = 0;
+
+    const uploaded = new Set<string>();
+    for (const r of getLocalResumes()) {
       try {
-        const serializedContent = JSON.stringify({ sections: r.sections });
         await createResumeMutation.mutateAsync({
           title: r.title,
           templateId: getDefaultTemplate().id,
-          content: serializedContent,
+          content: JSON.stringify({ sections: r.sections }),
           jobDescriptionId: r.jobDescriptionId || undefined
         });
+        uploaded.add(r.id);
+        moved++;
       } catch (e) {
+        failed++;
         console.error("[Storage Sync] Failed to sync local resume:", e);
       }
     }
+    if (uploaded.size) {
+      saveLocalResumes(getLocalResumesIncludingDeleted().filter(r => !uploaded.has(r.id)));
+    }
 
-    const backupTypes = ["cover_letter", "ats_report", "job_matches"];
-    for (const type of backupTypes) {
+    for (const type of ["cover_letter", "ats_report", "job_matches"]) {
       const backups = getLocalBackups(type);
+      if (!backups.length) continue;
+      const kept: any[] = [];
       for (const b of backups) {
         try {
           await saveBackupMutation.mutateAsync({
-            type: b.type,
+            type,
             name: b.name,
             content: typeof b.content === 'object' ? JSON.stringify(b.content) : b.content
           });
+          moved++;
         } catch (e) {
+          failed++;
+          kept.push(b);
           console.error(`[Storage Sync] Failed to sync local ${type}:`, e);
         }
       }
-      localStorage.removeItem(BACKUPS_KEY_PREFIX + type);
+      saveLocalBackups(type, kept);
     }
 
-    localStorage.removeItem(RESUMES_KEY);
-    await utils.resume.list.invalidate();
-  }, [getLocalResumes, getLocalBackups, createResumeMutation, saveBackupMutation, utils]);
+    if (moved) await utils.resume.list.invalidate();
+    return { moved, failed };
+  }, [getLocalResumes, getLocalResumesIncludingDeleted, saveLocalResumes, getLocalBackups, saveLocalBackups, createResumeMutation, saveBackupMutation, utils]);
 
   return {
     listResumes,

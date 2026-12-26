@@ -707,6 +707,12 @@ describe("Phase 9 — Assessment helpers", () => {
 });
 
 describe("Phase 9 — Optimizer: router integration", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeEach(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   it("validates an oversized JD server-side via zod (router-level guard)", async () => {
     const { appRouter } = await import("./routers");
     const { grantSignupFreeCredit } = await import("./credits");

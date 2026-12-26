@@ -1678,6 +1678,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
           zoom={100}
           contentRef={exportPreviewRef}
           contentId="resume-pdf-content"
+          placeholders={false}
         />
       </div>
 

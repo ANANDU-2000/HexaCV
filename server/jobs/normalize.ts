@@ -1,0 +1,196 @@
+/** Turns what a source sends into our job shape, without filling in gaps. */
+import { createHash } from "node:crypto";
+import { CITIES, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
+import { extractSkills } from "@shared/skills";
+
+export const MAX_DESCRIPTION = 20_000;
+
+export type RawJob = {
+  externalId: string;
+  title: string;
+  company: string;
+  location: string;
+  /** ISO country code, when the source gives one. */
+  country?: string | null;
+  remote?: boolean;
+  workplaceType?: string | null;
+  descriptionHtml?: string;
+  descriptionText?: string;
+  applyUrl: string;
+  postedAt?: string | number | null;
+  employmentType?: string | null;
+  salary?: string | null;
+  publisher?: string | null;
+};
+
+export type NormalizedJob = {
+  id: string;
+  dedupeKey: string;
+  title: string;
+  company: string;
+  location: string;
+  cities: string[];
+  workMode: WorkMode;
+  level: JobLevel;
+  minYears: number | null;
+  isTech: boolean;
+  skills: string[];
+  employmentType: string | null;
+  salary: string | null;
+  postedAt: string | null;
+  source: JobSourceType;
+  publisher: string | null;
+  applyUrl: string;
+  description: string;
+};
+
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", bull: "•", hellip: "…",
+};
+
+function decodeEntities(value: string): string {
+  return value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, code: string) => {
+    if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? whole;
+    const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
+  });
+}
+
+/** Plain text with line breaks. The result is only ever shown as text. */
+export function htmlToText(html: string): string {
+  // Some boards send HTML that is itself entity-escaped.
+  const markup = /&lt;\/?[a-z]/i.test(html) ? decodeEntities(html) : html;
+  return decodeEntities(
+    markup
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<li[^>]*>/gi, "\n• ")
+      .replace(/<\/(p|div|h[1-6]|ul|ol|tr)>|<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+  )
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+const CITY_PATTERNS: Array<[string, RegExp]> = CITIES.map(city => {
+  const aliases: Record<string, string> = {
+    Bengaluru: "bengaluru|bangalore",
+    Gurugram: "gurugram|gurgaon",
+    Delhi: "delhi",
+    Kochi: "kochi|cochin",
+    Thiruvananthapuram: "thiruvananthapuram|trivandrum",
+    Mumbai: "mumbai|navi mumbai",
+  };
+  return [city, new RegExp(`\\b(?:${aliases[city] ?? city.toLowerCase()})\\b`, "i")];
+});
+
+export function findCities(location: string): string[] {
+  return CITY_PATTERNS.filter(([, pattern]) => pattern.test(location)).map(([city]) => city);
+}
+
+/** True only when the listing itself places the job in India. */
+export function isInIndia(location: string, country?: string | null): boolean {
+  if (country && /^(in|ind|india)$/i.test(country.trim())) return true;
+  return /\bindia\b/i.test(location) || findCities(location).length > 0;
+}
+
+function workModeOf(raw: RawJob): WorkMode {
+  const said = `${raw.workplaceType ?? ""} ${raw.location} ${raw.title}`.toLowerCase();
+  if (/\bhybrid\b/.test(said)) return "hybrid";
+  if (raw.remote || /\bremote\b|work from home/.test(said)) return "remote";
+  if (/on-?site|in[- ]office/.test(said)) return "onsite";
+  return "unknown";
+}
+
+export function levelOf(title: string): JobLevel {
+  if (/\b(intern|internship|trainee|apprentice)\b/i.test(title)) return "intern";
+  if (/\b(senior|sr\.?|staff|principal|lead|manager|director|head|architect|vp|avp|president)\b/i.test(title)) return "senior";
+  if (/\b(junior|jr\.?|fresher|graduate|entry[- ]level|associate)\b|\b(sde|swe|engineer|developer|analyst)[-\s]{0,3}(i|1)\b(?![-–/]?\s*i)/i.test(title)) return "entry";
+  if (/\b(sde|swe|engineer|developer|analyst)[-\s]{0,3}(ii|iii|iv|[234])\b/i.test(title)) return "mid";
+  return "unknown";
+}
+
+/** The smallest "N years of experience" the description asks for. */
+export function minYearsOf(description: string): number | null {
+  const found: number[] = [];
+  const pattern =
+    /\b(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*(?:\+)?\s*)?(?:years?|yrs?)\b(?=([^.\n]{0,60}))/gi;
+  for (const match of Array.from(description.matchAll(pattern))) {
+    const before = description.slice(Math.max(0, match.index - 60), match.index);
+    // "20 years of building trust" is about the company, not the applicant.
+    if (!/experience|exp\b/i.test(before + match[0] + match[2])) continue;
+    const years = Number(match[1]);
+    if (years <= 20) found.push(years);
+  }
+  if (found.length) return Math.min(...found);
+  return /\bfreshers?\b|no prior experience/i.test(description) ? 0 : null;
+}
+
+const TECH_TITLE =
+  /\b(engineer|engineering|developer|sde|swe|programmer|data (?:analyst|scientist|engineer)|analytics|machine learning|ml|ai|devops|sre|site reliability|qa|sdet|test automation|security|cloud|database|dba|full[- ]?stack|front[- ]?end|back[- ]?end|android|ios|ui\/ux|ux|ui designer|product designer|software|technical support|systems? administrator|network)\b/i;
+const NOT_TECH_TITLE = /\b(sales|account executive|business development|field|civil|mechanical|recruit|talent)\b/i;
+
+export function isTechTitle(title: string): boolean {
+  return TECH_TITLE.test(title) && !NOT_TECH_TITLE.test(title);
+}
+
+/** Apply links must be ordinary public https pages. */
+export function safeApplyUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const isAddress = /^[\d.]+$/.test(host) || host.includes(":") || !host.includes(".");
+    const isLocal = host === "localhost" || /\.(local|internal|localhost)$/.test(host);
+    if (url.protocol !== "https:" || url.username || url.password || isAddress || isLocal) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function toIsoDate(value: string | number | null | undefined): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+export function hashOf(...parts: string[]): string {
+  return createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 32);
+}
+
+const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+/** Null when the job is not in India or cannot be applied to safely. */
+export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJob): NormalizedJob | null {
+  const title = raw.title?.trim();
+  const company = raw.company?.trim();
+  const applyUrl = safeApplyUrl(raw.applyUrl);
+  if (!raw.externalId || !title || !company || !applyUrl) return null;
+  const location = raw.location?.trim() ?? "";
+  if (!isInIndia(location, raw.country)) return null;
+
+  const description = (raw.descriptionText?.trim() || htmlToText(raw.descriptionHtml ?? "")).slice(0, MAX_DESCRIPTION);
+  const cities = findCities(location);
+  return {
+    id: hashOf(sourceId, raw.externalId),
+    dedupeKey: hashOf(squash(company), squash(title), cities.join(",")),
+    title,
+    company,
+    location: location || "India",
+    cities,
+    workMode: workModeOf(raw),
+    level: levelOf(title),
+    minYears: minYearsOf(description),
+    isTech: isTechTitle(title),
+    skills: extractSkills(`${title}\n${description}`),
+    employmentType: raw.employmentType?.trim() || null,
+    salary: raw.salary?.trim() || null,
+    postedAt: toIsoDate(raw.postedAt),
+    source,
+    publisher: raw.publisher?.trim() || null,
+    applyUrl,
+    description,
+  };
+}

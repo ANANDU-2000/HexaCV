@@ -1,0 +1,192 @@
+/** Job applications: the tailored resume, what went with it, and where it stands. */
+import type { ResumeSection, SkillCategory } from "./types";
+
+export const APPLICATION_STATUSES = [
+  "draft",
+  "ready",
+  "applied",
+  "interview",
+  "offer",
+  "rejected",
+  "withdrawn",
+] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export const STATUS_LABEL: Record<ApplicationStatus, string> = {
+  draft: "Preparing",
+  ready: "Ready to apply",
+  applied: "Applied",
+  interview: "Interview",
+  offer: "Offer",
+  rejected: "Not selected",
+  withdrawn: "Withdrawn",
+};
+
+/** AI drafts per application, so one credit can't be run forever. */
+export const MAX_DRAFTS = 3;
+export const MAX_QUESTIONS = 5;
+export const DEFAULT_QUESTIONS = [
+  "Why are you a good fit for this role?",
+  "Tell us about a project or piece of work you are proud of.",
+];
+
+export type ResumeChange = {
+  /** "summary", "skills", "experience:<itemId>" or "project:<itemId>". */
+  id: string;
+  kind: "summary" | "skills" | "experience" | "project";
+  itemId: string | null;
+  label: string;
+  before: string[];
+  after: string[];
+  accepted: boolean;
+};
+
+export type AnswerDraft = { question: string; answer: string };
+
+export type ApplicationJob = {
+  title: string;
+  company: string;
+  location: string;
+  applyUrl: string | null;
+  description: string;
+};
+
+export type Application = {
+  id: string;
+  /** Set when the job came from the HexaCV job list. */
+  jobId: string | null;
+  job: ApplicationJob;
+  resumeId: string;
+  resumeTitle: string;
+  /** The resume as it was when the application started. */
+  sections: ResumeSection[];
+  status: ApplicationStatus;
+  changes: ResumeChange[];
+  coverLetter: string;
+  answers: AnswerDraft[];
+  draftedAt: string | null;
+  draftCount: number;
+  notes: string;
+  /** yyyy-mm-dd */
+  followUpDate: string | null;
+  appliedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ApplicationSummary = Pick<
+  Application,
+  "id" | "status" | "followUpDate" | "appliedAt" | "updatedAt"
+> & { title: string; company: string };
+
+type Content = ResumeSection["content"];
+
+const LIST_KEYS = [
+  ["skills", "skills"],
+  ["experience", "experiences"],
+  ["projects", "projects"],
+  ["education", "educations"],
+  ["certifications", "certifications"],
+  ["achievements", "achievements"],
+  ["languages", "languages"],
+  ["references", "references"],
+] as const;
+
+/**
+ * Saved resumes hold `{ sections }`; older ones may hold the flat parsed shape.
+ * Both come out as sections whose list items all have an id.
+ */
+export function resumeSections(content: string): ResumeSection[] {
+  let parsed: any;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== "object") return [];
+  let sections: ResumeSection[] = Array.isArray(parsed) ? parsed : parsed.sections;
+  if (!Array.isArray(sections)) {
+    const flat: Array<[ResumeSection["type"], Content]> = [
+      ["header", { header: parsed.header }],
+      ["summary", { summary: parsed.summary }],
+      ...LIST_KEYS.map(([type, key]) => [type, { [key]: parsed[key] }] as [ResumeSection["type"], Content]),
+    ];
+    sections = flat
+      .filter(([, c]) => Object.values(c).some(v => (Array.isArray(v) ? v.length : v)))
+      .map(([type, c], i) => ({ id: type, type, order: i + 1, visible: true, content: c }));
+  }
+  const withIds = <T extends { id?: string }>(items: T[] | undefined) =>
+    items?.map((item, i) => (item.id ? item : { ...item, id: String(i) }));
+  return sections
+    .filter(s => s && s.content)
+    .map(s => ({
+      ...s,
+      content: {
+        ...s.content,
+        ...(s.content.experiences && { experiences: withIds(s.content.experiences) }),
+        ...(s.content.projects && { projects: withIds(s.content.projects) }),
+      },
+    }));
+}
+
+/** One flat object with what the visible sections say. */
+export function mergeContent(sections: ResumeSection[]): Content {
+  return Object.assign({}, ...sections.filter(s => s.visible !== false).map(s => s.content));
+}
+
+/** The resume as plain text, leaving out name, phone, email and address. */
+export function resumeText(content: Content): string {
+  return [
+    content.summary,
+    ...(content.skills ?? []).flatMap(c => c.skills ?? []),
+    ...(content.experiences ?? []).flatMap(e => [e.role, e.company, ...(e.description ?? [])]),
+    ...(content.projects ?? []).flatMap(p => [p.name, p.description, ...(p.technologies ?? [])]),
+    ...(content.educations ?? []).flatMap(e => [e.degree, e.field, e.institution]),
+    ...(content.certifications ?? []).flatMap(c => [c.name, c.issuer]),
+    ...(content.achievements ?? []),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function skillLines(categories: SkillCategory[]): string[] {
+  return categories.map(c => `${c.category}: ${(c.skills ?? []).join(", ")}`);
+}
+
+/** Puts the skills a job names first. Nothing is added or removed. */
+export function reorderSkills(categories: SkillCategory[], wanted: string[]): SkillCategory[] {
+  const want = new Set(wanted.map(w => w.toLowerCase()));
+  const has = (skill: string) => (want.has(skill.toLowerCase()) ? 1 : 0);
+  const hits = (c: SkillCategory) => (c.skills ?? []).reduce((n, s) => n + has(s), 0);
+  return categories
+    .map(c => ({ ...c, skills: [...(c.skills ?? [])].sort((a, b) => has(b) - has(a)) }))
+    .sort((a, b) => hits(b) - hits(a));
+}
+
+/** The resume to send: the snapshot with the changes the person kept. */
+export function applyChanges(
+  sections: ResumeSection[],
+  changes: ResumeChange[],
+  wantedSkills: string[]
+): ResumeSection[] {
+  const kept = new Map(changes.filter(c => c.accepted).map(c => [c.id, c]));
+  return sections.map(section => {
+    const content: Content = { ...section.content };
+    const summary = kept.get("summary");
+    if (summary && content.summary !== undefined) content.summary = summary.after[0];
+    if (kept.has("skills") && content.skills) content.skills = reorderSkills(content.skills, wantedSkills);
+    if (content.experiences) {
+      content.experiences = content.experiences.map(item => {
+        const change = kept.get(`experience:${item.id}`);
+        return change ? { ...item, description: change.after } : item;
+      });
+    }
+    if (content.projects) {
+      content.projects = content.projects.map(item => {
+        const change = kept.get(`project:${item.id}`);
+        return change ? { ...item, description: change.after.join("\n") } : item;
+      });
+    }
+    return { ...section, content };
+  });
+}

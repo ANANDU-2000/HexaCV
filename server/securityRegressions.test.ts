@@ -1,55 +1,42 @@
 /**
  * PHASE 3 — security regression tests.
  *
- * Guards the three critical fixes and the step-2/3/4/6/12 hardening:
  *   1. AI endpoints require authentication (no anonymous paid AI).
  *   2. AI endpoints stay gated by the AI_PAUSED kill switch.
  *   3. Input validation bounds AI payloads BEFORE any LLM call.
  *   4. resume.parse validates extension / size / encoding server-side.
- *   5. x-local-user-openid impersonation is closed (identity = signed cookie only).
- *   6. x-local-user-logout still drops a valid session.
- *   7. Ownership checks reject cross-user resume access on AI procedures.
+ *   5. Identity comes only from a verified Firebase ID token.
+ *   6. Ownership checks reject cross-user resume access on AI procedures.
  *
  * All checks are designed to throw in middleware/validation BEFORE any LLM or
  * file-parsing work is reached, so no network call is made.
- *
- * The secret/app-id are stubbed BEFORE the routers/sdk modules load (dynamic
- * import) so ENV captures them and a real session cookie can be issued.
  */
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 
-// Set env BEFORE any server module import so ENV (read at module load) captures
-// the test values. Direct assignment, not vi.stubEnv — stubEnv defers application
-// to test-run time, but the modules below load during beforeAll and must already
-// see the secrets. Static imports are hoisted first, but none of them read env.
-const TEST_SECRET = "test-secret-at-least-32-bytes-long!!";
-process.env.JWT_SECRET = TEST_SECRET;
-process.env.VITE_APP_ID = "test-app-id";
+process.env.FIREBASE_PROJECT_ID = "demo-hexacv";
+delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
 process.env.AI_PAUSED = "";
 
-import { COOKIE_NAME } from "../shared/const";
 import { RESUME_UPLOAD_TOO_LARGE_MSG, MAX_RESUME_PARSE_TEXT_CHARS } from "../shared/const";
 import type { TrpcContext } from "./_core/context";
 import type { AppRouter } from "./routers";
 
-// NOTE: no static imports of server modules beyond pure `shared`/type imports.
-// fileParser → usageTracker → env makes ENV capture secrets at first load, so
-// every server module must load AFTER process.env is set (all dynamic, below).
+// Server modules load dynamically so ENV sees the values set above.
 
 let appRouter: AppRouter;
-let sdk: typeof import("./_core/sdk");
+let auth: typeof import("./_core/auth");
 let db: typeof import("./db");
 
 type UserRow = NonNullable<TrpcContext["user"]>;
 
 function userRow(overrides: Partial<UserRow> = {}): UserRow {
   return {
-    id: 99,
-    openId: "regression-user",
+    id: "user-99",
     name: "Regression User",
     email: "regression@example.com",
-    loginMethod: "oauth",
+    loginMethod: "password",
     role: "user",
+    evaluationOptOut: false,
     createdAt: new Date(),
     updatedAt: new Date(),
     lastSignedIn: new Date(),
@@ -71,13 +58,12 @@ function reqWith(headers: Record<string, string>): TrpcContext["req"] {
 
 beforeAll(async () => {
   appRouter = (await import("./routers")).appRouter;
-  sdk = await import("./_core/sdk");
+  auth = await import("./_core/auth");
   db = await import("./db");
 });
 
 afterAll(() => {
-  delete process.env.JWT_SECRET;
-  delete process.env.VITE_APP_ID;
+  delete process.env.FIREBASE_PROJECT_ID;
   delete process.env.AI_PAUSED;
 });
 
@@ -114,8 +100,8 @@ describe("Phase 3 — AI input validation bounds payloads before the LLM", () =>
   // zod BEFORE any LLM call.
   async function creditedCaller() {
     const { grantSignupFreeCredit } = await import("./credits");
-    await grantSignupFreeCredit(99);
-    return appRouter.createCaller(ctxWith(userRow({ id: 99 })));
+    await grantSignupFreeCredit("user-99");
+    return appRouter.createCaller(ctxWith(userRow({ id: "user-99" })));
   }
 
   it("rejects oversized input fields", async () => {
@@ -147,7 +133,7 @@ describe("Phase 3 — AI_PAUSED kill switch", () => {
       await expect(
         caller.resume.parse({
           filename: "r.pdf",
-          base64: Buffer.from("hello").toString("base64"),
+          base64: Buffer.from("%PDF-1.4 hello").toString("base64"),
         })
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     } finally {
@@ -219,42 +205,75 @@ describe("Phase 3 — scanned/image-only documents give a helpful error", () => 
   });
 });
 
-describe("Phase 3 — x-local-user-openid impersonation is closed", () => {
-  it("no cookie + forged user header ⇒ anonymous (header is not trusted)", async () => {
-    const user = await sdk.sdk.authenticateRequest(
+describe("Phase 3 — identity comes only from a verified ID token", () => {
+  const encode = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+
+  it("ignores identity headers without a token", async () => {
+    const user = await auth.authenticateRequest(
       reqWith({ "x-local-user-openid": "user-2" })
     );
     expect(user).toBeNull();
   });
 
-  it("identity comes only from the signed session cookie, never the header", async () => {
-    const cookie = await signSessionCookie("user-2");
-    const user = await sdk.sdk.authenticateRequest(
-      reqWith({
-        cookie,
-        "x-local-user-openid": "user-3",
-      })
-    ) as UserRow | null;
-    expect(user).not.toBeNull();
-    expect(user?.openId).toBe("user-2");
-  });
-
-  it("x-local-user-logout drops a valid session", async () => {
-    const cookie = await signSessionCookie("user-2");
-    const user = await sdk.sdk.authenticateRequest(
-      reqWith({
-        cookie,
-        "x-local-user-logout": "true",
-      })
+  it("rejects an unsigned token claiming to be an admin", async () => {
+    const forged = `${encode({ alg: "none", typ: "JWT" })}.${encode({
+      iss: "https://securetoken.google.com/demo-hexacv",
+      aud: "demo-hexacv",
+      sub: "attacker",
+      role: "admin",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    })}.`;
+    const user = await auth.authenticateRequest(
+      reqWith({ authorization: `Bearer ${forged}` })
     );
     expect(user).toBeNull();
+  });
+
+  it("takes the user from the token, never from another header", async () => {
+    const { getAuth } = await import("firebase-admin/auth");
+    const { getFirebaseApp } = await import("./_core/firebaseAdmin");
+    const verify = vi
+      .spyOn(getAuth(getFirebaseApp()), "verifyIdToken")
+      .mockResolvedValue({
+        uid: "user-2",
+        email: "two@example.com",
+        firebase: { sign_in_provider: "password" },
+      } as never);
+    const user = await auth.authenticateRequest(
+      reqWith({
+        authorization: "Bearer verified",
+        "x-local-user-openid": "user-3",
+      })
+    );
+    verify.mockRestore();
+    expect(user).toMatchObject({ id: "user-2", role: "user" });
+  });
+
+  it("refuses the auth emulator in production, where it accepts unsigned tokens", async () => {
+    const { assertNoEmulatorInProduction } = await import(
+      "./_core/firebaseAdmin"
+    );
+    expect(() =>
+      assertNoEmulatorInProduction({
+        NODE_ENV: "production",
+        FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
+      })
+    ).toThrow(/emulator/);
   });
 });
 
 describe("Phase 3 — credit enforcement on AI generation", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeAll(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   it("authenticated user without credits cannot run paid generation", async () => {
-    // id 98 is never credited anywhere in this suite, so its balance stays 0.
-    const caller = appRouter.createCaller(ctxWith(userRow({ id: 98 })));
+    // user-98 is never credited anywhere in this suite, so its balance stays 0.
+    const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-98" })));
     await expect(
       caller.ai.improveBullets(VALID_AI_INPUT)
     ).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
@@ -262,8 +281,8 @@ describe("Phase 3 — credit enforcement on AI generation", () => {
 
   it("credit gate opens for a user with a credit balance", async () => {
     const { grantSignupFreeCredit } = await import("./credits");
-    await grantSignupFreeCredit(99);
-    const caller = appRouter.createCaller(ctxWith(userRow({ id: 99 })));
+    await grantSignupFreeCredit("user-99");
+    const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-99" })));
     // Payload is valid, authed, credited → the gate passes and control reaches
     // the resolver, where the unowned-resume ownership check rejects it. This
     // proves the credit gate opened without ever touching the LLM.
@@ -277,33 +296,38 @@ describe("Phase 3 — credit enforcement on AI generation", () => {
 });
 
 describe("Phase 3 — credit consume / release / retry semantics", () => {
+  beforeAll(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   it("a failed build releases the consumed credit (net zero)", async () => {
     const credits = await import("./credits");
     // Fresh user: never touched elsewhere in the suite.
-    await credits.grantSignupFreeCredit(97);
-    expect(await credits.getCreditBalance(97)).toBe(1);
+    await credits.grantSignupFreeCredit("user-97");
+    expect(await credits.getCreditBalance("user-97")).toBe(1);
 
-    const consumed = await credits.consumeBuildCredit(97, "build-fail-1");
+    const consumed = await credits.consumeBuildCredit("user-97", "build-fail-1");
     expect(consumed.ok).toBe(true);
-    expect(await credits.getCreditBalance(97)).toBe(0);
+    expect(await credits.getCreditBalance("user-97")).toBe(0);
 
     // Failure path: release restores the credit — nothing is permanently spent.
-    await credits.releaseBuildCredit(97, "build-fail-1");
-    expect(await credits.getCreditBalance(97)).toBe(1);
+    await credits.releaseBuildCredit("user-97", "build-fail-1");
+    expect(await credits.getCreditBalance("user-97")).toBe(1);
   });
 
   it("retrying the same build cannot double-charge", async () => {
     const credits = await import("./credits");
-    await credits.grantSignupFreeCredit(96);
+    await credits.grantSignupFreeCredit("user-96");
 
-    const first = await credits.consumeBuildCredit(96, "build-retry-1");
+    const first = await credits.consumeBuildCredit("user-96", "build-retry-1");
     expect(first.ok).toBe(true);
-    const balanceAfterFirst = await credits.getCreditBalance(96);
+    const balanceAfterFirst = await credits.getCreditBalance("user-96");
 
     // Retry with the same build: idempotency key prevents appending another -1,
     // so balance never drops below the first charge.
-    const second = await credits.consumeBuildCredit(96, "build-retry-1");
-    expect(await credits.getCreditBalance(96)).toBe(balanceAfterFirst);
+    const second = await credits.consumeBuildCredit("user-96", "build-retry-1");
+    expect(await credits.getCreditBalance("user-96")).toBe(balanceAfterFirst);
     expect(balanceAfterFirst).toBeGreaterThanOrEqual(0);
     expect(second.balance).toBe(balanceAfterFirst);
   });
@@ -313,7 +337,7 @@ describe("Phase 3 — ownership enforcement on resume-backed AI", () => {
   it("generateSuggestions refuses a resume owned by another user", async () => {
     await db.createResume({
       id: "res-owned-by-user-2",
-      userId: 2,
+      userId: "user-2",
       title: "Anandu's Resume",
       templateId: "classic-ats-blue",
       content: JSON.stringify({ sections: [] }),
@@ -324,8 +348,8 @@ describe("Phase 3 — ownership enforcement on resume-backed AI", () => {
     // Self-contained: this caller must clear auth AND the credit gate to reach
     // the ownership check. A zero-credit run is covered by the credit suite.
     const { grantSignupFreeCredit } = await import("./credits");
-    await grantSignupFreeCredit(99);
-    const caller = appRouter.createCaller(ctxWith(userRow({ id: 99 })));
+    await grantSignupFreeCredit("user-99");
+    const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-99" })));
     await expect(
       caller.ai.generateSuggestions({
         resumeId: "res-owned-by-user-2",
@@ -334,9 +358,3 @@ describe("Phase 3 — ownership enforcement on resume-backed AI", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
-
-async function signSessionCookie(openId: string): Promise<string> {
-  const { sdk: fullSdk } = await import("./_core/sdk");
-  const token = await fullSdk.createSessionToken(openId, { name: "Anandu Krishna" });
-  return `${COOKIE_NAME}=${token}`;
-}

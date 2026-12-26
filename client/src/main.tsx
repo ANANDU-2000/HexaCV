@@ -1,18 +1,27 @@
 import { trpc } from "./lib/trpc";
 import { UNAUTHED_ERR_MSG } from "../../shared/const";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { httpBatchLink } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { getLoginUrl } from "./const";
-import { purgeLegacyMockUsers } from "./lib/localStorageDb";
+import { onAuthStateChanged } from "firebase/auth";
+import { getFirebaseAuth, getIdToken } from "./lib/firebase";
 import { getOrCreateDeviceUid, getOrCreateGuestSessionId } from "./lib/guestSession";
 import { installClientErrorReporter } from "./lib/runtimeErrorReporter";
 import "./index.css";
+import { mutationEvent, track } from "@/lib/analytics";
 
 if (typeof window !== "undefined") {
-  purgeLegacyMockUsers();
+  // Earlier builds kept mock accounts, with plain-text passwords, in this browser.
+  for (const key of [
+    "hexacv_users",
+    "hexacv_current_user",
+    "hexacv_logged_out",
+    "manus-runtime-user-info",
+  ]) {
+    localStorage.removeItem(key);
+  }
   installClientErrorReporter();
 }
 
@@ -54,18 +63,20 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
 }
 
 
-// Dynamic analytics loader
-const analyticsEndpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT;
-const analyticsWebsiteId = import.meta.env.VITE_ANALYTICS_WEBSITE_ID;
-if (analyticsEndpoint && analyticsWebsiteId) {
-  const script = document.createElement("script");
-  script.defer = true;
-  script.src = `${analyticsEndpoint}/umami`;
-  script.setAttribute("data-website-id", analyticsWebsiteId);
-  document.head.appendChild(script);
-}
-
 const queryClient = new QueryClient();
+
+// Signing in, out or switching accounts must not leave another session's data.
+const auth = getFirebaseAuth();
+if (auth) {
+  let knownUid: string | null | undefined;
+  onAuthStateChanged(auth, user => {
+    const uid = user?.uid ?? null;
+    if (knownUid !== undefined && uid !== knownUid) {
+      void queryClient.resetQueries();
+    }
+    knownUid = uid;
+  });
+}
 
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
@@ -80,6 +91,12 @@ queryClient.getQueryCache().subscribe(event => {
 });
 
 queryClient.getMutationCache().subscribe(event => {
+  if (event.type === "updated" && event.action.type === "success") {
+    // tRPC keys a mutation as [["router", "procedure"]].
+    const key = event.mutation.options.mutationKey?.[0];
+    const found = Array.isArray(key) ? mutationEvent(key.join(".")) : null;
+    if (found) track(found.name, found.params);
+  }
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.mutation.state.error;
     const msg = (error as any)?.message || "";
@@ -99,26 +116,17 @@ const trpcClient = trpc.createClient({
     httpBatchLink({
       url: trpcUrl,
       transformer: superjson,
-      headers() {
-        const isLoggedOut = localStorage.getItem("hexacv_logged_out") === "true";
-        // SECURITY: client identity is never sent as a header. The server
-        // authenticates via the signed session cookie only. `x-local-user-logout`
-        // is a client-side anti-flash signal that drops the requester's own
-        // session; it establishes no identity.
+      async headers() {
+        // The server trusts only the verified ID token, never a client-sent id.
         const headers: Record<string, string> = {};
-        if (isLoggedOut) headers["x-local-user-logout"] = "true";
-        // Guest session tracking — the server only records these when no user is signed in.
+        const token = await getIdToken();
+        if (token) headers.authorization = `Bearer ${token}`;
+        // Guest session tracking — recorded only when no user is signed in.
         const deviceUid = getOrCreateDeviceUid();
         const guestSessionId = getOrCreateGuestSessionId();
         if (deviceUid) headers["x-device-uid"] = deviceUid;
         if (guestSessionId) headers["x-guest-session-id"] = guestSessionId;
         return headers;
-      },
-      fetch(input, init) {
-        return globalThis.fetch(input, {
-          ...(init ?? {}),
-          credentials: "include",
-        });
       },
     }),
   ],

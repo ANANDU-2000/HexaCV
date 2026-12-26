@@ -1,10 +1,13 @@
 import express, { Express } from "express";
 import {
+  findPaymentOrderByPaymentId,
+  findPaymentOrderByRazorpayOrderId,
   fulfillVerifiedPayment,
   getRazorpayWebhookSecret,
+  recordFailedPayment,
+  revokeRefundedOrder,
   verifyWebhookSignature,
 } from "./payments/razorpay";
-import { enterGracePeriod } from "./subscriptionGrace";
 
 export function registerRazorpayWebhook(app: Express) {
   app.post(
@@ -13,21 +16,21 @@ export function registerRazorpayWebhook(app: Express) {
     async (req, res) => {
       const signature = String(req.headers["x-razorpay-signature"] || "");
       const secret = getRazorpayWebhookSecret();
-      const rawBody =
-        req.body instanceof Buffer
-          ? req.body
-          : Buffer.from(JSON.stringify(req.body || {}));
+      // Some hosts (Cloud Functions) parse the body first and keep rawBody.
+      const rawBody: Buffer | null =
+        (req as { rawBody?: Buffer }).rawBody ??
+        (req.body instanceof Buffer ? req.body : null);
 
-      if (secret) {
-        if (!verifyWebhookSignature(rawBody, signature, secret)) {
-          console.error("[Razorpay Webhook] Signature verification failed");
-          res.status(400).send("Invalid signature");
-          return;
-        }
-      } else {
-        console.warn(
-          "[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET missing — sandbox parse only"
-        );
+      // Fail closed: without the secret no event can be trusted.
+      if (!secret) {
+        console.error("[Razorpay Webhook] RAZORPAY_WEBHOOK_SECRET missing");
+        res.status(503).send("Webhook not configured");
+        return;
+      }
+      if (!rawBody || !verifyWebhookSignature(rawBody, signature, secret)) {
+        console.error("[Razorpay Webhook] Signature verification failed");
+        res.status(400).send("Invalid signature");
+        return;
       }
 
       let event: any;
@@ -53,74 +56,54 @@ export function registerRazorpayWebhook(app: Express) {
   );
 }
 
-function extractUserIdFromPayload(event: any): number | null {
-  const notes =
-    event?.payload?.payment?.entity?.notes ||
-    event?.payload?.subscription?.entity?.notes ||
-    event?.payload?.order?.entity?.notes ||
-    {};
-  const raw = notes.userId || notes.user_id;
-  if (raw == null) return null;
-  const n = parseInt(String(raw), 10);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** Exported for validate scripts. */
+/**
+ * Events arrive late, twice or out of order; each branch is safe to repeat.
+ * Enable payment.captured, payment.failed and refund.processed in Razorpay.
+ */
 export async function handleRazorpayEvent(
   event: any
 ): Promise<{ duplicate: boolean }> {
-  const type = event?.event || event?.type || "unknown";
+  const type = event?.event || "unknown";
   console.log(`[Razorpay Webhook] Processing event: ${type}`);
+  const payment = event?.payload?.payment?.entity ?? {};
+  const orderId: string = payment.order_id ?? event?.payload?.order?.entity?.id ?? "";
 
   if (type === "payment.captured" || type === "order.paid") {
-    const payment =
-      event?.payload?.payment?.entity ||
-      event?.payload?.order?.entity ||
-      event?.payload?.payment ||
-      {};
-    const orderId =
-      payment.order_id ||
-      payment.orderId ||
-      event?.payload?.order?.entity?.id;
-    const paymentId = payment.id || payment.payment_id || null;
-
-    if (!orderId) {
-      console.warn("[Razorpay Webhook] No order id on event — ignoring");
+    const order = await findPaymentOrderByRazorpayOrderId(orderId);
+    // Not one of ours: answering with an error would only make Razorpay retry.
+    if (!order) {
+      console.warn("[Razorpay Webhook] Unknown order, ignoring");
       return { duplicate: false };
     }
-
+    if (payment.amount !== order.amountPaise || payment.currency !== order.currency) {
+      console.error(`[Razorpay Webhook] Amount mismatch for order ${order.id}, not granting`);
+      return { duplicate: false };
+    }
     const result = await fulfillVerifiedPayment({
       razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
+      razorpayPaymentId: payment.id ?? null,
     });
     return { duplicate: result.duplicate };
   }
 
   if (type === "payment.failed") {
-    console.info(
-      "[Razorpay Webhook] payment.failed — not fulfilling; grace if user known"
-    );
-    const userId = extractUserIdFromPayload(event);
-    if (userId != null) {
-      await enterGracePeriod(userId, "payment.failed");
-    }
+    await recordFailedPayment(orderId);
     return { duplicate: false };
   }
 
-  if (
-    type === "subscription.halted" ||
-    type === "subscription.pending" ||
-    type === "subscription.paused"
-  ) {
-    const userId = extractUserIdFromPayload(event);
-    if (userId != null) {
-      await enterGracePeriod(userId, type);
-    } else {
-      console.warn(
-        `[Razorpay Webhook] ${type} without notes.userId — cannot enter grace`
-      );
+  if (type === "refund.processed") {
+    // A partial refund leaves the pass alone.
+    if (payment.amount_refunded < payment.amount) {
+      console.warn("[Razorpay Webhook] Partial refund, pass kept");
+      return { duplicate: false };
     }
-    return { duplicate: false };
+    const paymentId = event?.payload?.refund?.entity?.payment_id;
+    const refundedOrder =
+      orderId ||
+      (paymentId ? (await findPaymentOrderByPaymentId(paymentId))?.razorpayOrderId : "") ||
+      "";
+    const result = await revokeRefundedOrder(refundedOrder);
+    return { duplicate: result.duplicate };
   }
 
   console.log(`[Razorpay Webhook] Unhandled event type: ${type}`);

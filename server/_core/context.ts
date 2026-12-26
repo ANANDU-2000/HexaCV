@@ -1,7 +1,8 @@
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
-import type { User } from "../../drizzle/schema";
-import { sdk } from "./sdk";
+import { loadAiPause } from "../apiKeyManager";
 import * as db from "../db";
+import type { User } from "../db";
+import { authenticateRequest } from "./auth";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
@@ -9,29 +10,41 @@ export type TrpcContext = {
   user: User | null;
 };
 
+const GUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const GUEST_WRITE_INTERVAL_MS = 60 * 60 * 1000;
+const guestWrites = new Map<string, number>();
+
+/** At most one write an hour per guest session, to keep database costs flat. */
+function trackGuest(req: TrpcContext["req"]): void {
+  const sessionId = req.headers["x-guest-session-id"];
+  const deviceUid = req.headers["x-device-uid"];
+  if (typeof sessionId !== "string" || !GUEST_ID.test(sessionId)) return;
+  if (typeof deviceUid !== "string" || !GUEST_ID.test(deviceUid)) return;
+
+  const now = Date.now();
+  if (now - (guestWrites.get(sessionId) ?? 0) < GUEST_WRITE_INTERVAL_MS) return;
+  if (guestWrites.size > 10_000) guestWrites.clear();
+  guestWrites.set(sessionId, now);
+
+  db.trackGuestSession(sessionId, deviceUid).catch(err => {
+    console.error("[Context] Failed to track guest session:", err);
+  });
+}
+
 export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
   let user: User | null = null;
 
   try {
-    user = await sdk.authenticateRequest(opts.req);
+    user = await authenticateRequest(opts.req);
   } catch (error) {
-    user = null;
+    // A valid token with an unreachable database lands here; keep it visible.
+    console.error("[Context] Could not load the signed-in user:", error);
   }
 
-  const guestSessionId = opts.req.headers["x-guest-session-id"] as string | undefined;
-  const deviceUid = opts.req.headers["x-device-uid"] as string | undefined;
+  if (!user) trackGuest(opts.req);
+  await loadAiPause().catch(error => console.warn("[Context] Could not read the AI switch:", error));
 
-  if (guestSessionId && deviceUid && !user) {
-    db.trackGuestSession(guestSessionId, deviceUid).catch((err) => {
-      console.error("[Context] Failed to track guest session:", err);
-    });
-  }
-
-  return {
-    req: opts.req,
-    res: opts.res,
-    user,
-  };
+  return { req: opts.req, res: opts.res, user };
 }

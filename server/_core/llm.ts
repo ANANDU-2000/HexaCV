@@ -1,4 +1,5 @@
 import { ENV } from "./env";
+import { redact } from "./redact";
 
 export type Role = "system" | "user" | "assistant" | "tool" | "function";
 
@@ -215,7 +216,6 @@ const normalizeToolChoice = (
 
 const assertApiKey = () => {
   if (
-    !ENV.forgeApiKey &&
     !ENV.grokApiKey &&
     !ENV.geminiApiKey &&
     !ENV.geminiApiKey2 &&
@@ -226,7 +226,7 @@ const assertApiKey = () => {
     !ENV.openaiApiKey
   ) {
     throw new Error(
-      "No API key is configured. Please set OPENROUTER_API_KEY, OPENCODE_API_KEY, BYNARA_API_KEY, TOKENROUTER_API_KEY, OPENAI_API_KEY, BUILT_IN_FORGE_API_KEY, GEMINI_API_KEY, GEMINI_API_KEY_2, or GROK_API_KEY in .env"
+      "No API key is configured. Please set OPENROUTER_API_KEY, OPENCODE_API_KEY, BYNARA_API_KEY, TOKENROUTER_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GEMINI_API_KEY_2, or GROK_API_KEY in .env"
     );
   }
 };
@@ -271,15 +271,6 @@ const getApiKeyConfigs = (): ApiKeyConfig[] => {
       url: `${ENV.openaiApiUrl.replace(/\/$/, "")}/chat/completions`,
       defaultModel: ENV.openaiModel || "gpt-4o-mini",
       isOpenAI: true,
-    });
-  }
-  if (ENV.forgeApiKey) {
-    configs.push({
-      apiKey: ENV.forgeApiKey,
-      url:
-        ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
-          ? `${ENV.forgeApiUrl.replace(/\/$/, "")}/v1/chat/completions`
-          : "https://forge.manus.im/v1/chat/completions",
     });
   }
   if (ENV.geminiApiKey) {
@@ -514,7 +505,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       if (!response.ok) {
         const errorText = await response.text();
         const err = new Error(
-          `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
+          `LLM invoke failed: ${response.status} ${response.statusText} – ${redact(errorText, 200)}`
         );
         if (response.status === 401 || response.status === 403 || response.status === 429) {
           console.warn(`LLM key failed (${response.status}), trying next configured key...`);

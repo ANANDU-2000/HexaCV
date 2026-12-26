@@ -8,11 +8,10 @@ import JDAnalyzerPanel from "@/components/JDAnalyzerPanel";
 import ResumeJobMatcherPanel from "@/components/ResumeJobMatcherPanel";
 import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
 import CoverLetterPanel from "@/components/CoverLetterPanel";
-import AffiliateSystem from "@/components/AffiliateSystem";
 import BillingPortal from "@/components/BillingPortal";
-import AdminCRM from "@/components/AdminCRM";
+import AdminArea from "@/components/admin/AdminArea";
 import UserSettings from "@/components/UserSettings";
-import DashboardHome from "@/pages/DashboardHome";
+import Today from "@/pages/Today";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 /** Preserve ?id= when retiring /dashboard/builder/edit → /builder */
@@ -36,9 +35,8 @@ export default function Dashboard() {
   return (
     <DashboardLayout>
       <Switch>
-        {/* Dashboard home / overview */}
         <Route path="/dashboard">
-          <DashboardHome />
+          <Today />
         </Route>
 
         {/* STEP 6: hub retired — redirect bookmarked /dashboard/builder/* → /builder/* */}
@@ -108,14 +106,9 @@ export default function Dashboard() {
           />
         </Route>
 
-        {/* Affiliate Program tracker */}
-        <Route path="/dashboard/affiliate">
-          <AffiliateSystem userId={user?.id || 1} />
-        </Route>
-
         {/* Subscriptions upgrade grid */}
         <Route path="/dashboard/billing">
-          <BillingPortal resumesCount={resumes.length} />
+          <BillingPortal />
         </Route>
 
         {/* Account configurations & User Settings */}
@@ -123,15 +116,12 @@ export default function Dashboard() {
           <UserSettings />
         </Route>
 
-        {/* Master CRM admin views */}
+        {/* Admin area */}
         <Route path="/dashboard/admin">
-          <AdminCRM />
+          <Redirect to="/admin" />
         </Route>
         <Route path="/admin">
-          <AdminCRM />
-        </Route>
-        <Route path="/url">
-          <AdminCRM />
+          <AdminArea />
         </Route>
       </Switch>
     </DashboardLayout>

@@ -1,53 +1,29 @@
 /**
- * Razorpay primary payments — orders, signature verify, payment_orders persistence.
- * Server sets amounts; never trust client-reported price or success alone.
+ * Razorpay payments for the Pro pass. The server sets the amount, and nothing is
+ * granted until a signature made with a server-only secret checks out.
  */
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
-import { eq, desc } from "drizzle-orm";
-import {
-  paymentOrders,
-  type PaymentOrderDb,
-} from "../../drizzle/schema";
+import { extendPass, getPlans, shrinkPass, type Pass } from "../billing/plans";
 import { ENV } from "../_core/env";
-import { getDb, mockDb, updateSubscription } from "../db";
+import { getStore } from "../store";
 
-export const RAZORPAY_PRICES_PAISE: Record<string, number> = {
-  /** V6 pay-per-use: one resume build credit */
-  build: 9900,
-  /** Build bundles — buy N credits at a volume discount */
-  build_3: 24900,
-  build_5: 39900,
-  build_10: 69900,
-  /** Legacy subscription tiers (kept for admin/legacy routes) */
-  pro: 39900,
-  enterprise: 79900,
+export type PaymentOrderStatus = "pending" | "verified" | "failed" | "refunded";
+
+export type PaymentOrder = {
+  id: string;
+  userId: string;
+  tier: string;
+  amountPaise: number;
+  currency: string;
+  /** What this order buys, fixed when it is created. */
+  days: number;
+  credits: number;
+  razorpayOrderId: string;
+  razorpayPaymentId: string | null;
+  status: PaymentOrderStatus;
+  createdAt: Date;
+  updatedAt: Date;
 };
-
-/** Number of build credits a verified order grants; null for legacy subscription tiers. */
-export function creditCountForBuildTier(tier: string): number | null {
-  switch (tier) {
-    case "build":
-      return 1;
-    case "build_3":
-      return 3;
-    case "build_5":
-      return 5;
-    case "build_10":
-      return 10;
-    default:
-      return null;
-  }
-}
-
-export type PaymentOrderStatus =
-  | "pending"
-  | "verified"
-  | "failed"
-  | "refunded";
-
-export function getPaymentProvider(): "razorpay" {
-  return "razorpay";
-}
 
 export function getRazorpayKeyId(): string {
   return (process.env.RAZORPAY_KEY_ID || ENV.razorpayKeyId || "").trim();
@@ -61,14 +37,6 @@ export function getRazorpayWebhookSecret(): string {
   return (
     process.env.RAZORPAY_WEBHOOK_SECRET || ENV.razorpayWebhookSecret || ""
   ).trim();
-}
-
-export function amountPaiseForTier(tier: string): number {
-  const amount = RAZORPAY_PRICES_PAISE[tier];
-  if (!amount) {
-    throw new Error(`Unsupported billing tier: ${tier}`);
-  }
-  return amount;
 }
 
 export function verifyCheckoutSignature(params: {
@@ -114,236 +82,178 @@ export function verifyWebhookSignature(
   }
 }
 
-export function resetPaymentOrdersForTests(): void {
-  mockDb.paymentOrders = [];
-}
-
-async function insertPaymentOrder(row: PaymentOrderDb): Promise<PaymentOrderDb> {
-  const db = await getDb();
-  if (!db) {
-    mockDb.paymentOrders.push(row);
-    return row;
-  }
-  try {
-    await db.insert(paymentOrders).values(row);
-    return row;
-  } catch (error) {
-    console.warn("[razorpay] insertPaymentOrder DB failed, using mock:", error);
-    mockDb.paymentOrders.push(row);
-    return row;
-  }
-}
+/** Orders are stored under their Razorpay order id. */
+const ORDERS = "paymentOrders";
 
 export async function findPaymentOrderByRazorpayOrderId(
   razorpayOrderId: string
-): Promise<PaymentOrderDb | null> {
-  const db = await getDb();
-  if (!db) {
-    return (
-      (mockDb.paymentOrders as PaymentOrderDb[]).find(
-        (o) => o.razorpayOrderId === razorpayOrderId
-      ) || null
-    );
+): Promise<PaymentOrder | null> {
+  if (!razorpayOrderId || razorpayOrderId.includes("/")) return null;
+  return getStore().get<PaymentOrder>(ORDERS, razorpayOrderId);
+}
+
+function requireKeys(): { keyId: string; auth: string } {
+  const keyId = getRazorpayKeyId();
+  const keySecret = getRazorpayKeySecret();
+  if (!keyId || !keySecret || keyId.includes("...")) {
+    throw new Error("Payments are not configured");
   }
+  // Real money only moves once someone turns it on deliberately.
+  if (keyId.startsWith("rzp_live_") && process.env.RAZORPAY_LIVE !== "true") {
+    throw new Error("Payments are not configured: live keys need RAZORPAY_LIVE=true");
+  }
+  return {
+    keyId,
+    auth: Buffer.from(`${keyId}:${keySecret}`).toString("base64"),
+  };
+}
+
+export function paymentMode(): "off" | "test" | "live" {
   try {
-    const rows = await db
-      .select()
-      .from(paymentOrders)
-      .where(eq(paymentOrders.razorpayOrderId, razorpayOrderId))
-      .limit(1);
-    return rows[0] || null;
-  } catch (error) {
-    console.warn("[razorpay] findPaymentOrder failed:", error);
-    return (
-      (mockDb.paymentOrders as PaymentOrderDb[]).find(
-        (o) => o.razorpayOrderId === razorpayOrderId
-      ) || null
-    );
+    return requireKeys().keyId.startsWith("rzp_live_") ? "live" : "test";
+  } catch {
+    return "off";
   }
 }
 
-async function persistOrderUpdate(
-  razorpayOrderId: string,
-  patch: Partial<PaymentOrderDb>
-): Promise<PaymentOrderDb | null> {
-  const now = new Date();
-  const db = await getDb();
-  if (!db) {
-    const list = mockDb.paymentOrders as PaymentOrderDb[];
-    const idx = list.findIndex((o) => o.razorpayOrderId === razorpayOrderId);
-    if (idx < 0) return null;
-    list[idx] = { ...list[idx], ...patch, updatedAt: now };
-    return list[idx];
-  }
-  try {
-    await db
-      .update(paymentOrders)
-      .set({ ...patch, updatedAt: now })
-      .where(eq(paymentOrders.razorpayOrderId, razorpayOrderId));
-    return findPaymentOrderByRazorpayOrderId(razorpayOrderId);
-  } catch (error) {
-    console.warn("[razorpay] persistOrderUpdate failed:", error);
-    const list = mockDb.paymentOrders as PaymentOrderDb[];
-    const idx = list.findIndex((o) => o.razorpayOrderId === razorpayOrderId);
-    if (idx < 0) return null;
-    list[idx] = { ...list[idx], ...patch, updatedAt: now };
-    return list[idx];
-  }
-}
-
-/**
- * Create Razorpay order (live API) or sandbox mock order when keys missing.
- * Always persists payment_orders row as pending.
- */
-export async function createRazorpayOrder(params: {
-  userId: number;
-  tier: string;
-}): Promise<{
+/** Create a Razorpay order for one Pro pass and store it as pending. */
+export async function createRazorpayOrder(params: { userId: string }): Promise<{
   keyId: string;
   orderId: string;
   amount: number;
   currency: string;
-  tier: string;
-  paymentOrderId: string;
-  sandbox: boolean;
 }> {
-  const tier = params.tier.toLowerCase();
-  const amountPaise = amountPaiseForTier(tier);
-  const keyId = getRazorpayKeyId();
-  const keySecret = getRazorpayKeySecret();
+  const { keyId, auth } = requireKeys();
+  const { pro } = await getPlans();
 
-  let razorpayOrderId: string;
-  let sandbox = false;
-
-  if (keyId && keySecret && !keyId.includes("...")) {
-    const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-    const res = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: `hexacv_${params.userId}_${Date.now()}`,
-        notes: {
-          userId: String(params.userId),
-          tier,
-        },
-      }),
-    });
-    if (!res.ok) {
-      const errText = await res.text().catch(() => res.statusText);
-      throw new Error(`Razorpay Orders API ${res.status}: ${errText}`);
-    }
-    const order = (await res.json()) as { id: string };
-    if (!order.id) throw new Error("Razorpay order missing id");
-    razorpayOrderId = order.id;
-  } else {
-    sandbox = true;
-    razorpayOrderId = `order_mock_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
-    console.warn(
-      "[razorpay] RAZORPAY_KEY_ID/SECRET missing or placeholder — sandbox order",
-      razorpayOrderId
-    );
+  const res = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      amount: pro.pricePaise,
+      currency: "INR",
+      // Razorpay rejects receipts longer than 40 characters.
+      receipt: `hcv_${randomUUID().replace(/-/g, "")}`,
+      notes: { userId: params.userId, tier: "pro" },
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => res.statusText);
+    throw new Error(`Razorpay Orders API ${res.status}: ${errText}`);
   }
+  const order = (await res.json()) as { id: string };
+  if (!order.id) throw new Error("Razorpay order missing id");
 
-  const row: PaymentOrderDb = {
+  const now = new Date();
+  const row: PaymentOrder = {
     id: randomUUID(),
     userId: params.userId,
-    tier,
-    amountPaise,
+    tier: "pro",
+    amountPaise: pro.pricePaise,
     currency: "INR",
-    razorpayOrderId,
+    days: pro.days,
+    credits: pro.credits,
+    razorpayOrderId: order.id,
     razorpayPaymentId: null,
     status: "pending",
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: now,
+    updatedAt: now,
   };
-  await insertPaymentOrder(row);
+  await getStore().set(ORDERS, row.razorpayOrderId, row);
 
-  return {
-    keyId: keyId || "rzp_test_sandbox",
-    orderId: razorpayOrderId,
-    amount: amountPaise,
-    currency: "INR",
-    tier,
-    paymentOrderId: row.id,
-    sandbox,
-  };
+  return { keyId, orderId: order.id, amount: pro.pricePaise, currency: "INR" };
 }
 
 /**
- * Mark order verified + apply subscription. Idempotent if already verified.
+ * Mark an order paid and add the pass, in one transaction. A second call, or a
+ * call for a refunded order, grants nothing.
  */
 export async function fulfillVerifiedPayment(params: {
   razorpayOrderId: string;
   razorpayPaymentId?: string | null;
-  expectedUserId?: number;
-}): Promise<{ duplicate: boolean; order: PaymentOrderDb | null }> {
-  const order = await findPaymentOrderByRazorpayOrderId(params.razorpayOrderId);
-  if (!order) {
-    throw new Error(`Unknown Razorpay order: ${params.razorpayOrderId}`);
-  }
-  if (
-    params.expectedUserId != null &&
-    order.userId !== params.expectedUserId
-  ) {
-    throw new Error("Order does not belong to this user");
-  }
-  if (order.status === "verified") {
-    console.info(
-      `[razorpay] Skipping duplicate fulfill for ${params.razorpayOrderId}`
-    );
-    return { duplicate: true, order };
+  expectedUserId?: string;
+}): Promise<{ duplicate: boolean; order: PaymentOrder }> {
+  const { razorpayOrderId } = params;
+  if (!razorpayOrderId || razorpayOrderId.includes("/")) {
+    throw new Error("Unknown Razorpay order");
   }
 
-  const updated = await persistOrderUpdate(params.razorpayOrderId, {
-    status: "verified",
-    razorpayPaymentId: params.razorpayPaymentId || order.razorpayPaymentId,
-  });
-
-  // V6: build products grant credits (bundles grant N); legacy tiers update subscription
-  const creditCount = creditCountForBuildTier(order.tier);
-  if (creditCount != null) {
-    const { grantPurchaseCredit, grantReferralRewardOnFirstPaidBuild } =
-      await import("../credits");
-    await grantPurchaseCredit(order.userId, order.id, creditCount);
-    try {
-      await grantReferralRewardOnFirstPaidBuild(order.userId, order.id);
-    } catch (e) {
-      console.warn("[razorpay] referral reward failed:", e);
+  return getStore().transaction(async tx => {
+    const order = await tx.get<PaymentOrder>(ORDERS, razorpayOrderId);
+    if (!order) {
+      throw new Error(`Unknown Razorpay order: ${razorpayOrderId}`);
     }
-  } else {
-    await updateSubscription(order.userId, order.tier, {
-      provider: "razorpay",
-      referenceId: params.razorpayPaymentId || params.razorpayOrderId,
-    });
-  }
+    if (params.expectedUserId != null && order.userId !== params.expectedUserId) {
+      throw new Error("Order does not belong to this user");
+    }
+    if (order.status === "verified" || order.status === "refunded") {
+      return { duplicate: true, order };
+    }
+    const pass = await tx.get<Pass>("subscriptions", order.userId);
 
-  return { duplicate: false, order: updated };
+    const updated: PaymentOrder = {
+      ...order,
+      status: "verified",
+      razorpayPaymentId: params.razorpayPaymentId || order.razorpayPaymentId,
+      updatedAt: new Date(),
+    };
+    tx.set("subscriptions", order.userId, extendPass(pass, order.userId, order, "razorpay"));
+    tx.set(ORDERS, razorpayOrderId, updated);
+
+    return { duplicate: false, order: updated };
+  });
+}
+
+/** Mark an order refunded and take back what it added. Safe to repeat. */
+export async function revokeRefundedOrder(
+  razorpayOrderId: string
+): Promise<{ duplicate: boolean; order: PaymentOrder | null }> {
+  if (!razorpayOrderId || razorpayOrderId.includes("/")) {
+    return { duplicate: false, order: null };
+  }
+  return getStore().transaction(async tx => {
+    const order = await tx.get<PaymentOrder>(ORDERS, razorpayOrderId);
+    if (!order) return { duplicate: false, order: null };
+    if (order.status === "refunded") return { duplicate: true, order };
+    const pass = await tx.get<Pass>("subscriptions", order.userId);
+
+    const updated: PaymentOrder = { ...order, status: "refunded", updatedAt: new Date() };
+    // Only an order that was paid ever added anything.
+    if (order.status === "verified" && pass) {
+      tx.set("subscriptions", order.userId, shrinkPass(pass, order));
+    }
+    tx.set(ORDERS, razorpayOrderId, updated);
+    return { duplicate: false, order: updated };
+  });
+}
+
+/** For the history list. A later successful attempt still fulfils the order. */
+export async function recordFailedPayment(razorpayOrderId: string): Promise<void> {
+  if (!razorpayOrderId || razorpayOrderId.includes("/")) return;
+  await getStore().transaction(async tx => {
+    const order = await tx.get<PaymentOrder>(ORDERS, razorpayOrderId);
+    if (order?.status === "pending") {
+      tx.set(ORDERS, razorpayOrderId, { ...order, status: "failed", updatedAt: new Date() });
+    }
+  });
 }
 
 export async function verifyAndFulfillCheckout(params: {
-  userId: number;
+  userId: string;
   orderId: string;
   paymentId: string;
   signature: string;
-}): Promise<{ duplicate: boolean; order: PaymentOrderDb | null }> {
+}): Promise<{ duplicate: boolean; order: PaymentOrder }> {
   const ok = verifyCheckoutSignature({
     orderId: params.orderId,
     paymentId: params.paymentId,
     signature: params.signature,
   });
-  if (!ok) {
-    // Sandbox mock orders: allow verify only when no real secret configured
-    const secret = getRazorpayKeySecret();
-    const isMock = params.orderId.startsWith("order_mock_");
-    if (!(isMock && !secret)) {
-      throw new Error("Invalid Razorpay payment signature");
-    }
-  }
+  if (!ok) throw new Error("Invalid Razorpay payment signature");
+
   return fulfillVerifiedPayment({
     razorpayOrderId: params.orderId,
     razorpayPaymentId: params.paymentId,
@@ -351,137 +261,95 @@ export async function verifyAndFulfillCheckout(params: {
   });
 }
 
-export async function findPaymentOrderById(
-  id: string
-): Promise<PaymentOrderDb | null> {
-  const db = await getDb();
-  if (!db) {
-    return (
-      (mockDb.paymentOrders as PaymentOrderDb[]).find((o) => o.id === id) ||
-      null
-    );
-  }
-  try {
-    const rows = await db
-      .select()
-      .from(paymentOrders)
-      .where(eq(paymentOrders.id, id))
-      .limit(1);
-    return rows[0] || null;
-  } catch (error) {
-    console.warn("[razorpay] findPaymentOrderById failed:", error);
-    return (
-      (mockDb.paymentOrders as PaymentOrderDb[]).find((o) => o.id === id) ||
-      null
-    );
-  }
+export async function findPaymentOrderById(id: string): Promise<PaymentOrder | null> {
+  const [order] = await getStore().list<PaymentOrder>(ORDERS, {
+    where: [["id", "==", id]],
+    limit: 1,
+  });
+  return order ?? null;
 }
 
-export async function listPaymentOrders(limit = 100): Promise<PaymentOrderDb[]> {
-  const db = await getDb();
-  if (!db) {
-    return [...(mockDb.paymentOrders as PaymentOrderDb[])]
-      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
-      .slice(0, limit);
-  }
-  try {
-    return await db
-      .select()
-      .from(paymentOrders)
-      .orderBy(desc(paymentOrders.createdAt))
-      .limit(limit);
-  } catch (error) {
-    console.warn("[razorpay] listPaymentOrders failed:", error);
-    return [...(mockDb.paymentOrders as PaymentOrderDb[])]
-      .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))
-      .slice(0, limit);
-  }
+export async function findPaymentOrderByPaymentId(
+  paymentId: string
+): Promise<PaymentOrder | null> {
+  const [order] = await getStore().list<PaymentOrder>(ORDERS, {
+    where: [["razorpayPaymentId", "==", paymentId]],
+    limit: 1,
+  });
+  return order ?? null;
 }
 
-/**
- * F5 — Admin refund: Razorpay refund API (or sandbox), mark order refunded,
- * revoke paid tier to free. Idempotent if already refunded.
- */
+export async function listPaymentOrders(limit = 100): Promise<PaymentOrder[]> {
+  return getStore().list<PaymentOrder>(ORDERS, {
+    orderBy: ["createdAt", "desc"],
+    limit,
+  });
+}
+
+/** One user's payments, newest first. Checkouts that were never paid are left out. */
+export async function listUserPayments(userId: string) {
+  const orders = await getStore().list<PaymentOrder>(ORDERS, {
+    where: [["userId", "==", userId]],
+  });
+  return orders
+    .filter(order => order.status !== "pending")
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map(order => ({
+      id: order.id,
+      createdAt: order.createdAt,
+      amountPaise: order.amountPaise,
+      days: order.days,
+      status: order.status,
+      paymentId: order.razorpayPaymentId,
+    }));
+}
+
+/** Admin refund through the Razorpay refund API, then revoke. */
 export async function adminRefundPaymentOrder(params: {
   paymentOrderId: string;
   reason: string;
-  adminUserId: number;
-}): Promise<{
-  duplicate: boolean;
-  order: PaymentOrderDb;
-  sandbox: boolean;
-}> {
+  adminUserId: string;
+}): Promise<{ duplicate: boolean; order: PaymentOrder }> {
   const order = await findPaymentOrderById(params.paymentOrderId);
   if (!order) {
     throw new Error(`Unknown payment order: ${params.paymentOrderId}`);
   }
   if (order.status === "refunded") {
-    return { duplicate: true, order, sandbox: false };
+    return { duplicate: true, order };
   }
-  if (order.status !== "verified") {
-    throw new Error(
-      `Only verified orders can be refunded (status=${order.status})`
-    );
+  if (order.status !== "verified" || !order.razorpayPaymentId) {
+    throw new Error(`Only verified orders can be refunded (status=${order.status})`);
   }
 
-  const keyId = getRazorpayKeyId();
-  const keySecret = getRazorpayKeySecret();
-  let sandbox = false;
-
-  if (
-    order.razorpayPaymentId &&
-    keyId &&
-    keySecret &&
-    !keyId.includes("...") &&
-    !order.razorpayPaymentId.startsWith("pay_mock_")
-  ) {
-    const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-    const res = await fetch(
-      `https://api.razorpay.com/v1/payments/${order.razorpayPaymentId}/refund`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${auth}`,
-          "Content-Type": "application/json",
+  const { auth } = requireKeys();
+  const res = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(order.razorpayPaymentId)}/refund`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        amount: order.amountPaise,
+        notes: {
+          reason: params.reason.slice(0, 500),
+          adminUserId: params.adminUserId,
+          paymentOrderId: order.id,
         },
-        body: JSON.stringify({
-          amount: order.amountPaise,
-          notes: {
-            reason: params.reason.slice(0, 500),
-            adminUserId: String(params.adminUserId),
-            paymentOrderId: order.id,
-          },
-        }),
-      }
-    );
-    if (!res.ok) {
-      const errText = await res.text().catch(() => res.statusText);
-      throw new Error(`Razorpay refund API ${res.status}: ${errText}`);
+      }),
     }
-  } else {
-    sandbox = true;
-    console.warn(
-      "[razorpay] F5 sandbox refund (no live payment id/keys)",
-      order.id,
-      params.reason
-    );
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => res.statusText);
+    throw new Error(`Razorpay refund API ${res.status}: ${errText}`);
   }
 
-  const updated = await persistOrderUpdate(order.razorpayOrderId, {
-    status: "refunded",
-  });
-  if (!updated) {
-    throw new Error("Failed to mark payment order refunded");
-  }
-
-  await updateSubscription(order.userId, "free", {
-    provider: "razorpay",
-    referenceId: `refund_${order.id}`,
-  });
+  const revoked = await revokeRefundedOrder(order.razorpayOrderId);
 
   console.log(
     `[Admin] refundPayment by user=${params.adminUserId} order=${order.id} userId=${order.userId} reason=${params.reason}`
   );
 
-  return { duplicate: false, order: updated, sandbox };
+  return { duplicate: revoked.duplicate, order: revoked.order ?? order };
 }

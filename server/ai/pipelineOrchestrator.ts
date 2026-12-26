@@ -509,9 +509,10 @@ export async function runResumePipeline(
 
   let retries = 0;
   if (!evaluation.passed) {
+    // Counts only: the reasons can quote the resume.
     console.info("[pipeline] C3 evaluate fail — retrying rewrite once", {
       overall: evaluation.overall,
-      reasons: evaluation.reasons,
+      reasons: evaluation.reasons.length,
     });
     await report("rewrite");
     rewritten = await stageRewrite(
@@ -546,7 +547,7 @@ export async function runResumePipeline(
     overall: evaluation.overall,
     groundingScore: evaluation.groundingScore,
     retries,
-    reasons: evaluation.reasons,
+    reasons: evaluation.reasons.length,
   });
 
   if (!evaluation.passed) {

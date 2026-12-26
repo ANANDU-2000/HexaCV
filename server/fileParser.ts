@@ -1,6 +1,4 @@
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
-const { PDFParse } = require("pdf-parse");
+import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
 import { trackedInvokeLLM } from "./usageTracker";
 import { EXTRACT_PARSE_RULES } from "./ai/grounding";
@@ -1113,8 +1111,9 @@ export async function parseResumeWithLLM(text: string): Promise<ParsedResume> {
     );
   } catch (error) {
     console.warn(
+      // Only the error's name: a JSON parse message can quote the resume.
       `[parseResumeWithLLM] attempt=json_schema status=error latencyMs=${Date.now() - t0}`,
-      error
+      error instanceof Error ? error.name : "unknown"
     );
   }
 

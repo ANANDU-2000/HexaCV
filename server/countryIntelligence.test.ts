@@ -10,8 +10,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 // Env before any server module import so ENV (read at module load) captures it.
-process.env.JWT_SECRET = "country-test-secret-at-least-32-bytes!!";
-process.env.VITE_APP_ID = "country-test-app-id";
 process.env.AI_PAUSED = "";
 
 import type { TrpcContext } from "./_core/context";
@@ -166,39 +164,11 @@ describe("Phase 5 — server-side canonical validation", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("4d. accepts DB-extended (admin-added) countries not present in the master list", async () => {
-    const caller = appRouter.createCaller(ctxWith(userRow({ id: 110 })));
-    // "ZT" is not in ALL_COUNTRIES, so the shared master-list path alone would
-    // reject it; the canonical validator falls back to the DB countries table.
-    expect(isValidCountryCode("ZT")).toBe(false);
-    await db.insertCountry({
-      code: "ZT",
-      name: "Teststan",
-      flag: "🏳️",
-      dialCode: "+990",
-      phoneFormat: "XXXXXXXXX",
-      phoneRegex: "^\\d{7,15}$",
-      postalCodeLabel: "Postal Code",
-      postalCodeFormat: "",
-      dateFormat: "DD/MM/YYYY",
-      addressFormat: "{city}, Teststan",
-      nationality: "Teststani",
-      isPriority: false,
-      isActive: true,
-    });
-    const created = await caller.resume.create({
-      title: "DB-added country",
-      templateId: "classic-ats-blue",
-      content: makeResumeContent("IN", "ZT"),
-    });
-    const stored = await db.getResume(created.id);
-    const parsed = JSON.parse(stored!.content) as { header: Record<string, unknown> };
-    expect(parsed.header.targetCountryCode).toBe("ZT");
-  });
-
   it("4c. accepts valid country codes on AI procedures (no LLM needed — hits credit gate)", async () => {
     // generateFullResume is `aiProcedure` + in-mutation auth/credit; input parsing
     // runs first, so a VALID code passes zod and we stop at the credit gate.
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
     const caller = appRouter.createCaller(ctxWith(userRow()));
     await expect(
       caller.ai.generateFullResume({

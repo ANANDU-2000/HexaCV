@@ -1,5 +1,5 @@
 import { Express, Request, Response } from "express";
-import * as db from "./db";
+import * as db from "./countryData";
 
 export function registerCountryRoutes(app: Express) {
   // GET /countries - Retrieves all active countries
@@ -104,79 +104,6 @@ export function registerCountryRoutes(app: Express) {
     } catch (error: any) {
       console.error(`[API] Error fetching ATS rules ${req.params.source} -> ${req.params.target}:`, error);
       res.status(500).json({ error: "Failed to fetch ATS rules" });
-    }
-  });
-
-  // ADMIN ENDPOINTS (Super Admin panel saves)
-  
-  // POST /api/admin/countries - Adds a country
-  app.post("/api/admin/countries", async (req: Request, res: Response) => {
-    try {
-      // In production, verify auth role == 'admin' here
-      const newCountry = await db.insertCountry(req.body);
-      res.status(201).json(newCountry);
-    } catch (error: any) {
-      console.error("[API Admin] Error creating country:", error);
-      res.status(500).json({ error: error.message || "Failed to create country" });
-    }
-  });
-
-  // PUT /api/admin/countries/:id - Updates a country
-  app.put("/api/admin/countries/:id", async (req: Request, res: Response) => {
-    try {
-      const countryId = parseInt(req.params.id);
-      if (isNaN(countryId)) {
-        res.status(400).json({ error: "Invalid country ID format" });
-        return;
-      }
-      const updated = await db.updateCountry(countryId, req.body);
-      res.json(updated);
-    } catch (error: any) {
-      console.error(`[API Admin] Error updating country ${req.params.id}:`, error);
-      res.status(500).json({ error: "Failed to update country" });
-    }
-  });
-
-  // POST /api/admin/ats-rules - Updates/inserts an ATS transition rule
-  app.post("/api/admin/ats-rules", async (req: Request, res: Response) => {
-    try {
-      const saved = await db.saveCountryAtsRule(req.body);
-      res.json(saved);
-    } catch (error: any) {
-      console.error("[API Admin] Error saving ATS rules:", error);
-      res.status(500).json({ error: "Failed to save ATS rules" });
-    }
-  });
-
-  // POST /api/admin/phone-rules - Updates/inserts a phone validation regex
-  app.post("/api/admin/phone-rules", async (req: Request, res: Response) => {
-    try {
-      const { countryId, dialCode, validationRegex } = req.body;
-      if (!countryId || !dialCode || !validationRegex) {
-        res.status(400).json({ error: "Missing required fields" });
-        return;
-      }
-      const saved = await db.saveCountryPhoneRule(countryId, dialCode, validationRegex);
-      res.json(saved);
-    } catch (error: any) {
-      console.error("[API Admin] Error saving phone rules:", error);
-      res.status(500).json({ error: "Failed to save phone rules" });
-    }
-  });
-
-  // POST /api/admin/localization-rules - Updates/inserts date/address formatting rules
-  app.post("/api/admin/localization-rules", async (req: Request, res: Response) => {
-    try {
-      const { countryId, dateFormat, addressFormat, resumeStyle, languagePreferences } = req.body;
-      if (!countryId || !dateFormat || !addressFormat) {
-        res.status(400).json({ error: "Missing required fields" });
-        return;
-      }
-      const saved = await db.saveCountryLocalizationRule(countryId, dateFormat, addressFormat, resumeStyle, languagePreferences);
-      res.json(saved);
-    } catch (error: any) {
-      console.error("[API Admin] Error saving localization settings:", error);
-      res.status(500).json({ error: "Failed to save localization rules" });
     }
   });
 }

@@ -1,12 +1,7 @@
-import { describe, expect, it, beforeAll } from "vitest";
+import { describe, expect, it } from "vitest";
 import * as db from "./db";
 
 describe("Global Country Management System", () => {
-  beforeAll(() => {
-    // Ensure mockDb is seeded
-    db.seedMockDb();
-  });
-
   it("retrieves list of active countries", async () => {
     const list = await db.getCountries();
     expect(list.length).toBeGreaterThan(0);
@@ -41,30 +36,5 @@ describe("Global Country Management System", () => {
       "CV": "Resume",
       "PIN Code": "ZIP Code"
     });
-  });
-
-  it("inserts and updates countries in memory fallbacks", async () => {
-    const newC = await db.insertCountry({
-      code: "XX",
-      name: "Testland",
-      flag: "🏴",
-      dialCode: "+999",
-      phoneFormat: "XXX-XXX",
-      phoneRegex: "^\\d{6}$",
-      postalCodeLabel: "Testcode",
-      postalCodeFormat: "6 digits",
-      dateFormat: "YYYY-MM-DD",
-      addressFormat: "{city}, Testland",
-      nationality: "Testlander",
-      isPriority: false,
-      isActive: true
-    });
-
-    expect(newC).toBeDefined();
-    expect(newC.code).toBe("XX");
-
-    const updated = await db.updateCountry(newC.id, { name: "Testlandia" });
-    expect(updated).toBeDefined();
-    expect(updated?.name).toBe("Testlandia");
   });
 });

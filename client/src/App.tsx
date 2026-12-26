@@ -1,3 +1,4 @@
+import Analytics from "@/components/Analytics";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -15,21 +16,43 @@ import Register from "./pages/Register";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refund from "./pages/Refund";
+import { PaymentFailed, PaymentSuccess } from "./pages/BillingResult";
 import CookiePolicy from "./pages/Cookie";
+import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
+import Jobs from "./pages/Jobs";
+import SavedJobs from "./pages/SavedJobs";
+import CareerProfilePage from "./pages/CareerProfilePage";
+import Applications from "./pages/Applications";
+import ApplicationPage from "./pages/ApplicationPage";
+import NewApplication from "./pages/NewApplication";
+import CvStudio from "./pages/CvStudio";
+import SeoPage from "./pages/SeoPage";
+import { SEO_PAGES } from "./lib/marketing";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
       <Route path={"/"} component={Landing} />
+      {/* One route for list and job, so the two-pane view keeps its place. */}
+      <Route path="/jobs/:id?" component={Jobs} />
+      <Route path="/cv" component={CvStudio} />
+      <Route path="/saved" component={SavedJobs} />
+      <Route path="/profile" component={CareerProfilePage} />
+      <Route path="/applications" component={Applications} />
+      <Route path="/applications/:id" component={ApplicationPage} />
+      <Route path="/apply/new" component={NewApplication} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/terms" component={Terms} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/refund" component={Refund} />
+      <Route path="/billing/success" component={PaymentSuccess} />
+      <Route path="/billing/failed" component={PaymentFailed} />
       <Route path="/cookies" component={CookiePolicy} />
+      <Route path="/contact" component={Contact} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/builder/review-draft" component={ParseReview} />
       <Route path="/builder/target" component={Targeting} />
@@ -41,8 +64,13 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/dashboard/:sub*" component={Dashboard} />
       <Route path="/admin" component={Dashboard} />
-      <Route path="/url" component={Dashboard} />
       <Route path="/resume-examples/:country/:role" component={ResumeExampleLanding} />
+
+      {SEO_PAGES.map(page => (
+        <Route key={page.path} path={page.path}>
+          <SeoPage page={page} />
+        </Route>
+      ))}
 
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
@@ -65,6 +93,8 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
+          {/* Before the routes, so the page view is counted ahead of anything on the page. */}
+          <Analytics />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

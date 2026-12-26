@@ -1,9 +1,10 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import * as db from "./db";
+import { resetStoreForTests } from "./store";
 
 describe("Optional Authentication & Guest Experience", () => {
   beforeAll(() => {
-    db.seedMockDb();
+    resetStoreForTests();
   });
 
   it("should track a guest session", async () => {
@@ -29,7 +30,7 @@ describe("Optional Authentication & Guest Experience", () => {
 
   it("should convert a guest session on registration", async () => {
     const sessionId = "guest-session-123";
-    const userId = 2; // Anandu Krishna in mockDb
+    const userId = "user-2";
     const session = await db.convertGuestSession(sessionId, userId);
 
     expect(session).toBeDefined();
@@ -38,7 +39,7 @@ describe("Optional Authentication & Guest Experience", () => {
   });
 
   it("should manage resume version history", async () => {
-    const userId = 2;
+    const userId = "user-2";
     const resumeId = "resume-abc-123";
     
     // Save first version
@@ -61,7 +62,7 @@ describe("Optional Authentication & Guest Experience", () => {
   });
 
   it("should manage cloud backups", async () => {
-    const userId = 2;
+    const userId = "user-2";
     const type = "cover_letter";
     const name = "Google Cover Letter";
     const content = { body: "Dear Hiring Manager..." };

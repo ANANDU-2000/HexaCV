@@ -1,347 +1,189 @@
-import { useState, useCallback, useRef } from "react";
-import { Button } from "@/shared/ui/button";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { useLocation } from "wouter";
-import {
-  ArrowRight, Linkedin, Upload, Pencil, FileText,
-  MapPin, CheckCircle2, Lock,
-} from "lucide-react";
-import HowItWorksStrip from "@/components/landing/HowItWorksStrip";
-import HeroResumePreview from "@/components/landing/HeroResumePreview";
-import GroundingProof from "@/components/landing/GroundingProof";
-import OutputPreviewRow from "@/components/landing/OutputPreviewRow";
-import PricingTeaser from "@/components/landing/PricingTeaser";
+import { useEffect } from "react";
+import { Link } from "wouter";
+import { ArrowRight } from "lucide-react";
+import { MatchDemo, TailorDemo, TrackerDemo } from "@/components/landing/ProductDemos";
 import LandingFaq from "@/components/landing/LandingFaq";
-import ParseLoader from "@/components/ParseLoader";
-import { FloatingLabelTextarea } from "@/shared/ui/floating-field";
-import {
-  createDraftId,
-  saveEntryDraft,
-  summarizeParsed,
-  type EntryDraft,
-} from "@/lib/entryDraft";
-import { prefillTargetRoleFromParsed } from "@/lib/targetDraft";
-import { useResumeUpload } from "@/_core/hooks/useResumeUpload";
-import SiteHeader from "@/shared/layout/SiteHeader";
+import PricingTeaser from "@/components/landing/PricingTeaser";
+import ResumeStart from "@/components/landing/ResumeStart";
+import { HOME_FAQ, HOME_META } from "@/lib/marketing";
 import SiteFooter from "@/shared/layout/SiteFooter";
+import SiteHeader from "@/shared/layout/SiteHeader";
+import { Button } from "@/shared/ui/button";
 
-const HERO_TRUST = [
-  { icon: CheckCircle2, text: "Grounded — nothing invented" },
-  { icon: MapPin, text: "Formatted for Gulf & India" },
-  { icon: FileText, text: "PDF + Word export" },
-  { icon: Lock, text: "Guest drafts stay on your device" },
+const heading = "font-display text-2xl font-semibold leading-tight tracking-tight sm:text-3xl";
+const section = "mx-auto w-full max-w-6xl px-4 py-16 sm:px-8 md:py-20";
+
+/** Words on one side, the product on the other; stacked on phones. */
+function Feature({
+  title,
+  text,
+  points,
+  link,
+  demo,
+  flip,
+}: {
+  title: string;
+  text: string;
+  points: string[];
+  link: { label: string; href: string };
+  demo: React.ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <section className={`${section} grid items-center gap-8 md:grid-cols-2 md:gap-14`}>
+      <div className={flip ? "md:order-2" : ""}>
+        <h2 className={heading}>{title}</h2>
+        <p className="mt-3 text-muted-foreground">{text}</p>
+        <ul className="mt-5 space-y-2 text-sm">
+          {points.map(point => (
+            <li key={point} className="border-l-2 border-primary/30 pl-3">
+              {point}
+            </li>
+          ))}
+        </ul>
+        <Link href={link.href} className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary no-underline">
+          {link.label} <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+      {demo}
+    </section>
+  );
+}
+
+const STEPS = [
+  { title: "Say what you have", text: "Your skills, cities, work mode and years of experience. It takes a few minutes." },
+  { title: "See how each job compares", text: "Location, work mode and experience, plus the skills the listing names." },
+  { title: "Apply with the gaps in view", text: "Choose the roles worth your time, prepare for them and keep track." },
 ];
 
 export default function Landing() {
-  const { user, isAuthenticated } = useAuth();
-  const [, setLocation] = useLocation();
-  const [mode, setMode] = useState<"idle" | "upload" | "scratch">("idle");
-  const [pasteText, setPasteText] = useState("");
-  const [draft, setDraft] = useState<EntryDraft | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const {
-    parseFile,
-    parsing,
-    phase: parsePhase,
-    error: parseError,
-    setError: setParseError,
-  } = useResumeUpload();
-
-  const persistDraft = useCallback((next: EntryDraft) => {
-    saveEntryDraft(next);
-    setDraft(next);
+  useEffect(() => {
+    document.title = HOME_META.title;
   }, []);
-
-  const handleFile = async (file: File) => {
-    const parsed = await parseFile(file);
-    if (!parsed) return;
-
-    const summary = summarizeParsed(parsed);
-    const next: EntryDraft = {
-      id: createDraftId(),
-      source: "upload",
-      filename: file.name,
-      parsed,
-      name: summary.name,
-      sectionsFound: summary.sectionsFound,
-      createdAt: new Date().toISOString(),
-    };
-    persistDraft(next);
-    // Auto-detect the target role from the parsed document so the rewrite targets it.
-    prefillTargetRoleFromParsed(parsed);
-    // Show the target-role portion next, with the detected role prefilled.
-    setLocation("/builder/target");
-  };
-
-  const handlePasteContinue = () => {
-    const text = pasteText.trim();
-    if (!text) return;
-    setParseError(null);
-    const next: EntryDraft = {
-      id: createDraftId(),
-      source: "paste",
-      rawText: text,
-      sectionsFound: ["Pasted text"],
-      createdAt: new Date().toISOString(),
-    };
-    persistDraft(next);
-  };
-
-  const handleContinue = () => {
-    if (!draft) return;
-    if (isAuthenticated) {
-      setLocation("/builder/review-draft");
-    } else {
-      setLocation("/login?redirect=/builder/review-draft&convert=true");
-    }
-  };
 
   return (
     <div className="bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
 
       <main>
-        <section aria-label="Hero" className="relative overflow-hidden">
-          <div
-            className="relative mx-auto px-4 sm:px-8"
-            style={{ maxWidth: 1280, paddingTop: 48, paddingBottom: 64 }}
-          >
-            <div className="grid items-start gap-10 lg:grid-cols-2">
-              <div>
-                <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground">
-                  <MapPin className="h-4 w-4 text-accent-warm" strokeWidth={1.75} />
-                  ATS-friendly resumes for Gulf &amp; India
-                </p>
-                <h1
-                  className="font-display font-semibold leading-tight text-foreground"
-                  style={{
-                    fontSize: "clamp(2rem, 5vw, 3.25rem)",
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  Stop being ghosted.
-                </h1>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                  HexaCv rewrites your resume for the exact job you applied to — grounded in
-                  your real experience, nothing invented, formatted for Gulf &amp; India
-                  hiring. First build free, then ₹99. No subscription.
-                </p>
-
-                {/* Pricing strip — above cards on mobile priority */}
-                <p className="mt-5 inline-flex rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground">
-                  ₹99 per resume, first one free — no subscription
-                </p>
-
-                <div className="mt-6 flex flex-col gap-4">
-                  {/* Card A — Upload */}
-                  <div
-                    className={`relative rounded-2xl border bg-card p-5 transition-colors ${
-                      dragging ? "border-primary" : "border-border"
-                    }`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragging(true);
-                    }}
-                    onDragLeave={() => setDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDragging(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) void handleFile(file);
-                    }}
-                  >
-                    <span className="absolute right-4 top-4 rounded-full bg-accent-warm/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-accent-warm">
-                      Most used
-                    </span>
-                    <button
-                      type="button"
-                      className="flex w-full items-start gap-4 pr-24 text-left"
-                      onClick={() => {
-                        setMode("upload");
-                        fileInputRef.current?.click();
-                      }}
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Upload className="h-5 w-5" strokeWidth={1.75} />
-                      </div>
-                      <div>
-                        <h2 className="font-display text-lg font-semibold text-foreground">
-                          Upload your resume
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          PDF or DOCX — drag and drop or click to browse
-                        </p>
-                      </div>
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleFile(file);
-                      }}
-                    />
-                    {parseError && (
-                      <p className="mt-3 text-sm text-[color:var(--destructive)]" role="alert">
-                        {parseError}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Card B — Start fresh */}
-                  <div className="rounded-2xl border border-border bg-card p-5">
-                    <button
-                      type="button"
-                      className="flex w-full items-start gap-4 text-left"
-                      onClick={() => setMode((m) => (m === "scratch" ? "idle" : "scratch"))}
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Pencil className="h-5 w-5" strokeWidth={1.75} />
-                      </div>
-                      <div>
-                        <h2 className="font-display text-lg font-semibold text-foreground">
-                          Start from scratch
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Paste your experience text and we will structure it
-                        </p>
-                      </div>
-                    </button>
-
-                    {mode === "scratch" && (
-                      <div className="mt-4 space-y-3">
-                        <FloatingLabelTextarea
-                          value={pasteText}
-                          onChange={(e) => setPasteText(e.target.value)}
-                          label="Paste your experience, education, and skills"
-                          wrapClassName="w-full"
-                          className="min-h-[160px] bg-background text-sm"
-                          style={{ fontFamily: "var(--font-sans)" }}
-                        />
-                        <Button
-                          type="button"
-                          disabled={!pasteText.trim()}
-                          className="min-h-11 w-full rounded-[18px] bg-primary text-primary-foreground"
-                          onClick={handlePasteContinue}
-                        >
-                          Use this text
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card C — LinkedIn (Flow B entry) */}
-                  <div className="rounded-2xl border border-border bg-card p-5">
-                    <button
-                      type="button"
-                      className="flex w-full items-start gap-4 text-left"
-                      onClick={() => setLocation("/builder/linkedin")}
-                    >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Linkedin className="h-5 w-5" strokeWidth={1.75} />
-                      </div>
-                      <div>
-                        <h2 className="font-display text-lg font-semibold text-foreground">
-                          Import from LinkedIn
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          Paste your profile — we structure and rewrite it for the role
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                {draft && (
-                  <div className="mt-6 rounded-2xl border border-[color:var(--success)]/30 bg-card p-4">
-                    <div className="flex items-start gap-3">
-                      <FileText className="mt-0.5 h-5 w-5 text-[color:var(--success)]" />
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-foreground">
-                          {draft.name
-                            ? `We found: ${draft.name}`
-                            : draft.filename
-                              ? `Ready: ${draft.filename}`
-                              : "Your draft is ready"}
-                        </p>
-                        {draft.sectionsFound && draft.sectionsFound.length > 0 && (
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            Sections: {draft.sectionsFound.join(", ")}
-                          </p>
-                        )}
-                        <Button
-                          type="button"
-                          className="mt-3 min-h-11 rounded-[18px] bg-accent-warm font-semibold text-white hover:bg-accent-warm/90"
-                          onClick={handleContinue}
-                        >
-                          Continue
-                          <ArrowRight className="ml-2 h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <p className="mt-5 text-sm text-muted-foreground">
-                  {isAuthenticated
-                    ? `Signed in as ${user?.name?.split(" ")[0] || "you"}.`
-                    : "No account needed to upload or paste — sign in only when you build."}
-                </p>
-
-                {/* Honest trust strip — verifiable, no fabricated ratings */}
-                <ul className="mt-6 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
-                  {HERO_TRUST.map((item) => (
-                    <li key={item.text} className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <item.icon
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--success)]"
-                        strokeWidth={1.75}
-                      />
-                      {item.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <HeroResumePreview />
-            </div>
-          </div>
-        </section>
-
-        <HowItWorksStrip />
-        <GroundingProof />
-        <OutputPreviewRow />
-        <PricingTeaser />
-        <LandingFaq />
-
-        <section aria-label="Call to action" className="relative bg-primary">
-          <div className="mx-auto px-4 py-16 text-center sm:px-8" style={{ maxWidth: 640 }}>
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-              Start with what you already have
-            </h2>
-            <p className="mt-3 text-base text-white/80">
-              Upload a resume or paste your experience. First build free — then ₹99. No subscription.
+        <section aria-label="Hero" className={`${section} grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]`}>
+          <div>
+            <p className="text-sm font-semibold text-primary">For early-career tech roles in India</p>
+            <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+              Find work that fits. Apply with confidence.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+              Discover relevant opportunities, understand how well they match your experience, and prepare better
+              applications without repeating the same work.
             </p>
-            <div className="mx-auto mt-8 w-full max-w-sm">
-              <Button
-                size="lg"
-                className="w-full min-h-11 rounded-[18px] bg-accent-warm px-7 py-4 font-bold text-white hover:bg-accent-warm/90"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              >
-                Build your resume
-                <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.75} />
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Button asChild variant="accent" className="h-12 px-6 text-base">
+                <Link href="/jobs">Find jobs that fit me</Link>
+              </Button>
+              <Button asChild variant="outline" className="h-12 px-6 text-base">
+                <a href="#how-it-works">Explore how it works</a>
               </Button>
             </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Free to start. You apply on the employer's site; nothing is sent without you.
+            </p>
+          </div>
+          <MatchDemo />
+        </section>
+
+        <section id="how-it-works" className="scroll-mt-16 border-y border-border bg-card">
+          <div className={section}>
+            <h2 className={heading}>Know why a job matches before you apply.</h2>
+            <ol className="mt-8 grid list-none gap-6 p-0 md:grid-cols-3">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="border-t-2 border-primary pt-4">
+                  <span className="text-sm font-semibold text-primary">Step {i + 1}</span>
+                  <h3 className="mt-1 font-display text-lg">{step.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-6 text-sm text-muted-foreground">
+              No percentage scores: you see the checks themselves, and can ask for a plain explanation.
+            </p>
           </div>
         </section>
 
-        <SiteFooter />
+        <section className={section}>
+          <h2 className={heading}>Stop spending your evenings applying to jobs that don't fit.</h2>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Search early-career tech jobs from company careers pages. Filter by city, remote or hybrid, and how recently
+            each was listed, then save the ones worth a closer look.
+          </p>
+          <Button asChild variant="outline" className="mt-5 h-11">
+            <Link href="/jobs">
+              Browse jobs <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </section>
+
+        <Feature
+          title="Your experience deserves a more thoughtful application."
+          text="Tailor your CV to one job and draft the cover letter and form answers from what you have actually done."
+          points={[
+            "You approve every change.",
+            "Lines that add a skill or number you never wrote are dropped.",
+            "Download the PDF and submit it on the employer's site.",
+          ]}
+          link={{ label: "How resume tailoring works", href: "/resume-tailoring" }}
+          demo={<TailorDemo />}
+        />
+
+        <Feature
+          flip
+          title="Keep every application organized."
+          text="One list of what you are preparing, what you sent and what came back."
+          points={["Stages from preparing to offer.", "Notes and follow-up dates.", "Jobs from other sites too."]}
+          link={{ label: "About the application tracker", href: "/job-application-tracker" }}
+          demo={<TrackerDemo />}
+        />
+
+        <section className="border-y border-border bg-muted">
+          <div className={section}>
+            <h2 className={heading}>Free to start, one simple pass</h2>
+            <div className="mt-8">
+              <PricingTeaser />
+            </div>
+          </div>
+        </section>
+
+        <section className={`${section} grid gap-8 md:grid-cols-2 md:gap-14`}>
+          <div>
+            <h2 className={heading}>Already have a CV?</h2>
+            <p className="mt-3 text-muted-foreground">
+              Start with it. HexaCV arranges it into sections you can edit, tailor and export.
+            </p>
+            <Link href="/ai-resume-builder" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary no-underline">
+              About the resume builder <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <ResumeStart />
+        </section>
+
+        <section aria-label="Questions" className={`${section} max-w-3xl`}>
+          <h2 className={`${heading} mb-6`}>Honest answers</h2>
+          <LandingFaq items={HOME_FAQ} />
+        </section>
+
+        <section className="bg-primary text-primary-foreground">
+          <div className={`${section} text-center`}>
+            <h2 className={heading}>See which jobs fit you</h2>
+            <p className="mx-auto mt-3 max-w-xl text-primary-foreground/80">
+              Browse without an account. Add your skills when you want the comparison.
+            </p>
+            <Button asChild variant="accent" className="mt-6 h-12 px-6 text-base">
+              <Link href="/jobs">Find jobs that fit me</Link>
+            </Button>
+          </div>
+        </section>
       </main>
 
-      <ParseLoader open={parsing} phase={parsePhase} />
+      <SiteFooter />
     </div>
   );
 }

@@ -1,0 +1,100 @@
+/**
+ * A person's right to a copy of their data and to have it deleted. Every
+ * collection that stores something about a user is listed here; add new ones.
+ */
+import { getStore } from "../store";
+
+type Row = Record<string, unknown>;
+
+/** Collections queried by `userId`, with how to find each record's document id. */
+const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => string]> = [
+  ["resumes", row => row.id as string],
+  ["resumeHistory", row => row.id as string],
+  ["applications", row => row.id as string],
+  ["savedJobs", (row, userId) => `${userId}_${row.jobId}`],
+  ["jobDescriptions", row => row.id as string],
+  ["supportTickets", row => row.id as string],
+  ["cloudBackups", row => row.id as string],
+  ["builds", row => row.id as string],
+  ["creditLedger", row => row.idempotencyKey as string],
+  ["resumeEvaluations", row => row.id as string],
+];
+
+/** Documents whose id is the user id. */
+const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances"];
+
+const mine = (collection: string, userId: string, field = "userId") =>
+  getStore().list<Row>(collection, { where: [[field, "==", userId]] });
+
+/** The free allowance is one document per month since the account was made. */
+function usageIds(userId: string, since: Date, now = new Date()): string[] {
+  const ids: string[] = [];
+  const month = new Date(Date.UTC(since.getUTCFullYear(), since.getUTCMonth(), 1));
+  // One month past today, for the India time zone at a month's end.
+  const last = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  while (month.getTime() <= last) {
+    ids.push(`${userId}_${month.toISOString().slice(0, 7)}`);
+    month.setUTCMonth(month.getUTCMonth() + 1);
+  }
+  return ids;
+}
+
+export async function exportAccount(userId: string) {
+  const store = getStore();
+  const [profile, careerProfile, plan, creditBalance] = await Promise.all(
+    KEYED.map(collection => store.get<Row>(collection, userId))
+  );
+  const owned = await Promise.all(
+    OWNED.map(async ([collection]) => [collection, await mine(collection, userId)] as const)
+  );
+  const payments = await mine("paymentOrders", userId);
+  return {
+    exportedAt: new Date(),
+    profile,
+    careerProfile,
+    plan,
+    creditBalance,
+    ...Object.fromEntries(owned),
+    payments,
+  };
+}
+
+/**
+ * Removes the person's records. Payment records stay, for tax and refunds; they
+ * hold ids and amounts, no name or email. AI usage rows stay for cost totals,
+ * with the user id cleared.
+ */
+export async function deleteAccountData(userId: string): Promise<{ deleted: number }> {
+  const store = getStore();
+  const user = await store.get<{ createdAt?: Date }>("users", userId);
+  let deleted = 0;
+  const remove = async (collection: string, id: string) => {
+    await store.delete(collection, id);
+    deleted++;
+  };
+
+  // Written first: a still-valid sign-in token must not recreate the account.
+  await store.set("deletedAccounts", userId, { id: userId, deletedAt: new Date() });
+
+  for (const [collection, docId] of OWNED) {
+    for (const row of await mine(collection, userId)) {
+      const id = docId(row, userId);
+      // Charge markers are keyed by the build or application they paid for.
+      if (collection === "builds" || collection === "applications") {
+        await store.delete("creditCharges", id);
+      }
+      await remove(collection, id);
+    }
+  }
+  for (const session of await mine("guestSessions", userId, "convertedUserId")) {
+    await remove("guestSessions", session.id as string);
+  }
+  for (const row of await mine("aiUsage", userId)) {
+    await store.set("aiUsage", row.id as string, { ...row, userId: null });
+  }
+  for (const id of usageIds(userId, user?.createdAt ?? new Date())) {
+    await store.delete("usage", id);
+  }
+  for (const collection of KEYED) await remove(collection, userId);
+  return { deleted };
+}

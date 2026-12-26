@@ -8,39 +8,47 @@ import type { Request, Response, NextFunction, Express } from 'express';
 // header+meta double-enforcement mismatch.
 //
 // Reasoning for each directive:
-//  - script-src carries 'unsafe-inline' because vite-plugin-manus-runtime
-//    injects a large inline script into the built HTML. 'unsafe-eval' is
-//    dropped in production (no eval/new Function in the bundle) but kept in
-//    dev for Vite/React tooling. https://checkout.razorpay.com is required for
-//    the Razorpay Checkout SDK loaded at runtime for payments.
+//  - script-src has no 'unsafe-inline' or 'unsafe-eval' in production (the
+//    built HTML carries no inline scripts; JSON-LD is data, not script). Both
+//    are kept in dev for Vite/React tooling. https://checkout.razorpay.com is
+//    required for the Razorpay Checkout SDK loaded at runtime for payments, and
+//    the Google hosts for analytics the visitor has accepted.
 //  - frame-src allows Razorpay's checkout iframe; frame-ancestors 'none' stops
 //    other origins from framing the app (duplicates X-Frame-Options DENY).
 //  - object-src/base-uri/form-action are pinned to safe defaults.
 //  - ws:/wss: are dev-only (Vite HMR) but harmless to keep in the header the
 //    Node server sends; the HTML meta CSP (prod) omits them.
-//  - Upgrade-insecure-requests is omitted intentionally: the API origin also
-//    receives http:// requests during the cross-origin OAuth redirect from the
-//    Manus portal, and we do not want to force HTTPS upgrades at the header
-//    level for mixed environments.
+//  - Upgrade-insecure-requests is omitted intentionally, so plain-http local
+//    development keeps working.
 // Exported so the Vite build injects the SAME production policy as an HTML
 // <meta http-equiv="Content-Security-Policy"> tag (vite.config.ts metaCsp), and
 // security regression tests can assert the header shape. The meta/header pair
 // is kept identical so a browser enforcing both sees no conflict.
 export function contentSecurityPolicy(isProduction: boolean): string {
+  // Firebase Auth: its API hosts, the popup helper script and the auth iframe.
+  const firebaseConnect =
+    "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com";
+  // Local development may point at the Firebase Auth emulator.
+  const emulator = isProduction ? "" : " http://127.0.0.1:9099";
+
+  // Google Analytics, which the page loads only after the visitor accepts.
+  const tagManager = "https://www.googletagmanager.com";
+  const analyticsHosts = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+
   const scriptSrc = isProduction
-    ? "'self' 'unsafe-inline' https://checkout.razorpay.com"
-    : "'self' 'unsafe-inline' 'unsafe-eval'";
-  const connectSrc = isProduction
-    ? "'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com"
-    : "'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ws: wss:";
+    ? `'self' https://checkout.razorpay.com https://apis.google.com ${tagManager}`
+    : `'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://apis.google.com ${tagManager}`;
+  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect} ${analyticsHosts}${
+    isProduction ? "" : ` ws: wss:${emulator}`
+  }`;
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc}`,
-    "img-src 'self' data: blob:",
-    "frame-src https://checkout.razorpay.com",
+    `img-src 'self' data: blob: ${analyticsHosts}`,
+    `frame-src https://checkout.razorpay.com https://api.razorpay.com https://hexacv.firebaseapp.com${emulator}`,
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -68,32 +76,31 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   next();
 }
 
-// Custom simple memory-based rate limiter.
-//
-// Keep in mind (Phase 4 audit):
-//  - In-memory: one bucket set per process. If the app ever runs more than one
-//    instance (or restarts), counters reset. HexaCv currently runs a single
-//    Render node, so this is acceptable today; do NOT relax the limits.
-//  - With `trust proxy` configured (server/_core/app.ts, Render = 1 hop), req.ip
-//    is the real client IP behind Render's reverse proxy, so the bucket is not
-//    shared across all visitors. Verify was done in Phase 4.
-//  - Upgrade path (documented, NOT built): move to a shared store (Redis) or a
-//    user-keyed limiter if multi-instance / per-user crediting is needed. Do not
-//    ship a fake Redis config — add the real dependency only when it is needed.
-const ipRequestCounts = new Map<string, { count: number; resetTime: number }>();
+// In-memory rate limiter. Each limiter keeps its own counts, per IP address.
+// Counts are per server instance, so these are a brake on abuse, not a quota:
+// paid AI use is limited by credits, daily quotas and the spend ceiling.
+type Window = { count: number; resetTime: number };
 
-export function rateLimiter(limit: number, windowMs: number) {
+export function rateLimiter(limit: number, windowMs: number, cost: (req: Request) => number = () => 1) {
+  const windows = new Map<string, Window>();
   return (req: Request, res: Response, next: NextFunction) => {
+    const units = cost(req);
+    if (units === 0) return next();
+
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
-
-    let record = ipRequestCounts.get(ip);
-    if (!record || now > record.resetTime) {
-      record = { count: 0, resetTime: now + windowMs };
+    if (windows.size > 10_000) {
+      windows.forEach((w, key) => {
+        if (now > w.resetTime) windows.delete(key);
+      });
     }
 
-    record.count++;
-    ipRequestCounts.set(ip, record);
+    let record = windows.get(ip);
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + windowMs };
+      windows.set(ip, record);
+    }
+    record.count += units;
 
     if (record.count > limit) {
       res.status(429).json({ error: 'Too many requests. Please try again later.' });
@@ -104,13 +111,41 @@ export function rateLimiter(limit: number, windowMs: number) {
   };
 }
 
+/** The procedures a tRPC path asks for: "a.b,c.d" is a batch of two. */
+export function trpcProcedures(path: string): string[] {
+  let list = path.replace(/^\//, '');
+  try {
+    list = decodeURIComponent(list);
+  } catch {
+    // Malformed paths are rejected earlier; count them as written.
+  }
+  return list.split(',').filter(Boolean);
+}
+
+/** Calls allowed per hour and IP. A trailing dot covers a whole router. */
+export const PROCEDURE_LIMITS: Array<[name: string, perHour: number]> = [
+  ['ai.', 30],
+  ['jobs.explain', 20],
+  ['applications.draft', 20],
+  ['billing.createCheckoutSession', 20],
+  ['resume.parse', 15],
+  ['support.create', 10],
+  ['backup.save', 30],
+  ['account.export', 5],
+  ['account.delete', 5],
+];
+
 export function configureSecurity(app: Express) {
   // Apply security headers to all routes
   app.use(securityHeaders);
 
-  // Apply global rate limiting to all api endpoints
-  app.use('/api', rateLimiter(150, 15 * 60 * 1000)); // 150 requests per 15 minutes
+  // All API calls. Razorpay's webhooks are signed and must not be turned away.
+  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (req.path.startsWith('/webhooks/') ? 0 : 1)));
+  app.use('/api/runtime-error', rateLimiter(20, 15 * 60 * 1000));
 
-  // Apply strict rate limiting on AI procedures
-  app.use('/api/trpc/ai', rateLimiter(30, 60 * 60 * 1000)); // 30 requests per hour
+  // Costly or sensitive procedures, counted even inside a batched request.
+  for (const [name, perHour] of PROCEDURE_LIMITS) {
+    const matches = (p: string) => (name.endsWith('.') ? p.startsWith(name) : p === name);
+    app.use('/api/trpc', rateLimiter(perHour, 60 * 60 * 1000, req => trpcProcedures(req.path).filter(matches).length));
+  }
 }

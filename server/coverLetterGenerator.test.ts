@@ -629,6 +629,12 @@ describe("Phase 10 — Cover Letter: deterministic factual-claim validator", () 
 // 6. Router integration
 // ---------------------------------------------------------------------------
 describe("Phase 10 — Cover Letter: router integration", () => {
+  // The free monthly credits are switched off, so the ledger's own credits are what's counted.
+  beforeEach(async () => {
+    const { getStore } = await import("./store");
+    await getStore().set("config", "plans", { free: { creditsPerMonth: 0 } });
+  });
+
   beforeEach(() => {
     setFullLetter();
   });

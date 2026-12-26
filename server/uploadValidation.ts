@@ -58,7 +58,24 @@ export function validateResumeUpload(params: {
     return { ok: false, error: RESUME_UPLOAD_TOO_LARGE_MSG };
   }
 
+  if (!looksLike(buffer, extension)) {
+    return { ok: false, error: "That file doesn't match its type. Save it again as PDF or Word and retry." };
+  }
+
   return { ok: true, buffer, extension };
+}
+
+/** Check the first bytes, so a renamed file never reaches the parsers. */
+function looksLike(buffer: Buffer, extension: string): boolean {
+  const starts = (...bytes: number[]) => bytes.every((b, i) => buffer[i] === b);
+  // The PDF header may follow a little junk; readers accept it within 1 KB.
+  if (extension === "pdf") return buffer.subarray(0, 1024).includes("%PDF-");
+  // .docx is a zip; some ".doc" files are really .docx or RTF.
+  const zip = starts(0x50, 0x4b, 0x03, 0x04);
+  if (extension === "docx") return zip;
+  if (extension === "doc") return zip || starts(0xd0, 0xcf, 0x11, 0xe0) || starts(0x7b, 0x5c, 0x72, 0x74);
+  // Text: no NUL bytes, unless it is UTF-16 with a byte order mark.
+  return starts(0xff, 0xfe) || starts(0xfe, 0xff) || !buffer.subarray(0, 8192).includes(0);
 }
 
 /**

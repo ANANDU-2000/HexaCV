@@ -638,7 +638,7 @@ export default function CoverLetterPanel({
             This generator makes exactly <strong>one</strong> AI call per generation and
             reuses your existing resume data deterministically. Every fact in the letter
             is grounded in your resume or additional context — the AI never invents
-            metrics, employers, or credentials. Each generation costs one build credit.
+            metrics, employers, or credentials. Each generation uses one credit.
           </div>
         </div>
       </div>

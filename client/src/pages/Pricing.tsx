@@ -1,233 +1,100 @@
+import { useEffect } from "react";
 import { Link } from "wouter";
-import {
-  CheckCircle2,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  FileText,
-  Download,
-} from "lucide-react";
-import { BUILD_PACKS } from "@/lib/buildPacks";
+import { CheckCircle2, Lock } from "lucide-react";
+import { DEFAULT_PLANS, rupees } from "@shared/plans";
+import { trpc } from "@/lib/trpc";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
 
-/**
- * Align with the live product: pay-per-build credits (₹99), first build free at
- * signup. Legacy monthly plans (pro ₹399 / enterprise ₹799) remain available only
- * for accounts on legacy billing — see BillingPortal.
- *
- * Amounts match server/payments/razorpay.ts RAZORPAY_PRICES_PAISE (build: 9900).
- */
-
-const BUILD_FEATURES = [
-  "One role + job description optimized resume",
-  "AI rewrite grounded in your real experience — nothing invented",
-  "ATS keyword alignment for your target role & region",
-  "PDF and Word export",
-  "No credit used if the build fails",
+const INCLUDED = [
+  "Search jobs in India and see which of your skills match",
+  "Save jobs and track every application",
+  "Resume builder with PDF and Word export",
 ];
 
-const FIRST_FREE_FEATURES = [
-  "Upload PDF/Word or paste your experience",
-  "Live resume preview and in-page editor",
-  "Every new account starts with 1 free build",
-];
+function Features({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-5 space-y-2.5">
+      {items.map(item => (
+        <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--success)]" strokeWidth={1.75} />
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function Pricing() {
+  const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
+  const { free, pro } = plans.data ?? DEFAULT_PLANS;
+  useEffect(() => {
+    document.title = "Pricing | HexaCV";
+  }, []);
+
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
 
-      <main className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 960 }}>
+      <main className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 880 }}>
         <div className="text-center">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            ₹99 per resume build. No subscription.
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+            Free to start. {rupees(pro.pricePaise)} when you're applying hard.
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-            Pay only when you actually build a resume. Your first build is free
-            on every new account.
-          </p>
-          <p className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-sm font-medium text-foreground">
-            <Sparkles className="h-4 w-4 text-accent-warm" strokeWidth={1.75} />
-            First build free — then ₹99. No recurring charges.
+            The Pro pass is paid once, lasts {pro.days} days and never renews by itself. One credit
+            tailors one application, builds one resume or runs one AI check.
           </p>
         </div>
 
-        {/* Primary pay-per-build card */}
-        <section aria-label="Build pricing" className="mt-10">
-          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <div className="grid md:grid-cols-2">
-              <div className="border-b border-border p-6 sm:p-8 md:border-b-0 md:border-r">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-accent-warm/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-accent-warm">
-                    Per build
-                  </span>
-                  <span className="rounded-full bg-[color:var(--success)]/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[color:var(--success)]">
-                    Most used
-                  </span>
-                </div>
-                <div className="mt-5 flex items-baseline gap-1.5">
-                  <span className="font-display text-5xl font-semibold text-foreground">₹99</span>
-                  <span className="text-sm text-muted-foreground">/ resume build, incl. taxes</span>
-                </div>
-                <ul className="mt-6 space-y-2.5">
-                  {BUILD_FEATURES.map((f) => (
-                    <li key={f} className="flex items-start gap-2.5 text-sm text-foreground">
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--success)]"
-                        strokeWidth={1.75}
-                      />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="flex flex-col justify-center gap-5 p-6 sm:p-8">
-                <Link href="/dashboard/billing" className="no-underline">
-                  <span className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[18px] bg-accent-warm px-7 py-4 text-base font-semibold text-white hover:bg-accent-warm/90">
-                    Buy a build — ₹99
-                  </span>
-                </Link>
-                <Link href="/builder" className="no-underline">
-                  <span className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[18px] border border-border px-7 py-4 text-base font-semibold text-foreground hover:bg-muted/60">
-                    Start your free build
-                  </span>
-                </Link>
-                <div className="space-y-2">
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    Secured checkout via Razorpay (UPI, cards, net banking).
-                  </p>
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    If the build fails, your credit is released — no charge.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Build packs — volume pricing */}
-        <section aria-label="Build packs" className="mt-10">
-          <div className="mb-6">
-            <h2 className="font-display text-xl font-semibold text-foreground">
-              Build packs — buy in bulk, save
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Every pack works like the single build — credits apply to any future build,
-              and the first build is still free.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {BUILD_PACKS.map((pack) => (
-              <div
-                key={pack.tier}
-                className={`relative flex flex-col rounded-2xl border bg-card p-5 ${
-                  pack.popular ? "border-accent-warm" : "border-border"
-                }`}
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <section aria-label="Free plan" className="flex flex-col rounded-2xl border border-border bg-card p-6">
+            <h2 className="font-display text-xl font-semibold">Free</h2>
+            <p className="mt-2 font-display text-4xl font-semibold">₹0</p>
+            <Features items={[`${free.creditsPerMonth} credits every month`, ...INCLUDED]} />
+            <div className="mt-auto pt-6">
+              <Link
+                href="/register"
+                className="flex min-h-12 items-center justify-center rounded-[18px] border border-border font-semibold text-foreground no-underline hover:bg-muted/60"
               >
-                {pack.popular && (
-                  <span className="absolute right-3 top-3 rounded-full bg-accent-warm/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-warm">
-                    Popular
-                  </span>
-                )}
-                <p className="text-sm font-bold text-foreground">
-                  {pack.count} build{pack.count > 1 ? "s" : ""}
-                </p>
-                <p className="mt-1 font-display text-3xl font-semibold text-foreground">
-                  {pack.priceLabel}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{pack.perBuild}</p>
-                {pack.saveLabel && (
-                  <p className="mt-2 inline-flex self-start rounded-full bg-[color:var(--success)]/10 px-2 py-0.5 text-[11px] font-semibold text-[color:var(--success)]">
-                    {pack.saveLabel}
-                  </p>
-                )}
-                <Link href="/dashboard/billing" className="mt-4 block no-underline">
-                  <span className="inline-flex min-h-11 w-full items-center justify-center rounded-[18px] border border-border text-sm font-semibold text-foreground hover:bg-muted/60">
-                    Buy {pack.count} build{pack.count > 1 ? "s" : ""}
-                  </span>
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
+                Create a free account
+              </Link>
+            </div>
+          </section>
 
-        {/* Free vs paid summary */}
-        <section aria-label="How billing works" className="mt-10 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              First build — free
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Every new account includes one free build. Sign up, target your
-              role, and export before you pay anything.
+          <section aria-label="Pro pass" className="flex flex-col rounded-2xl border border-accent-warm bg-card p-6">
+            <h2 className="font-display text-xl font-semibold">Pro pass</h2>
+            <p className="mt-2">
+              <span className="font-display text-4xl font-semibold">{rupees(pro.pricePaise)}</span>
+              <span className="ml-1.5 text-sm text-muted-foreground">for {pro.days} days</span>
             </p>
-            <ul className="mt-4 space-y-2">
-              {FIRST_FREE_FEATURES.map((f) => (
-                <li key={f} className="flex items-start gap-2 text-sm text-foreground">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--success)]" strokeWidth={1.75} />
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-warm/10 text-accent-warm">
-                <Download className="h-4 w-4" strokeWidth={1.75} />
-              </span>
-              PDF &amp; Word export
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Every build includes both formats — a clean PDF for applications
-              and a Word file for quick edits.
+            <Features
+              items={[
+                `${pro.credits} credits for the ${pro.days} days`,
+                "Everything in Free",
+                "A credit is returned if a draft fails",
+              ]}
+            />
+            <Link
+              href="/dashboard/billing"
+              className="mb-3 mt-6 inline-flex min-h-12 items-center justify-center rounded-[18px] bg-accent-warm font-semibold text-white no-underline hover:bg-accent-warm/90"
+            >
+              Get Pro
+            </Link>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              UPI, cards and net banking through Razorpay.
             </p>
-            <ul className="mt-4 space-y-2">
-              <li className="flex items-start gap-2 text-sm text-foreground">
-                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                ATS-friendly single-column layout
-              </li>
-              <li className="flex items-start gap-2 text-sm text-foreground">
-                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} />
-                Regional formatting for Gulf &amp; India
-              </li>
-            </ul>
-          </div>
-        </section>
+          </section>
+        </div>
 
-        {/* Legacy note + legal */}
-        <section className="mt-10 space-y-6 text-center">
-          <p className="mx-auto max-w-lg text-xs leading-relaxed text-muted-foreground">
-            Legacy monthly plans (Pro ₹399 / Enterprise ₹799) remain available
-            only for accounts already on those plans —{" "}
-            <Link href="/dashboard/billing" className="text-primary no-underline hover:underline">
-              view billing
-            </Link>
-            .
-          </p>
-          <p className="text-xs text-muted-foreground">
-            By purchasing you agree to our{" "}
-            <Link href="/terms" className="text-primary no-underline hover:underline">
-              Terms of Service
-            </Link>
-            ,{" "}
-            <Link href="/privacy" className="text-primary no-underline hover:underline">
-              Privacy Policy
-            </Link>
-            , and{" "}
-            <Link href="/refund" className="text-primary no-underline hover:underline">
-              Refund Policy
-            </Link>
-            .
-          </p>
-        </section>
+        <p className="mt-8 text-center text-xs text-muted-foreground">
+          By buying you agree to our{" "}
+          <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
+          <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
+          <Link href="/refund" className="text-primary underline">Refund Policy</Link>. A pass does
+          not guarantee interviews or a job.
+        </p>
       </main>
       <SiteFooter />
     </div>

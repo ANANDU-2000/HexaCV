@@ -1,8 +1,6 @@
-import { COOKIE_NAME } from "@shared/const";
 import { isValidCountryCode, getCountryContext } from "@shared/countriesData";
-import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, adminProcedure, router } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, router, SUSPENDED_MSG } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
 import { generateResumeSuggestions, improveBulletPoints, calculateKeywordAlignment, improveSummary, improveProjectBullets, generateLinkedInAbout, atsAudit, generateInterviewQuestions, generateRecruiterOutreach } from "./aiSuggestions";
@@ -15,37 +13,40 @@ import { resumeHasRealContent } from "./contentValidation";
 import { nanoid } from "nanoid";
 import { extractText, parseResumeWithLLM } from "./fileParser";
 import { isResumeParseTextTooLong, validateResumeUpload } from "./uploadValidation";
-import { getAllApiKeys, saveApiKey, testApiKey as testApiKeyFunc, isAiPaused, upsertModelRoute } from "./apiKeyManager";
+import { isAiPaused } from "./apiKeyManager";
 import { TRPCError } from "@trpc/server";
-import { buildAdminUsageStats } from "./usageTracker";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
 import {
   createRazorpayOrder,
-  getPaymentProvider,
   verifyAndFulfillCheckout,
   listPaymentOrders,
+  listUserPayments,
+  paymentMode,
   adminRefundPaymentOrder,
 } from "./payments/razorpay";
-import { isEffectivelyPaid } from "./subscriptionGrace";
+import { getPlans, isEffectivelyPaid } from "./billing/plans";
 import {
-  getCreditBalance,
-  grantSignupFreeCredit,
+  getUsage,
   consumeBuildCredit,
   releaseBuildCredit,
   createBuild,
   updateBuildStage,
   getBuild,
 } from "./credits";
+import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
+import { applicationsRouter } from "./applications/router";
+import { accountRouter } from "./account/router";
+import { adminRouter } from "./admin/router";
 
 async function resolveTrackedAiOpts(ctx: {
-  user?: { id: number } | null;
+  user?: { id: string } | null;
 }): Promise<{
-  userId: number | null;
+  userId: string | null;
   planTier: "guest" | "free" | "paid";
   guestKey?: string;
 }> {
   let planTier: "guest" | "free" | "paid" = "guest";
-  let userId: number | null = null;
+  let userId: string | null = null;
   if (ctx.user?.id) {
     userId = ctx.user.id;
     const sub = await db.getSubscription(ctx.user.id);
@@ -74,12 +75,10 @@ async function resolveTrackedAiOpts(ctx: {
 // ---------------------------------------------------------------------------
 
 /**
- * True only when every country field present in the content JSON is valid.
- * A code is canonical if it is present in the shared master list (the 250+
- * ISO alpha-2 set) OR in the DB countries table (which admins can extend via
- * the existing admin endpoints). Unknown/malformed codes are rejected.
+ * True only when every country field present in the content JSON is a code in
+ * the shared master list. Unknown/malformed codes are rejected.
  */
-async function isContentCountryFieldsValid(rawContent: string): Promise<boolean> {
+function isContentCountryFieldsValid(rawContent: string): boolean {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawContent);
@@ -93,23 +92,12 @@ async function isContentCountryFieldsValid(rawContent: string): Promise<boolean>
     (parsed as Record<string, unknown>).header;
   if (!header || typeof header !== "object") return true;
   const h = header as Record<string, unknown>;
-  const fields: unknown[] = [];
-  if ("countryCode" in h) fields.push(h.countryCode);
-  if ("targetCountryCode" in h) fields.push(h.targetCountryCode);
-  const needsDbCheck: string[] = [];
-  for (const code of fields) {
-    if (code === null || code === undefined) continue;
-    if (typeof code !== "string") return false;
-    if (!isValidCountryCode(code)) needsDbCheck.push(code);
-  }
-  if (needsDbCheck.length === 0) return true;
-  try {
-    const dbCountries = await db.getCountries();
-    const dbCodes = new Set((dbCountries || []).map((c) => String(c.code).toUpperCase()));
-    return needsDbCheck.every((c) => dbCodes.has(c.toUpperCase()));
-  } catch {
-    return false; // on DB lookup failure, err toward rejecting the unknown code
-  }
+  return [h.countryCode, h.targetCountryCode].every(
+    code =>
+      code === null ||
+      code === undefined ||
+      (typeof code === "string" && isValidCountryCode(code))
+  );
 }
 
 /** Zod post-check used by AI procedures that accept country codes. */
@@ -123,20 +111,14 @@ const optionalCountryCode = z
 
 export const appRouter = router({
   system: systemRouter,
+  jobs: jobsRouter,
+  profile: profileRouter,
+  jobSources: jobSourcesRouter,
+  applications: applicationsRouter,
+  account: accountRouter,
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, cookieOptions);
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true, sameSite: "lax", secure: false });
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true, sameSite: "none", secure: true });
-      ctx.res.clearCookie(COOKIE_NAME, { path: "/", httpOnly: true });
-      ctx.res.clearCookie(COOKIE_NAME);
-      return {
-        success: true,
-      } as const;
-    }),
     setEvaluationOptOut: protectedProcedure
       .input(z.object({ optOut: z.boolean() }))
       .mutation(async ({ input, ctx }) => {
@@ -156,30 +138,17 @@ export const appRouter = router({
         return { success: true as const, user: updated };
       }),
     convertGuest: protectedProcedure
-      .input(z.object({ guestSessionId: z.string() }))
+      .input(z.object({ guestSessionId: z.string().max(128) }))
       .mutation(async ({ input, ctx }) => {
         const result = await db.convertGuestSession(input.guestSessionId, ctx.user.id);
-        // Ensure free credit exists (idempotent) for converted accounts
-        await grantSignupFreeCredit(ctx.user.id);
         return result;
       }),
   }),
 
-  // V6: per-build credits
   credits: router({
     getBalance: protectedProcedure.query(async ({ ctx }) => {
-      const balance = await getCreditBalance(ctx.user.id);
-      return {
-        balance,
-        ctaLabel:
-          balance > 0
-            ? "Build my resume — free"
-            : "Build my resume — ₹99",
-      };
-    }),
-    ensureSignupCredit: protectedProcedure.mutation(async ({ ctx }) => {
-      const balance = await grantSignupFreeCredit(ctx.user.id);
-      return { balance };
+      const usage = await getUsage(ctx.user.id);
+      return { balance: usage.remaining, plan: usage.plan };
     }),
   }),
 
@@ -252,8 +221,8 @@ export const appRouter = router({
     startBuild: protectedProcedure
       .input(
         z.object({
-          role: z.string().optional(),
-          region: z.string().optional(),
+          role: z.string().max(200).optional(),
+          region: z.string().max(100).optional(),
         })
       )
       .mutation(async ({ input, ctx }) => {
@@ -267,14 +236,14 @@ export const appRouter = router({
       
     create: protectedProcedure
       .input(z.object({
-        title: z.string(),
+        title: z.string().max(200),
         templateId: z.literal("classic-ats-blue"),
-        content: z.string(), // JSON string representing the Resume content
-        jobDescriptionId: z.string().optional(),
+        content: z.string().max(300_000), // JSON string representing the Resume content
+        jobDescriptionId: z.string().max(64).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const id = nanoid();
-        if (!(await isContentCountryFieldsValid(input.content))) {
+        if (!isContentCountryFieldsValid(input.content)) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message:
@@ -293,11 +262,11 @@ export const appRouter = router({
       
     update: protectedProcedure
       .input(z.object({
-        id: z.string(),
-        title: z.string().optional(),
-        templateId: z.string().optional(),
-        content: z.string().optional(),
-        jobDescriptionId: z.string().nullable().optional(),
+        id: z.string().max(64),
+        title: z.string().max(200).optional(),
+        templateId: z.string().max(40).optional(),
+        content: z.string().max(300_000).optional(),
+        jobDescriptionId: z.string().max(64).nullable().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getResume(input.id);
@@ -309,7 +278,7 @@ export const appRouter = router({
         if (input.title !== undefined) updateData.title = input.title;
         if (input.templateId !== undefined) updateData.templateId = input.templateId;
         if (input.content !== undefined) {
-          if (!(await isContentCountryFieldsValid(input.content))) {
+          if (!isContentCountryFieldsValid(input.content)) {
             throw new TRPCError({
               code: "BAD_REQUEST",
               message:
@@ -371,9 +340,9 @@ export const appRouter = router({
       
     create: protectedProcedure
       .input(z.object({
-        title: z.string(),
-        description: z.string(),
-        keywords: z.array(z.string()),
+        title: z.string().max(200),
+        description: z.string().max(100_000),
+        keywords: z.array(z.string().max(100)).max(200),
       }))
       .mutation(async ({ input, ctx }) => {
         const id = nanoid();
@@ -408,7 +377,10 @@ export const appRouter = router({
     const aiText = () => z.string().max(AI_MAX_TEXT);
     const aiRequiredText = () => z.string().trim().min(1).max(AI_MAX_TEXT);
 
-    const aiProcedure = publicProcedure.use(async ({ next }) => {
+    const aiProcedure = publicProcedure.use(async ({ next, ctx }) => {
+      if (ctx.user?.suspended) {
+        throw new TRPCError({ code: "FORBIDDEN", message: SUSPENDED_MSG });
+      }
       if (isAiPaused()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
@@ -438,11 +410,11 @@ export const appRouter = router({
     // in generateFullResume; these micro-tools are gated but not metered here.
     const aiCreditProtectedProcedure = aiProtectedProcedure.use(
       async ({ next, ctx }) => {
-        const balance = await getCreditBalance(ctx.user!.id);
+        const balance = (await getUsage(ctx.user!.id)).remaining;
         if (balance < 1) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
         return next();
@@ -452,12 +424,12 @@ export const appRouter = router({
     return router({
     generateFullResume: aiProcedure
       .input(z.object({
-        jobTitle: z.string(),
-        experienceDetails: z.string(),
-        experienceLevel: z.string().optional(),
-        market: z.string().optional(),
-        jobDescription: z.string().optional(),
-        buildId: z.string().optional(),
+        jobTitle: z.string().max(200),
+        experienceDetails: z.string().max(JD_MAX_TEXT),
+        experienceLevel: z.string().max(100).optional(),
+        market: z.string().max(100).optional(),
+        jobDescription: z.string().max(JD_MAX_TEXT).optional(),
+        buildId: z.string().max(64).optional(),
         // Phase 5 — target country code for regional ATS/AI context.
         targetCountryCode: optionalCountryCode,
       }))
@@ -469,11 +441,11 @@ export const appRouter = router({
           });
         }
         const userId = ctx.user.id;
-        const balance = await getCreditBalance(userId);
+        const balance = (await getUsage(userId)).remaining;
         if (balance < 1) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -481,7 +453,7 @@ export const appRouter = router({
           input.buildId
             ? await getBuild(input.buildId, userId)
             : null;
-        if (!build) {
+        if (!build || build.stage === "done") {
           build = await createBuild({
             userId,
             role: input.jobTitle,
@@ -493,7 +465,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -516,16 +488,16 @@ export const appRouter = router({
           await updateBuildStage(build.id, "done");
           return { ...result, buildId: build.id };
         } catch (error: any) {
-          console.error("AI Generation error:", error);
+          console.error("AI Generation error:", error?.name ?? "unknown");
           await releaseBuildCredit(userId, build.id);
           await updateBuildStage(build.id, "failed", {
             errorMessage: error?.message || "Generation failed",
           });
+          // Limits are worth telling the user; provider errors are not.
+          const reason = /quota|capacity|budget/i.test(error?.message ?? "") ? error.message : "Please try again.";
           throw new TRPCError({
             code: "INTERNAL_SERVER_ERROR",
-            message:
-              `We hit a snag on the AI pipeline — no credit used. ` +
-              `${error?.message || "Please try again."}`,
+            message: `We hit a snag on the AI pipeline — no credit used. ${reason}`,
           });
         }
       }),
@@ -699,7 +671,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -829,7 +801,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -879,7 +851,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -967,7 +939,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -1073,7 +1045,7 @@ export const appRouter = router({
         if (!consumed.ok) {
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
-            message: "No build credits left. Pay ₹99 for one resume build.",
+            message: "You're out of credits. A Pro pass adds more.",
           });
         }
 
@@ -1151,286 +1123,36 @@ export const appRouter = router({
   });
   })(),
 
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Organization Router
-//   organization: router({
-//     list: protectedProcedure.query(async ({ ctx }) => {
-//       return db.getUserOrganizations(ctx.user.id);
-//     }),
-//     create: protectedProcedure
-//       .input(z.object({ name: z.string(), slug: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const id = nanoid();
-//         const org = await db.createOrganization({
-//           id,
-//           name: input.name,
-//           slug: input.slug,
-//           primaryColor: "#1e40af",
-//           secondaryColor: "#0d9488",
-//           logoUrl: "https://www.hexastacksolutions.com/logo.png",
-//           customDomain: `${input.slug}.hexacv.com`
-//         });
-//         await db.addOrganizationMember({
-//           id: nanoid(),
-//           organizationId: id,
-//           userId: ctx.user.id,
-//           role: "owner"
-//         });
-//         return org;
-//       }),
-//     update: protectedProcedure
-//       .input(z.object({
-//         id: z.string(),
-//         name: z.string().optional(),
-//         logoUrl: z.string().optional(),
-//         primaryColor: z.string().optional(),
-//         secondaryColor: z.string().optional(),
-//         customDomain: z.string().optional()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.id);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to update organization");
-//         }
-//         return db.updateOrganization(input.id, input);
-//       }),
-//     members: protectedProcedure
-//       .input(z.object({ orgId: z.string() }))
-//       .query(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const isMember = members.some(m => m.userId === ctx.user.id);
-//         if (!isMember) {
-//           throw new Error("Unauthorized to view members");
-//         }
-//         return members;
-//       }),
-//     invite: protectedProcedure
-//       .input(z.object({ orgId: z.string(), email: z.string(), role: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to invite members");
-//         }
-//         const invitee = db.mockDb.users.find(u => u.email === input.email);
-//         if (!invitee) {
-//           throw new Error("No HexaCv user found with that email yet. Have them sign in once first!");
-//         }
-//         return db.addOrganizationMember({
-//           id: nanoid(),
-//           organizationId: input.orgId,
-//           userId: invitee.id,
-//           role: input.role
-//         });
-//       }),
-//     removeMember: protectedProcedure
-//       .input(z.object({ orgId: z.string(), memberId: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to remove members");
-//         }
-//         return db.removeOrganizationMember(input.orgId, input.memberId);
-//       })
-//   }),
-
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Marketplace Router
-//   marketplace: router({
-//     list: publicProcedure
-//       .input(z.object({ type: z.string().optional() }))
-//       .query(async ({ input }) => {
-//         return db.listMarketplaceItems(input.type);
-//       }),
-//     publish: protectedProcedure
-//       .input(z.object({
-//         title: z.string(),
-//         description: z.string(),
-//         type: z.string(),
-//         content: z.string(),
-//         price: z.number(),
-//         isPremium: z.boolean()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         return db.createMarketplaceItem({
-//           id: nanoid(),
-//           authorId: ctx.user.id,
-//           title: input.title,
-//           description: input.description,
-//           type: input.type,
-//           content: input.content,
-//           price: input.price,
-//           isPremium: input.isPremium
-//         });
-//       }),
-//     download: publicProcedure
-//       .input(z.object({ id: z.string() }))
-//       .mutation(async ({ input }) => {
-//         return db.incrementDownloads(input.id);
-//       }),
-//     rate: protectedProcedure
-//       .input(z.object({ id: z.string(), rating: z.number() }))
-//       .mutation(async ({ input, ctx }) => {
-//         return db.rateMarketplaceItem(input.id, input.rating);
-//       })
-//   }),
-
-  // SaaS: Affiliate Router
-  affiliate: router({
-    getStats: protectedProcedure.query(async ({ ctx }) => {
-      return db.getReferralsByReferrer(ctx.user.id);
-    }),
-    trackClick: publicProcedure
-      .input(z.object({ referrerId: z.number(), email: z.string() }))
-      .mutation(async ({ input }) => {
-        return db.trackReferralClick(input.referrerId, input.email);
-      })
-  }),
-
-// PRUNED — not in V6 scope, see ARCHITECTURE.md scope question
-//   // SaaS: Recruiter Router
-//   recruiter: router({
-//     createJob: protectedProcedure
-//       .input(z.object({
-//         orgId: z.string(),
-//         title: z.string(),
-//         description: z.string(),
-//         requirements: z.string()
-//       }))
-//       .mutation(async ({ input, ctx }) => {
-//         const members = await db.getOrganizationMembers(input.orgId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to create job for this organization");
-//         }
-//         return db.createRecruiterJob({
-//           id: nanoid(),
-//           organizationId: input.orgId,
-//           title: input.title,
-//           description: input.description,
-//           requirements: input.requirements
-//         });
-//       }),
-//     listJobs: publicProcedure
-//       .input(z.object({ orgId: z.string().optional() }))
-//       .query(async ({ input }) => {
-//         return db.listRecruiterJobs(input.orgId);
-//       }),
-//     listApplications: protectedProcedure
-//       .input(z.object({ jobId: z.string() }))
-//       .query(async ({ input, ctx }) => {
-//         const job = await db.getRecruiterJob(input.jobId);
-//         if (!job) throw new Error("Recruiter job vacancy not found");
-//         const members = await db.getOrganizationMembers(job.organizationId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to view applications for this vacancy");
-//         }
-//         return db.listJobApplications(input.jobId);
-//       }),
-//     submitApplication: publicProcedure
-//       .input(z.object({
-//         jobId: z.string(),
-//         applicantName: z.string(),
-//         applicantEmail: z.string(),
-//         resumeContent: z.string()
-//       }))
-//       .mutation(async ({ input }) => {
-//         const job = await db.getRecruiterJob(input.jobId);
-//         if (!job) throw new Error("Recruiter job listing not found");
-//
-//         let parsedResume: any;
-//         try {
-//           parsedResume = JSON.parse(input.resumeContent);
-//         } catch {
-//           // fallback mock resume structure if plain text is submitted
-//           parsedResume = {
-//             sections: [
-//               { type: "skills", content: { skills: [{ category: "Skills", skills: input.resumeContent.split(/\s*,\s*/) }] } },
-//               { type: "experience", content: { experiences: [{ role: "Candidate", company: "General", description: [input.resumeContent] }] } }
-//             ]
-//           };
-//         }
-//
-//         const scoreObj = await calculateKeywordAlignment(parsedResume, job.requirements);
-//         return db.createJobApplication({
-//           id: nanoid(),
-//           jobId: input.jobId,
-//           applicantName: input.applicantName,
-//           applicantEmail: input.applicantEmail,
-//           matchScore: scoreObj.score,
-//           resumeContent: input.resumeContent,
-//           status: "pending"
-//         });
-//       }),
-//     updateStatus: protectedProcedure
-//       .input(z.object({ id: z.string(), status: z.string() }))
-//       .mutation(async ({ input, ctx }) => {
-//         const app = await db.getJobApplication(input.id);
-//         if (!app) throw new Error("Application not found");
-//         const job = await db.getRecruiterJob(app.jobId);
-//         if (!job) throw new Error("Recruiter job vacancy not found");
-//         const members = await db.getOrganizationMembers(job.organizationId);
-//         const caller = members.find(m => m.userId === ctx.user.id);
-//         if (!caller || (caller.role !== 'owner' && caller.role !== 'recruiter' && caller.role !== 'admin')) {
-//           throw new Error("Unauthorized to modify application status");
-//         }
-//         return db.updateApplicationStatus(input.id, input.status);
-//       })
-//   }),
-
   // SaaS: Billing & Support Router (Razorpay only)
   billing: router({
-    getSubscription: protectedProcedure.query(async ({ ctx }) => {
-      return db.getSubscription(ctx.user.id);
-    }),
+    /** Price and limits, for the public pricing page. */
+    plans: publicProcedure.query(() => getPlans()),
 
-    getPaymentProvider: protectedProcedure.query(async () => {
-      return { provider: getPaymentProvider() };
-    }),
-    
-    createCheckoutSession: protectedProcedure
-      .input(z.object({ tier: z.string() }))
-      .mutation(async ({ input, ctx }) => {
-        const tier = input.tier.toLowerCase();
-        if (tier === "free") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot checkout free tier" });
-        }
-        // V6: "build" = ₹99 one-time credit; pro/enterprise kept for legacy
+    status: protectedProcedure.query(async ({ ctx }) => ({
+      ...(await getUsage(ctx.user.id)),
+      mode: paymentMode(),
+    })),
 
-        try {
-          const order = await createRazorpayOrder({
-            userId: ctx.user.id,
-            tier,
-          });
-          return {
-            provider: "razorpay" as const,
-            keyId: order.keyId,
-            orderId: order.orderId,
-            amount: order.amount,
-            currency: order.currency,
-            tier: order.tier,
-            paymentOrderId: order.paymentOrderId,
-            sandbox: order.sandbox,
-            url: null as string | null,
-          };
-        } catch (e: any) {
-          console.error("Razorpay order creation error:", e);
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: `Razorpay order failed: ${e.message}`,
-          });
-        }
-      }),
+    history: protectedProcedure.query(({ ctx }) => listUserPayments(ctx.user.id)),
+
+    createCheckoutSession: protectedProcedure.mutation(async ({ ctx }) => {
+      try {
+        return await createRazorpayOrder({ userId: ctx.user.id });
+      } catch (e: any) {
+        console.error("Razorpay order creation error:", e.message);
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Payments aren't available right now. Nothing was charged.",
+        });
+      }
+    }),
 
     verifyRazorpayPayment: protectedProcedure
       .input(
         z.object({
-          orderId: z.string().min(1),
-          paymentId: z.string().min(1),
-          signature: z.string().min(1),
+          orderId: z.string().min(1).max(100),
+          paymentId: z.string().min(1).max(100),
+          signature: z.string().min(1).max(200),
         })
       )
       .mutation(async ({ input, ctx }) => {
@@ -1441,16 +1163,10 @@ export const appRouter = router({
             paymentId: input.paymentId,
             signature: input.signature,
           });
-          return {
-            ok: true,
-            duplicate: result.duplicate,
-            tier: result.order?.tier,
-          };
+          return { ok: true, duplicate: result.duplicate };
         } catch (e: any) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: e.message || "Payment verification failed",
-          });
+          console.error("Razorpay verification failed:", e.message);
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Payment couldn't be verified." });
         }
       }),
   }),
@@ -1460,7 +1176,11 @@ export const appRouter = router({
       return db.listSupportTickets(ctx.user.id);
     }),
     create: protectedProcedure
-      .input(z.object({ title: z.string(), description: z.string(), priority: z.string().default("medium") }))
+      .input(z.object({
+        title: z.string().trim().min(1).max(150),
+        description: z.string().trim().min(1).max(5000),
+        priority: z.enum(["low", "medium", "high"]).default("medium"),
+      }))
       .mutation(async ({ input, ctx }) => {
         return db.createSupportTicket(ctx.user.id, input.title, input.description, input.priority);
       })
@@ -1469,15 +1189,15 @@ export const appRouter = router({
   backup: router({
     save: protectedProcedure
       .input(z.object({
-        type: z.string(),
-        name: z.string(),
-        content: z.string(),
+        type: z.string().max(40),
+        name: z.string().max(200),
+        content: z.string().max(300_000),
       }))
       .mutation(async ({ input, ctx }) => {
         return db.saveCloudBackup(ctx.user.id, input.type, input.name, input.content);
       }),
     list: protectedProcedure
-      .input(z.object({ type: z.string() }))
+      .input(z.object({ type: z.string().max(40) }))
       .query(async ({ input, ctx }) => {
         return db.listCloudBackups(ctx.user.id, input.type);
       }),
@@ -1488,150 +1208,7 @@ export const appRouter = router({
       }),
   }),
 
-  // SaaS Admin & CRM Router
-  admin: router({
-    getDashboardStats: adminProcedure.query(async () => {
-      return db.getAnalyticsSummary();
-    }),
-    getUsers: adminProcedure.query(async () => {
-      return db.getCRMUsersList();
-    }),
-    getTickets: adminProcedure.query(async () => {
-      return db.listSupportTickets();
-    }),
-    resolveTicket: adminProcedure
-      .input(z.object({ id: z.string(), status: z.string() }))
-      .mutation(async ({ input }) => {
-        return db.resolveSupportTicket(input.id, input.status);
-      }),
-    getApiKeys: adminProcedure.query(async () => {
-      return getAllApiKeys();
-    }),
-    updateApiKey: adminProcedure
-      .input(z.object({ keyName: z.string(), value: z.string() }))
-      .mutation(async ({ input }) => {
-        saveApiKey(input.keyName, input.value);
-        return { success: true, keyName: input.keyName };
-      }),
-    testApiKey: adminProcedure
-      .input(z.object({ keyName: z.string() }))
-      .mutation(async ({ input }) => {
-        return testApiKeyFunc(input.keyName);
-      }),
-
-    getUsageStats: adminProcedure.query(async () => {
-      return buildAdminUsageStats();
-    }),
-
-    setModelRoute: adminProcedure
-      .input(
-        z.object({
-          id: z.string().optional(),
-          stage: z.string().min(1),
-          tier: z.string().min(1),
-          provider: z.string().min(1),
-          model: z.string().min(1),
-          rpmLimit: z.number().int().positive(),
-          rpdLimit: z.number().int().positive(),
-          priority: z.number().int(),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        const updatedBy =
-          ctx.user.email || ctx.user.openId || `user-${ctx.user.id}`;
-        const row = await upsertModelRoute({ ...input, updatedBy });
-        return { success: true as const, route: row };
-      }),
-
-    setAiPaused: adminProcedure
-      .input(z.object({ paused: z.boolean() }))
-      .mutation(async ({ input }) => {
-        saveApiKey("AI_PAUSED", input.paused ? "true" : "false");
-        return { success: true as const, aiPaused: isAiPaused() };
-      }),
-
-    /** Manual tier grant — admin only. Paid upgrades otherwise go through Razorpay fulfill. */
-    manualGrantSubscription: adminProcedure
-      .input(
-        z.object({
-          userId: z.number().int().positive(),
-          tier: z.string().min(1),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        console.log(
-          `[Admin] manualGrantSubscription by user=${ctx.user.id} target=${input.userId} tier=${input.tier} reason=${input.reason}`
-        );
-        const sub = await db.updateSubscription(input.userId, input.tier);
-        const price =
-          input.tier === "enterprise" ? 9900 : input.tier === "pro" ? 1900 : 0;
-        if (price > 0) {
-          const crmUsers = await db.getCRMUsersList();
-          const target = crmUsers.find(u => u.id === input.userId);
-          if (target?.email) {
-            await db.rewardReferralConversion(target.email, input.userId, price);
-          }
-        }
-        return sub;
-      }),
-
-    setUserRole: adminProcedure
-      .input(
-        z.object({
-          userId: z.number().int().positive(),
-          role: z.enum(["user", "admin"]),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        if (input.userId === ctx.user.id && input.role === "user") {
-          const adminCount = await db.countAdmins();
-          if (adminCount <= 1) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "Cannot demote the only remaining admin",
-            });
-          }
-        }
-        console.log(
-          `[Admin] setUserRole by user=${ctx.user.id} target=${input.userId} role=${input.role} reason=${input.reason}`
-        );
-        const updated = await db.setUserRole(input.userId, input.role);
-        if (!updated) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
-        }
-        return updated;
-      }),
-
-    listPaymentOrders: adminProcedure.query(async () => {
-      return listPaymentOrders(100);
-    }),
-
-    refundPayment: adminProcedure
-      .input(
-        z.object({
-          paymentOrderId: z.string().min(1),
-          reason: z.string().min(1),
-        })
-      )
-      .mutation(async ({ input, ctx }) => {
-        try {
-          return await adminRefundPaymentOrder({
-            paymentOrderId: input.paymentOrderId,
-            reason: input.reason,
-            adminUserId: ctx.user.id,
-          });
-        } catch (e: any) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: e?.message || "Refund failed",
-          });
-        }
-      }),
-  }),
+  admin: adminRouter,
 });
 
-
 export type AppRouter = typeof appRouter;
-

@@ -1,0 +1,188 @@
+/**
+ * Numbers for the admin area, all counted from stored records. Visitor traffic,
+ * countries and devices live in Google Analytics and are not repeated here.
+ */
+import { getPlans, isActivePass, type Pass } from "../billing/plans";
+import { getUsage } from "../credits";
+import * as db from "../db";
+import { readIndex } from "../jobs/jobIndex";
+import { searchRequestsThisMonth } from "../jobs/sources";
+import { listUserPayments, type PaymentOrder } from "../payments/razorpay";
+import { getStore } from "../store";
+import { listAudit } from "./audit";
+
+type Row = Record<string, unknown>;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Each day's AI totals are one document, so a range is one read per day. */
+async function aiTotals(from: Date, to: Date) {
+  const ids: string[] = [];
+  for (let t = Date.parse(from.toISOString().slice(0, 10)); t <= to.getTime(); t += DAY) {
+    ids.push(new Date(t).toISOString().slice(0, 10));
+  }
+  const days = await Promise.all(
+    ids.map(id => getStore().get<{ calls: number; spendUsd: number }>("aiDaily", id))
+  );
+  let calls = 0;
+  let spendUsd = 0;
+  for (const day of days) {
+    calls += day?.calls ?? 0;
+    spendUsd += day?.spendUsd ?? 0;
+  }
+  return { calls, spendUsd };
+}
+
+export async function getOverview(from: Date, to: Date) {
+  const store = getStore();
+  const within = (value: unknown) => {
+    const time = value instanceof Date ? value.getTime() : Date.parse(String(value));
+    return time >= from.getTime() && time <= to.getTime();
+  };
+  /** Records dated inside the range. One range filter each, so no composite index. */
+  const since = async <T = Row>(collection: string, field: string, value: Date | string) =>
+    (await store.list<T>(collection, { where: [[field, ">=", value]] })).filter(row =>
+      within((row as Row)[field])
+    );
+  const iso = from.toISOString();
+
+  const [
+    totalUsers,
+    activeUsers,
+    suspendedUsers,
+    newUsers,
+    guests,
+    orders,
+    verified,
+    resumes,
+    profiles,
+    saved,
+    applications,
+    applied,
+    ai,
+    index,
+    searchRequests,
+  ] = await Promise.all([
+    store.count("users"),
+    store.count("users", [["lastSignedIn", ">=", from]]),
+    store.count("users", [["suspended", "==", true]]),
+    since<db.User>("users", "createdAt", from),
+    since<{ converted: boolean }>("guestSessions", "createdAt", from),
+    since<PaymentOrder>("paymentOrders", "createdAt", from),
+    store.list<PaymentOrder>("paymentOrders", { where: [["status", "==", "verified"]] }),
+    since("resumes", "createdAt", from),
+    since("careerProfiles", "updatedAt", iso),
+    since("savedJobs", "savedAt", iso),
+    since("applications", "createdAt", iso),
+    since("applications", "appliedAt", iso),
+    aiTotals(from, to),
+    readIndex(),
+    searchRequestsThisMonth(),
+  ]);
+
+  const paid = orders.filter(o => o.status === "verified");
+  const refunded = orders.filter(o => o.status === "refunded");
+  const sum = (list: PaymentOrder[]) => list.reduce((total, o) => total + o.amountPaise, 0);
+  const payingUsers = new Set(verified.map(o => o.userId)).size;
+
+  // Where people stop: what share of the accounts made in this range did each step.
+  const cohort = new Set(newUsers.map(user => user.id));
+  const who = (rows: unknown[]) =>
+    new Set((rows as Row[]).map(row => row.userId as string).filter(id => cohort.has(id))).size;
+  const funnel = [
+    { step: "Created an account", users: cohort.size },
+    { step: "Added a resume", users: who(resumes) },
+    { step: "Set up a career profile", users: who(profiles) },
+    { step: "Saved a job", users: who(saved) },
+    { step: "Started an application", users: who(applications) },
+    { step: "Got a tailored draft", users: who((applications as Row[]).filter(a => a.draftedAt)) },
+    { step: "Marked it applied", users: who(applied) },
+    { step: "Opened checkout", users: who(orders) },
+    { step: "Paid", users: who([...paid, ...refunded]) },
+  ];
+
+  return {
+    users: {
+      total: totalUsers,
+      new: newUsers.length,
+      active: activeUsers,
+      suspended: suspendedUsers,
+      paying: payingUsers,
+      freeToPaidPercent: totalUsers ? Math.round((payingUsers / totalUsers) * 1000) / 10 : 0,
+    },
+    visitors: { guestSessions: guests.length, converted: guests.filter(g => g.converted).length },
+    payments: {
+      revenuePaise: sum(paid),
+      started: orders.length,
+      successful: paid.length,
+      failed: orders.filter(o => o.status === "failed").length,
+      refunded: refunded.length,
+      refundedPaise: sum(refunded),
+    },
+    ai,
+    jobs: {
+      open: index.entries.filter(e => !e.hidden).length,
+      refreshedAt: index.builtAt,
+      searchRequestsThisMonth: searchRequests,
+    },
+    activity: {
+      resumes: resumes.length,
+      applications: applications.length,
+      applied: applied.length,
+      savedJobs: saved.length,
+    },
+    funnel,
+  };
+}
+
+/** Accounts, newest first. Counts only: resume contents are never read here. */
+export async function listUsers(email?: string) {
+  const store = getStore();
+  const users = await store.list<db.User>("users", email
+    ? { where: [["email", "==", email]] }
+    : { orderBy: ["createdAt", "desc"], limit: 200 });
+  return Promise.all(
+    users.map(async user => {
+      const [pass, resumes, applications] = await Promise.all([
+        store.get<Pass>("subscriptions", user.id),
+        store.count("resumes", [["userId", "==", user.id]]),
+        store.count("applications", [["userId", "==", user.id]]),
+      ]);
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        loginMethod: user.loginMethod,
+        suspended: Boolean(user.suspended),
+        createdAt: user.createdAt,
+        lastSignedIn: user.lastSignedIn,
+        plan: isActivePass(pass) ? pass.tier : "free",
+        resumes,
+        applications,
+      };
+    })
+  );
+}
+
+export async function userActivity(userId: string) {
+  const store = getStore();
+  const [usage, payments, tickets, savedJobs, applications, audit] = await Promise.all([
+    getUsage(userId),
+    listUserPayments(userId),
+    db.listSupportTickets(userId),
+    store.count("savedJobs", [["userId", "==", userId]]),
+    store.list<{ status: string }>("applications", { where: [["userId", "==", userId]] }),
+    listAudit(500),
+  ]);
+  const byStatus: Record<string, number> = {};
+  for (const { status } of applications) byStatus[status] = (byStatus[status] ?? 0) + 1;
+  return {
+    usage,
+    payments,
+    savedJobs,
+    applicationsByStatus: byStatus,
+    tickets: tickets.map(({ id, title, status, createdAt }) => ({ id, title, status, createdAt })),
+    audit: audit.filter(entry => entry.targetId === userId),
+    plans: await getPlans(),
+  };
+}

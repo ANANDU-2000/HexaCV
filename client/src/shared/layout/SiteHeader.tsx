@@ -5,6 +5,7 @@ import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const NAV_LINKS = [
+  { label: "Jobs", href: "/jobs" },
   { label: "How it works", href: "/#how-it-works" },
   { label: "Pricing", href: "/pricing" },
 ];
@@ -19,7 +20,7 @@ export function SiteBrand({ onClick }: { onClick?: () => void }) {
         <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
       </div>
       <span className="font-display text-lg font-semibold tracking-tight text-primary">
-        HexaCv
+        HexaCV
       </span>
     </Link>
   );

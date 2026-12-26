@@ -4,11 +4,11 @@ export default function GroundingProof() {
   return (
     <section
       aria-label="Grounded rewrite example"
-      className="border-y border-border bg-card"
+      className="rounded-2xl border border-border bg-card p-5"
     >
-      <div className="mx-auto px-4 sm:px-8" style={{ maxWidth: 960, paddingTop: 72, paddingBottom: 72 }}>
+      <div>
         <div className="mb-10 text-center">
-          <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          <h2 className="font-display text-2xl text-foreground">
             If it is not in your source, it does not stay
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">

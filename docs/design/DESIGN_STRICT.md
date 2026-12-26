@@ -19,6 +19,12 @@ its own internal scroll (a long dropdown, a template list) uses a
 slide-over with its own single scroll region, never a scrollable div
 sitting inside the page's already-scrollable body.
 
+**One allowed exception:** on screens 1024px and wider, the job page shows
+the list and the chosen job side by side, and the job pane scrolls on its
+own so the listing stays in view while the list moves. See
+`client/src/pages/Jobs.tsx`. Do not add a second exception without
+recording it here.
+
 Checklist per page before merging:
 - [ ] Grep the page's CSS/Tailwind classes for `overflow-y-auto`,
   `overflow-scroll`, `overflow-auto` â€” count them. More than 1 per
