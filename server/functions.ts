@@ -17,6 +17,8 @@ const razorpayKeyId = defineSecret("RAZORPAY_KEY_ID");
 const razorpayKeySecret = defineSecret("RAZORPAY_KEY_SECRET");
 const razorpayWebhookSecret = defineSecret("RAZORPAY_WEBHOOK_SECRET");
 const rapidApiKey = defineSecret("RAPIDAPI_KEY");
+const googleClientSecret = defineSecret("GOOGLE_CLIENT_SECRET");
+const tokenEncryptionKey = defineSecret("TOKEN_ENCRYPTION_KEY");
 
 export const api = onRequest(
   {
@@ -26,7 +28,7 @@ export const api = onRequest(
     // Caps the bill. Rate limits are counted per instance.
     maxInstances: 5,
     invoker: "public",
-    secrets: [openRouterKey, razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret, rapidApiKey],
+    secrets: [openRouterKey, razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret, rapidApiKey, googleClientSecret, tokenEncryptionKey],
   },
   createApp()
 );

@@ -31,6 +31,11 @@ const env = {
   RAZORPAY_KEY_SECRET: testKeys ? file.RAZORPAY_KEY_SECRET : "",
   RAZORPAY_LIVE: "",
   AI_PAUSED: file.LOCAL_AI === "true" && file.OPENROUTER_API_KEY ? "false" : "true",
+  // Gmail connects for real when .env has a client. Sends stay in safe mode until switched off.
+  GOOGLE_CLIENT_ID: file.GOOGLE_CLIENT_ID ?? "",
+  GOOGLE_CLIENT_SECRET: file.GOOGLE_CLIENT_SECRET ?? "",
+  GOOGLE_REDIRECT_URI: file.GOOGLE_REDIRECT_URI ?? "http://localhost:3100/api/gmail/callback",
+  TOKEN_ENCRYPTION_KEY: file.TOKEN_ENCRYPTION_KEY ?? "",
   // Analytics stays off locally unless an id is set for this run.
   VITE_GA_MEASUREMENT_ID: process.env.VITE_GA_MEASUREMENT_ID ?? "",
   // Real public job listings, loaded into the in-memory store.

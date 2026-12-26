@@ -14,6 +14,7 @@ import { registerRazorpayWebhook } from "../razorpayWebhook";
 import { registerCountryRoutes } from "../countryRoutes";
 import { reportClientError, reportServerError } from "./errorReporter";
 import { handleJobRefresh } from "../jobs/cronRoute";
+import { registerGmailCallback } from "../gmail/routes";
 
 export type CreateAppOptions = {
   /** Serve Vite `dist/public` SPA (local/Render). Off on Vercel (static CDN). */
@@ -74,6 +75,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   registerCountryRoutes(app);
+  registerGmailCallback(app);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ ok: true, service: "hexacv" });

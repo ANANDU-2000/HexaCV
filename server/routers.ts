@@ -38,6 +38,7 @@ import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
 import { assistantRouter, careerRouter, interviewRouter } from "./career/router";
 import { applicationsRouter } from "./applications/router";
 import { hiringRouter } from "./hiring/router";
+import { gmailRouter } from "./gmail/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
 
@@ -127,6 +128,7 @@ export const appRouter = router({
   jobSources: jobSourcesRouter,
   applications: applicationsRouter,
   hiring: hiringRouter,
+  gmail: gmailRouter,
   career: careerRouter,
   interview: interviewRouter,
   assistant: assistantRouter,

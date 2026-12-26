@@ -5,6 +5,7 @@
 import { MESSAGES_PER_CREDIT } from "@shared/career";
 import { chatChargeId } from "../career/assistant";
 import { listCvFiles, removeCvFile } from "../cv/originals";
+import { disconnect as disconnectGmail } from "../gmail/connection";
 import { getStore } from "../store";
 
 type Row = Record<string, unknown>;
@@ -80,6 +81,8 @@ export async function deleteAccountData(userId: string): Promise<{ deleted: numb
     await store.delete(collection, id);
     deleted++;
   };
+  // Gives the inbox permission back to Google before forgetting it.
+  await disconnectGmail(userId);
   // The uploaded files themselves, before their records go.
   for (const file of await listCvFiles(userId)) {
     await removeCvFile(userId, file.id);
