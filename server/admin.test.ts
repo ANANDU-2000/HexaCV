@@ -130,6 +130,7 @@ describe("overview", () => {
     expect(step("Created an account")).toBe(2);
     expect(step("Added a resume")).toBe(1);
     expect(step("Paid")).toBe(2);
+    expect(step("Sent an email to an employer")).toBe(0);
   });
 
   it("refuses a range longer than a year", async () => {
@@ -175,5 +176,24 @@ describe("listings and switches", () => {
     const checks = await callerFor(owner).admin.health();
     expect(checks.find(c => c.name === "Job refresh")?.state).toBe("fail");
     expect(checks.find(c => c.name === "Admins")?.state).toBe("ok");
+  });
+});
+
+describe("applications and email for admins", () => {
+  it("lists who and what, without the address or the message", async () => {
+    const stamp = new Date().toISOString();
+    await getStore().set("automationQueue", "q1", {
+      id: "q1", userId: "asha", company: "Acme", title: "Developer", to: "hr@acme.test", test: false,
+      status: "sent", scheduledAt: stamp, sentAt: stamp, updatedAt: stamp,
+    });
+    await getStore().set("applications", "a1", {
+      id: "a1", userId: "asha", status: "applied", createdAt: stamp,
+      job: { title: "Developer", company: "Acme" }, email: { subject: "Secret subject", body: "Secret body" },
+    });
+    await expect(callerFor(asha).automation.admin.get()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const result = await callerFor(owner).automation.admin.get();
+    expect(result.emails).toHaveLength(1);
+    expect(result.applications).toHaveLength(1);
+    expect(JSON.stringify(result)).not.toMatch(/hr@acme|Secret/);
   });
 });

@@ -44,6 +44,8 @@ export default function Seo() {
         <p className={`${muted} mt-2`}>
           Indexing and search performance are only in{" "}
           <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className="underline">Search Console</a>.
+          Visitors, countries and devices are only in{" "}
+          <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer" className="underline">Google Analytics</a>.
         </p>
       </Card>
       <Card title="Public pages">

@@ -1,8 +1,9 @@
 /** Auto Apply controls for one person, and the admin's limits and queue. */
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { mergeContent, resumeSections } from "@shared/applications";
+import { mergeContent, resumeSections, type Application } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
+import { getStore } from "../store";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { resumeHasRealContent } from "../contentValidation";
 import * as db from "../db";
@@ -13,7 +14,7 @@ import { ApplicationError, getApplication } from "../applications/store";
 import { getRule, patchRule, planAllows } from "./access";
 import { itemsFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { findCandidates } from "./match";
-import { getItem, listByStatus, listItems, logActivity, moveItem, recentActivity } from "./queue";
+import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
 import { cancelItem, setDelivery } from "./send";
 import { getSettings, saveSettings } from "./settings";
 import { isTimezone, nextSendTime } from "./time";
@@ -253,8 +254,19 @@ export const automationRouter = router({
   admin: router({
     get: adminProcedure.query(async () => {
       const waiting = await Promise.all((["scheduled", "sending", "sent", "failed", "check"] as const).map(listByStatus));
+      const [emails, applications] = await Promise.all([
+        getStore().list<QueueItem>(QUEUE, { orderBy: ["updatedAt", "desc"], limit: 30 }),
+        getStore().list<Application & { userId: string }>("applications", { orderBy: ["createdAt", "desc"], limit: 30 }),
+      ]);
       return {
         settings: await getSettings(),
+        // Metadata only: no address, subject, message or CV leaves the server here.
+        emails: emails.map(({ id, userId, company, title, status, test, sentAt, scheduledAt }) => ({
+          id, userId, company, title, status, test, at: sentAt ?? scheduledAt,
+        })),
+        applications: applications.map(({ id, userId, job, status, createdAt }) => ({
+          id, userId, company: job.company, title: job.title, status, createdAt,
+        })),
         counts: {
           scheduled: waiting[0].length + waiting[1].length,
           sent: waiting[2].length,

@@ -22,6 +22,24 @@ const NUMBERS = [
   ["maxAgeDays", "Ignore listings older than (days)", 1, 90],
 ] as const;
 
+/** Who and what, without the address, the message or the CV. */
+function Rows({ rows, empty }: { rows: { id: string; userId: string; company: string; title: string; note: string }[]; empty: string }) {
+  if (!rows.length) return <p className={muted}>{empty}</p>;
+  return (
+    <ul className="divide-y divide-border">
+      {rows.map(row => (
+        <li key={row.id} className="py-2 text-sm">
+          <p className="break-words font-semibold">
+            {row.title} · {row.company}
+          </p>
+          <p className={muted}>{row.note}</p>
+          <p className="break-all text-xs text-muted-foreground">User {row.userId}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AutoApply() {
   const utils = trpc.useUtils();
   const query = trpc.automation.admin.get.useQuery();
@@ -96,6 +114,20 @@ export default function AutoApply() {
                 {save.isPending ? "Saving…" : "Save"}
               </Button>
             </form>
+          </Card>
+
+          <Card title="Latest emails">
+            <Rows
+              empty="No emails yet."
+              rows={data.emails.map(e => ({ ...e, note: `${e.status}${e.test ? " (test)" : ""} · ${when(e.at)}` }))}
+            />
+          </Card>
+
+          <Card title="Latest applications">
+            <Rows
+              empty="No applications yet."
+              rows={data.applications.map(a => ({ ...a, note: `${a.status} · ${when(a.createdAt)}` }))}
+            />
           </Card>
 
           <Card title="Failed and unconfirmed">
