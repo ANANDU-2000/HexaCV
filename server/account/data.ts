@@ -2,6 +2,8 @@
  * A person's right to a copy of their data and to have it deleted. Every
  * collection that stores something about a user is listed here; add new ones.
  */
+import { MESSAGES_PER_CREDIT } from "@shared/career";
+import { chatChargeId } from "../career/assistant";
 import { getStore } from "../store";
 
 type Row = Record<string, unknown>;
@@ -18,10 +20,13 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
   ["builds", row => row.id as string],
   ["creditLedger", row => row.idempotencyKey as string],
   ["resumeEvaluations", row => row.id as string],
+  ["conversations", row => row.id as string],
+  ["interviews", row => row.id as string],
+  ["roadmaps", row => row.id as string],
 ];
 
 /** Documents whose id is the user id. */
-const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances"];
+const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters"];
 
 const mine = (collection: string, userId: string, field = "userId") =>
   getStore().list<Row>(collection, { where: [[field, "==", userId]] });
@@ -80,11 +85,16 @@ export async function deleteAccountData(userId: string): Promise<{ deleted: numb
     for (const row of await mine(collection, userId)) {
       const id = docId(row, userId);
       // Charge markers are keyed by the build or application they paid for.
-      if (collection === "builds" || collection === "applications") {
+      if (["builds", "applications", "interviews", "roadmaps"].includes(collection)) {
         await store.delete("creditCharges", id);
       }
       await remove(collection, id);
     }
+  }
+  // The assistant charges one credit per block of messages.
+  const chat = await store.get<{ sent: number }>("chatCounters", userId);
+  for (let sent = 0; sent <= (chat?.sent ?? 0); sent += MESSAGES_PER_CREDIT) {
+    await store.delete("creditCharges", chatChargeId(userId, sent));
   }
   for (const session of await mine("guestSessions", userId, "convertedUserId")) {
     await remove("guestSessions", session.id as string);

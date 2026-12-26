@@ -28,6 +28,11 @@ import Applications from "./pages/Applications";
 import ApplicationPage from "./pages/ApplicationPage";
 import NewApplication from "./pages/NewApplication";
 import CvStudio from "./pages/CvStudio";
+import ResumeVersions from "./pages/ResumeVersions";
+import Recommended from "./pages/Recommended";
+import CareerGaps from "./pages/CareerGaps";
+import InterviewStudio from "./pages/InterviewStudio";
+import Assistant from "./pages/Assistant";
 import SeoPage from "./pages/SeoPage";
 import { SEO_PAGES } from "./lib/marketing";
 
@@ -39,6 +44,11 @@ function Router() {
       {/* One route for list and job, so the two-pane view keeps its place. */}
       <Route path="/jobs/:id?" component={Jobs} />
       <Route path="/cv" component={CvStudio} />
+      <Route path="/cv/versions" component={ResumeVersions} />
+      <Route path="/recommended" component={Recommended} />
+      <Route path="/gaps" component={CareerGaps} />
+      <Route path="/interview" component={InterviewStudio} />
+      <Route path="/assistant" component={Assistant} />
       <Route path="/saved" component={SavedJobs} />
       <Route path="/profile" component={CareerProfilePage} />
       <Route path="/applications" component={Applications} />
@@ -62,7 +72,7 @@ function Router() {
       <Route path="/builder/linkedin" component={ResumeBuilder} />
       <Route path="/builder" component={ResumeBuilder} />
       <Route path="/dashboard" component={Dashboard} />
-      <Route path="/dashboard/:sub*" component={Dashboard} />
+      <Route path="/dashboard/*?" component={Dashboard} />
       <Route path="/admin" component={Dashboard} />
       <Route path="/resume-examples/:country/:role" component={ResumeExampleLanding} />
 

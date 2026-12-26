@@ -37,6 +37,19 @@ export type JobDetail = JobSummary & {
   status: "open" | "closed";
 };
 
+export const EDUCATION_LEVELS = ["", "diploma", "bachelors", "masters", "doctorate"] as const;
+export type Education = (typeof EDUCATION_LEVELS)[number];
+export const EDUCATION_LABEL: Record<Education, string> = {
+  "": "Not stated",
+  diploma: "Diploma",
+  bachelors: "Bachelor's degree",
+  masters: "Master's degree",
+  doctorate: "Doctorate",
+};
+
+export const EMPLOYMENT_TYPES = ["full-time", "internship", "contract", "part-time"] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
 export type CareerProfile = {
   headline: string;
   skills: string[];
@@ -45,6 +58,10 @@ export type CareerProfile = {
   cities: string[];
   workModes: Array<(typeof WORK_MODES)[number]>;
   targetRoles: string[];
+  /** Highest qualification; "" until the person says. */
+  education: Education;
+  /** Kinds of employment they would take. Empty means any. */
+  employmentTypes: EmploymentType[];
   updatedAt: string | null;
 };
 
@@ -55,13 +72,15 @@ export const EMPTY_PROFILE: CareerProfile = {
   cities: [],
   workModes: [],
   targetRoles: [],
+  education: "",
+  employmentTypes: [],
   updatedAt: null,
 };
 
 export type CheckStatus = "meets" | "differs" | "unknown";
 
 export type EligibilityCheck = {
-  label: "Location" | "Work mode" | "Experience";
+  label: "Location" | "Work mode" | "Experience" | "Education" | "Job type";
   status: CheckStatus;
   detail: string;
 };

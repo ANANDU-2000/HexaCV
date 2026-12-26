@@ -13,6 +13,7 @@ import { Link } from "wouter";
 const PIPELINE: ApplicationStatus[] = ["draft", "ready", "applied", "interview", "offer"];
 
 const NEXT_STEP: Record<Attention["kind"], string> = {
+  interview: "Prepare for the interview",
   "follow-up": "Follow up",
   ready: "Apply and mark it sent",
   draft: "Finish preparing",

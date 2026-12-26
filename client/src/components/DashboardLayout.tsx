@@ -21,7 +21,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House
+  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Sparkles, Target, Mic, MessageCircle
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -37,6 +37,10 @@ const menuItems = [
   { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
   { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
   { icon: Send, label: "Applications", path: "/applications", section: "applications" },
+  { icon: Sparkles, label: "Recommended", path: "/recommended", section: "recommended" },
+  { icon: Target, label: "Career gaps", path: "/gaps", section: "gaps" },
+  { icon: Mic, label: "Interview practice", path: "/interview", section: "interview" },
+  { icon: MessageCircle, label: "Assistant", path: "/assistant", section: "assistant" },
   { icon: FileText, label: "CV Studio", path: "/cv", section: "cv" },
   { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
   { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },

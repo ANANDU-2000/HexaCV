@@ -70,13 +70,17 @@ export type Application = {
   /** yyyy-mm-dd */
   followUpDate: string | null;
   appliedAt: string | null;
+  /** yyyy-mm-ddThh:mm in the person's own time, as they typed it. */
+  interviewAt: string | null;
+  /** Why it ended or what was offered, in their words. */
+  outcomeNote: string;
   createdAt: string;
   updatedAt: string;
 };
 
 export type ApplicationSummary = Pick<
   Application,
-  "id" | "status" | "followUpDate" | "appliedAt" | "updatedAt"
+  "id" | "status" | "followUpDate" | "appliedAt" | "interviewAt" | "updatedAt"
 > & { title: string; company: string };
 
 type Content = ResumeSection["content"];

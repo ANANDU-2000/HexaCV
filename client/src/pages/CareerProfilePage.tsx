@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { CITIES, WORK_MODES, type CareerProfile } from "@shared/jobs";
+import { CITIES, EDUCATION_LABEL, EDUCATION_LEVELS, EMPLOYMENT_TYPES, WORK_MODES, type CareerProfile } from "@shared/jobs";
 import { SKILL_NAMES, canonicalSkill } from "@shared/skills";
 import { X } from "lucide-react";
 import { useState } from "react";
@@ -149,6 +149,28 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
           {WORK_MODES.map(mode => (
             <ToggleChip key={mode} pressed={form.workModes.includes(mode)} onClick={() => update({ workModes: toggle(form.workModes, mode) })}>
               {MODE_LABEL[mode]}
+            </ToggleChip>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="space-y-2">
+        <Label htmlFor="education">Highest qualification</Label>
+        <select id="education" className={`${selectClass} w-full`} value={form.education} onChange={e => update({ education: e.target.value as CareerProfile["education"] })}>
+          {EDUCATION_LEVELS.map(level => (
+            <option key={level} value={level}>
+              {EDUCATION_LABEL[level]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Kind of job</legend>
+        <div className="flex flex-wrap gap-2">
+          {EMPLOYMENT_TYPES.map(type => (
+            <ToggleChip key={type} pressed={form.employmentTypes.includes(type)} onClick={() => update({ employmentTypes: toggle(form.employmentTypes, type) })}>
+              <span className="capitalize">{type}</span>
             </ToggleChip>
           ))}
         </div>

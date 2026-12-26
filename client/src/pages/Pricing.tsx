@@ -43,7 +43,8 @@ export default function Pricing() {
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
             The Pro pass is paid once, lasts {pro.days} days and never renews by itself. One credit
-            tailors one application, builds one resume or runs one AI check.
+            tailors one application, builds one resume, writes one learning plan, gives one interview practice set or
+            covers 10 assistant messages.
           </p>
         </div>
 

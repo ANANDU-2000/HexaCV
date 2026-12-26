@@ -58,7 +58,7 @@ import LayoutTab from "./resume-editor/LayoutTab";
 import AchievementsTab from "./resume-editor/AchievementsTab";
 import PreviewTab from "./resume-editor/PreviewTab";
 import ReviewTab from "./resume-editor/ReviewTab";
-import { exportResumeToPDF, exportResumeToDOCX } from "@/lib/pdfExport";
+import { exportResumeToPDF } from "@/lib/pdfExport";
 import { buildExportFilename } from "@/lib/exportFilename";
 import JdKeywordMatch from "@/components/JdKeywordMatch";
 import { getDefaultTemplate } from "@/lib/templates";
@@ -433,7 +433,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     setActiveEditTab(type as any);
   };
 
-  const resolveExportName = (ext: "pdf" | "doc") => {
+  const resolveExportName = (ext: "pdf" | "docx") => {
     const header = localResume.sections.find((s) => s.type === "header")?.content
       ?.header as { name?: string } | undefined;
     const targetRole =
@@ -466,15 +466,11 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
   };
 
   const handleExportDOCX = async () => {
-    const element = exportPreviewRef.current;
-    if (!element) {
-      toast.error("Failed to prepare resume preview. Please try again.");
-      return;
-    }
-    const filename = resolveExportName("doc");
-    toast.info(`Downloading ${filename}…`);
+    const filename = resolveExportName("docx");
     try {
-      await exportResumeToDOCX(element, filename);
+      // Loaded on demand: the Word library is only needed here.
+      const { downloadDocx } = await import("@/lib/docxExport");
+      await downloadDocx(localResume.sections, filename);
       toast.success(`Downloaded ${filename}`);
     } catch (e) {
       console.error(e);

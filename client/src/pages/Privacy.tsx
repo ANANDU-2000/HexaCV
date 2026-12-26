@@ -11,6 +11,7 @@ const SECTIONS: LegalSection[] = [
       <ul>
         <li>Your account: name, email address and how you sign in.</li>
         <li>What you add: resume text, career profile, saved jobs, applications, notes and cover letters.</li>
+        <li>Career tools: your assistant chats, interview practice answers and feedback, and learning plans. You can delete each one.</li>
         <li>Payments: the order, amount, date and Razorpay payment ID. We never see your card, UPI or bank details.</li>
         <li>Use of the service: credits spent, AI calls (which feature, which model, size and cost) and support requests.</li>
         <li>Without an account: a random ID kept in your browser, with the times it was used.</li>
@@ -35,7 +36,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <ul>
         <li>Google Firebase and Google Cloud: sign-in, our server and our database, which is in Mumbai, India.</li>
-        <li>AI providers, reached through OpenRouter: receive the resume and job text needed to answer a request. Their servers may be outside India.</li>
+        <li>AI providers, reached through OpenRouter: receive the resume, profile, job text, chat messages or interview answers needed to answer a request. Their servers may be outside India.</li>
         <li>Razorpay: processes payments.</li>
         <li>Vercel: serves this website and passes requests to our server.</li>
         <li>Google Fonts: your browser loads fonts from Google, which receives your IP address.</li>

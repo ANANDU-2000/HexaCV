@@ -186,3 +186,38 @@ export async function userActivity(userId: string) {
     plans: await getPlans(),
   };
 }
+
+/** AI use by feature and by day. Counts and cost only: no prompts, answers or resumes are read. */
+export async function featureUsage(days: number) {
+  const store = getStore();
+  const from = new Date(Date.now() - (days - 1) * DAY);
+  const day = from.toISOString().slice(0, 10);
+  const since = from.toISOString().slice(0, 10) + "T00:00:00.000Z";
+  const [rows, chats, interviews, roadmaps] = await Promise.all([
+    store.list<{ stage: string; status: string; costUsd: string; userId: string | null; day: string }>("aiUsage", {
+      where: [["day", ">=", day]],
+    }),
+    ...["conversations", "interviews", "roadmaps"].map(c => store.count(c, [["createdAt", ">=", since]])),
+  ] as const);
+
+  const features = new Map<string, { calls: number; failed: number; costUsd: number; users: Set<string> }>();
+  const daily = new Map<string, { calls: number; failed: number; costUsd: number }>();
+  for (const row of rows) {
+    const f = features.get(row.stage) ?? { calls: 0, failed: 0, costUsd: 0, users: new Set<string>() };
+    const d = daily.get(row.day) ?? { calls: 0, failed: 0, costUsd: 0 };
+    for (const total of [f, d]) {
+      total.calls++;
+      total.costUsd += Number(row.costUsd) || 0;
+      if (row.status === "error") total.failed++;
+    }
+    if (row.userId) f.users.add(row.userId);
+    features.set(row.stage, f);
+    daily.set(row.day, d);
+  }
+  return {
+    days,
+    created: { chats: chats as number, interviews: interviews as number, roadmaps: roadmaps as number },
+    features: Array.from(features, ([stage, f]) => ({ stage, ...f, users: f.users.size })).sort((a, b) => b.calls - a.calls),
+    daily: Array.from(daily, ([date, d]) => ({ date, ...d })).sort((a, b) => b.date.localeCompare(a.date)),
+  };
+}

@@ -45,6 +45,8 @@ type Form = {
   answers: AnswerDraft[];
   notes: string;
   followUpDate: string | null;
+  interviewAt: string | null;
+  outcomeNote: string;
   status: ApplicationStatus;
 };
 
@@ -98,6 +100,8 @@ export default function ApplicationPage() {
       answers: app.answers,
       notes: app.notes,
       followUpDate: app.followUpDate,
+      interviewAt: app.interviewAt,
+      outcomeNote: app.outcomeNote,
       status: app.status,
     });
     if (app.answers.length) setQuestions(app.answers.map(a => a.question).join("\n"));
@@ -131,6 +135,14 @@ export default function ApplicationPage() {
     onSuccess: async () => {
       await utils.applications.list.invalidate();
       setLocation("/applications");
+    },
+    onError,
+  });
+
+  const keepResume = trpc.applications.saveAsResume.useMutation({
+    onSuccess: () => {
+      toast.success("Saved to your resume versions.", { action: { label: "Open", onClick: () => setLocation("/cv/versions") } });
+      return utils.resume.list.invalidate();
     },
     onError,
   });
@@ -460,6 +472,30 @@ export default function ApplicationPage() {
                   </Button>
                 </span>
               </label>
+              <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
+                Interview date and time
+                <Input type="datetime-local" className="h-11 w-auto" value={form.interviewAt ?? ""} onChange={e => edit({ interviewAt: e.target.value || null })} />
+              </label>
+              <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
+                How it ended
+                <Textarea rows={2} maxLength={1000} className="font-normal" placeholder="Offer details, or why it didn't go ahead" value={form.outcomeNote} onChange={e => edit({ outcomeNote: e.target.value })} />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 h-11"
+                disabled={keepResume.isPending}
+                onClick={async () => {
+                  try {
+                    if (dirty) await save.mutateAsync({ id, ...form });
+                  } catch {
+                    return; // the save error is already on screen
+                  }
+                  keepResume.mutate({ id });
+                }}
+              >
+                Save this CV as a resume version
+              </Button>
               <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
                 Notes
                 <Textarea rows={4} maxLength={4000} className="font-normal" value={form.notes} onChange={e => edit({ notes: e.target.value })} />
