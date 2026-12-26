@@ -128,3 +128,8 @@ functions-dist/
 firebase-debug.log
 firestore-debug.log
 .firebase/
+
+# Service account keys are secrets. Cloud Functions does not need one.
+*firebase-adminsdk*.json
+*service-account*.json
+client_secret*.json
