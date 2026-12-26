@@ -8,6 +8,12 @@
  *   pnpm dev:local
  */
 import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { parse } from "dotenv";
+
+// Razorpay test keys from .env are safe to use here; live keys never are.
+const file = existsSync(".env") ? parse(readFileSync(".env")) : {};
+const testKeys = file.RAZORPAY_KEY_ID?.startsWith("rzp_test_");
 
 const env = {
   ...process.env,
@@ -20,9 +26,10 @@ const env = {
   VITE_FIREBASE_AUTH_DOMAIN: "demo-hexacv.firebaseapp.com",
   VITE_FIREBASE_APP_ID: "demo-app",
   VITE_FIREBASE_AUTH_EMULATOR_URL: "http://127.0.0.1:9099",
-  // No real payments or AI calls from a local test run.
-  RAZORPAY_KEY_ID: "",
-  RAZORPAY_KEY_SECRET: "",
+  // No real money or AI calls from a local test run.
+  RAZORPAY_KEY_ID: testKeys ? file.RAZORPAY_KEY_ID : "",
+  RAZORPAY_KEY_SECRET: testKeys ? file.RAZORPAY_KEY_SECRET : "",
+  RAZORPAY_LIVE: "",
   AI_PAUSED: "true",
   // Real public job listings, loaded into the in-memory store.
   JOBS_INGEST_ON_START: "true",
