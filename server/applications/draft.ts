@@ -106,7 +106,8 @@ export function buildChanges(app: Application, ai: AiDraft): ResumeChange[] {
   const all = resumeText(content);
   const changes: ResumeChange[] = [];
   const add = (change: Omit<ResumeChange, "accepted">) => {
-    if (change.after.join("\n") !== change.before.join("\n")) changes.push({ ...change, accepted: true });
+    const text = (lines: string[]) => lines.map(line => line.trim()).join("\n");
+    if (text(change.after) !== text(change.before)) changes.push({ ...change, accepted: true });
   };
 
   const summary = content.summary?.trim();

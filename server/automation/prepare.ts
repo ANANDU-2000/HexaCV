@@ -63,7 +63,7 @@ async function prepareOne(
     app = await getApplication(userId, applicationId);
   }
   // Fails here, before anything is queued, if the CV can't be printed.
-  renderCvPdf(cvSections(app));
+  renderCvPdf(cvSections(app), rule.cvDesign);
   const email = app.email ?? (await deps.compose(userId, app, settings.emailInstructions));
 
   const scheduledAt = nextSendTime(new Date(now.getTime() + settings.delayMinutes * 60_000), rule).toISOString();

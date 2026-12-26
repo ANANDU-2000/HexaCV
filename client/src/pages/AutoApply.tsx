@@ -1,5 +1,8 @@
 /** Auto Apply: connect Gmail, set the rules, switch it on, and see every email. */
 import { useAuth } from "@/_core/hooks/useAuth";
+import { CvDesignPicker, useCvDesign } from "@/components/CvDesignPicker";
+import { previewCvPdf } from "@/lib/pdfExport";
+import { resumeSections } from "@shared/applications";
 import Page, { hint, panel } from "@/components/career/Page";
 import { Chip, selectClass } from "@/components/jobs/parts";
 import { trpc } from "@/lib/trpc";
@@ -46,6 +49,7 @@ function Controls() {
   const overview = trpc.automation.overview.useQuery(undefined, { enabled: !!user, refetchInterval: 60_000 });
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
   const [edited, setEdited] = useState<SendRules | null>(null);
+  const [, setDownloadDesign] = useCvDesign();
   const [consent, setConsent] = useState(false);
   const refresh = () => utils.automation.overview.invalidate();
 
@@ -92,6 +96,7 @@ function Controls() {
   const { rule, settings, gmail, counts } = data;
   const rules: SendRules = edited ?? {
     resumeId: rule.resumeId || resumes.data?.[0]?.id || "",
+    cvDesign: rule.cvDesign,
     dailyLimit: rule.dailyLimit,
     weeklyLimit: rule.weeklyLimit,
     startTime: rule.startTime,
@@ -100,6 +105,7 @@ function Controls() {
     safeMode: rule.safeMode,
   };
   const set = (patch: Partial<SendRules>) => setEdited({ ...rules, ...patch });
+  const chosen = resumes.data?.find(cv => cv.id === rules.resumeId);
   const test = rules.safeMode || settings.forceSafeMode;
   const off = rule.status === "off";
   const connected = gmail.status === "connected";
@@ -227,6 +233,30 @@ function Controls() {
               <Link href="/cv" className="text-sm font-normal underline">Add your CV first</Link>
             )}
           </label>
+          <div className="sm:col-span-2">
+            <CvDesignPicker
+              label="CV design used in your emails"
+              value={rules.cvDesign}
+              onChange={cvDesign => {
+                set({ cvDesign });
+                setDownloadDesign(cvDesign);
+              }}
+            />
+            <Button
+              type="button"
+              variant="link"
+              className="h-11 px-0 underline"
+              disabled={!chosen}
+              onClick={() =>
+                chosen &&
+                previewCvPdf(resumeSections(chosen.content), rules.cvDesign).catch(error =>
+                  toast.error(error instanceof Error ? error.message : "Couldn't make the PDF.")
+                )
+              }
+            >
+              Preview this CV in the chosen design
+            </Button>
+          </div>
           <label className={label}>
             Most emails a day
             <Input

@@ -557,7 +557,11 @@ export async function trackedInvokeLLM(
     );
   }
 
-  const invokeParams: InvokeParams = { ...params, model: selectedModel };
+  const invokeParams: InvokeParams = {
+    ...params,
+    model: selectedModel,
+    reasoning: params.reasoning ?? (selectedModel.startsWith("deepseek/") ? { enabled: false } : undefined),
+  };
   const timeoutMs = opts?.timeoutMs || DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -589,7 +593,8 @@ export async function trackedInvokeLLM(
       userId: opts?.userId,
       tokensIn,
       tokensOut,
-      costUsd: estimateCostUsd(model, tokensIn, tokensOut),
+      // OpenRouter reports what it charged; the table is only for providers that don't.
+      costUsd: result.usage?.cost ?? estimateCostUsd(model, tokensIn, tokensOut),
       latencyMs: Date.now() - started,
       status: "success",
     });

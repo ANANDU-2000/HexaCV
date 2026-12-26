@@ -61,8 +61,9 @@ async function startServer() {
     console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
   }
 
-  server.listen(port, "0.0.0.0", () => {
-    console.log(`Server running on http://0.0.0.0:${port}/`);
+  const host = process.env.HOST || "0.0.0.0";
+  server.listen(port, host, () => {
+    console.log(`Server running on http://${host}:${port}/`);
     // Stands in for Cloud Scheduler on a local run. The queue itself is in the store.
     if (process.env.NODE_ENV !== "production" && process.env.LOCAL_SCHEDULER === "true") {
       setInterval(() => {

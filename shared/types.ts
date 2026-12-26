@@ -159,6 +159,8 @@ export interface JobDescription {
 
 // Parsed Resume Types
 export interface ParsedResume {
+  /** The AI reading failed, so this is a rough guess the person must check. */
+  partial?: boolean;
   header: Partial<ResumeHeader>;
   summary: string;
   skills: SkillCategory[];

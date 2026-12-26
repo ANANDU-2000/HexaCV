@@ -14,7 +14,7 @@ export async function setupVite(app: Express, server: Server) {
     fs: {
       strict: true,
       allow: [path.resolve(import.meta.dirname, "../..")],
-      deny: ["**/.*"],
+      deny: ["**/.*", "**/.data/**", "**/.git/**", "**/*.env", "**/*adminsdk*.json", "**/client_secret*.json", "**/*.{pem,crt,key}"],
     },
   };
 

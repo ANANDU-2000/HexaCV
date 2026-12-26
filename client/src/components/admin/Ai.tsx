@@ -73,6 +73,58 @@ function RouteRow({ route }: { route: Route }) {
   );
 }
 
+/** Checked on a two-page CV in December 2026: all of these read it completely. */
+const MODELS = [
+  { id: "deepseek/deepseek-v4.1-flash", label: "DeepSeek V4.1 Flash (cheapest)" },
+  { id: "google/gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite (fastest)" },
+  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (better writing, costs more)" },
+  { id: "google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen (premium, slowest)" },
+];
+
+/** Each choice covers the routing stages that do that job. */
+const JOBS = [
+  { label: "Reading an uploaded CV", stages: ["extract"] },
+  { label: "Writing CVs, emails and advice", stages: ["default", "rewrite", "target"] },
+];
+
+function ModelPicker({ routes }: { routes: Route[] }) {
+  const utils = trpc.useUtils();
+  const save = trpc.admin.setModelRoute.useMutation({ onError: error => toast.error(error.message) });
+  const choose = async (stages: string[], model: string) => {
+    for (const { id, stage, tier, provider, rpmLimit, rpdLimit, priority } of routes.filter(r => stages.includes(r.stage))) {
+      await save.mutateAsync({ id, stage, tier, provider, model, rpmLimit, rpdLimit, priority });
+    }
+    toast.success("Model saved.");
+    void utils.admin.invalidate();
+  };
+  return (
+    <Card title="AI model">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {JOBS.map(job => {
+          const current = routes.find(r => r.stage === job.stages[0])?.model ?? "";
+          return (
+            <label key={job.label} className="text-sm font-semibold">
+              {job.label}
+              <select
+                className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2"
+                value={current}
+                disabled={save.isPending}
+                onChange={e => void choose(job.stages, e.target.value).catch(() => undefined)}
+              >
+                {!MODELS.some(m => m.id === current) && <option value={current}>{current}</option>}
+                {MODELS.map(m => (
+                  <option key={m.id} value={m.id}>{m.label}</option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
+      </div>
+      <p className={`mt-2 ${muted}`}>Models run through OpenRouter. Any other model ID can be set under Model routes.</p>
+    </Card>
+  );
+}
+
 const FEATURE: Record<string, string> = {
   career_chat: "Career assistant",
   career_roadmap: "Learning roadmaps",
@@ -82,6 +134,7 @@ const FEATURE: Record<string, string> = {
   cover_letter_generator: "Cover letters",
   job_match_explain: "Job match explanations",
   extract: "Resume parsing",
+  application_email: "Application emails",
 };
 
 function Features() {
@@ -162,6 +215,7 @@ export default function Ai() {
           >
             <p className={muted}>Pausing stops every AI feature. No credits are used while paused.</p>
           </Card>
+          <ModelPicker routes={data.routes} />
           <Features />
           <Card title="Model routes">
             <ul className="divide-y divide-border">

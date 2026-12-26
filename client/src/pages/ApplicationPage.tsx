@@ -4,7 +4,8 @@ import DashboardLayout from "@/components/DashboardLayout";
 import ResumePreview from "@/components/ResumePreview";
 import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
 import { buildExportFilename } from "@/lib/exportFilename";
-import { exportResumeToPDF } from "@/lib/pdfExport";
+import { downloadCvPdf } from "@/lib/pdfExport";
+import { CvDesignPicker, useCvDesign } from "@/components/CvDesignPicker";
 import { track } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
 import {
@@ -89,6 +90,7 @@ export default function ApplicationPage() {
   const [questions, setQuestions] = useState(DEFAULT_QUESTIONS.join("\n"));
   const [preview, setPreview] = useState(0);
   const exportRef = useRef<HTMLDivElement>(null);
+  const [design, setDesign] = useCvDesign();
   const previewBox = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -147,17 +149,6 @@ export default function ApplicationPage() {
     onError,
   });
 
-  const pdf = trpc.applications.pdf.useMutation({
-    onSuccess: ({ name, base64 }) => {
-      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: name });
-      link.click();
-      URL.revokeObjectURL(url);
-    },
-    onError,
-  });
-
   const edit = (patch: Partial<Form>) => {
     setForm(current => (current ? { ...current, ...patch } : current));
     setDirty(true);
@@ -207,11 +198,11 @@ export default function ApplicationPage() {
       ext: "pdf",
     });
     try {
-      await exportResumeToPDF(exportRef.current, filename);
-      toast.success(`Downloaded ${filename}`);
+      const kind = await downloadCvPdf(resume.sections, design, filename, exportRef.current);
+      toast.success(`Downloaded ${filename}${kind === "picture" ? " as a picture: some letters can't go in a text PDF." : ""}`);
     } catch (error) {
       console.error(error);
-      toast.error("Couldn't make the PDF. Try again.");
+      toast.error(error instanceof Error ? error.message : "Couldn't make the PDF. Try again.");
     }
   };
 
@@ -437,6 +428,9 @@ export default function ApplicationPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Apply on the employer's page here. Emails go out only through Auto Apply, after you switch it on.
               </p>
+              <div className="mt-3">
+                <CvDesignPicker value={design} onChange={setDesign} />
+              </div>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Button variant="outline" className="h-11" onClick={download}>
                   <Download className="mr-2 h-4 w-4" /> Download resume PDF
@@ -528,22 +522,6 @@ export default function ApplicationPage() {
                 }}
               >
                 Save this CV as a resume version
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-3 h-11 sm:ml-2"
-                disabled={pdf.isPending}
-                onClick={async () => {
-                  try {
-                    if (dirty) await save.mutateAsync({ id, ...form });
-                  } catch {
-                    return; // the save error is already on screen
-                  }
-                  pdf.mutate({ id });
-                }}
-              >
-                Download this CV (PDF)
               </Button>
               <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
                 Notes

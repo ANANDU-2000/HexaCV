@@ -1,6 +1,6 @@
 /**
  * Dev server with no real accounts or data: Firebase Auth emulator plus the
- * in-memory store (emptied on every restart).
+ * in-memory store, saved to .data/ (delete that folder to start clean).
  *
  * Start the emulator first:
  *   firebase emulators:start --only auth --project demo-hexacv
@@ -18,7 +18,11 @@ const testKeys = file.RAZORPAY_KEY_ID?.startsWith("rzp_test_");
 const env = {
   ...process.env,
   PORT: "3100",
+  // This computer only: the local run holds test data and the Gmail connection.
+  HOST: "127.0.0.1",
   DATA_STORE: "memory",
+  // Keeps local accounts, CVs and the Gmail connection across restarts. Ignored by git.
+  LOCAL_STORE_FILE: ".data/local-store.json",
   FIREBASE_PROJECT_ID: "demo-hexacv",
   FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
   VITE_FIREBASE_PROJECT_ID: "demo-hexacv",

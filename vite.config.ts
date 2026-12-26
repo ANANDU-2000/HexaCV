@@ -75,7 +75,7 @@ export default defineConfig({
     fs: {
       strict: true,
       allow: [rootDir],
-      deny: ["**/.*"],
+      deny: ["**/.*", "**/.data/**", "**/.git/**", "**/*.env", "**/*adminsdk*.json", "**/client_secret*.json", "**/*.{pem,crt,key}"],
     },
   },
 });

@@ -1,7 +1,10 @@
 /**
  * In-memory DocStore for tests and local runs (DATA_STORE=memory). It enforces
  * the Firestore rules that matter, so mistakes show up without an emulator.
+ * A local run can name a file so its data survives a restart.
  */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { DocStore, ListOptions, Transaction, Where } from "./types";
 
 type Doc = Record<string, unknown>;
@@ -39,8 +42,49 @@ function matches(doc: Doc, where: Where[]): boolean {
   });
 }
 
-export function createMemoryStore(): DocStore {
-  const collections = new Map<string, Map<string, Doc>>();
+type Saved = [string, [string, Doc][]][];
+
+/** JSON has no dates, so they are tagged on the way out and rebuilt on the way in. */
+function load(file: string): Map<string, Map<string, Doc>> {
+  if (!existsSync(file)) return new Map();
+  try {
+    const saved = JSON.parse(readFileSync(file, "utf8"), (_, v) =>
+      v && typeof v === "object" && typeof v.$date === "string" ? new Date(v.$date) : v
+    ) as Saved;
+    return new Map(saved.map(([name, rows]) => [name, new Map(rows)]));
+  } catch (error) {
+    console.warn(`[store] could not read ${file}, starting empty:`, (error as Error).message);
+    return new Map();
+  }
+}
+
+function save(file: string, collections: Map<string, Map<string, Doc>>): void {
+  const saved: Saved = Array.from(collections, ([name, rows]) => [name, Array.from(rows)]);
+  const json = JSON.stringify(saved, function (this: Doc, key, value) {
+    // `value` is already a string for a Date; the original is still on the holder.
+    return this[key] instanceof Date ? { $date: value } : value;
+  });
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    // Written aside and renamed, so a stopped server never leaves half a file.
+    writeFileSync(`${file}.tmp`, json);
+    renameSync(`${file}.tmp`, file);
+  } catch (error) {
+    console.warn(`[store] could not save ${file}:`, (error as Error).message);
+  }
+}
+
+export function createMemoryStore(file?: string): DocStore {
+  const collections = file ? load(file) : new Map<string, Map<string, Doc>>();
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  /** Writes come in bursts, so one save covers them. */
+  const changed = () => {
+    if (!file || pending) return;
+    pending = setTimeout(() => {
+      pending = undefined;
+      save(file, collections);
+    }, 200);
+  };
   let queue: Promise<unknown> = Promise.resolve();
 
   const docs = (collection: string) => {
@@ -61,6 +105,7 @@ export function createMemoryStore(): DocStore {
   const write = (collection: string, id: string, data: object) => {
     assertDocId(collection, id);
     docs(collection).set(id, copy(data) as Doc);
+    changed();
   };
 
   const query = (collection: string, options: ListOptions = {}) => {
@@ -89,6 +134,7 @@ export function createMemoryStore(): DocStore {
     async delete(collection, id) {
       assertDocId(collection, id);
       docs(collection).delete(id);
+      changed();
     },
     async list<T>(collection: string, options?: ListOptions) {
       return query(collection, options).map(copy) as T[];

@@ -101,6 +101,8 @@ export type InvokeResult = {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
+    /** USD charged, as reported by OpenRouter. */
+    cost?: number;
   };
 };
 

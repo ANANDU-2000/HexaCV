@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { mergeContent, resumeSections } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
+import { DEFAULT_CV_DESIGN } from "@shared/cvDesigns";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { resumeHasRealContent } from "../contentValidation";
 import * as db from "../db";
@@ -21,6 +22,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:3
 const rulesInput = z
   .object({
     resumeId: z.string().min(1, "Choose a CV.").max(64),
+    cvDesign: z.string().max(40).default(DEFAULT_CV_DESIGN),
     dailyLimit: z.number().int().min(1).max(100),
     weeklyLimit: z.number().int().min(1).max(500),
     startTime: time,

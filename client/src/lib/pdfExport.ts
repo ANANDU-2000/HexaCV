@@ -1,4 +1,40 @@
-import { Resume } from '@shared/types';
+import type { Resume, ResumeSection } from '@shared/types';
+
+/**
+ * Downloads a CV as a text PDF that applicant systems can read. A CV with letters
+ * the built-in fonts can't draw is saved as a picture of the preview instead.
+ */
+export async function downloadCvPdf(
+  sections: ResumeSection[],
+  design: string,
+  fileName: string,
+  preview?: HTMLElement | null
+): Promise<'text' | 'picture'> {
+  const { buildCvPdf, UnprintableError } = await import('@shared/cvPdf');
+  try {
+    buildCvPdf(sections, design).save(fileName);
+    return 'text';
+  } catch (error) {
+    if (!(error instanceof UnprintableError) || !preview) throw error;
+    await exportResumeToPDF(preview, fileName);
+    return 'picture';
+  }
+}
+
+/** Shows the PDF in a new tab without saving it. */
+export async function previewCvPdf(sections: ResumeSection[], design: string): Promise<void> {
+  // Opened before the PDF code loads, so it isn't blocked as a pop-up.
+  const tab = window.open('', '_blank');
+  try {
+    const { buildCvPdf } = await import('@shared/cvPdf');
+    const pdf = buildCvPdf(sections, design);
+    if (tab) tab.location.href = URL.createObjectURL(pdf.output('blob'));
+    else pdf.save('CV-preview.pdf');
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
 
 /**
  * Export resume to PDF

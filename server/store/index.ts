@@ -17,7 +17,7 @@ export function getStore(): DocStore {
       if (process.env.NODE_ENV === "production") {
         throw new Error("DATA_STORE=memory is not allowed in production");
       }
-      store = createMemoryStore();
+      store = createMemoryStore(process.env.LOCAL_STORE_FILE);
     } else {
       store = createFirestoreStore(getFirebaseApp());
     }

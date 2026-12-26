@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Application } from "@shared/applications";
+import { CV_DESIGNS } from "@shared/cvDesigns";
 import type { ResumeSection } from "@shared/types";
 import { composeEmail, supportedSentences } from "./applications/email";
 import { keepCvFile, listCvFiles, MAX_CV_FILES, readCvFile } from "./cv/originals";
 import { PdfError, cvFileName, printable, renderCvPdf } from "./cv/pdf";
+import { extractText } from "./fileParser";
 import { resetStoreForTests } from "./store";
 
 const sections = [
@@ -22,6 +24,26 @@ describe("CV PDF", () => {
     const pdf = renderCvPdf(sections);
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect(cvFileName(sections, "Acme Labs")).toBe("Asha-Nair-Acme-Labs-CV.pdf");
+  });
+
+  it.each(CV_DESIGNS.map(d => d.id))("keeps the words readable in the %s design", async design => {
+    const text = await extractText(renderCvPdf(sections, design), "cv.pdf");
+    for (const words of ["Asha Nair", "asha@example.test", "Web:", "React, JavaScript", "Bus Tracker", "Rs. 0."]) {
+      expect(text).toContain(words);
+    }
+  });
+
+  it("keeps references, long links and dated blank entries on the page", async () => {
+    const extra = [
+      ...sections,
+      { id: "e", type: "experience", order: 4, visible: true, content: { experiences: [{ id: "1", company: "", role: "", startDate: "2024", current: true, description: ["Built the admin screens."] }] } },
+      { id: "r", type: "references", order: 5, visible: true, content: { references: [{ id: "1", name: "Ravi Menon", title: "Lead", company: "Acme", email: "ravi@example.test", phone: "", availableOnRequest: false }] } },
+    ] as ResumeSection[];
+    extra[0] = { ...extra[0], content: { header: { ...extra[0].content.header!, links: [{ label: "Portfolio", url: "https://example.test/" + "a".repeat(300) }] } } };
+    const text = await extractText(renderCvPdf(extra), "cv.pdf");
+    expect(text).toContain("Ravi Menon");
+    expect(text).toContain("2024 - Present");
+    expect(Math.max(...text.split("\n").map(line => line.length))).toBeLessThan(160);
   });
 
   it("spells out symbols and stops on letters it can't draw", () => {

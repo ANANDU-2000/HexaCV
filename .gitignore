@@ -7,6 +7,9 @@ dist/
 build/
 *.dist
 
+# Local run data (dev-local)
+.data/
+
 # Environment variables
 .env
 .env.local

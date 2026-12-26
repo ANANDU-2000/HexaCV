@@ -10,6 +10,7 @@ import { useCallback, useState } from "react";
 
 import type { ParsePhase } from "@/components/ParseLoader";
 import { arrayBufferToBase64Async, stringToBase64, yieldToMain } from "@/lib/base64";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import type { ParsedResume } from "@shared/types";
 
@@ -49,6 +50,9 @@ export function validateResumeFile(file: File): string | null {
  * message). Drives `phase` so a ParseLoader overlay can follow real progress,
  * and enforces a soft floor so the loader stays readable on fast parses.
  */
+const warnPartial = () =>
+  toast.warning("We could only read parts of this CV. Check every section, or try again.", { duration: 10_000 });
+
 export function useResumeUpload() {
   const parseMutation = trpc.resume.parse.useMutation();
   const [parsing, setParsing] = useState(false);
@@ -84,6 +88,7 @@ export function useResumeUpload() {
         setPhase("extracting");
         const parsed = await parsePromise;
         setPhase("done");
+        if (parsed.partial) warnPartial();
 
         // Soft floor so the loader is readable; short now that encode is fast.
         const MIN_PARSE_MS = 800;
@@ -122,6 +127,7 @@ export function useResumeUpload() {
           filename,
           base64: stringToBase64(text),
         });
+        if (parsed.partial) warnPartial();
         return parsed;
       } catch (err: any) {
         console.error("Text parsing error:", err);

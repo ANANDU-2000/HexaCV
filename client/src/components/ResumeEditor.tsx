@@ -58,7 +58,8 @@ import LayoutTab from "./resume-editor/LayoutTab";
 import AchievementsTab from "./resume-editor/AchievementsTab";
 import PreviewTab from "./resume-editor/PreviewTab";
 import ReviewTab from "./resume-editor/ReviewTab";
-import { exportResumeToPDF } from "@/lib/pdfExport";
+import { downloadCvPdf } from "@/lib/pdfExport";
+import { CvDesignPicker, useCvDesign } from "@/components/CvDesignPicker";
 import { buildExportFilename } from "@/lib/exportFilename";
 import JdKeywordMatch from "@/components/JdKeywordMatch";
 import { getDefaultTemplate } from "@/lib/templates";
@@ -152,6 +153,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
   const [showDownloadModal, setShowDownloadModal] = useState<boolean>(false);
   const [contextualSection, setContextualSection] = useState<string | null>(null);
   const exportPreviewRef = useRef<HTMLDivElement>(null);
+  const [design, setDesign] = useCvDesign();
 
   // Scrollbar and navigation state for horizontal stepper
   const stepperRef = useRef<HTMLDivElement>(null);
@@ -457,11 +459,11 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     const filename = resolveExportName("pdf");
     toast.info(`Downloading ${filename}…`);
     try {
-      await exportResumeToPDF(element, filename);
-      toast.success(`Downloaded ${filename}`);
+      const kind = await downloadCvPdf(localResume.sections, design, filename, element);
+      toast.success(`Downloaded ${filename}${kind === "picture" ? " as a picture: some letters can't go in a text PDF." : ""}`);
     } catch (e) {
       console.error(e);
-      toast.error("Failed to export PDF.");
+      toast.error(e instanceof Error ? e.message : "Failed to export PDF.");
     }
   };
 
@@ -1813,6 +1815,8 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
                   )}
                 </div>
               </div>
+
+              <CvDesignPicker value={design} onChange={setDesign} />
 
               {/* Actions Section */}
               <div className="flex flex-col sm:flex-row gap-3">

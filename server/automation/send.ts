@@ -101,7 +101,7 @@ async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSe
   const app = await getApplication(item.userId, item.applicationId);
   let pdf: Buffer;
   try {
-    pdf = renderCvPdf(cvSections(app));
+    pdf = renderCvPdf(cvSections(app), rule.cvDesign);
   } catch (error) {
     if (!(error instanceof PdfError)) throw error;
     await moveItem(item.id, ["scheduled"], { status: "failed", error: error.message });

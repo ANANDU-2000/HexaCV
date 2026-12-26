@@ -869,7 +869,8 @@ export async function parseResumeWithLLM(
     );
   }
 
-  const EXTRACT_TIMEOUT_MS = 20_000;
+  // A two-page CV took 10s on DeepSeek and up to 30s on the slower models tried.
+  const EXTRACT_TIMEOUT_MS = 45_000;
   const t0 = Date.now();
 
   try {
@@ -1132,7 +1133,7 @@ export async function parseResumeWithLLM(
   console.info(
     `[parseResumeWithLLM] attempt=heuristic status=ok latencyMs=${Date.now() - heuristicStarted} totalMs=${Date.now() - t0}`
   );
-  return result;
+  return { ...result, partial: true };
 }
 
 const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.?";
