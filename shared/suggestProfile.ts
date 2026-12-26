@@ -31,7 +31,11 @@ export function suggestProfile(sections: ResumeSection[], now = new Date()): Sug
   const experiences = content.experiences ?? [];
   const undated = experiences.some(e => !isInternship(e.role) && monthIndex(e.startDate) === null);
   // No jobs at all means a fresher only when the CV shows they studied; an empty CV says nothing.
-  const yearsExperience = experiences.length
+  // What the CV says outright beats adding up every job, some of them in another line of work.
+  const stated = content.summary?.match(/\b(\d{1,2})\+?\s*years?\s+(?:of\s+)?(?:[a-z-]+\s+){0,4}experience\b/i);
+  const yearsExperience = stated
+    ? Number(stated[1])
+    : experiences.length
     ? undated
       ? null
       : Math.floor(workMonths(experiences, now) / 12)

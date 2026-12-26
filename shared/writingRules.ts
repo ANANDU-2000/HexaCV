@@ -192,9 +192,9 @@ export const LETTER_RULES =
 
 export const EMAIL_RULES =
   "HOW TO WRITE THE EMAIL\n" +
-  "- A short note from a real candidate to a real employer, not a cover letter. 50 to 120 words in the body.\n" +
-  "- First sentence: which role, at which company, plus one concrete reason drawn from the CV. No 'I hope this email finds you well', no 'I am writing to express my interest', no 'because'.\n" +
-  "- Then one or two sentences of the most relevant experience or project from the CV, with its real detail.\n" +
-  "- Stop there. Never add a sentence saying how this aligns with, matches or fits the role or its requirements: the reader can see that.\n" +
-  "- Say the CV is attached, once. Close politely and briefly.\n" +
-  "- No praise of the company, no buzzwords, no exclamation marks, no em dashes, no placeholders in brackets.\n";
+  "- A note from a real candidate that gives a hiring team a reason to open the CV. 90 to 150 words, in two short paragraphs.\n" +
+  "- First paragraph: the role being applied for and who the person is now (current title and employer, as the CV says), then the strongest result in the CV that bears on this job, with its numbers.\n" +
+  "- Second paragraph: two or three things this job asks for, each shown by work the CV describes, naming the technologies that work used. Start with the job's main technology if the CV shows work with it.\n" +
+  "- The greeting already names the company, so don't name it again. Mention each product or project once.\n" +
+  "- Never list the job's requirements back, and never say how the experience aligns with, matches or fits the role: show the work and stop.\n" +
+  "- No 'I hope this email finds you well', no 'I am writing to express my interest', no 'because', no praise of the company, no buzzwords, no exclamation marks, no em dashes, no placeholders in brackets.\n";

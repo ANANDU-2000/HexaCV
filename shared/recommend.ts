@@ -52,10 +52,25 @@ export function educationCheck(description: string, education: Education): Eligi
 
 const words = (text: string) => normalizeRole(text).split(/[^a-z0-9+#.]+/).filter(Boolean);
 
-/** A target role matches when the title has all its words. */
+/** Words in a wanted role that a title for the same work often leaves out. */
+const QUALIFIERS = /\b(applied|junior|jr|associate|trainee|fresher|graduate|entry[- ]level)\b/g;
+
+/**
+ * Words that would read as engineering work or an AI job and are neither:
+ * "business development" is sales, "AI-assisted" is how someone works.
+ */
+const ASIDES = /\b(business develop\w*|ai[- ](assisted|driven|powered|enabled|first))\b/gi;
+
+/** The words a title must have: without qualifiers, unless that would leave only one. */
+function needed(role: string): string[] {
+  const core = words(role.toLowerCase().replace(QUALIFIERS, " "));
+  return core.length > 1 ? core : words(role);
+}
+
+/** A target role matches when the title has all the words that name the work. */
 export function matchingRole(title: string, roles: string[]): string | null {
-  const have = new Set(words(title));
-  return roles.find(role => words(role).length > 0 && words(role).every(w => have.has(w))) ?? null;
+  const have = new Set(words(title.replace(ASIDES, " ")));
+  return roles.find(role => needed(role).length > 0 && needed(role).every(w => have.has(w))) ?? null;
 }
 
 /** A title built round one technology is only close for someone who lists it. */

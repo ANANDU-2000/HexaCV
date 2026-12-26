@@ -107,6 +107,12 @@ describe("filling job preferences from a CV", () => {
     expect(suggestProfile(cv({ experiences: [{ ...job, startDate: "" }] })).yearsExperience).toBeNull();
   });
 
+  it("takes the years the CV states over the sum of every job", () => {
+    const old = { ...job, id: "2", role: "Operations Associate", startDate: "Jan 2017", endDate: "Dec 2022" };
+    const summary = { id: "s", type: "summary" as const, order: 3, visible: true, content: { summary: "Engineer with 1 year of production experience." } };
+    expect(suggestProfile([...cv({ experiences: [job, old] }), summary], new Date("2026-06-01")).yearsExperience).toBe(1);
+  });
+
   it("never replaces what the person set", () => {
     const set = { ...EMPTY_PROFILE, cities: ["Kochi"], yearsExperience: 5, targetRoles: ["Lead"] };
     expect(fillBlanks(set, suggestProfile(cv({ experiences: [job] })))).toMatchObject({

@@ -21,6 +21,13 @@ describe("role names", () => {
     expect(matchingRole("Full Stack Developer", ["Fullstack Engineer"])).toBe("Fullstack Engineer");
     expect(matchingRole("Backend Engineer", ["Frontend Developer"])).toBeNull();
   });
+
+  it("does not need the qualifier in a wanted role, or count AI used as a tool", () => {
+    expect(matchingRole("Senior AI/ML Engineer", ["Applied AI Engineer"])).toBe("Applied AI Engineer");
+    expect(matchingRole("Full Stack Developer – AI-Assisted Development", ["Applied AI Engineer"])).toBeNull();
+    expect(matchingRole("Research Scientist", ["Applied Scientist"])).toBeNull();
+    expect(matchingRole("Business Development Intern – AI", ["Applied AI Engineer"])).toBeNull();
+  });
 });
 
 describe("hard eligibility", () => {

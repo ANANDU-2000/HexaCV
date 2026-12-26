@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Application } from "@shared/applications";
 import { checkCv } from "@shared/cvCheck";
 import type { ResumeSection } from "@shared/types";
-import { composeEmail, supportedSentences } from "./applications/email";
+import { composeEmail, supportedSentences, teamName } from "./applications/email";
 import { keepCvFile, listCvFiles, MAX_CV_FILES, readCvFile } from "./cv/originals";
 import { PdfError, cvFileName, printable, renderCvPdf } from "./cv/pdf";
 import { extractText } from "./fileParser";
@@ -68,6 +68,12 @@ describe("application email", () => {
   it("drops sentences claiming what the CV doesn't show", () => {
     const kept = supportedSentences(app, "I built a React app. I have 3 years of experience. I know Java well.");
     expect(kept).toEqual(["I built a React app."]);
+  });
+
+  it("greets a company by its everyday name", () => {
+    expect(teamName("Xminds Infotech (P) Ltd")).toBe("Xminds Infotech");
+    expect(teamName("Mozilor Technologies Pvt. Ltd.")).toBe("Mozilor Technologies");
+    expect(teamName("Acme")).toBe("Acme");
   });
 
   it("falls back to plain facts without AI", async () => {
