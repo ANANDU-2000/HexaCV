@@ -4,7 +4,8 @@
  */
 import type { CareerProfile, Education, EligibilityCheck, EmploymentType, JobMatch, JobSummary } from "./jobs";
 import { EDUCATION_LABEL, EDUCATION_LEVELS } from "./jobs";
-import { compareMatches, matchJob } from "./matching";
+import { blockers, compareMatches, matchJob } from "./matching";
+import { normalizeRole } from "./roles";
 
 export type Recommendation = {
   job: JobSummary;
@@ -28,6 +29,7 @@ function jobTypeCheck(job: JobSummary, profile: CareerProfile): EligibilityCheck
     label: "Job type",
     status: profile.employmentTypes.includes(kind) ? "meets" : "differs",
     detail: `Listed as ${kind}`,
+    required: true,
   };
 }
 
@@ -48,7 +50,7 @@ export function educationCheck(description: string, education: Education): Eligi
   return { label, status: meets ? "meets" : "differs", detail: `${asks}; you have: ${EDUCATION_LABEL[education].toLowerCase()}` };
 }
 
-const words = (text: string) => text.toLowerCase().split(/[^a-z0-9+#.]+/).filter(Boolean);
+const words = (text: string) => normalizeRole(text).split(/[^a-z0-9+#.]+/).filter(Boolean);
 
 /** A target role matches when the title has all its words. */
 export function matchingRole(title: string, roles: string[]): string | null {
@@ -56,20 +58,26 @@ export function matchingRole(title: string, roles: string[]): string | null {
   return roles.find(role => words(role).length > 0 && words(role).every(w => have.has(w))) ?? null;
 }
 
+/** Every check for one job, including the ones that depend on its type. */
+export function checkJob(job: JobSummary, profile: CareerProfile): JobMatch {
+  const match = matchJob(job, profile);
+  const type = jobTypeCheck(job, profile);
+  if (type) match.checks.push(type);
+  return match;
+}
+
 /** Suggests only jobs that share a skill or a target role with the person. */
 export function rankJobs(jobs: JobSummary[], profile: CareerProfile, limit = 20): Recommendation[] {
   return jobs
-    .map(job => {
-      const match = matchJob(job, profile);
-      const type = jobTypeCheck(job, profile);
-      if (type) match.checks.push(type);
-      return { job, match, role: matchingRole(job.title, profile.targetRoles) };
-    })
+    .map(job => ({ job, match: checkJob(job, profile), role: matchingRole(job.title, profile.targetRoles) }))
     .filter(r => r.match.matched.length > 0 || r.role)
+    // A senior title or an excluded company is never a suggestion, however well the skills overlap.
+    .filter(r => !blockers(r.match).some(c => c.label === "Level" || c.label === "Company"))
     // A clear experience gap is not a recommendation.
     .filter(r => r.job.minYears === null || profile.yearsExperience === null || r.job.minYears <= profile.yearsExperience + 1)
     .sort(
       (a, b) =>
+        Number(blockers(a.match).length > 0) - Number(blockers(b.match).length > 0) ||
         Number(Boolean(b.role)) - Number(Boolean(a.role)) ||
         compareMatches(a.match, b.match) ||
         b.job.firstSeenAt.localeCompare(a.job.firstSeenAt)

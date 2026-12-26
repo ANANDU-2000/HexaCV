@@ -62,6 +62,14 @@ export type CareerProfile = {
   education: Education;
   /** Kinds of employment they would take. Empty means any. */
   employmentTypes: EmploymentType[];
+  /** States they would work in, besides the cities above. */
+  states: IndianState[];
+  /** Would move for a job outside their cities and states. */
+  relocate: boolean;
+  /** Lowest yearly pay they would take, in lakh rupees. Null means no minimum. */
+  minSalaryLpa: number | null;
+  /** Never suggest or apply to these. */
+  excludedCompanies: string[];
   updatedAt: string | null;
 };
 
@@ -74,15 +82,21 @@ export const EMPTY_PROFILE: CareerProfile = {
   targetRoles: [],
   education: "",
   employmentTypes: [],
+  states: [],
+  relocate: false,
+  minSalaryLpa: null,
+  excludedCompanies: [],
   updatedAt: null,
 };
 
 export type CheckStatus = "meets" | "differs" | "unknown";
 
 export type EligibilityCheck = {
-  label: "Location" | "Work mode" | "Experience" | "Education" | "Job type";
+  label: "Location" | "Work mode" | "Experience" | "Level" | "Education" | "Job type" | "Salary" | "Company";
   status: CheckStatus;
   detail: string;
+  /** A difference here rules the job out, unlike a missing skill. */
+  required?: boolean;
 };
 
 export type JobMatch = {
@@ -109,3 +123,24 @@ export const CITIES = [
   "Indore",
   "Chandigarh",
 ] as const;
+
+export type City = (typeof CITIES)[number];
+
+export const STATE_CITIES = {
+  Karnataka: ["Bengaluru"],
+  Telangana: ["Hyderabad"],
+  Maharashtra: ["Pune", "Mumbai"],
+  "Tamil Nadu": ["Chennai", "Coimbatore"],
+  Kerala: ["Kochi", "Thiruvananthapuram"],
+  Haryana: ["Gurugram"],
+  "Uttar Pradesh": ["Noida"],
+  Delhi: ["Delhi"],
+  "West Bengal": ["Kolkata"],
+  Gujarat: ["Ahmedabad"],
+  Rajasthan: ["Jaipur"],
+  "Madhya Pradesh": ["Indore"],
+  Chandigarh: ["Chandigarh"],
+} as const satisfies Record<string, readonly City[]>;
+
+export type IndianState = keyof typeof STATE_CITIES;
+export const STATES = Object.keys(STATE_CITIES) as IndianState[];

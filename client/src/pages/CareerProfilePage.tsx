@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { CITIES, EDUCATION_LABEL, EDUCATION_LEVELS, EMPLOYMENT_TYPES, WORK_MODES, type CareerProfile } from "@shared/jobs";
+import { CITIES, EDUCATION_LABEL, EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATES, WORK_MODES, type CareerProfile } from "@shared/jobs";
 import { SKILL_NAMES, canonicalSkill } from "@shared/skills";
 import { X } from "lucide-react";
 import { useState } from "react";
@@ -23,6 +23,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
   const [form, setForm] = useState(initial);
   const [roles, setRoles] = useState(initial.targetRoles.join(", "));
   const [skill, setSkill] = useState("");
+  const [excluded, setExcluded] = useState(initial.excludedCompanies.join(", "));
   const update = (patch: Partial<CareerProfile>) => setForm(current => ({ ...current, ...patch }));
 
   const addSkills = (names: string[]) =>
@@ -63,6 +64,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
           ...input,
           cities: input.cities as (typeof CITIES)[number][],
           targetRoles: roles.split(",").map(r => r.trim().slice(0, 60)).filter(Boolean).slice(0, 5),
+          excludedCompanies: excluded.split(",").map(c => c.trim().slice(0, 80)).filter(Boolean).slice(0, 50),
         });
       }}
     >
@@ -144,6 +146,21 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
       </fieldset>
 
       <fieldset>
+        <legend className="mb-2 text-sm font-medium">Or anywhere in these states</legend>
+        <div className="flex flex-wrap gap-2">
+          {STATES.map(state => (
+            <ToggleChip key={state} pressed={form.states.includes(state)} onClick={() => update({ states: toggle(form.states, state) })}>
+              {state}
+            </ToggleChip>
+          ))}
+        </div>
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={form.relocate} onChange={e => update({ relocate: e.target.checked })} />
+          I'd move for a job outside these places
+        </label>
+      </fieldset>
+
+      <fieldset>
         <legend className="mb-2 text-sm font-medium">Work mode</legend>
         <div className="flex flex-wrap gap-2">
           {WORK_MODES.map(mode => (
@@ -179,6 +196,16 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
       <div className="space-y-2">
         <Label htmlFor="roles">Roles you want (up to five, separated by commas)</Label>
         <Input id="roles" className="h-11" placeholder="Frontend developer, Data analyst" value={roles} onChange={e => setRoles(e.target.value)} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="salary">Lowest yearly pay you'd take, in lakh rupees (optional)</Label>
+        <Input id="salary" type="number" min={0} max={500} step="0.5" className="h-11" value={form.minSalaryLpa ?? ""} onChange={e => update({ minSalaryLpa: e.target.value === "" ? null : Number(e.target.value) })} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="excluded">Companies to leave out (separated by commas)</Label>
+        <Input id="excluded" className="h-11" value={excluded} onChange={e => setExcluded(e.target.value)} />
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">

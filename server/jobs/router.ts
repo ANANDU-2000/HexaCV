@@ -1,7 +1,9 @@
 /** tRPC routes for job search, career profile and job source admin. */
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { CITIES, EDUCATION_LEVELS, EMPLOYMENT_TYPES, JOB_SOURCE_TYPES, WORK_MODES } from "@shared/jobs";
+import { CITIES, EDUCATION_LEVELS, EMPLOYMENT_TYPES,
+  STATES,
+  type IndianState, JOB_SOURCE_TYPES, WORK_MODES } from "@shared/jobs";
 import { canMatch, matchJob } from "@shared/matching";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { writeAudit } from "../admin/audit";
@@ -119,6 +121,10 @@ export const profileRouter = router({
         targetRoles: z.array(z.string().max(60)).max(5),
         education: z.enum(EDUCATION_LEVELS).default(""),
         employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)).max(EMPLOYMENT_TYPES.length).default([]),
+        states: z.array(z.enum(STATES as [IndianState, ...IndianState[]])).max(STATES.length).default([]),
+        relocate: z.boolean().default(false),
+        minSalaryLpa: z.number().min(0).max(500).nullable().default(null),
+        excludedCompanies: z.array(z.string().max(80)).max(50).default([]),
       })
     )
     .mutation(({ input, ctx }) => saveProfile(ctx.user.id, input)),

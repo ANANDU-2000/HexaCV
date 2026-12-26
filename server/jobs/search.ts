@@ -1,6 +1,7 @@
 /** Filtering, sorting and paging over the job index. */
 import type { CareerProfile, JobDetail, JobMatch, JobSummary, WorkMode } from "@shared/jobs";
 import { canMatch, compareMatches, matchJob } from "@shared/matching";
+import { normalizeRole } from "@shared/roles";
 import { getStore } from "../store";
 import { getBlockedJobs } from "./blocked";
 import { readIndex, type IndexEntry } from "./jobIndex";
@@ -38,7 +39,9 @@ function passes(job: JobSummary, filters: JobFilters, words: string[], since: st
   if (since && dateOf(job) < since) return false;
   if (words.length) {
     const haystack = `${job.title} ${job.company} ${job.location} ${job.skills.join(" ")}`.toLowerCase();
-    if (!words.every(word => haystack.includes(word))) return false;
+    // "frontend developer" also finds "Front End Engineer".
+    const loose = normalizeRole(haystack);
+    if (!words.every(word => haystack.includes(word) || loose.includes(normalizeRole(word)))) return false;
   }
   return true;
 }

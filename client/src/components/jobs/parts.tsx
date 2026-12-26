@@ -4,6 +4,7 @@ import { getLoginUrl } from "@/const";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import type { JobMatch, JobSummary } from "@shared/jobs";
+import { freshnessOf } from "@shared/freshness";
 import { Check, HelpCircle, X } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
@@ -24,6 +25,8 @@ export function ago(iso: string): string {
 /** "Posted" only when the source gave a date; otherwise when we first saw it. */
 export const listedWhen = (job: JobSummary) =>
   job.postedAt ? `Posted ${ago(job.postedAt)}` : `Found ${ago(job.firstSeenAt)}`;
+
+const NOTABLE = ["Very recent", "Check it's still open"];
 
 export function Chip({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "have" | "missing" }) {
   return (
@@ -92,6 +95,7 @@ export function JobCard({
         {LEVEL_LABEL[job.level] && <Chip>{LEVEL_LABEL[job.level]}</Chip>}
         {job.minYears !== null && <Chip>{job.minYears}+ yrs</Chip>}
         {job.salary && <Chip>{job.salary}</Chip>}
+        {NOTABLE.includes(freshnessOf(job.postedAt).label) && <Chip>{freshnessOf(job.postedAt).label}</Chip>}
       </div>
       {summary && <p className="mt-3 text-sm font-medium text-primary">{summary}</p>}
       {differs.map(check => (

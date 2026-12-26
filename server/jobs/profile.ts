@@ -33,6 +33,7 @@ export async function saveProfile(
     skills: unique(input.skills.map(canonicalSkill)),
     targetRoles: unique(input.targetRoles),
     cities: unique(input.cities),
+    excludedCompanies: unique(input.excludedCompanies),
     updatedAt: new Date().toISOString(),
   };
   await getStore().set(PROFILES, userId, { ...profile, userId });
