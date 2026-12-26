@@ -117,4 +117,5 @@ export function configureSecurity(app: Express) {
   // Apply strict rate limiting on AI procedures
   app.use('/api/trpc/ai', rateLimiter(30, 60 * 60 * 1000)); // 30 requests per hour
   app.use('/api/trpc/jobs.explain', rateLimiter(20, 60 * 60 * 1000));
+  app.use('/api/trpc/applications.draft', rateLimiter(20, 60 * 60 * 1000));
 }

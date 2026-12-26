@@ -21,7 +21,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, UserRound, FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
+  Briefcase, Bookmark, Send, UserRound, FileText, Zap, Users, CreditCard, ShieldCheck, LogOut, PanelLeft, Settings,
   BarChart3, Globe, KeyRound, Receipt, LifeBuoy, Activity, Brain, ClipboardList, GitCompare, Mail
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -33,6 +33,7 @@ import { trpc } from "@/lib/trpc";
 
 const menuItems = [
   { icon: Briefcase, label: "Jobs", path: "/jobs" },
+  { icon: Send, label: "Applications", path: "/applications" },
   { icon: Bookmark, label: "Saved jobs", path: "/saved" },
   { icon: UserRound, label: "Career profile", path: "/profile" },
   { icon: FileText, label: "Resume Builder", path: "/builder/target" },
@@ -131,7 +132,9 @@ function DashboardLayoutContent({
   const visibleMenuItems = isAdminRoute ? adminMenuItems : menuItems;
   const activeMenuItem = visibleMenuItems.find(item => {
     if (isAdminRoute) return "tab" in item && item.tab === activeAdminTab;
-    return item.path === currentPath;
+    // Pages under a menu item (one job, one application) keep its name.
+    const path = currentPath.startsWith("/apply/") ? "/applications" : currentPath;
+    return path === item.path || path.startsWith(`${item.path}/`);
   });
   const isMobile = useIsMobile();
 

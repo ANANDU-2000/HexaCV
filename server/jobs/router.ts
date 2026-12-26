@@ -5,6 +5,7 @@ import { CITIES, JOB_SOURCE_TYPES, WORK_MODES } from "@shared/jobs";
 import { canMatch, matchJob } from "@shared/matching";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
+import { findApplicationForJob } from "../applications/store";
 import { getCreditBalance } from "../credits";
 import * as db from "../db";
 import { isEffectivelyPaid } from "../subscriptionGrace";
@@ -53,6 +54,7 @@ export const jobsRouter = router({
       job,
       match: canMatch(profile) ? matchJob(job, profile) : null,
       saved: ctx.user ? await isSaved(ctx.user.id, input.id) : false,
+      applicationId: ctx.user ? await findApplicationForJob(ctx.user.id, input.id) : null,
     };
   }),
 

@@ -71,9 +71,18 @@ export default function JobPage() {
               ))}
             </dl>
 
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            {(data.job.status === "open" || data.applicationId) && (
+              <Button asChild className="mt-4 h-12 w-full">
+                <Link href={data.applicationId ? `/applications/${data.applicationId}` : `/apply/new?job=${id}`}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  {data.applicationId ? "Open my application" : "Prepare my application"}
+                </Link>
+              </Button>
+            )}
+
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
               {data.job.status === "open" && (
-                <Button asChild className="h-12 flex-1">
+                <Button asChild variant="outline" className="h-12 flex-1">
                   <a href={data.job.applyUrl} target="_blank" rel="noopener noreferrer">
                     Apply on the employer's site <ExternalLink className="ml-2 h-4 w-4" />
                   </a>

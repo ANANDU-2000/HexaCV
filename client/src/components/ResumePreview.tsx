@@ -15,6 +15,8 @@ interface ResumePreviewProps {
   onSectionSelect?: (type: string) => void;
   /** Skip editor chrome (slate pad + nested scroll) so marketing frames can scale the A4 page itself. */
   pageOnly?: boolean;
+  /** Sample text for empty header fields. Off for anything that gets sent. */
+  placeholders?: boolean;
 }
 
 const SECTION_LABELS: Record<string, string> = {
@@ -145,6 +147,7 @@ export default function ResumePreview({
   contentId = "resume-pdf-content",
   onSectionSelect,
   pageOnly = false,
+  placeholders = true,
 }: ResumePreviewProps) {
   const [countriesList, setCountriesList] = useState<any[]>([]);
 
@@ -209,8 +212,13 @@ export default function ResumePreview({
         .replace(/\s{2,}/g, " ")
         .trim();
     }
-    return header.location || "City, Country";
-  }, [header, selectedCountry]);
+    return header.location || (placeholders ? "City, Country" : "");
+  }, [header, selectedCountry, placeholders]);
+
+  const sample = (text: string) => (placeholders ? text : "");
+  const jobTitle = (header as any).jobTitle || (header as any).title || sample("Your Job Title");
+  const email = header.email || sample("email@example.com");
+  const phone = header.phone || sample("+91 00000 00000");
 
   // Extract explicit social links
   const linkedin =
@@ -256,19 +264,21 @@ export default function ResumePreview({
             className="text-3xl font-bold tracking-tight"
             style={{ color: tc.accent }}
           >
-            {header.name || "Your Full Name"}
+            {header.name || sample("Your Full Name")}
           </h1>
-          <p className="text-sm mt-0.5" style={{ color: lightText }}>
-            {(header as any).jobTitle ||
-              (header as any).title ||
-              "Your Job Title"}
-          </p>
+          {jobTitle && (
+            <p className="text-sm mt-0.5" style={{ color: lightText }}>
+              {jobTitle}
+            </p>
+          )}
           <p className="text-[12.5px] mt-1" style={{ color: lightText }}>
-            {header.email || "email@example.com"}
-            <span className="mx-2" style={{ color: mutedColor }}>
-              •
-            </span>
-            {header.phone || "+91 00000 00000"}
+            {email}
+            {email && phone && (
+              <span className="mx-2" style={{ color: mutedColor }}>
+                •
+              </span>
+            )}
+            {phone}
           </p>
           <p
             className="text-[12.5px] mt-0.5 flex justify-center items-center gap-2 flex-wrap"
@@ -313,8 +323,12 @@ export default function ResumePreview({
                 </a>
               </>
             )}
-            <span style={{ color: mutedColor }}>•</span>
-            <span>{formattedLocation}</span>
+            {formattedLocation && (
+              <>
+                {(linkedin || github || portfolio) && <span style={{ color: mutedColor }}>•</span>}
+                <span>{formattedLocation}</span>
+              </>
+            )}
           </p>
         </header>
 

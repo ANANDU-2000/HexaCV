@@ -36,6 +36,7 @@ import {
   getBuild,
 } from "./credits";
 import { jobsRouter, jobSourcesRouter, profileRouter } from "./jobs/router";
+import { applicationsRouter } from "./applications/router";
 
 async function resolveTrackedAiOpts(ctx: {
   user?: { id: string } | null;
@@ -113,6 +114,7 @@ export const appRouter = router({
   jobs: jobsRouter,
   profile: profileRouter,
   jobSources: jobSourcesRouter,
+  applications: applicationsRouter,
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),

@@ -8,6 +8,7 @@ import {
   FileText,
   LogOut,
   MoreHorizontal,
+  Send,
   Settings,
   ShieldCheck,
   UserRound,
@@ -18,12 +19,13 @@ import { useLocation } from "wouter";
 
 const navItems = [
   { icon: Briefcase, label: "Jobs", path: "/jobs" },
-  { icon: Bookmark, label: "Saved", path: "/saved" },
+  { icon: Send, label: "Applications", path: "/applications" },
   { icon: FileText, label: "Builder", path: "/builder/target" },
   { icon: UserRound, label: "Profile", path: "/profile" },
 ];
 
 const moreItems = [
+  { icon: Bookmark, label: "Saved jobs", path: "/saved" },
   { icon: Zap, label: "ATS Scanner", path: "/dashboard/ats" },
   { icon: CreditCard, label: "Credits", path: "/dashboard/billing" },
   { icon: ShieldCheck, label: "Admin Page", path: "/admin", adminOnly: true },

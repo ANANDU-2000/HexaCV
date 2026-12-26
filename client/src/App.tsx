@@ -22,6 +22,9 @@ import Jobs from "./pages/Jobs";
 import JobPage from "./pages/JobPage";
 import SavedJobs from "./pages/SavedJobs";
 import CareerProfilePage from "./pages/CareerProfilePage";
+import Applications from "./pages/Applications";
+import ApplicationPage from "./pages/ApplicationPage";
+import NewApplication from "./pages/NewApplication";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -32,6 +35,9 @@ function Router() {
       <Route path="/jobs/:id" component={JobPage} />
       <Route path="/saved" component={SavedJobs} />
       <Route path="/profile" component={CareerProfilePage} />
+      <Route path="/applications" component={Applications} />
+      <Route path="/applications/:id" component={ApplicationPage} />
+      <Route path="/apply/new" component={NewApplication} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/terms" component={Terms} />

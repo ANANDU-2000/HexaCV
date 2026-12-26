@@ -47,6 +47,11 @@ export default function SavedJobs() {
               <div className="mt-3 flex gap-2">
                 {job.open && (
                   <Button asChild className="h-11">
+                    <Link href={`/apply/new?job=${job.jobId}`}>Prepare</Link>
+                  </Button>
+                )}
+                {job.open && (
+                  <Button asChild variant="outline" className="h-11">
                     <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">
                       Apply
                     </a>
