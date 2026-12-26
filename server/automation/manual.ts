@@ -13,6 +13,7 @@ import { getPost } from "../hiring/posts";
 import { readIndex } from "../jobs/jobIndex";
 import { getStore } from "../store";
 import { getRule, planAllows } from "./access";
+import { rememberContact } from "./contacts";
 import { cvSections } from "./prepare";
 import { getItem, listItems, logActivity, QUEUE, queueId, recentAddresses, removeItem } from "./queue";
 import { sendOne } from "./send";
@@ -25,12 +26,16 @@ const refuse = (message: string): never => {
   throw new ApplicationError("PRECONDITION_FAILED", message);
 };
 
+/** The listing behind an application, while it is still shown. */
+export async function listingFor(app: ApplicationRecord) {
+  if (!app.jobId) return null;
+  const entry = (await readIndex()).entries.find(e => e.id === app.jobId);
+  return entry && !entry.hidden ? entry : null;
+}
+
 /** The address comes from the listing or the person's own hiring post, never from the request. */
 export async function recipientFor(userId: string, app: ApplicationRecord): Promise<string | null> {
-  if (app.jobId) {
-    const entry = (await readIndex()).entries.find(e => e.id === app.jobId);
-    return entry && !entry.hidden ? entry.applyEmail ?? null : null;
-  }
+  if (app.jobId) return (await listingFor(app))?.applyEmail ?? null;
   const prefix = `${userId}_p`;
   if (!app.id.startsWith(prefix)) return null;
   return (await getPost(userId, app.id.slice(prefix.length)))?.email || null;
@@ -117,9 +122,14 @@ async function enqueue(
   });
   // Takes the place of whatever was already waiting for this job. A test leaves a real one alone.
   for (const waiting of items) {
-    if (waiting.id !== id && waiting.applicationId === applicationId && waiting.status === "scheduled" && (!test || waiting.test)) {
+    if (waiting.id !== id && waiting.applicationId === applicationId && ["confirm", "scheduled"].includes(waiting.status) && (!test || waiting.test)) {
       await removeItem(waiting.id);
     }
+  }
+  // Sending to an address after seeing it is the yes, so it isn't asked again.
+  const listing = test ? null : await listingFor(app);
+  if (listing?.emailBasis === "contact") {
+    await rememberContact(userId, { company: listing.company, source: listing.source, email: to });
   }
   await patchApplication(userId, applicationId, current => ({
     delivery: { status: "scheduled", to, test, at: item.scheduledAt, messageId: null },

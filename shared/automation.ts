@@ -63,9 +63,10 @@ export const DEFAULT_SETTINGS: AutomationSettings = {
   emailInstructions: "",
 };
 
-export type QueueStatus = "scheduled" | "sending" | "sent" | "failed" | "cancelled" | "check";
+export type QueueStatus = "confirm" | "scheduled" | "sending" | "sent" | "failed" | "cancelled" | "check";
 
 export const QUEUE_LABEL: Record<QueueStatus, string> = {
+  confirm: "Needs your yes",
   scheduled: "Scheduled",
   sending: "Sending",
   sent: "Sent",

@@ -6,6 +6,7 @@ import type { JobDetail } from "@shared/jobs";
 import { getStore } from "../store";
 import type { FetchDeps } from "./http";
 import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIndex";
+import { officialHiringPage, type OfficialDeps } from "../recipients/official";
 import { hashOf, normalizeJob, type NormalizedJob } from "./normalize";
 import { PROVIDERS, isJSearchConfigured } from "./providers";
 import {
@@ -22,6 +23,8 @@ import {
 const SEARCH_EXPIRY_MS = 21 * 24 * 60 * 60_000;
 const WRITE_CONCURRENCY = 20;
 const LOCK_MS = 15 * 60_000;
+/** Company sites read in one run to check a contact address. */
+const SITES_PER_RUN = 25;
 
 export type IngestResult = {
   ran: number;
@@ -38,6 +41,8 @@ export type IngestOptions = {
   boardsOnly?: boolean;
   now?: Date;
   deps?: FetchDeps;
+  /** How company hiring pages are read. Left out, they are only read on a live run. */
+  official?: OfficialDeps;
 };
 
 async function inBatches<T>(items: T[], run: (item: T) => Promise<unknown>): Promise<void> {
@@ -84,6 +89,27 @@ function markDuplicates(entries: IndexEntry[]): IndexEntry[] {
     seen.add(entry.dedupeKey);
     return { ...entry, hidden };
   });
+}
+
+/** Addresses a listing only names are looked up on the company's own hiring page. */
+async function proveContacts(entries: IndexEntry[], deps: OfficialDeps, now: Date): Promise<number> {
+  let sites = 0;
+  let proved = 0;
+  for (const entry of entries) {
+    if (entry.emailBasis !== "contact" || !entry.applyEmail || sites >= SITES_PER_RUN) continue;
+    try {
+      const { page, fresh } = await officialHiringPage(entry.applyEmail, deps, now);
+      if (fresh) sites++;
+      if (!page) continue;
+      Object.assign(entry, { emailBasis: "official", emailNote: `${page.sentence} (${page.url})`.slice(0, 400) });
+      const doc = await getStore().get<JobDetail>("jobs", entry.id);
+      if (doc) await getStore().set("jobs", entry.id, { ...doc, emailBasis: entry.emailBasis, emailNote: entry.emailNote });
+      proved++;
+    } catch (error) {
+      console.warn("[jobs] hiring page check failed:", (error as Error).message);
+    }
+  }
+  return proved;
 }
 
 async function takeLock(now: Date): Promise<boolean> {
@@ -143,14 +169,15 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     const mine = Array.from(previous.values()).filter(e => e.sourceId === source.id);
     result.ran++;
     try {
-      const fetched = await provider.fetchJobs(source, options.deps);
+      const held = new Map(mine.map(e => [e.id, e]));
+      const fetched = await provider.fetchJobs(source, options.deps, externalId => held.has(hashOf(source.id, externalId)));
       if (source.type === "jsearch") await recordSearchRequests(fetched.requests, now);
       const jobs = fetched.jobs
         .map(raw => normalizeJob(source.type, source.id, raw))
         .filter((job): job is NormalizedJob => job !== null);
 
       // A board that suddenly empties is more likely broken than filled.
-      if (!jobs.length && mine.length > 5) {
+      if (!jobs.length && !fetched.kept?.length && mine.length > 5) {
         await saveSource({
           ...source,
           lastRunAt: stamp,
@@ -161,6 +188,11 @@ async function run(options: IngestOptions): Promise<IngestResult> {
       }
 
       const found = new Set<string>();
+      for (const { externalId, closesAt } of fetched.kept ?? []) {
+        const entry = held.get(hashOf(source.id, externalId))!;
+        found.add(entry.id);
+        next.set(entry.id, { ...entry, closesAt: closesAt ?? entry.closesAt, lastSeenAt: stamp });
+      }
       for (const job of jobs) {
         const before = previous.get(job.id);
         const entry = entryOf(job, source.id, before, stamp);
@@ -179,8 +211,9 @@ async function run(options: IngestOptions): Promise<IngestResult> {
 
       await saveSource({
         ...source,
-        lastRunAt: stamp,
-        lastStatus: jobs.length ? "ok" : "empty",
+        // Listings still waiting are fetched on the next hourly run, not hours later.
+        lastRunAt: fetched.more ? null : stamp,
+        lastStatus: found.size ? "ok" : "empty",
         lastError: null,
         jobCount: Array.from(next.values()).filter(e => e.sourceId === source.id).length,
       });
@@ -198,6 +231,9 @@ async function run(options: IngestOptions): Promise<IngestResult> {
   await inBatches(closed, id => closeJob(id, stamp));
 
   if (result.ran || closed.length) {
+    // Tests and injected fetches never reach real company sites by accident.
+    const official = options.official ?? (options.deps?.fetch ? null : {});
+    if (official) await proveContacts(Array.from(next.values()), official, now);
     await writeIndex(markDuplicates(Array.from(next.values())), now);
   }
 

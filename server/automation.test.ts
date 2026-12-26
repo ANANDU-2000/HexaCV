@@ -291,6 +291,55 @@ describe("automatic sending", () => {
     expect(sent[0]).toContain("To: careers@fresh.in");
   });
 
+  it("asks once before using an address a listing only names, then remembers", async () => {
+    const posted = "2027-01-03T00:00:00.000Z";
+    const entry = (n: string, title: string, over: Partial<IndexEntry> = {}): IndexEntry => ({
+      id: n.repeat(32), title, company: "Acme", location: "Kochi", cities: ["Kochi"], workMode: "onsite", level: "entry",
+      minYears: 0, isTech: true, skills: ["React"], employmentType: null, salary: null, postedAt: posted, source: "technopark",
+      publisher: "Technopark", applyUrl: "https://example.com/a", applyEmail: "hr@acme.in", emailBasis: "contact",
+      firstSeenAt: posted, lastSeenAt: posted, sourceId: "s", dedupeKey: n, contentHash: n, hidden: false, ...over,
+    });
+    const add = async (rows: IndexEntry[]) => {
+      await writeIndex(rows);
+      for (const row of rows) await getStore().set("jobs", row.id, { ...row, description: "React role.", status: "open" });
+    };
+    const first = entry("a", "React Developer");
+    await add([first]);
+    await prepareAndSend();
+    expect(sent).toHaveLength(0);
+    const [asked] = await items();
+    expect(asked.status).toBe("confirm");
+    expect((await caller().automation.overview()).counts.asking).toBe(1);
+
+    await caller().automation.confirm({ id: asked.id });
+    await run(new Date(Math.max(Date.now(), MORNING.getTime()) + 3 * 86_400_000));
+    expect(sent[0]).toContain("To: hr@acme.in");
+
+    // The same company, source and address is not asked about again, even a month later.
+    const next = later(40 * 24 * 60);
+    const day = new Date(next.getTime() - 86_400_000).toISOString();
+    await add([entry("b", "Junior React Developer", { postedAt: day })]);
+    await run(next);
+    expect((await items()).find(i => i.jobId === "b".repeat(32))?.status).toBe("scheduled");
+  });
+
+  it("withdraws the question when the listing closes", async () => {
+    const posted = "2027-01-03T00:00:00.000Z";
+    const row: IndexEntry = {
+      id: "c".repeat(32), title: "React Developer", company: "Beta", location: "Kochi", cities: ["Kochi"], workMode: "onsite",
+      level: "entry", minYears: 0, isTech: true, skills: ["React"], employmentType: null, salary: null, postedAt: posted,
+      source: "technopark", publisher: "Technopark", applyUrl: "https://example.com/a", applyEmail: "hr@beta.in",
+      emailBasis: "contact", closesAt: "2027-01-05", firstSeenAt: posted, lastSeenAt: posted, sourceId: "s",
+      dedupeKey: "c", contentHash: "c", hidden: false,
+    };
+    await writeIndex([row]);
+    await getStore().set("jobs", row.id, { ...row, description: "React role.", status: "open" });
+    await run(MORNING);
+    expect((await items())[0].status).toBe("confirm");
+    await run(later(3 * 24 * 60));
+    expect((await items())[0]).toMatchObject({ status: "cancelled", error: "The closing date has passed." });
+  });
+
   it("needs a Pro pass when the admin says so", async () => {
     await saveSettings({ ...(await getSettings()), requirePaid: true });
     await post("Acme");

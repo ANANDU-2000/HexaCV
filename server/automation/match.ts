@@ -7,6 +7,7 @@ import { blockers } from "@shared/matching";
 import { checkJob, matchingRole } from "@shared/recommend";
 import { workRestriction } from "@shared/workRules";
 import { listPosts } from "../hiring/posts";
+import { confirmedIds, contactId } from "./contacts";
 import { getProfile } from "../jobs/profile";
 import { publicSummary } from "../jobs/search";
 import { readIndex } from "../jobs/jobIndex";
@@ -18,6 +19,8 @@ export type Candidate = {
   company: string;
   /** Null when the only way in is a website. */
   to: string | null;
+  /** The listing only names the address, so the person says yes once before it is used. */
+  confirm?: boolean;
   applyUrl: string;
   postedAt: string | null;
   reasons: string[];
@@ -70,11 +73,14 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
   ];
 }
 
+/** Sends by itself, then waits for a yes, then website only. */
+const readiness = (c: Candidate) => (!c.to ? 0 : c.confirm ? 1 : 2);
+
 const sameJob = (c: Pick<Candidate, "company" | "title">) =>
   `${c.company}|${c.title}`.toLowerCase().replace(/[^a-z0-9|]+/g, "");
 
 export async function findCandidates(userId: string, settings: AutomationSettings, now: Date): Promise<Candidate[]> {
-  const [profile, posts, index] = await Promise.all([getProfile(userId), listPosts(userId), readIndex()]);
+  const [profile, posts, index, confirmed] = await Promise.all([getProfile(userId), listPosts(userId), readIndex(), confirmedIds(userId)]);
   const tooOld = (postedAt: string | null) => (freshnessOf(postedAt, now).ageDays ?? 0) > settings.maxAgeDays;
 
   const own: Candidate[] = [];
@@ -89,16 +95,19 @@ export async function findCandidates(userId: string, settings: AutomationSetting
   const listed: Candidate[] = [];
   for (const entry of index.entries) {
     // A listing with no publication date can't be shown to be current.
-    if (entry.hidden || !entry.postedAt || tooOld(entry.postedAt)) continue;
+    if (entry.hidden || !entry.postedAt || tooOld(entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
     const reasons = qualifies(publicSummary(entry), profile, false);
     if (!reasons) continue;
-    const { id, title, company, applyUrl, postedAt } = entry;
-    listed.push({ jobId: id, postId: null, title, company, to: entry.applyEmail ?? null, applyUrl, postedAt, reasons });
+    const { id, title, company, applyUrl, postedAt, source, walkIn } = entry;
+    const to = entry.applyEmail ?? null;
+    const confirm = !!to && entry.emailBasis === "contact" && !confirmed.has(contactId(userId, { company, source, email: to }));
+    if (walkIn) reasons.unshift("Walk-in drive: attend in person");
+    listed.push({ jobId: id, postId: null, title, company, to, confirm, applyUrl, postedAt, reasons });
   }
   listed.sort((a, b) => b.postedAt!.localeCompare(a.postedAt!));
 
   const seen = new Set<string>();
   return [...own, ...listed]
     .filter(c => !seen.has(sameJob(c)) && !!seen.add(sameJob(c)))
-    .sort((a, b) => Number(Boolean(b.to)) - Number(Boolean(a.to)));
+    .sort((a, b) => readiness(b) - readiness(a));
 }

@@ -1,11 +1,18 @@
 /** Job, career profile and match shapes shared by the server and the web app. */
-export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "jsearch"] as const;
+export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "jsearch", "technopark", "infopark"] as const;
 export type JobSourceType = (typeof JOB_SOURCE_TYPES)[number];
 
 export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
 export type WorkMode = (typeof WORK_MODES)[number] | "unknown";
 
 export type JobLevel = "intern" | "entry" | "mid" | "senior" | "unknown";
+
+/**
+ * How an application address is known. "asked": the listing asks for a CV there.
+ * "official": the company's own hiring page does. "contact": the listing only
+ * names it, so the person confirms it once.
+ */
+export type EmailBasis = "asked" | "official" | "contact";
 
 /** Dates are ISO strings. Anything a source did not say is null or "unknown". */
 export type JobSummary = {
@@ -32,6 +39,13 @@ export type JobSummary = {
   applyEmail?: string | null;
   /** The listing's own words when it only takes people allowed to work elsewhere. */
   workRule?: string | null;
+  emailBasis?: EmailBasis | null;
+  /** The words the address came with, and the company page when that proved it. */
+  emailNote?: string | null;
+  /** Last day to apply, when the listing gives one. */
+  closesAt?: string | null;
+  /** Attend in person; never applied to by email. */
+  walkIn?: boolean;
   firstSeenAt: string;
   lastSeenAt: string;
 };
@@ -120,6 +134,7 @@ export const CITIES = [
   "Delhi",
   "Kochi",
   "Thiruvananthapuram",
+  "Thrissur",
   "Kolkata",
   "Ahmedabad",
   "Jaipur",
@@ -135,7 +150,7 @@ export const STATE_CITIES = {
   Telangana: ["Hyderabad"],
   Maharashtra: ["Pune", "Mumbai"],
   "Tamil Nadu": ["Chennai", "Coimbatore"],
-  Kerala: ["Kochi", "Thiruvananthapuram"],
+  Kerala: ["Kochi", "Thiruvananthapuram", "Thrissur"],
   Haryana: ["Gurugram"],
   "Uttar Pradesh": ["Noida"],
   Delhi: ["Delhi"],

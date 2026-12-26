@@ -1,6 +1,7 @@
 /** Sends what is due, after checking again that it still should go. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
 import { workRestriction } from "@shared/workRules";
+import { isConfirmed } from "./contacts";
 import { ApplicationError, getApplication, patchApplication } from "../applications/store";
 import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { GmailError, type GmailDeps } from "../gmail/client";
@@ -39,20 +40,33 @@ export async function setDelivery(item: QueueItem, status: "scheduled" | "sent" 
 }
 
 export async function cancelItem(item: QueueItem, reason: string) {
-  const moved = await moveItem(item.id, ["scheduled", "failed", "check"], { status: "cancelled", error: reason });
+  const moved = await moveItem(item.id, ["confirm", "scheduled", "failed", "check"], { status: "cancelled", error: reason });
   if (!moved) return false;
   await setDelivery(moved, "cancelled");
   await logActivity(item.userId, "cancelled", `${label(item)}: ${reason}`);
   return true;
 }
 
+/** Questions about jobs that have since closed or changed are withdrawn. */
+export async function dropStale(now: Date): Promise<void> {
+  for (const item of await listByStatus("confirm")) {
+    const invalid = await noLongerValid(item, now, true);
+    if (invalid) await cancelItem(item, invalid);
+  }
+}
+
 /** Why this item should no longer be sent, or null. */
-async function noLongerValid(item: QueueItem, now: Date): Promise<string | null> {
+async function noLongerValid(item: QueueItem, now: Date, awaiting = false): Promise<string | null> {
   const profile = await getProfile(item.userId);
   if (item.jobId) {
     const entry = (await readIndex()).entries.find(e => e.id === item.jobId);
     if (!entry || entry.hidden) return "The job is no longer listed.";
     if (entry.applyEmail !== item.to) return "The listing no longer gives that address.";
+    if (deadlinePassed(entry.closesAt ?? "", now)) return "The closing date has passed.";
+    if (!awaiting && !item.manual && !item.test && entry.emailBasis === "contact") {
+      const contact = { company: entry.company, source: entry.source, email: item.to };
+      if (!(await isConfirmed(item.userId, contact))) return "That address needs your yes first.";
+    }
     // Someone sending it themselves has already decided the job suits them.
     if (!item.manual && !qualifies(publicSummary(entry), profile, false)) return "It no longer matches your preferences.";
     if (item.manual && !item.test && !item.mayWork && entry.workRule) return "The listing now limits who may work there.";

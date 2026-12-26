@@ -13,7 +13,8 @@ import { readIndex } from "../jobs/jobIndex";
 import { ApplicationError, getApplication } from "../applications/store";
 import { getRule, patchRule, planAllows } from "./access";
 import { workRestriction } from "@shared/workRules";
-import { itemsFor, recipientFor, scheduleSend, sendNow } from "./manual";
+import { rememberContact } from "./contacts";
+import { itemsFor, listingFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { findCandidates } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
 import { cancelItem, setDelivery } from "./send";
@@ -109,6 +110,7 @@ export const automationRouter = router({
         cvs: items.length,
         scheduled: count("scheduled") + count("sending"),
         sent: count("sent"),
+        asking: count("confirm"),
         failed: count("failed") + count("check"),
       },
       used: { today: used.today, week: used.week },
@@ -125,15 +127,17 @@ export const automationRouter = router({
       const userId = ctx.user.id;
       const app = await getApplication(userId, input.applicationId);
       const settings = await getSettings();
-      const [to, items, gmail, allowed, rule] = await Promise.all([
+      const [to, items, gmail, allowed, rule, listing] = await Promise.all([
         recipientFor(userId, app),
         itemsFor(userId, input.applicationId),
         connectionStatus(userId),
         planAllows(userId, settings),
         getRule(userId),
+        listingFor(app),
       ]);
       return {
         to,
+        contactOnly: listing?.emailBasis === "contact",
         workRule: workRestriction(app.job.description),
         gmail,
         allowed,
@@ -208,10 +212,29 @@ export const automationRouter = router({
     await patchRule(ctx.user.id, { status: "off", consentAt: null, note: null });
     let cancelled = 0;
     for (const item of await listItems(ctx.user.id)) {
-      if (item.status === "scheduled" && (await cancelItem(item, "You stopped Auto Apply."))) cancelled++;
+      if (["confirm", "scheduled"].includes(item.status) && (await cancelItem(item, "You stopped Auto Apply."))) cancelled++;
     }
     await logActivity(ctx.user.id, "stopped", `${cancelled} waiting emails cancelled.`);
     return { cancelled };
+  }),
+
+  /** The one-time yes for an address a listing only names. It is remembered. */
+  confirm: protectedProcedure.input(itemId).mutation(async ({ input, ctx }) => {
+    const item = await ownItem(ctx.user.id, input.id);
+    const entry = (await readIndex()).entries.find(e => e.id === item.jobId);
+    if (item.status !== "confirm") fail("That email isn't waiting for your yes.");
+    if (!entry || entry.hidden || entry.applyEmail !== item.to) fail("The listing changed, so it can't be sent.");
+    await rememberContact(ctx.user.id, { company: entry!.company, source: entry!.source, email: item.to });
+    const rule = await getRule(ctx.user.id);
+    const moved = await moveItem(input.id, ["confirm"], {
+      status: "scheduled",
+      scheduledAt: nextSendTime(new Date(), rule).toISOString(),
+    });
+    if (moved) {
+      await setDelivery(moved, "scheduled");
+      await logActivity(ctx.user.id, "scheduled", `${moved.title} at ${moved.company}, to ${moved.to}`);
+    }
+    return { success: true };
   }),
 
   cancel: protectedProcedure.input(itemId).mutation(async ({ input, ctx }) => {

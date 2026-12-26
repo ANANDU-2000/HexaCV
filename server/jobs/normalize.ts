@@ -1,13 +1,17 @@
 /** Turns what a source sends into our job shape, without filling in gaps. */
 import { createHash } from "node:crypto";
-import { CITIES, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
+import { CITIES, type EmailBasis, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
 import { extractSkills } from "@shared/skills";
 import { workRestriction } from "@shared/workRules";
-import { findEmails } from "../recipients";
+import { applicationContact } from "../recipients";
 
 export const MAX_DESCRIPTION = 20_000;
 
 export type RawJob = {
+  /** An address the source shows beside the listing, without saying what it is for. */
+  contactEmail?: string | null;
+  closesAt?: string | null;
+  walkIn?: boolean;
   externalId: string;
   title: string;
   company: string;
@@ -46,6 +50,10 @@ export type NormalizedJob = {
   /** An address the listing gives for applications. */
   applyEmail: string | null;
   workRule: string | null;
+  emailBasis: EmailBasis | null;
+  emailNote: string | null;
+  closesAt: string | null;
+  walkIn: boolean;
   description: string;
 };
 
@@ -86,6 +94,7 @@ const CITY_PATTERNS: Array<[string, RegExp]> = CITIES.map(city => {
     Delhi: "delhi",
     Kochi: "kochi|cochin",
     Thiruvananthapuram: "thiruvananthapuram|trivandrum",
+    Thrissur: "thrissur|trichur|koratty",
     Mumbai: "mumbai|navi mumbai",
   };
   return [city, new RegExp(`\\b(?:${aliases[city] ?? city.toLowerCase()})\\b`, "i")];
@@ -197,6 +206,8 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
 
   const description = (raw.descriptionText?.trim() || htmlToText(raw.descriptionHtml ?? "")).slice(0, MAX_DESCRIPTION);
   const cities = findCities(location);
+  const walkIn = !!raw.walkIn || /\bwalk[- ]?in\b/i.test(title) || /\bwalk[- ]?in (drive|interviews?)\b/i.test(description);
+  const contact = walkIn ? null : applicationContact(description, raw.contactEmail);
   return {
     id: hashOf(sourceId, raw.externalId),
     dedupeKey: hashOf(squash(company), squash(title), cities.join(",")),
@@ -215,7 +226,11 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
     source,
     publisher: raw.publisher?.trim() || null,
     applyUrl,
-    applyEmail: findEmails(description).emails[0]?.email ?? null,
+    applyEmail: contact?.email ?? null,
+    emailBasis: contact?.basis ?? null,
+    emailNote: contact?.note ?? null,
+    closesAt: raw.closesAt ?? null,
+    walkIn,
     workRule: workRestriction(description),
     description,
   };

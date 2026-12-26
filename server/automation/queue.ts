@@ -25,7 +25,7 @@ export function recentAddresses(items: QueueItem[], now: Date): Set<string> {
     items
       .filter(
         i =>
-          ["scheduled", "sending", "sent", "check"].includes(i.status) &&
+          ["confirm", "scheduled", "sending", "sent", "check"].includes(i.status) &&
           now.getTime() - Date.parse(i.sentAt ?? i.createdAt) < SAME_ADDRESS_DAYS * 86_400_000
       )
       .map(i => i.to.toLowerCase())

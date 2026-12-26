@@ -32,6 +32,9 @@ export const livePrepare: PrepareDeps = {
 /** The CV as it would be attached right now. */
 export const cvSections = (app: Application) => applyChanges(app.sections, app.changes, jobSkills(app));
 
+/** Unanswered questions at once, so AI work isn't spent on ones nobody looks at. */
+const MAX_ASKING = 3;
+
 const APPLIED = ["applied", "replied", "interview", "offer", "rejected", "withdrawn"];
 
 async function stillOpen(userId: string, c: Candidate): Promise<boolean> {
@@ -44,7 +47,9 @@ async function prepareOne(
   candidate: Candidate,
   test: boolean,
   now: Date,
-  deps: PrepareDeps
+  deps: PrepareDeps,
+  /** Prepared and then left for the person's yes. */
+  ask = false
 ): Promise<boolean> {
   const { userId } = rule;
   const id = queueId(userId, candidate.company, candidate.title, candidate.to!, test);
@@ -76,7 +81,7 @@ async function prepareOne(
     company: candidate.company,
     to: candidate.to!,
     test,
-    status: "scheduled",
+    status: ask ? "confirm" : "scheduled",
     scheduledAt,
     claimedAt: null,
     sentAt: null,
@@ -89,10 +94,10 @@ async function prepareOne(
   if (!added) return false;
   await patchApplication(userId, applicationId, () => ({
     email,
-    delivery: { status: "scheduled", to: candidate.to!, test, at: scheduledAt, messageId: null },
+    ...(!ask && { delivery: { status: "scheduled", to: candidate.to!, test, at: scheduledAt, messageId: null } }),
     ...(app.status === "draft" && { status: "ready" }),
   }));
-  await logActivity(userId, "scheduled", `${candidate.title} at ${candidate.company}, to ${candidate.to}`);
+  await logActivity(userId, ask ? "confirm" : "scheduled", `${candidate.title} at ${candidate.company}, to ${candidate.to}`);
   return true;
 }
 
@@ -119,13 +124,13 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   const test = rule.safeMode || settings.forceSafeMode;
   const items = (await listItems(userId)).filter(i => i.test === test);
   const used = usage(items, now, rule.timezone);
-  const room = Math.min(
+  let room = Math.min(
     Math.min(rule.dailyLimit, settings.maxDailyLimit) - used.today - used.waiting,
-    Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting,
-    PER_PERSON_PER_RUN,
-    limit
+    Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting
   );
-  if (room <= 0) {
+  const budget = Math.min(PER_PERSON_PER_RUN, limit);
+  let asking = items.filter(i => i.status === "confirm").length;
+  if (budget <= 0 || (room <= 0 && (test || asking >= MAX_ASKING))) {
     await stop(null);
     return 0;
   }
@@ -135,11 +140,16 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   let added = 0;
   let note: string | null = null;
   for (const candidate of await findCandidates(userId, settings, now)) {
-    if (added >= room) break;
+    if (added >= budget) break;
     if (!candidate.to || recently.has(candidate.to.toLowerCase())) continue;
+    // A test only reaches the person, so there is nothing to confirm.
+    const ask = !test && !!candidate.confirm;
+    if (ask ? asking >= MAX_ASKING : room <= 0) continue;
     try {
-      if (await prepareOne(rule, settings, candidate, test, now, deps)) {
+      if (await prepareOne(rule, settings, candidate, test, now, deps, ask)) {
         added++;
+        if (ask) asking++;
+        else room--;
         recently.add(candidate.to.toLowerCase());
       }
     } catch (error) {

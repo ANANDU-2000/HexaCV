@@ -1,7 +1,8 @@
-/** One adapter per job source. Only official, public or keyed APIs. */
+/** One adapter per job source. Only official, keyed or openly published lists. */
 import type { JobSourceType } from "@shared/jobs";
 import { fetchJson, SourceError, type FetchDeps } from "./http";
 import type { RawJob } from "./normalize";
+import { infopark, technopark } from "./parks";
 
 export type SourceRef = {
   type: JobSourceType;
@@ -14,12 +15,17 @@ export type FetchResult = {
   jobs: RawJob[];
   /** Metered requests used, for quota tracking. */
   requests: number;
+  /** Listings still open that weren't opened again. */
+  kept?: Array<{ externalId: string; closesAt: string | null }>;
+  /** More new listings are waiting than one run takes. */
+  more?: boolean;
 };
 
 export interface JobProvider {
   /** True when one fetch returns every open job, so missing ones have closed. */
   complete: boolean;
-  fetchJobs(source: SourceRef, deps?: FetchDeps): Promise<FetchResult>;
+  /** `known` says which listings are already held, so they aren't opened again. */
+  fetchJobs(source: SourceRef, deps?: FetchDeps, known?: (externalId: string) => boolean): Promise<FetchResult>;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -155,4 +161,4 @@ const jsearch: JobProvider = {
   },
 };
 
-export const PROVIDERS: Record<JobSourceType, JobProvider> = { greenhouse, lever, jsearch };
+export const PROVIDERS: Record<JobSourceType, JobProvider> = { greenhouse, lever, jsearch, technopark, infopark };

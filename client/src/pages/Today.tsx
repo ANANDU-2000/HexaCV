@@ -67,6 +67,9 @@ function AutoApply() {
           </Button>
         )}
       </div>
+      {!!data.counts.asking && (
+        <Row href="/auto-apply" title={`${data.counts.asking} waiting for your yes`} detail="Check the address, then it goes" />
+      )}
       {next.slice(0, 3).map(item => (
         <Row key={item.id} href={`/applications/${item.applicationId}`} title={item.title} detail={`${item.company} · ${when(item.scheduledAt)}${item.test ? " · test, to you" : ""}`} />
       ))}

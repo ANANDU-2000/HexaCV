@@ -6,7 +6,7 @@ import type { GmailDeps } from "../gmail/client";
 import { getStore } from "../store";
 import { activeRules } from "./access";
 import { livePrepare, prepareFor, type PrepareDeps } from "./prepare";
-import { recoverStale, sendDue } from "./send";
+import { dropStale, recoverStale, sendDue } from "./send";
 import { getSettings } from "./settings";
 
 const LOCK_MS = 8 * 60_000;
@@ -28,6 +28,7 @@ export async function runAutomation({ now = new Date(), prepare = livePrepare, g
   if (!(await takeLock(now))) return null;
   try {
     await recoverStale(now);
+    await dropStale(now);
     const settings = await getSettings();
     // Send first: preparing is slow and must not hold up what is already due.
     const sent = await sendDue(settings, now, gmail);

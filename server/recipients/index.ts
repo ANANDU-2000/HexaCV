@@ -43,6 +43,13 @@ const sentences = (text: string) =>
     .map(s => s.trim())
     .filter(Boolean);
 
+/** A listing that takes applications through a form or only on a site is never emailed, whatever else it says. */
+const BY_FORM =
+  /forms\.gle|docs\.google\.com\/forms|\b(fill|complete|submit|apply|register)\b[^.\n]{0,50}\bgoogle forms?\b|\bgoogle forms?\b[^.\n]{0,30}\b(link|below)\b/i;
+const ONLY_ELSEWHERE =
+  /\b(apply|applications?|submit\w*|accepted)\b[^.\n]{0,50}\bonly\b[^.\n]{0,20}\b(through|via|on|at|using)\b[^.\n]{0,40}\b(form|link|portal|website|careers? page)\b/i;
+export const appliesElsewhere = (text: string) => BY_FORM.test(text) || ONLY_ELSEWHERE.test(text);
+
 export const isRefusedMailbox = (email: string) => REFUSED_LOCAL.test(email.split("@")[0]);
 
 export function findEmails(text: string): {
@@ -52,6 +59,7 @@ export function findEmails(text: string): {
   const parts = sentences(plainAddresses(text));
   const accepted = new Map<string, string>();
   const rejected = new Map<string, string>();
+  const elsewhere = appliesElsewhere(text);
 
   parts.forEach((sentence, i) => {
     for (const match of sentence.match(EMAIL) ?? []) {
@@ -64,6 +72,8 @@ export function findEmails(text: string): {
         rejected.set(email, "That mailbox is not for applications.");
       } else if (other) {
         rejected.set(email, other[1]);
+      } else if (elsewhere) {
+        rejected.set(email, "It says to apply another way.");
       } else if (ENQUIRY.test(context) && !ASKS_FOR_CV.test(context)) {
         rejected.set(email, "It is for questions, not applications.");
       } else if (ASKS.some(pattern => pattern.test(context))) {
@@ -83,6 +93,33 @@ export function findEmails(text: string): {
     emails: Array.from(accepted, ([email, context]) => ({ email, context })),
     rejected: Array.from(rejected, ([email, reason]) => ({ email, reason })),
   };
+}
+
+/** A mailbox for anything at all. Only words asking for a CV there, or the company's own page, make it usable. */
+const GENERAL = /^(info|contact(us)?|hello|hi|admin|office|mail|mailus|reception|connect|general)([._+-]|$)/i;
+const NOT_BY_EMAIL = /\b(do not|don't|please no|never)\b[^.\n]{0,40}\b(send|e-?mail|mail)\b|not accept(ing)?\b[^.\n]{0,30}\be-?mail/i;
+/** "Send your CV" with no address means the one shown beside the listing, unless it points elsewhere. */
+const ELSEWHERE = /\b(portal|website|link|form|online|whats ?app|linkedin|naukri|walk)\b|https?:|www\./i;
+
+/**
+ * The address applications for this listing may go to, or null. `contact` is one
+ * the source shows beside the listing without saying what it is for.
+ */
+export function applicationContact(
+  description: string,
+  contact?: string | null
+): { email: string; basis: "asked" | "contact"; note: string } | null {
+  if (appliesElsewhere(description)) return null;
+  const beside = contact?.trim().toLowerCase() || "";
+  const found = findEmails(description);
+  const asked = found.emails.find(e => e.email === beside) ?? found.emails[0];
+  if (asked) return { email: asked.email, basis: "asked", note: asked.context };
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(beside) || isRefusedMailbox(beside) || NOT_BY_EMAIL.test(description)) return null;
+  if (found.rejected.some(r => r.email === beside && !r.reason.startsWith("The text doesn't ask"))) return null;
+  const words = sentences(description).find(s => ASKS_FOR_CV.test(s) && !ELSEWHERE.test(s) && !s.match(EMAIL));
+  if (words) return { email: beside, basis: "asked", note: words.slice(0, 300) };
+  if (GENERAL.test(beside.split("@")[0])) return null;
+  return { email: beside, basis: "contact", note: "The listing names it as the contact email." };
 }
 
 export function routeOf(text: string, emails: FoundEmail[], applyUrl: string): ApplicationRoute {

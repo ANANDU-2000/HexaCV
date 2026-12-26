@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { Link } from "wouter";
 
 const sourceName = (job: JobDetail) =>
-  job.source === "jsearch" ? (job.publisher ?? "Job search") : "Company careers page";
+  job.publisher ?? (job.source === "jsearch" ? "Job search" : "Company careers page");
 
 const facts = (job: JobDetail) => [
   { icon: MapPin, term: "Work mode", value: WORK_MODE_LABEL[job.workMode] },

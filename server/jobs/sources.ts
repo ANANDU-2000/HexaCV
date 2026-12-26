@@ -31,6 +31,12 @@ export const DEFAULT_SETTINGS: JobSettings = {
   searchMonthlyLimit: 180,
 };
 
+/** Kerala's IT parks. Added once to stores that already have sources, so removing one sticks. */
+const PARKS: Array<[JobSourceType, string, string]> = [
+  ["technopark", "technopark", ""],
+  ["infopark", "infopark", ""],
+];
+
 /** Each of these listed India roles when checked on 26 December 2026. */
 const DEFAULT_BOARDS: Array<[JobSourceType, string, string]> = [
   ["greenhouse", "razorpaysoftwareprivatelimited", "Razorpay"],
@@ -89,13 +95,21 @@ function newSource(type: JobSourceType, token: string, company: string): JobSour
 export async function listSources(): Promise<JobSource[]> {
   const store = getStore();
   let sources = await store.list<JobSource>(SOURCES);
-  if (!sources.length) {
-    sources = [
-      ...DEFAULT_BOARDS.map(([type, token, company]) => newSource(type, token, company)),
-      ...DEFAULT_SEARCHES.map(query => newSource("jsearch", query, "")),
-    ];
-    for (const source of sources) await store.set(SOURCES, source.id, source);
+  const seeded = await store.get<{ parks: boolean }>("config", "jobSeeds");
+  const added = sources.length
+    ? []
+    : [
+        ...DEFAULT_BOARDS.map(([type, token, company]) => newSource(type, token, company)),
+        ...DEFAULT_SEARCHES.map(query => newSource("jsearch", query, "")),
+      ];
+  if (!seeded?.parks) {
+    added.push(...PARKS.map(([type, token, company]) => newSource(type, token, company)).filter(p => !sources.some(s => s.id === p.id)));
   }
+  if (added.length) {
+    for (const source of added) await store.set(SOURCES, source.id, source);
+    sources = [...sources, ...added];
+  }
+  if (!seeded?.parks) await store.set("config", "jobSeeds", { parks: true });
   return sources.sort((a, b) => a.id.localeCompare(b.id));
 }
 

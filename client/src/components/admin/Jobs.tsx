@@ -8,7 +8,7 @@ import { Input } from "@/shared/ui/input";
 import type { JobSourceType } from "@shared/jobs";
 import { Card, muted, State, when } from "./parts";
 
-const TYPE_LABEL = { greenhouse: "Greenhouse", lever: "Lever", jsearch: "JSearch" };
+const TYPE_LABEL = { greenhouse: "Greenhouse", lever: "Lever", jsearch: "JSearch", technopark: "Technopark", infopark: "Infopark" };
 
 function Sources() {
   const utils = trpc.useUtils();

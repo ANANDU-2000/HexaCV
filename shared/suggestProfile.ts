@@ -15,6 +15,7 @@ const ALIASES: Record<string, City> = {
   madras: "Chennai",
   cochin: "Kochi",
   trivandrum: "Thiruvananthapuram",
+  trichur: "Thrissur",
 };
 
 type Suggestion = Pick<CareerProfile, "headline" | "skills" | "yearsExperience" | "cities" | "targetRoles">;

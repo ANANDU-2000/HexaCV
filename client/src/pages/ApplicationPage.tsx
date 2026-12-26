@@ -596,7 +596,12 @@ export default function ApplicationPage() {
                 <>
                   <p className="mt-2 break-all text-sm">
                     To: <span className="font-medium">{mail.to}</span>
-                    <span className="block text-muted-foreground">The address the listing gives for applications. Your CV goes as a PDF.</span>
+                    <span className="block text-muted-foreground">
+                      {mail.contactOnly
+                        ? "The listing only names this as its contact email. Sending confirms it takes applications."
+                        : "The address the listing gives for applications."}{" "}
+                      Your CV goes as a PDF.
+                    </span>
                   </p>
                   {emailFields}
                   {open && mail.workRule && (

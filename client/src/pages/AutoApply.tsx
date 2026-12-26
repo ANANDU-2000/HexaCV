@@ -379,6 +379,7 @@ function Emails({ items, timezone, onChange }: { items: QueueItem[]; timezone: s
   const cancel = trpc.automation.cancel.useMutation(options);
   const retry = trpc.automation.retry.useMutation(options);
   const resolve = trpc.automation.resolve.useMutation(options);
+  const confirm = trpc.automation.confirm.useMutation(options);
   if (!items.length) return null;
 
   return (
@@ -401,9 +402,21 @@ function Emails({ items, timezone, onChange }: { items: QueueItem[]; timezone: s
                 ? `Sent ${moment(item.sentAt, timezone)}`
                 : item.status === "scheduled"
                   ? `Goes after ${moment(item.scheduledAt, timezone)}`
-                  : (item.error ?? "")}
+                  : item.status === "confirm"
+                    ? "The listing only names this as its contact email. Should your application go there? We'll remember your answer."
+                    : (item.error ?? "")}
             </p>
             <div className="mt-1 flex flex-wrap gap-2 empty:hidden">
+              {item.status === "confirm" && (
+                <>
+                  <Button className="h-11" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: item.id })}>
+                    Yes, send it
+                  </Button>
+                  <Button variant="outline" className="h-11" disabled={cancel.isPending} onClick={() => cancel.mutate({ id: item.id })}>
+                    Don't send
+                  </Button>
+                </>
+              )}
               {item.status === "scheduled" && (
                 <Button variant="outline" className="h-11" disabled={cancel.isPending} onClick={() => cancel.mutate({ id: item.id })}>
                   Cancel

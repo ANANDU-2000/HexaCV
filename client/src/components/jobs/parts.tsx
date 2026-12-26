@@ -109,7 +109,7 @@ export function JobCard({
         <p className="mt-3 text-xs text-muted-foreground">{listedWhen(job)}</p>
       </Link>
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
-        <span className="text-xs text-muted-foreground">{job.applyEmail ? "Apply by email" : "Apply on the employer's site"}</span>
+        <span className="text-xs text-muted-foreground">{job.walkIn ? "Walk-in drive" : job.applyEmail ? "Apply by email" : "Apply on the employer's site"}</span>
         <Button asChild variant="outline" className="h-11">
           <Link href={`/apply/new?job=${job.id}`} aria-label={`Prepare an application for ${job.title} at ${job.company}`}>
             Prepare
