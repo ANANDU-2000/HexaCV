@@ -1,4 +1,5 @@
 /** Job applications: the tailored resume, what went with it, and where it stands. */
+import { extractSkills } from "./skills";
 import type { ResumeSection, SkillCategory } from "./types";
 
 export const APPLICATION_STATUSES = [
@@ -183,10 +184,13 @@ export function skillLines(categories: SkillCategory[]): string[] {
 export function reorderSkills(categories: SkillCategory[], wanted: string[]): SkillCategory[] {
   const want = new Set(wanted.map(w => w.toLowerCase()));
   const has = (skill: string) => (want.has(skill.toLowerCase()) ? 1 : 0);
-  const hits = (c: SkillCategory) => (c.skills ?? []).reduce((n, s) => n + has(s), 0);
+  // Groups with none of the job's skills drop below; the rest keep the person's
+  // order, since counting plain words buries a specialist group.
+  // The group's own name counts too: "LLM / GenAI" holds tools the word list doesn't know.
+  const named = (c: SkillCategory) => ((c.skills ?? []).some(s => has(s)) || extractSkills(c.category).some(s => has(s)) ? 1 : 0);
   return categories
     .map(c => ({ ...c, skills: [...(c.skills ?? [])].sort((a, b) => has(b) - has(a)) }))
-    .sort((a, b) => hits(b) - hits(a));
+    .sort((a, b) => named(b) - named(a));
 }
 
 /** The resume to send: the snapshot with the changes the person kept. */

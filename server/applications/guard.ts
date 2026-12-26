@@ -2,8 +2,8 @@
  * Checks a rewritten line against what the person actually wrote. A line that
  * brings in a number, a named skill or a name they never stated is thrown away.
  */
-import { extractSkills } from "@shared/skills";
-import { addedStockPhrases, addsLevel } from "@shared/writingRules";
+import { extractSkills, mentionsSkill } from "@shared/skills";
+import { addedClaims, addedStockPhrases, addsLevel } from "@shared/writingRules";
 import { isAiGeneratedPhrase, wordOverlapRatio } from "../contentValidation";
 
 const numbers = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
@@ -23,6 +23,7 @@ export function isSafeRewrite(
   if (!rewritten.trim() || rewritten.length > original.length * 2 + 80) return false;
   if (isAiGeneratedPhrase(rewritten) && !isAiGeneratedPhrase(original)) return false;
   if (addedStockPhrases(rewritten, original).length || addsLevel(rewritten, `${original}\n${nameSource}`)) return false;
+  if (addedClaims(rewritten, `${original}\n${skillSource}`).length) return false;
   // Very short lines share few words with any good rewording, such as "Did bug fixing" and "Fixed bugs".
   if (original.trim().split(/\s+/).length >= 5 && wordOverlapRatio(original, rewritten) < 0.25) return false;
 
@@ -32,11 +33,10 @@ export function isSafeRewrite(
 /** The numbers, named skills and names in the text that the person never wrote. */
 export function unstated(text: string, numberSource: string, skillSource: string, nameSource: string): string[] {
   const known = new Set(numbers(numberSource));
-  const skills = new Set(extractSkills(skillSource));
   const names = nameSource.toLowerCase();
   return [
     ...numbers(text).filter(n => !known.has(n)),
-    ...extractSkills(text).filter(s => !skills.has(s)),
+    ...extractSkills(text).filter(s => !mentionsSkill(skillSource, s)),
     ...properNouns(text).filter(word => !names.includes(word.toLowerCase())),
   ];
 }
@@ -57,4 +57,4 @@ export function keepsFacts(original: string, rewritten: string): boolean {
 
 /** A newly written passage, such as a summary, checked against the whole CV. */
 export const isGroundedText = (text: string, cv: string) =>
-  !!text.trim() && !addedStockPhrases(text, cv).length && !addsLevel(text, cv) && onlyStates(text, cv, cv, cv);
+  !!text.trim() && !addedStockPhrases(text, cv).length && !addsLevel(text, cv) && !addedClaims(text, cv).length && onlyStates(text, cv, cv, cv);

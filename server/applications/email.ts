@@ -6,8 +6,9 @@
  * sign-off are never left to a model.
  */
 import { mergeContent, resumeText, type Application, type ApplicationEmail } from "@shared/applications";
+import { applyAsks } from "@shared/applyAsks";
 import { extractSkills } from "@shared/skills";
-import { addedStockPhrases, addsLevel, CLAIMS_FIT, EMAIL_RULES, FACT_RULES, sentences } from "@shared/writingRules";
+import { addedStockPhrases, addsLevel, CLAIMS_FIT, EMAIL_RULES, FACT_RULES, sentences, withoutBackReference } from "@shared/writingRules";
 import { reviewLines } from "../cv/review";
 import { validateCoverLetterClaims } from "../coverLetterGenerator";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
@@ -106,20 +107,39 @@ async function reviewEmail(app: Application, paragraphs: string[], opts: Tracked
   };
 }
 
+const bare = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The post's own words first, when it asked for them in the subject. */
+export function subjectFor(title: string, name: string, asked: string, reference: string): string {
+  // "(~3 YOE)" is what the post wants, not part of the role: in a subject it only points at a gap.
+  const role = title.replace(/\s*\([^)]*\b(yoe|years?|yrs)\b[^)]*\)/gi, "").trim() || title;
+  const parts = asked ? [asked, bare(asked).includes(bare(role)) ? "" : role] : [`Application for ${role}`];
+  const code = reference && !bare(asked).includes(bare(reference)) ? ` (ref ${reference})` : "";
+  return `${[...parts, name].filter(Boolean).join(" - ").slice(0, 200 - code.length)}${code}`;
+}
+
 export async function composeEmail(
   app: Application,
   { instructions = "", useAi, opts }: { instructions?: string; useAi: boolean; opts: TrackedInvokeOptions }
 ): Promise<ApplicationEmail> {
   const header = mergeContent(app.sections).header;
   const name = header?.name?.trim() ?? "";
-  const subject = `Application for ${app.job.title}${name ? ` - ${name}` : ""}`.slice(0, 200);
+  // What the post asks for is copied by rule: a model is never trusted to remember it.
+  const asks = applyAsks(app.job.description);
+  const subject = subjectFor(app.job.title, name, asks.subject, asks.reference);
+  const asked = [
+    asks.wantsLocation && header?.location?.trim() ? `I'm based in ${header.location.trim()}.` : "",
+    asks.reference ? `Reference: ${asks.reference}.` : "",
+  ].filter(Boolean).join(" ");
+  const links = asks.wantsLinks ? (header?.links ?? []).map(link => link.url?.trim() ?? "").filter(Boolean) : [];
   const email = (paragraphs: string[], source: ApplicationEmail["source"]): ApplicationEmail => ({
     subject,
     body: [
       app.job.company ? `Hello ${app.job.company} team,` : "Hello,",
       ...paragraphs,
+      ...(asked ? [asked] : []),
       "I've attached my CV. Thank you for reading.",
-      ["Regards,", name, header?.phone?.trim()].filter(Boolean).join("\n"),
+      ["Regards,", name, header?.phone?.trim(), ...links].filter(Boolean).join("\n"),
     ].join("\n\n"),
     source,
   });
@@ -127,14 +147,20 @@ export async function composeEmail(
   if (useAi) {
     try {
       // The note always says which job it is about, whatever the model or the checks left out.
-      const role = app.job.title.split(/[(|,]| - /)[0].trim().toLowerCase();
-      const named = (paragraphs: string[]) =>
-        !paragraphs.length || [role, app.job.company.toLowerCase()].every(part => paragraphs.join(" ").toLowerCase().includes(part))
-          ? paragraphs
-          : [`I'm applying for the ${app.job.title} role at ${app.job.company}.`, ...paragraphs];
+      // "Acme (Acme Labs)" and "AI Engineer – Python" are said in their short forms.
+      const short = (value: string) => value.split(/[(|,–—]| - /)[0].trim().toLowerCase();
+      const named = (paragraphs: string[]) => {
+        if (!paragraphs.length) return paragraphs;
+        // With the sentence before it gone, "During that internship" has nothing to point at.
+        const body = paragraphs.map(withoutBackReference);
+        return [short(app.job.title), short(app.job.company)].every(part => body.join(" ").toLowerCase().includes(part))
+          ? body
+          : [`I'm applying for the ${app.job.title} role at ${app.job.company}.`, ...body];
+      };
       let extra = instructions;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const written = named(supportedParagraphs(app, await writeBody(app, extra, opts, attempt ? 20_000 : 30_000)));
+        const supported = supportedParagraphs(app, await writeBody(app, extra, opts, attempt ? 20_000 : 30_000));
+        const written = named(supported);
         let checked = { paragraphs: written, notes: [] as string[] };
         try {
           checked = await reviewEmail(app, written, opts);

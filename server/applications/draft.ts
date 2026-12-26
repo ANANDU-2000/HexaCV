@@ -9,7 +9,7 @@ import {
   type ResumeChange,
 } from "@shared/applications";
 import { extractSkills } from "@shared/skills";
-import { sentences } from "@shared/writingRules";
+import { sentences, withoutBackReference } from "@shared/writingRules";
 import { STRICT_REWRITE_RULES } from "../ai/grounding";
 import { generateCoverLetter, validateCoverLetterClaims } from "../coverLetterGenerator";
 import { reviewLines, type ReviewLine } from "../cv/review";
@@ -109,7 +109,9 @@ export function buildChanges(app: Application, ai: AiDraft): ResumeChange[] {
   const changes: ResumeChange[] = [];
   const add = (change: Omit<ResumeChange, "accepted">) => {
     const text = (lines: string[]) => lines.map(line => line.trim()).join("\n");
-    if (text(change.after) !== text(change.before)) changes.push({ ...change, accepted: true });
+    // A reworded bullet adds little and can drift from the source, so it waits for the person to switch it on.
+    const accepted = change.kind === "summary" || change.kind === "skills";
+    if (text(change.after) !== text(change.before)) changes.push({ ...change, accepted });
   };
 
   const summary = content.summary?.trim();
@@ -177,6 +179,25 @@ const letterSentences = (letter: string) =>
   );
 
 const isProse = (paragraph: string) => !/^(dear|hello|sincerely|regards)\b/i.test(paragraph.trim());
+
+const ABOUT_THE_POST = /\b(your|the) (posting|listing|job (post|ad|description)|advert(isement)?)\b/i;
+
+/** The checks can take sentences out; what is left still has to read as a letter about this job. */
+export function framedLetter(app: Application, letter: string): string {
+  const paragraphs = letter
+    .split(/\n\s*\n/)
+    .map(p => (isProse(p.trim()) ? sentences(p).filter(s => !ABOUT_THE_POST.test(s)).join(" ") : p.trim()))
+    .filter(Boolean);
+  const first = paragraphs.findIndex(isProse);
+  // With next to nothing left there is no letter worth sending.
+  if (first < 0 || paragraphs.filter(isProse).join(" ").split(/\s+/).length < 30) return "";
+  paragraphs[first] = withoutBackReference(paragraphs[first]);
+  const role = app.job.title.split(/[(|,–—]| - /)[0].trim().toLowerCase();
+  if (!paragraphs[first].toLowerCase().includes(role)) {
+    paragraphs.splice(first, 0, `I'm applying for the ${app.job.title} role at ${app.job.company}.`);
+  }
+  return paragraphs.join("\n\n");
+}
 
 /**
  * A second model reads each reworded line and each sentence of the letter. A
@@ -252,5 +273,5 @@ export async function draftApplication(app: Application, questions: string[], op
   // Side by side: one after the other could outlast the request.
   const [ai, coverLetter] = await Promise.all([askModel(app, questions, opts), letter()]);
   const checked = await checkDraft(app, buildChanges(app, ai), coverLetter, opts);
-  return { ...checked, answers: buildAnswers(app, questions, ai) };
+  return { ...checked, coverLetter: framedLetter(app, checked.coverLetter), answers: buildAnswers(app, questions, ai) };
 }

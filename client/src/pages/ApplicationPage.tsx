@@ -7,6 +7,7 @@ import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
 import { buildExportFilename } from "@/lib/exportFilename";
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { track } from "@/lib/analytics";
+import { applyAsks } from "@shared/applyAsks";
 import { trpc } from "@/lib/trpc";
 import {
   AlertDialog,
@@ -60,6 +61,36 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="font-display text-xl">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** The post's own instructions, so nothing it asks for is missed before sending. */
+function PostAsks({ text }: { text: string }) {
+  const { instructions, requirements } = useMemo(() => applyAsks(text), [text]);
+  if (!instructions.length && !requirements.length) return null;
+  return (
+    <Card title="What the post asks for">
+      {instructions.length > 0 && (
+        <ul className="mt-2 space-y-2 text-sm">
+          {instructions.map(item => (
+            <li key={item.text} className="break-words">
+              “{item.text}”
+              {item.yours && <span className="mt-0.5 block text-xs font-medium text-primary">Add this to the email in your own words.</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {requirements.length > 0 && (
+        <>
+          <p className="mt-3 text-sm font-medium">Check you're eligible before applying</p>
+          <ul className="mt-1 space-y-1 text-sm">
+            {requirements.map(line => (
+              <li key={line} className="break-words">“{line}”</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -474,7 +505,7 @@ export default function ApplicationPage() {
               {app.changes.length > 0 && (
                 <details className="mt-3">
                   <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline">
-                    What changed for this job ({app.changes.length})
+                    {app.changes.every(change => change.accepted) ? "What changed for this job" : "Changes and suggested rewording"} ({app.changes.length})
                   </summary>
                   {app.changes.map(change => {
                     const on = form.accepted[change.id] ?? change.accepted;
@@ -516,6 +547,8 @@ export default function ApplicationPage() {
                 </div>
               )}
             </Card>
+
+            <PostAsks text={app.job.description} />
 
             <Card title={mail?.to ? "Email your application" : "Apply"}>
               {sending.isLoading && <Skeleton className="mt-3 h-24 rounded-lg" />}

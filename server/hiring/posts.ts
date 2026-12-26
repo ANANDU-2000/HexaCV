@@ -1,6 +1,6 @@
 /** A person's own hiring posts. Only they can see them. */
 import { randomUUID } from "crypto";
-import type { HiringPost, PostDetails } from "@shared/hiring";
+import { rolesIn, type HiringPost, type PostDetails } from "@shared/hiring";
 import { findCities, levelOf, minYearsOf, safeApplyUrl } from "../jobs/normalize";
 import { isRefusedMailbox, routeOf } from "../recipients";
 import { getStore } from "../store";
@@ -45,6 +45,10 @@ export async function savePost(userId: string, input: NewPost): Promise<HiringPo
   const store = getStore();
   if ((await store.count(POSTS, [["userId", "==", userId]])) >= MAX_POSTS) {
     throw new PostError(`You can keep up to ${MAX_POSTS} posts. Delete some first.`);
+  }
+  const roles = rolesIn(input.title);
+  if (roles.length) {
+    throw new PostError(`The title lists several roles (${roles.join(", ")}). Keep the one you're applying for.`);
   }
   const address = checkEmail(input);
   const applyUrl = input.applyUrl ? safeApplyUrl(input.applyUrl) ?? "" : "";

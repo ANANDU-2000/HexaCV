@@ -117,8 +117,8 @@ export function levelOf(title: string): JobLevel {
 
 const YEARS = /\b(\d{1,2})(?:\.\d)?\s*(\+|plus)?\s*(?:(-|–|—|to)\s*\d{1,2}(?:\.\d)?\s*(\+)?\s*)?(?:years?|yrs?)\b/gi;
 /** Years that describe the company, an age or a contract, not what the applicant needs. */
-const NOT_ASKED_BEFORE = /(\b(last|past|founded|for over|for more than|for nearly|in our|period of)|(^|\n)\s*for)\s*$/i;
-const NOT_ASKED_AFTER = /^\s*(ago\b|of age\b|old\b|in business\b|of (building|innovation|history|growth|trust|operations?)\b)/i;
+const NOT_ASKED_BEFORE = /(\b(last|past|founded|for over|for more than|for nearly|in our|period of|combined|collective)|(^|\n)\s*for)\s*$/i;
+const NOT_ASKED_AFTER = /^\s*(ago\b|of age\b|old\b|in business\b|of (building|innovation|history|growth|trust|operations?|combined|collective)\b)/i;
 
 /**
  * The years of experience the description asks for. Separate requirements add up

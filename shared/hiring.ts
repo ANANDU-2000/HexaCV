@@ -17,6 +17,17 @@ export type FoundEmail = {
   context: string;
 };
 
+const ROLE_NOUN = /\b(engineer|developer|manager|executive|designer|analyst|scientist|advocate|writer|intern|accountant|consultant|specialist|architect|associate|officer|recruiter|marketer|director|lead|assistant|administrator|tester|editor)s?\b/i;
+
+/** The separate roles a title lists, or none when it names just one. */
+export function rolesIn(title: string): string[] {
+  const roles = title
+    .split(/(?:\s*(?:,|\||;|\+|&|\/)\s*|\s+(?:and|or)\s+)(?![^()]*\))/i)
+    .map(part => part.trim())
+    .filter(part => ROLE_NOUN.test(part));
+  return roles.length > 1 ? roles : [];
+}
+
 export type PostDetails = {
   title: string;
   company: string;

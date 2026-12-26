@@ -118,6 +118,13 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   // A few points spare: readers substitute fonts that run slightly wider than these measurements.
   const wrap = (value: string, max: number) => doc.splitTextToSize(value, max - 4) as string[];
 
+  /** The height some text will take once wrapped. */
+  const tall = (value: string | undefined, max = width, look: Look = {}) => {
+    if (!value?.trim()) return 0;
+    use(look);
+    return wrap(printable(value.trim()), max).length * lineOf(look.size ?? body);
+  };
+
   /** Wrapped text from x, moving down the page. */
   const write = (value: string | undefined, look: Look & { x?: number; max?: number } = {}) => {
     if (!value?.trim()) return;
@@ -132,7 +139,7 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   };
   const bullet = (value: string) => {
     if (!value.trim()) return;
-    ensure(lineOf(body));
+    ensure(tall(value, width - 12));
     use({ color: MUTED });
     mark("•", margin + 2, y + body);
     write(value, { x: margin + 12, color: SOFT });
@@ -141,7 +148,7 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
 
   const small: Look = { size: body - 0.8, color: MUTED };
   /** A title with a date or link against the right edge, on the same line. */
-  const row = (title: string, aside: string, url?: string, keep = 3) => {
+  const row = (title: string, aside: string, url?: string, after = 2 * lineOf(body)) => {
     const strong: Look = { weight: "bold", size: body + 0.4 };
     use(small);
     const text = printable(aside);
@@ -150,8 +157,8 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
     const max = beside ? width - asideWidth - 14 : width;
     use(strong);
     const titleLines = wrap(printable(title.trim()), max).length;
-    // The title stays with at least a line or two of what follows it.
-    ensure((titleLines + keep - 1) * lineOf(body));
+    // The title never sits alone at the foot of a page: what opens the entry goes with it.
+    ensure(titleLines * lineOf(body + 0.4) + after);
     const top = y;
     const page = doc.getNumberOfPages();
     write(title, { ...strong, max });
@@ -171,10 +178,10 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   };
 
   const headingSize = 9.4;
-  const heading = (title: string) => {
+  const heading = (title: string, first = 3 * lineOf(body)) => {
     y += gap;
-    // Room for the heading and a first entry, so it is never left alone at the foot of a page.
-    ensure(headingSize + 9 + 4 * lineOf(body));
+    // Room for the heading and its first entry, so it is never left alone at the foot of a page.
+    ensure(headingSize + 9 + Math.max(first, 2 * lineOf(body)));
     use({ size: headingSize, weight: "bold", color: ACCENT });
     put(printable(title.toUpperCase()), margin, y + headingSize, { charSpace: 0.9, heading: true });
     y += headingSize + 4.5;
@@ -245,7 +252,7 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
         const title = [item.title, item.subtitle].filter(Boolean).join(", ");
         if (!item.description?.trim()) return bullet(title);
         if (i) y += 4;
-        row(title, "", undefined, 2);
+        row(title, "", undefined, lineOf(body));
         write(item.description, { color: SOFT });
       });
     }
@@ -254,7 +261,7 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   const blocks: Record<CvBlock, () => void> = {
     summary: () => {
       if (!content.summary?.trim()) return;
-      heading("Summary");
+      heading("Summary", Math.min(tall(content.summary), 4 * lineOf(body)));
       write(content.summary, { color: SOFT });
     },
     skills: () => {
@@ -263,7 +270,8 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
       heading("Skills");
       for (const group of groups) {
         const list = printable(group.skills.join(", ")).replace(/\s+/g, " ");
-        const label = group.category ? `${printable(group.category)}:` : "";
+        // A group called "Skills" under the heading "Skills" says it twice.
+        const label = group.category && !/^(technical |key |core )?skills$/i.test(group.category.trim()) ? `${printable(group.category)}:` : "";
         ensure(lineOf(body));
         use({ weight: "bold" });
         let labelWidth = label ? widthOf(label) + 4 : 0;
@@ -283,10 +291,13 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
     experience: () => {
       const entries = content.experiences ?? [];
       if (!entries.length) return;
-      heading(experienceTitle(entries));
+      // The company and the first bullet stay with the job title.
+      const opening = (e: (typeof entries)[number]) =>
+        (e.role ? tall(e.company, width, { weight: "italic" }) : 0) + 2.5 + tall(e.description?.[0], width - 12);
+      heading(experienceTitle(entries), lineOf(body + 0.4) + opening(entries[0]));
       entries.forEach((e, i) => {
         if (i) y += 7;
-        row(e.role || e.company, dates(e.startDate, e.endDate, e.current));
+        row(e.role || e.company, dates(e.startDate, e.endDate, e.current), undefined, opening(e));
         if (e.role) write(e.company, { color: SOFT, weight: "italic" });
         y += 2.5;
         for (const line of e.description ?? []) bullet(line);
@@ -294,10 +305,14 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
     },
     projects: () => {
       if (!content.projects?.length) return;
-      heading("Projects");
+      const opening = (p: NonNullable<typeof content.projects>[number]) => {
+        const written = (p.description ?? "").split("\n").filter(l => l.trim());
+        return written.length > 1 ? tall(written[0], width - 12) : tall(written[0]) || lineOf(body);
+      };
+      heading("Projects", lineOf(body + 0.4) + opening(content.projects[0]));
       content.projects.forEach((p, i) => {
         if (i) y += 7;
-        row(p.name, shown(p.link ?? ""), href(p.link ?? ""));
+        row(p.name, shown(p.link ?? ""), href(p.link ?? ""), opening(p));
         const lines = (p.description ?? "").split("\n").filter(l => l.trim());
         if (lines.length > 1) lines.forEach(bullet);
         else write(lines[0], { color: SOFT });
@@ -310,7 +325,7 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
       content.educations.forEach((e, i) => {
         if (i) y += 5;
         const degree = [e.degree, e.field].filter(Boolean).join(", ");
-        row(degree || e.institution, e.graduationDate ?? "", undefined, 2);
+        row(degree || e.institution, e.graduationDate ?? "", undefined, lineOf(body));
         // A number is a grade point average; words such as "First Class" speak for themselves.
         const grade = e.gpa && (/^[\d./ %]+$/.test(e.gpa) ? `GPA ${e.gpa}` : e.gpa);
         write([degree ? e.institution : "", grade].filter(Boolean).join("  -  "), { color: SOFT });

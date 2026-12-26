@@ -90,24 +90,24 @@ export const FloatingLabelTextarea = React.forwardRef<
     wrapClassName?: string;
   }
 >(function FloatingLabelTextarea(
-  { id, label, hint, className, wrapClassName, placeholder = " ", ...props },
+  { id, label, hint, className, wrapClassName, placeholder, ...props },
   ref
 ) {
   const resolvedId = id || React.useId();
+  // A long field scrolls, so its label sits above it: inside, the text would run underneath.
   return (
-    <FloatingLabelShell
-      id={resolvedId}
-      label={label}
-      hint={hint}
-      className={wrapClassName}
-    >
+    <div className={cn("space-y-1.5", wrapClassName)}>
+      <label htmlFor={resolvedId} className="block text-sm font-medium text-muted-foreground">
+        {label}
+      </label>
       <textarea
         ref={ref}
         id={resolvedId}
         placeholder={placeholder}
-        className={cn(floatingFieldClasses, "min-h-[140px] resize-y", className)}
+        className={cn(floatingFieldClasses, "min-h-[140px] resize-y pt-3", className)}
         {...props}
       />
-    </FloatingLabelShell>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
   );
 });

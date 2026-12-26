@@ -8,7 +8,7 @@ import { mergeContent, resumeText, skillLines, type ResumeChange } from "@shared
 import { cvQuestions } from "@shared/cvQuestions";
 import { candidateStage } from "@shared/cvOrder";
 import type { ResumeSection } from "@shared/types";
-import { addedLevels, addedStockPhrases, FACT_RULES, WRITING_RULES, sentences } from "@shared/writingRules";
+import { addedClaims, addedLevels, addedStockPhrases, FACT_RULES, WRITING_RULES, sentences } from "@shared/writingRules";
 import { unstated, isGroundedText, isSafeRewrite, keepsFacts } from "../applications/guard";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
 import { parseJson, reviewLines, type Finding, type ReviewLine } from "./review";
@@ -99,7 +99,8 @@ async function askWriter(
             "You are a careful CV editor. Rewrite each line so it is clear, correct and natural, keeping its meaning. " +
             "Return every line you were given, by id. Lines with a 'fix' note were rejected: correct exactly what the note says.\n" +
             "The line with id 'summary' is 2 to 3 sentences, 40 to 70 words: who the person is, their most relevant work and their main tools, all from the CV. " +
-            "If its original is empty, write it from the CV facts; if the CV says too little, return an empty string. No pronouns and no present-tense verbs such as 'Manages'. Name only tools and fields the CV itself names. A 'Role wanted' is what they are after, not what they are: never call them by it.\n" +
+            "If it has an original, always return a corrected version of it, however short: fix the English, drop 'I' and 'my', and say a wish as 'Seeking a ... role'. " +
+            "If its original is empty, write it from the CV facts; if the CV says too little, return an empty string. No pronouns and no present-tense verbs such as 'Manages'. Name only tools and fields the CV itself names. Never join a tool from one job or project to work from another. A 'Role wanted' is what they are after, not what they are: never call them by it.\n" +
             `The candidate is ${stage === "fresher" ? "a student or recent graduate" : stage === "academic" ? "an academic researcher" : "an experienced professional"}.\n` +
             WRITING_RULES +
             FACT_RULES +
@@ -119,9 +120,21 @@ async function askWriter(
   );
 }
 
+const PAST: Record<string, string> = { lead: "led", build: "built", make: "made", run: "ran", write: "wrote", drive: "drove", hold: "held", take: "took", give: "gave", grow: "grew", oversee: "oversaw", teach: "taught", keep: "kept" };
+const firstWord = (line: string) => line.trim().toLowerCase().match(/^[a-z]+/)?.[0] ?? "";
+
+/** Whether the new line opens with the past of the verb the old one opened with: "Lead" made "Led". */
+function putInThePast(original: string, proposed: string): boolean {
+  const verb = firstWord(original).replace(/s$/, "");
+  const after = firstWord(proposed);
+  return !!verb && [PAST[verb], `${verb}ed`, `${verb}d`, `${verb}${verb.slice(-1)}ed`].includes(after);
+}
+
 /** The plain check, without AI. */
 function passes(line: Line, proposed: string, cv: string): boolean {
   if (line.id === "summary") return proposed.length <= 700 && isGroundedText(proposed, cv);
+  // A job still held isn't rewritten as if it had ended.
+  if (line.context.endsWith("(current)") && putInThePast(line.original, proposed)) return false;
   return isSafeRewrite(line.original, proposed, `${line.original}\n${line.context}`, cv) && keepsFacts(line.original, proposed);
 }
 
@@ -133,10 +146,10 @@ function groundedPart(summary: string, cv: string): string {
 
 /** Why the plain check turned a line down, naming the words so the writer can remove them. */
 function rejection(proposed: string, cv: string): string {
-  const named = [...unstated(proposed, cv, cv, cv), ...addedStockPhrases(proposed, cv), ...addedLevels(proposed, cv)];
+  const named = [...unstated(proposed, cv, cv, cv), ...addedStockPhrases(proposed, cv), ...addedLevels(proposed, cv), ...addedClaims(proposed, cv)];
   return named.length
     ? `The CV doesn't state these, so take them out: ${Array.from(new Set(named)).join(", ")}.`
-    : "Keep every number, tool and name from the original.";
+    : "Keep every number, tool and name from the original, and its tense.";
 }
 
 export async function writeCv(sections: ResumeSection[], opts: TrackedInvokeOptions): Promise<CvWriting> {

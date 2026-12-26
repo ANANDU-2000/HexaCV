@@ -51,8 +51,10 @@ export async function reviewLines(
             "You check rewritten CV lines. You did not write them. For each line compare 'proposed' with 'original' and the CV facts.\n" +
             "Report a finding only for a real problem:\n" +
             "- unsupported: states something (number, tool, scope, result, duty, seniority) that neither the original nor the CV facts state. " +
-            "This includes saying a tool was used on a project or job that doesn't name it (a skills list doesn't show where a skill was used), and calling the candidate by a role they only want.\n" +
-            "- changed_meaning: says something different, bigger or smaller than the original, or drops an important fact.\n" +
+            "This includes saying a tool was used on a project or job that doesn't name it (a skills list doesn't show where a skill was used), and calling the candidate by a role they only want. " +
+            "Also unsupported: joining tools or platforms from one job to work from another; an added purpose, method or qualifier such as 'production', 'backend' or 'regularly'; and one thing turned into several ('a service' into 'services').\n" +
+            "- changed_meaning: says something different, bigger or smaller than the original, or drops an important fact. " +
+            "'Handled' becoming 'Managed', 'work on' becoming 'develop', and dropping 'helped with' or 'take part in' are all bigger.\n" +
             "- grammar: a grammar, spelling or punctuation error, or a tense that differs from the original or from neighbouring lines of the same job.\n" +
             "- repetition: repeats the wording or opening of a neighbouring line.\n" +
             "- stock_language: generic filler that sounds machine-written.\n" +

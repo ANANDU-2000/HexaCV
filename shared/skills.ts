@@ -128,6 +128,15 @@ const CANONICAL = new Map<string, string>(
 // "react native" is its own skill, not an alias of React.
 CANONICAL.set("react native", "React Native");
 
+/** Whether the text mentions a skill at all, however it is capitalised. For checking a rewrite against its source. */
+export function mentionsSkill(text: string, name: string): boolean {
+  const skill = SKILLS.find(s => s.name === name);
+  if (!skill) return false;
+  const lower = text.toLowerCase();
+  // "I excel at teamwork" is not a mention of Excel; "sheets in excel" is.
+  return extractSkills(text).includes(name) || (!!skill.exact && new RegExp(`(?<![a-z0-9])(in|using|with|ms|and|,) *${name.toLowerCase()}(?![a-z0-9+#])`).test(lower));
+}
+
 /** One spelling per skill; unknown skills are kept as the person typed them. */
 export function canonicalSkill(input: string): string {
   const trimmed = input.trim().replace(/\s+/g, " ");

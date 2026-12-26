@@ -64,7 +64,7 @@ export default function ResumeStart() {
     if (!rawText) return;
     setError(null);
     track("cv_upload", { method: "paste" });
-    keep({ id: createDraftId(), source: "paste", rawText, sectionsFound: ["Pasted text"], createdAt: new Date().toISOString() });
+    keep({ id: createDraftId(), source: "paste", rawText, sectionsFound: [], createdAt: new Date().toISOString() });
   };
 
   return (

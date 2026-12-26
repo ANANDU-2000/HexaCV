@@ -28,6 +28,7 @@ export const STOCK_PHRASES: RegExp[] = [
   /i am writing to (express|apply)|express my (keen |strong )?interest/i,
   /esteemed (organi[sz]ation|company)|i would be (thrilled|honou?red)|perfect (fit|candidate)/i,
   /look(ing)? forward to hearing from you at your earliest/i,
+  /\bprepared to apply my\b|\bmeasurable (improvements?|impact|results)\b/i,
 ];
 
 export const WEAK_OPENER = /^(responsible for|duties included|helped( with| to)?|assisted( in| with)?|participated in|involved in|worked on|tasked with)\b/i;
@@ -49,6 +50,44 @@ export function addedLevels(text: string, source: string): string[] {
 }
 
 export const addsLevel = (text: string, source: string) => addedLevels(text, source).length > 0;
+
+/** Words that claim charge, completion or a setting, each with what the source must have said to earn it. */
+const CHARGE: Array<[RegExp, RegExp]> = [
+  [/\b(manage[ds]?|managing)\b/i, /\bmanag/i],
+  [/\b(led|leads?|leading)\b/i, /\b(led|lead)/i],
+  [/\b(owned|owns|owning)\b/i, /\bown/i],
+  [/\b(headed|directed|oversaw|oversees|overseeing)\b/i, /\b(head|direct|overs)/i],
+  // "Studied BSc" doesn't say it was finished, and a listed tool doesn't say where it was used.
+  [/\bcompleted\b/i, /\bcomplet/i],
+  [/\benvironments?\b/i, /\benvironment/i],
+];
+
+/** Charge of something, a purpose or a method bolted on: only the person may claim them. */
+export function addedClaims(text: string, source: string): string[] {
+  const own = source.toLowerCase();
+  const charge = CHARGE.flatMap(([said, earned]) => {
+    const word = said.exec(text)?.[0];
+    return word && !earned.test(own) ? [word] : [];
+  });
+  const purposes = Array.from(text.matchAll(/\bto (manage|support|enable|ensure|streamline|enhance|improve|optimi[sz]e)\b/gi))
+    .filter(m => !new RegExp(`\\b${m[1].toLowerCase().slice(0, 5)}`).test(own))
+    .map(m => m[0]);
+  const filler = (text.match(/\busing [\w-]+ (?:technologies|techniques|tools|best practices)\b/gi) ?? []).filter(
+    phrase => !own.includes(phrase.toLowerCase())
+  );
+  const shown = Array.from(text.matchAll(/\b(to showcase|showcasing|to demonstrate|demonstrating|to highlight|highlighting)\b/gi))
+    .filter(m => !/\b(showcas|demonstrat|highlight)/.test(own))
+    .map(m => m[0]);
+  return [...charge, ...purposes, ...filler, ...shown];
+}
+
+const BACK_REFERENCE = /^(during (that|this)[\w ]*?|in (that|this) (role|internship|position|project|time)|while there|there|in addition( to[^,]*)?|additionally|also|furthermore|moreover)\s*,\s*/i;
+
+/** An opening that points back at a sentence no longer there is taken off. */
+export function withoutBackReference(text: string): string {
+  const rest = text.replace(BACK_REFERENCE, "");
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
 
 /** Sentences, without breaking at "St. Joseph's", "M.Sc. Data" or "Pvt. Ltd". */
 export const sentences = (text: string) =>
@@ -78,7 +117,10 @@ export const FACT_RULES =
   "FACTS\n" +
   "- Use only what the source states. Never add or estimate a number, percentage, amount, count, date, employer, job title, qualification, project, tool, skill, responsibility or achievement.\n" +
   "- Keep every number, name and technology exactly as written.\n" +
-  "- A skill in a list doesn't show where it was used. Name a tool for a project or job only where that project or job itself names it.\n" +
+  "- A skill in a list doesn't show where it was used. Name a tool for a project or job only where that project or job itself names it, and never say the person has worked with or in a listed skill.\n" +
+  "- A number of years belongs only to what the source attaches it to. Never stretch it to other technologies.\n" +
+  "- Never say a course or degree was completed unless the source says so or gives the year it finished.\n" +
+  "- Never repeat what the job asks for as the person's own experience.\n" +
   "- Keep the meaning. Do not turn helping into leading, or a study project into production work.\n" +
   "- Never say how good the person is (proficient, expert, strong, skilled, extensive) unless the source says it. 'Knows a little' is not 'proficient'.\n" +
   "- The person must be able to defend every line in an interview.\n";
@@ -95,7 +137,7 @@ export const LETTER_RULES =
 export const EMAIL_RULES =
   "HOW TO WRITE THE EMAIL\n" +
   "- A short note from a real candidate to a real employer, not a cover letter. 50 to 120 words in the body.\n" +
-  "- First sentence: which role, at which company, plus one concrete reason drawn from the CV. No 'I hope this email finds you well', no 'I am writing to express my interest'.\n" +
+  "- First sentence: which role, at which company, plus one concrete reason drawn from the CV. No 'I hope this email finds you well', no 'I am writing to express my interest', no 'because'.\n" +
   "- Then one or two sentences of the most relevant experience or project from the CV, with its real detail.\n" +
   "- Stop there. Never add a sentence saying how this aligns with, matches or fits the role or its requirements: the reader can see that.\n" +
   "- Say the CV is attached, once. Close politely and briefly.\n" +

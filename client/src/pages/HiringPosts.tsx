@@ -6,7 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
-import { ROUTE_LABEL, type PostAnalysis } from "@shared/hiring";
+import { ROUTE_LABEL, rolesIn, type PostAnalysis } from "@shared/hiring";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -57,6 +57,7 @@ export default function HiringPosts() {
 
   const email = form.email.trim().toLowerCase();
   const fromPost = analysis?.emails.find(e => e.email === email);
+  const roles = rolesIn(form.title);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -128,6 +129,18 @@ export default function HiringPosts() {
               Job title
               <Input {...field("title")} required minLength={2} maxLength={150} />
             </label>
+            {roles.length > 0 && (
+              <div role="group" aria-label="Which role are you applying for?">
+                <p className="text-sm">The post lists several roles. Which one are you applying for?</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {roles.map(role => (
+                    <Button key={role} type="button" variant="outline" className="h-11" onClick={() => setForm(current => ({ ...current, title: role }))}>
+                      {role}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className={label}>
               Company
               <Input {...field("company")} required maxLength={100} />
@@ -170,7 +183,7 @@ export default function HiringPosts() {
               Pay, as written
               <Input {...field("salary")} maxLength={60} />
             </label>
-            <Button type="submit" className="h-12 w-full" disabled={save.isPending}>
+            <Button type="submit" className="h-12 w-full" disabled={save.isPending || roles.length > 0}>
               {save.isPending ? "Saving…" : "Save post"}
             </Button>
           </form>

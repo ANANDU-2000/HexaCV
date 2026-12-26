@@ -5,7 +5,7 @@ import { EXTRACT_PARSE_RULES } from "./ai/grounding";
 import { ParsedResume } from "../shared/types";
 import { nanoid } from "nanoid";
 import { addedStockPhrases } from "../shared/writingRules";
-import { datedAsWritten, notInProjects, ownHeadline, statedRole, toolsAsWritten } from "./cv/parsedChecks";
+import { datedAsWritten, notInProjects, ownHeadline, statedRole, toolsAsWritten, datedItems, describedAsWritten, employmentAsWritten, studiesAsWritten, titlesAsWritten, withoutEcho } from "./cv/parsedChecks";
 import { resumeHasRealContent,
   isPlaceholderText,
   isAiGeneratedPhrase,
@@ -368,7 +368,8 @@ function validateParsedAgainstSource(
     sourceText,
     inferred.targetRole || inferred.jobTitle
   );
-  const jobs = datedAsWritten(experiences, sourceText);
+  const jobs = employmentAsWritten(titlesAsWritten(datedAsWritten(experiences, sourceText), sourceText), sourceText);
+  const studies = studiesAsWritten(educations, certifications, sourceText);
   header.jobTitle = ownHeadline(header.jobTitle, sourceText, jobs);
   header.targetRole = ownHeadline(statedRole(header.targetRole, sourceText), sourceText, jobs);
 
@@ -381,14 +382,14 @@ function validateParsedAgainstSource(
 
   return {
     ...parsed,
-    customSections,
+    customSections: customSections && datedItems(customSections, sourceText),
     header,
     summary,
     skills,
     experiences: jobs,
-    projects: toolsAsWritten(projects, sourceText),
-    educations,
-    certifications,
+    projects: withoutEcho(describedAsWritten(toolsAsWritten(projects, sourceText), sourceText)),
+    educations: studies.educations,
+    certifications: studies.certifications,
     achievements: notInProjects(achievements, projects),
     languages,
     references,

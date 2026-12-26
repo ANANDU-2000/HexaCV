@@ -2,6 +2,7 @@
  * Which addresses in a listing or post are meant for applications. A CV only
  * goes where the text asks for applications. Nothing is ever guessed.
  */
+import { plainAddresses } from "@shared/applyAsks";
 import type { ApplicationRoute, FoundEmail } from "@shared/hiring";
 
 const EMAIL = /[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -23,6 +24,8 @@ const ASKS = [
   new RegExp(`\\b(send|e-?mail|mail|share|forward|drop|submit)\\b[^\\n]{0,90}\\b${DOCUMENT}\\b`, "i"),
   new RegExp(`\\b${DOCUMENT}\\b[^\\n]{0,70}\\b(to|at|on)\\b`, "i"),
   /\bapply\b[^\n]{0,60}\b(to|at|via|through|on|by)\b/i,
+  // "Apply: careers@company.com"
+  /\b(apply|applications?)(\s+here)?\s*[:\-–]\s*(e-?mail\s+)?[\w.+-]+@/i,
   /\b(interested|to apply)\b[^\n]{0,80}\b(send|e-?mail|mail|share|write|reach)\b/i,
 ];
 
@@ -38,7 +41,7 @@ export function findEmails(text: string): {
   emails: FoundEmail[];
   rejected: Array<{ email: string; reason: string }>;
 } {
-  const parts = sentences(text);
+  const parts = sentences(plainAddresses(text));
   const accepted = new Map<string, string>();
   const rejected = new Map<string, string>();
 
