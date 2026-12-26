@@ -37,7 +37,9 @@ export async function reviewLines(
   lines: ReviewLine[],
   cvFacts: string,
   opts: TrackedInvokeOptions,
-  timeoutMs = 40_000
+  timeoutMs = 40_000,
+  /** What this kind of writing is checked for, when it isn't a rewritten CV line. */
+  instructions?: string
 ): Promise<Review> {
   if (!lines.length) return { findings: [], questions: [] };
   const result = await trackedInvokeLLM(
@@ -48,6 +50,7 @@ export async function reviewLines(
         {
           role: "system",
           content:
+            instructions ??
             "You check rewritten CV lines. You did not write them. For each line compare 'proposed' with 'original' and the CV facts.\n" +
             "Report a finding only for a real problem:\n" +
             "- unsupported: states something (number, tool, scope, result, duty, seniority) that neither the original nor the CV facts state. " +

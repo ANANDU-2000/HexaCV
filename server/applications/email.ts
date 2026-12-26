@@ -8,7 +8,7 @@
 import { mergeContent, resumeText, type Application, type ApplicationEmail } from "@shared/applications";
 import { applyAsks } from "@shared/applyAsks";
 import { extractSkills } from "@shared/skills";
-import { addedStockPhrases, addsLevel, CLAIMS_FIT, EMAIL_RULES, FACT_RULES, sentences, withoutBackReference } from "@shared/writingRules";
+import { addedStockPhrases, addsLevel, claimsMore, CLAIMS_FIT, EMAIL_PADDING, EMAIL_RULES, FACT_RULES, sentences, withoutBackReference, withoutRepeats, withoutSecondNaming } from "@shared/writingRules";
 import { reviewLines } from "../cv/review";
 import { validateCoverLetterClaims } from "../coverLetterGenerator";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
@@ -24,18 +24,23 @@ export function supportedSentences(app: Application, paragraph: string): string[
   const figures = new Set(numbers(ownWords));
   const kept = sentences(paragraph)
     .filter(s => extractSkills(s).every(skill => skills.has(skill)) && numbers(s).every(n => figures.has(n)))
-    .filter(s => !addedStockPhrases(s, resume).length && !addsLevel(s, resume) && !CLAIMS_FIT.test(s));
-  return validateCoverLetterClaims(kept, resume, app.job.description, "", app.job.company).accepted;
+    .filter(s => !addedStockPhrases(s, resume).length && !addsLevel(s, resume) && !CLAIMS_FIT.test(s) && !EMAIL_PADDING.test(s))
+    .filter(s => !claimsUnlisted(s, resume));
+  return validateCoverLetterClaims(kept, resume, app.job.description, "", `${app.job.title}\n${app.job.company}`).accepted;
 }
 
 /** The written middle, keeping the model's paragraphs, with unsupported sentences removed. */
 function supportedParagraphs(app: Application, written: string): string[] {
-  return written
+  const paragraphs = written
     .split(/\n\s*\n/)
     // A model sometimes adds its own greeting or sign-off despite being told not to.
     .filter(p => !/^(hi|hello|dear)\b[^.!?]*,?$|^(regards|best|thanks|sincerely|thank you)[,.]?(\s|$)/i.test(p.trim()))
-    .map(p => supportedSentences(app, p).filter(s => !/\battached\b/i.test(s)).join(" "))
-    .filter(Boolean);
+    .map(p => supportedSentences(app, p).filter(s => !/\battached\b/i.test(s)));
+  const fresh = new Set(withoutRepeats(paragraphs.flat()));
+  const kept = paragraphs.map(list => list.filter(s => fresh.has(s)));
+  const said = withoutSecondNaming(kept.flat());
+  let next = 0;
+  return kept.map(list => list.map(() => said[next++]).join(" ")).filter(Boolean);
 }
 
 /** "Acme Infotech (P) Ltd" is how a register writes it, not how a person greets a team. */
@@ -49,18 +54,21 @@ export const teamName = (company: string) =>
 
 function factualParagraph(app: Application): string {
   const content = mergeContent(app.sections);
-  const have = new Set(extractSkills(resumeText(content)));
-  const shared = jobSkills(app).filter(s => have.has(s)).slice(0, 5);
+  const resume = resumeText(content);
+  const have = new Set(extractSkills(resume));
+  // A skill they only claim a little of isn't stated as if in full.
+  const shared = jobSkills(app).filter(s => have.has(s) && !claimsMore(`I know ${s}.`, resume).length).slice(0, 4);
+  const list = shared.length > 1 ? `${shared.slice(0, -1).join(", ")} and ${shared[shared.length - 1]}` : shared[0];
   const job = content.experiences?.[0];
   const project = content.projects?.[0];
   return [
-    `I'm applying for the ${app.job.title} role at ${teamName(app.job.company)}.`,
-    shared.length ? `My CV shows ${shared.join(", ")}, which the role mentions.` : "",
+    `I'm applying for the ${app.job.title} role.`,
     job?.role && job.company
-      ? `${job.current ? "I currently work" : "I have worked"} as ${job.role} at ${job.company}.`
+      ? `${job.current ? "I currently work" : "I have worked"} as ${/^[aeio]/i.test(job.role) ? "an" : "a"} ${job.role} at ${job.company}.`
       : project?.name
         ? `One of my projects is ${project.name}.`
         : "",
+    list ? `I know ${list}.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -85,7 +93,7 @@ async function writeBody(app: Application, extra: string, opts: TrackedInvokeOpt
           content:
             EMAIL_RULES +
             FACT_RULES +
-            "Return only the middle of the email, as two short paragraphs in first person, 90 to 150 words. " +
+            "Return only the middle of the email. " +
             `The greeting, the line about the attached CV and the sign-off are added for you, so leave them out. ${extra}`,
         },
         { role: "user", content: facts(app) },
@@ -99,26 +107,56 @@ async function writeBody(app: Application, extra: string, opts: TrackedInvokeOpt
 }
 
 /**
- * A second reader for the written note, sentence by sentence. A sentence the CV
- * can't support is taken out; its note goes back to the writer if too little is left.
+ * An email is meant to restate the CV in the person's own voice, so it is checked
+ * for truth only. The CV line reviewer's rules would throw that away.
+ */
+const EMAIL_REVIEW =
+  "You fact-check the sentences of a job application email against the writer's CV. You did not write them.\n" +
+  "An email is meant to retell the CV. Changing tense, speaking in the first person, joining facts from the same job, " +
+  "naming the current or latest job and saying someone applies for a role are all correct. Never report them.\n" +
+  "Report a finding only when:\n" +
+  "- unsupported: the sentence states something the CV does not (a number, tool, language, duty, result, level or quality), " +
+  "makes a part bigger than the CV says (helping becoming leading), or moves a tool or result to work the CV does not attach it to.\n" +
+  "- stock_language: the sentence states no fact at all, only enthusiasm, praise or a summary of the other sentences.\n" +
+  "Say what is wrong in one short note. Return an empty 'questions' array, and empty findings when all is true.";
+
+/** "I speak Hindi" and "I know Tally" may only name what the CV names, whatever the job asks for. */
+const claimsUnlisted = (sentence: string, resume: string) =>
+  /\bI (also )?(speak|know)\b/i.test(sentence) &&
+  (sentence.replace(/^.*?\b(speak|know)\b/i, "").match(/\b[A-Z][\w+#]*/g) ?? []).some(word => !resume.toLowerCase().includes(word.toLowerCase()));
+
+// English shows in the email itself.
+const LANGUAGES = ["Hindi", "Malayalam", "Tamil", "Kannada", "Telugu", "Marathi", "Bengali", "Gujarati", "Punjabi", "Urdu", "Arabic", "French", "German", "Japanese"];
+
+/** A language the job asks for and the CV names is said by rule: it can decide who gets the call. */
+function languageLine(app: Application, written: string): string {
+  const resume = resumeText(mergeContent(app.sections));
+  const named = (text: string, language: string) => new RegExp(`\\b${language}\\b`, "i").test(text);
+  const spoken = LANGUAGES.filter(l => named(app.job.description, l) && named(resume, l) && !named(written, l));
+  return spoken.length ? `I speak ${spoken.join(" and ")}.` : "";
+}
+
+/**
+ * A second reader for the written note, sentence by sentence. What it faults goes
+ * back to the writer once, so a good sentence is mended; what is still wrong is taken out.
  */
 async function reviewEmail(app: Application, paragraphs: string[], opts: TrackedInvokeOptions) {
   const split = paragraphs.map(sentences);
   const lines = split.flatMap((list, p) =>
     list.map((sentence, s) => ({
       id: `${p}:${s}`,
-      context: "Sentence of a job application email. Saying they are applying or interested is not a claim.",
+      context: "Sentence of a job application email",
       original: "",
       proposed: sentence,
     }))
   );
   const known = `Applying for: ${app.job.title} at ${app.job.company}\n${resumeText(mergeContent(app.sections))}`;
-  const { findings } = await reviewLines(lines, known, opts, 20_000);
-  const wrong = findings.filter(f => ["unsupported", "changed_meaning", "stock_language"].includes(f.problem));
+  const { findings } = await reviewLines(lines, known, opts, 20_000, EMAIL_REVIEW);
+  const wrong = findings.filter(f => ["unsupported", "stock_language"].includes(f.problem));
   const dropped = new Set(wrong.map(f => f.id));
   return {
     paragraphs: split.map((list, p) => list.filter((_, s) => !dropped.has(`${p}:${s}`)).join(" ")).filter(Boolean),
-    notes: wrong.map(f => f.note),
+    notes: wrong.map(f => `"${lines.find(line => line.id === f.id)!.proposed}": ${f.note}`),
   };
 }
 
@@ -153,7 +191,7 @@ export async function composeEmail(
     body: [
       app.job.company ? `Hello ${teamName(app.job.company)} team,` : "Hello,",
       ...paragraphs,
-      ...(asked ? [asked] : []),
+      ...[languageLine(app, paragraphs.join(" ")), asked].filter(Boolean),
       "I've attached my CV and would be glad to talk through this work on a call.",
       ["Regards,", name, header?.phone?.trim(), ...links].filter(Boolean).join("\n"),
     ].join("\n\n"),
@@ -169,24 +207,32 @@ export async function composeEmail(
         if (!paragraphs.length) return paragraphs;
         // With the sentence before it gone, "During that internship" has nothing to point at.
         const body = paragraphs.map(withoutBackReference);
-        return body.join(" ").toLowerCase().includes(short(app.job.title))
+        const all = body.join(" ").toLowerCase();
+        return all.includes(short(app.job.title)) && /\bapply(ing)?\b/.test(all)
           ? body
-          : [`I'm applying for the ${app.job.title} role.`, ...body];
+          : [`I'm applying for the ${app.job.title} role. ${body[0]}`, ...body.slice(1)];
       };
       let extra = instructions;
+      let trimmed: string[] = [];
+      const words = (paragraphs: string[]) => paragraphs.join(" ").split(/\s+/).length;
       for (let attempt = 0; attempt < 2; attempt++) {
         const supported = supportedParagraphs(app, await writeBody(app, extra, opts, attempt ? 20_000 : 30_000));
         const written = named(supported);
-        let checked = { paragraphs: written, notes: [] as string[] };
+        let checked: Awaited<ReturnType<typeof reviewEmail>>;
         try {
           checked = await reviewEmail(app, written, opts);
         } catch (error) {
-          // The person reads every email before it goes, so an unreviewed draft is still usable.
+          // Automation can send without anyone reading it, so an unreviewed draft is never used.
           console.warn("[applications] email review failed:", (error as Error).message);
+          continue;
         }
-        if (checked.paragraphs.join(" ").split(/\s+/).length >= 25) return email(named(checked.paragraphs), "ai");
-        extra = `${instructions}\nA reviewer found these problems in your last draft. Fix them:\n- ${checked.notes.join("\n- ")}\nYour last draft:\n${written.join("\n\n")}`;
+        if (words(checked.paragraphs) >= 25) {
+          if (!checked.notes.length) return email(named(checked.paragraphs), "ai");
+          if (words(checked.paragraphs) > words(trimmed)) trimmed = checked.paragraphs;
+        }
+        extra = `${instructions}\nA reviewer found these problems in your last draft. Rewrite those sentences so they are true, keeping their facts:\n- ${checked.notes.join("\n- ")}\nYour last draft:\n${written.join("\n\n")}`;
       }
+      if (trimmed.length) return email(named(trimmed), "ai");
     } catch (error) {
       console.warn("[applications] email draft failed:", (error as Error).message);
     }

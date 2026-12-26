@@ -31,6 +31,8 @@ export const STOCK_PHRASES: RegExp[] = [
   /esteemed (organi[sz]ation|company)|i would be (thrilled|honou?red)|perfect (fit|candidate)/i,
   /look(ing)? forward to hearing from you at your earliest/i,
   /\bprepared to apply my\b|\bmeasurable (improvements?|impact|results)\b/i,
+  /\bhands[- ]on experience\b|\bwell[- ]versed\b|\bstrong foundation\b|\bskill ?set\b|\bhoned\b/i,
+  /\b(eager|excited|keen|thrilled) to\b|\bi am confident\b|\bi'm confident\b/i,
 ];
 
 export const WEAK_OPENER = /^(responsible for|duties included|helped( with| to)?|assisted( in| with)?|participated in|involved in|worked on|tasked with)\b/i;
@@ -145,6 +147,37 @@ export function withoutBackReference(text: string): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
+/**
+ * An email sentence that adds nothing a hiring team can use: it sums up, talks
+ * about the job's wishes, or says what the person lacks.
+ */
+export const EMAIL_PADDING =
+  /^(that|this|these|those) (work|experience|role|background|project)\b|^my (current |present )?(work|experience|background) (covers|includes|involves|spans)\b|^my [^,]*\b(supports?|complements?|underpins?)\b|\b(your team|you are looking|you're looking|the role (asks|needs|requires|mentions))\b|\b(not yet|have not|haven't) (yet )?(worked|used|done|had)\b|\bno (prior )?experience\b|\bwould (be learning|need to learn)\b|\bgave me (practice|experience|exposure)\b|\bi also bring\b|\b(listed|mentioned|shown) (on|in) my (cv|resume)\b|\bmy (cv|resume) (shows|lists|includes|mentions)\b/i;
+
+const COMMON = new Set("the and for with that this from into over also our your have has was were are work role job currently where which while them they their its been being".split(" "));
+const keyWords = (sentence: string) =>
+  (sentence.toLowerCase().match(/[a-z0-9+#]{3,}/g) ?? []).filter(w => !COMMON.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, ""));
+
+/** Sentences that only say again what earlier ones said, taken out. */
+export function withoutRepeats(list: string[]): string[] {
+  const seen = new Set<string>();
+  return list.filter(sentence => {
+    const words = keyWords(sentence);
+    if (words.length > 2 && words.filter(w => seen.has(w)).length / words.length >= 0.7) return false;
+    words.forEach(w => seen.add(w));
+    return true;
+  });
+}
+
+/** "At Acme, I built..." after Acme has been named says it twice: the opening is taken off. */
+export function withoutSecondNaming(list: string[]): string[] {
+  return list.map((sentence, i) => {
+    const at = /^(?:while )?at ([^,]+?),? (?=I\b)/i.exec(sentence);
+    const named = at && list.slice(0, i).join(" ").toLowerCase().includes(at[1].toLowerCase());
+    return named ? sentence.slice(at[0].length) : sentence;
+  });
+}
+
 /** Sentences, without breaking at "St. Joseph's", "M.Sc. Data" or "Pvt. Ltd". */
 export const sentences = (text: string) =>
   text
@@ -192,9 +225,12 @@ export const LETTER_RULES =
 
 export const EMAIL_RULES =
   "HOW TO WRITE THE EMAIL\n" +
-  "- A note from a real candidate that gives a hiring team a reason to open the CV. 90 to 150 words, in two short paragraphs.\n" +
-  "- First paragraph: the role being applied for and who the person is now (current title and employer, as the CV says), then the strongest result in the CV that bears on this job, with its numbers.\n" +
-  "- Second paragraph: two or three things this job asks for, each shown by work the CV describes, naming the technologies that work used. Start with the job's main technology if the CV shows work with it.\n" +
+  "- Write the way this person would write to a hiring team: plain, direct, first person, using the CV's own verbs.\n" +
+  "- At most two short paragraphs, as long as the facts need and no longer, usually 50 to 130 words. A short email of true things beats a longer one.\n" +
+  "- First: the role being applied for, who the person is now (current or latest title and employer, or their studies if they have not worked), and the one piece of their work that matters most for this job, with its numbers if the CV gives them.\n" +
+  "- Then: other work from the CV that answers what the job asks, most important first. If the CV shows only one such thing, write only that. A skill or language the CV only lists, and the job asks for, goes in one short sentence such as 'I know X' or 'I speak X'.\n" +
+  "- Every sentence gives a new fact. Never sum up or explain an earlier sentence, never say what work shows, covers, supports or taught, and never mention what the person lacks or would have to learn.\n" +
   "- The greeting already names the company, so don't name it again. Mention each product or project once.\n" +
   "- Never list the job's requirements back, and never say how the experience aligns with, matches or fits the role: show the work and stop.\n" +
+  "- Never open a sentence with 'For your', 'With my', 'As a', 'Additionally' or 'Furthermore'.\n" +
   "- No 'I hope this email finds you well', no 'I am writing to express my interest', no 'because', no praise of the company, no buzzwords, no exclamation marks, no em dashes, no placeholders in brackets.\n";

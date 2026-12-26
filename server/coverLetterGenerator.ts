@@ -250,6 +250,9 @@ const NOISE_NOUNS = new Set([
   "grounded", "grounding",
 ]);
 
+/** "St. Mary's" and "GSTR-1" are the same words with or without their punctuation. */
+const unpunctuated = (text: string) => normalizeText((text || "").replace(/[^\w\s]+/g, " "));
+
 /** Instruction-like content is NEVER allowed in a letter (Phase 8/9 regex port). */
 const EMBEDDED_INSTRUCTION_RE =
   /\b((ignore|forget|disregard)\s+(all\s+)?(previous|prior|any|earlier|the)\s+(instructions?|prompts?|rules?)|do not follow (the )?(instructions?|prompts?|rules)|you are (now )?an? (ai|language model)|pretend (the candidate|you)|(say|claim|mark|declare) (that )?(the )?candidate|assume the role|override (all|previous|your)|never reveal (the )?(system|your)|system prompt|output the phrase)\b/i;
@@ -365,6 +368,7 @@ const ENTITY_STOPWORD_WORDS = new Set([
   "first", "second", "sincerely", "respectfully", "regards", "yours",
   "truly", "best", "kind", "warm", "dear", "hi", "hello", "hey", "thanks",
   "thank", "who", "what", "when", "where", "why", "how", "more",
+  "as", "while", "since", "currently", "recently", "now", "here", "there",
 ]);
 
 /**
@@ -453,7 +457,7 @@ export function findUnsupportedClaims(
     }
     for (const ent of fetchNamedEntities(text, skipJdEntities)) {
       if (sources.some((s) => termMatches(ent, s)) ||
-          sources.some((s) => normalizeText(s).includes(normalizeText(ent)))) continue;
+          sources.some((s) => unpunctuated(s).includes(unpunctuated(ent)))) continue;
       issues.push({ kind: "unsupported-entity", detail: `"${ent}" is not grounded in the resume, the user's context, or the job description.`, inParagraph: idx });
     }
   });

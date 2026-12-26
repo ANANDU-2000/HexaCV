@@ -3,6 +3,7 @@ import type { Application } from "@shared/applications";
 import { checkCv } from "@shared/cvCheck";
 import type { ResumeSection } from "@shared/types";
 import { composeEmail, supportedSentences, teamName } from "./applications/email";
+import { withoutRepeats, withoutSecondNaming } from "@shared/writingRules";
 import { keepCvFile, listCvFiles, MAX_CV_FILES, readCvFile } from "./cv/originals";
 import { PdfError, cvFileName, printable, renderCvPdf } from "./cv/pdf";
 import { extractText } from "./fileParser";
@@ -18,6 +19,43 @@ const app = {
   sections,
   job: { title: "React Developer", company: "Acme", location: "Kochi", applyUrl: null, description: "We need React and Java. 3 years." },
 } as Application;
+
+describe("email sentences", () => {
+  const teacher = {
+    sections: [
+      { id: "e", type: "experience", order: 1, visible: true, content: { experiences: [{ id: "1", role: "Accounts Teacher", company: "St. Mary's Public School", startDate: "Jun 2021", current: true, description: ["Taught GSTR-1 filing to 40 students."] }] } },
+    ] as ResumeSection[],
+    job: { title: "Online Accounts Tutor", company: "Tutorwise", description: "Teach accounts online." },
+  } as Application;
+
+  it("keeps the person's own words, whatever their punctuation", () => {
+    const own = "I am applying for the Online Accounts Tutor role. As Accounts Teacher at St. Mary's Public School, I taught GSTR-1 filing to 40 students.";
+    expect(supportedSentences(teacher, own).join(" ")).toBe(own);
+  });
+
+  it("never claims a language or tool only the job names", () => {
+    const hindi = { ...teacher, job: { ...teacher.job, description: "Teach accounts online. Good Hindi required." } } as Application;
+    expect(supportedSentences(hindi, "I speak Hindi.")).toEqual([]);
+  });
+
+  it("says a language the job asks for when the CV names it", async () => {
+    const person = {
+      sections: [{ id: "k", type: "skills", order: 1, visible: true, content: { skills: [{ category: "Languages", skills: ["Malayalam", "Hindi"] }] } }] as ResumeSection[],
+      job: { title: "Field Executive", company: "Acme", description: "Malayalam required." },
+    } as Application;
+    const { body } = await composeEmail(person, { useAi: false, opts: {} });
+    expect(body).toContain("I speak Malayalam.");
+    expect(body).not.toContain("Hindi");
+  });
+
+  it("drops summing up, missing skills and repeats", () => {
+    expect(supportedSentences(teacher, "That work covered teaching accounts. I have not yet worked with online classes.")).toEqual([]);
+    expect(supportedSentences(teacher, "I also have GSTR-1 experience listed on my CV.")).toEqual([]);
+    expect(withoutSecondNaming(["I teach at St. Mary's Public School.", "At St. Mary's Public School, I taught GSTR-1 filing."])[1]).toBe("I taught GSTR-1 filing.");
+    const first = "I taught GSTR-1 filing to 40 students.";
+    expect(withoutRepeats([first, "I taught students GSTR-1 filing.", "I run a remedial batch on Saturdays."])).toEqual([first, "I run a remedial batch on Saturdays."]);
+  });
+});
 
 describe("CV PDF", () => {
   it("renders a PDF that names the candidate and company", () => {
@@ -80,7 +118,7 @@ describe("application email", () => {
     const email = await composeEmail(app, { useAi: false, opts: {} });
     expect(email.source).toBe("template");
     expect(email.subject).toBe("Application for React Developer - Asha Nair");
-    expect(email.body).toContain("My CV shows React");
+    expect(email.body).toContain("I know React");
     expect(email.body).not.toContain("Java,");
     expect(email.body).toContain("Asha Nair\n90000 00000");
   });
