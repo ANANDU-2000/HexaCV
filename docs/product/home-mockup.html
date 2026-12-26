@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HexaCV home mockup (sample data)</title>
+<style>
+:root{--paper:#F5F8F7;--ink:#14201D;--green:#123832;--orange:#B45621;--ok:#3F7A54;--warn:#8a6420;--line:#D9E2DF;--mute:#56655f}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#e6ecea;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tabs button{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:#fff}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.phone{width:100%;max-width:390px;background:var(--paper);border-radius:28px;overflow:hidden;box-shadow:0 18px 50px #12383230}
+header{background:var(--green);color:#EAF3F0;padding:22px 20px 20px}
+.hi{display:flex;justify-content:space-between;align-items:center;font-size:13px;opacity:.85}
+.live{display:flex;align-items:center;gap:7px}
+.live i{width:8px;height:8px;border-radius:50%;background:#7FD6A4;animation:beat 2s infinite}
+@keyframes beat{50%{box-shadow:0 0 0 6px #7fd6a433}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{font:400 29px/1.18 Georgia,"Iowan Old Style",serif;margin:14px 0 14px}
+h1 em{font-style:normal;color:#F2B48C}
+.funnel{display:flex;gap:18px;font-size:12px;opacity:.9}
+.funnel b{display:block;font:400 22px Georgia,serif}
+.day{position:relative;padding:18px 16px 6px 74px}
+.day:before{content:"";position:absolute;left:58px;top:24px;bottom:10px;width:2px;background:var(--line)}
+.ev{position:relative;margin-bottom:12px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.ev time{position:absolute;left:-62px;top:13px;width:38px;text-align:right;font-size:12px;color:var(--mute)}
+.ev:before{content:"";position:absolute;left:-21px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--ok)}
+.ev.next:before{background:var(--paper);border-color:var(--green)}
+.ev.you:before{background:var(--orange);border-color:var(--orange)}
+.ev.out{background:transparent;border-style:dashed}
+.ev.out:before{background:var(--line);border-color:var(--line)}
+summary{list-style:none;cursor:pointer;padding:11px 13px}
+summary::-webkit-details-marker{display:none}
+.t{font-weight:600}
+.s{font-size:13px;color:var(--mute)}
+.tag{float:right;font-size:12px;font-weight:600;color:var(--ok)}
+.next .tag{color:var(--green)}.you .tag{color:var(--orange)}
+.more{padding:0 13px 13px;font-size:13px;border-top:1px solid var(--line);padding-top:10px}
+.more p{margin-bottom:8px}
+.q{border-left:3px solid var(--line);padding-left:8px;color:var(--mute)}
+.row{display:flex;gap:8px}
+.btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn.main{background:var(--green);border-color:var(--green);color:#fff}
+.now{position:relative;margin:2px 0 14px;font-size:12px;font-weight:700;color:var(--orange)}
+.now:after{content:"";position:absolute;left:-30px;right:0;top:-4px;height:2px;background:var(--orange)}
+.foot{padding:8px 16px 14px}
+.meter{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;margin-bottom:8px}
+.hold{position:relative;overflow:hidden;width:100%;min-height:50px;border-radius:12px;border:1px solid var(--ink);font-weight:600;touch-action:none;user-select:none}
+.hold span{position:relative}
+.hold:before{content:"";position:absolute;inset:0;background:#B4562133;transform:scaleX(0);transform-origin:left;transition:transform .15s}
+.hold.down:before{transform:scaleX(1);transition:transform 1s linear}
+nav{display:flex;border-top:1px solid var(--line);background:#fff}
+nav span{flex:1;text-align:center;padding:12px 0;font-size:11px;color:var(--mute)}
+nav span.on{color:var(--green);font-weight:700}
+.pad{padding:18px 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:12px}
+.kv{display:flex;justify-content:space-between;align-items:center;min-height:46px;border-bottom:1px solid var(--line)}
+.kv:last-child{border:0}
+.kv b{color:var(--ok)}
+.step button{width:32px;height:32px;border:1px solid var(--line);border-radius:8px}
+.step output{display:inline-block;width:44px;text-align:center;font-weight:700}
+[hidden]{display:none!important}
+.note{max-width:390px;font-size:12px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<div class="tabs" role="group" aria-label="Mockup screens">
+  <button data-v="busy" aria-pressed="true">A normal day</button>
+  <button data-v="quiet" aria-pressed="false">Nothing suitable</button>
+  <button data-v="set" aria-pressed="false">Settings</button>
+</div>
+
+<main class="phone">
+<section id="busy">
+  <header>
+    <div class="hi"><span>Good morning, Anandu</span><span class="live"><i></i><span class="state">Agent on</span></span></div>
+    <h1>While you were away, 2 applications went out. <em>1 goes at 2:40.</em></h1>
+    <div class="funnel"><div><b>12</b>found</div><div><b>4</b>you can apply to</div><div><b>8</b>left out</div></div>
+  </header>
+  <div class="day">
+    <details class="ev"><summary><time>9:10</time><span class="tag">Accepted by Gmail</span><div class="t">React developer</div><div class="s">Kite Labs · Kochi</div></summary>
+      <div class="more"><p>To <b>careers@example.com</b></p><p class="q">"Send your CV to careers@example.com" (the hiring post)</p><p>You list React and MySQL. It asks for both.</p><div class="row"><button class="btn">Read email</button><button class="btn">See CV</button></div></div></details>
+    <details class="ev"><summary><time>11:35</time><span class="tag">Accepted by Gmail</span><div class="t">Junior web developer</div><div class="s">Northwind Apps · Remote, India</div></summary>
+      <div class="more"><p>Accepted by Gmail does not mean read.</p><div class="row"><button class="btn">They replied</button><button class="btn">It bounced</button></div></div></details>
+    <div class="now">Now · 1:05 PM</div>
+    <details class="ev next" open><summary><time>2:40</time><span class="tag">In 1 h 35 m</span><div class="t">Frontend trainee</div><div class="s">Example Systems · Bengaluru</div></summary>
+      <div class="more"><p>0 to 1 years asked. You have 1.</p><div class="row"><button class="btn">Don't send</button><button class="btn main">Read it first</button></div></div></details>
+    <details class="ev you"><summary><time>Any</time><span class="tag">Needs you</span><div class="t">Associate engineer</div><div class="s">Sample Soft · applies on their site</div></summary>
+      <div class="more"><p>Your CV and answers are ready.</p><div class="row"><button class="btn main">Open their site</button><button class="btn">I submitted it</button></div></div></details>
+    <details class="ev out"><summary><time></time><div class="t">8 left out</div><div class="s">Tap to see why</div></summary>
+      <div class="more"><p>3 ask for more experience</p><p>2 are outside India or need a permit you don't have</p><p>2 you already applied to</p><p>1 gives an address but never asks for a CV</p></div></details>
+  </div>
+  <div class="foot">
+    <div class="meter"><span>2 of 10 today</span><span>41 of 200 this month</span><span>AI within budget</span></div>
+    <button class="hold"><span>Hold to pause everything</span></button>
+  </div>
+</section>
+
+<section id="quiet" hidden>
+  <header>
+    <div class="hi"><span>Good morning, Anandu</span><span class="live"><i></i><span class="state">Agent on</span></span></div>
+    <h1>Nothing suitable today, <em>so nothing was sent.</em></h1>
+    <div class="funnel"><div><b>9</b>found</div><div><b>0</b>you can apply to</div><div><b>9</b>left out</div></div>
+  </header>
+  <div class="pad">
+    <div class="card"><div class="kv"><span>Ask for more experience</span><span>5</span></div><div class="kv"><span>Not in your cities</span><span>3</span></div><div class="kv"><span>No CV by email</span><span>1</span></div></div>
+    <div class="card" style="padding:14px"><p class="t">Add Bengaluru?</p><p class="s" style="margin:4px 0 10px">3 of today's left-out jobs would then fit.</p><div class="row"><button class="btn main">Add it</button><button class="btn">Keep as is</button></div></div>
+    <button class="btn" style="width:100%">+ Paste a hiring post</button>
+  </div>
+</section>
+
+<section id="set" hidden>
+  <header><div class="hi"><span>Settings</span><span class="live"><i></i><span class="state">Agent on</span></span></div><h1>Auto Apply</h1></header>
+  <div class="pad">
+    <div class="card"><div class="kv"><span>Gmail</span><b>Connected ✓</b></div><div class="kv"><span>Automation</span><b class="state">Agent on</b></div></div>
+    <div class="card">
+      <div class="kv"><span>Daily limit</span><span class="step"><button data-d="-1" data-max="10" aria-label="Lower daily limit">−</button><output>10</output><button data-d="1" data-max="10" aria-label="Raise daily limit">+</button></span></div>
+      <div class="kv"><span>Monthly limit</span><span class="step"><button data-d="-10" data-max="200" aria-label="Lower monthly limit">−</button><output>200</output><button data-d="10" data-max="200" aria-label="Raise monthly limit">+</button></span></div>
+      <div class="kv"><span>Sending hours</span><span>9 AM – 5 PM</span></div>
+      <div class="kv"><span>Time zone</span><span>Asia/Kolkata</span></div>
+      <div class="kv"><span>AI budget</span><b>Within limit</b></div>
+    </div>
+    <div class="row"><button class="btn" id="pause">Pause</button><button class="btn" id="stop">Stop</button></div>
+  </div>
+</section>
+
+<nav aria-label="Menu"><span class="on">Home</span><span>Jobs</span><span>Applications</span><span>My CV</span><span>Settings</span></nav>
+</main>
+<p class="note">Mockup with made-up companies and numbers. It shows the design, not real results.</p>
+
+<script>
+const $=s=>document.querySelectorAll(s);
+$(".tabs button").forEach(b=>b.onclick=()=>{
+  $(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  $("main section").forEach(s=>s.hidden=s.id!==b.dataset.v);
+});
+const setState=t=>$(".state").forEach(e=>e.textContent=t);
+let timer;
+const hold=document.querySelector(".hold");
+const release=()=>{clearTimeout(timer);hold.classList.remove("down")};
+const press=()=>{hold.classList.add("down");timer=setTimeout(()=>{release();const paused=hold.dataset.p!=="1";hold.dataset.p=paused?"1":"";setState(paused?"Paused":"Agent on");hold.firstElementChild.textContent=paused?"Paused. Hold to start again":"Hold to pause everything"},1000)};
+hold.onpointerdown=press;
+hold.onpointerup=hold.onpointerleave=release;
+hold.onkeydown=e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat)press()};
+hold.onkeyup=release;
+$(".step button").forEach(b=>b.onclick=()=>{
+  const out=b.parentElement.querySelector("output");
+  out.value=Math.min(+b.dataset.max,Math.max(0,+out.value+ +b.dataset.d));
+});
+document.getElementById("pause").onclick=()=>setState("Paused");
+document.getElementById("stop").onclick=()=>setState("Stopped");
+</script>
+</body>
+</html>
