@@ -220,9 +220,9 @@ export default function CoverLetterPanel({
             <Mail size={22} color="#fff" />
           </div>
           <div>
-            <h2 style={{ fontSize: 20, fontWeight: 700, color: T.text, margin: 0 }}>
+            <h1 style={{ fontSize: 20, fontWeight: 700, color: T.text, margin: 0 }}>
               AI Cover Letter Generator
-            </h2>
+            </h1>
             <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>
               Factual, grounded, professional letters from your resume and a target job description
             </p>
@@ -363,6 +363,7 @@ export default function CoverLetterPanel({
             {/* Letter text */}
             {editMode ? (
               <textarea
+                aria-label="Cover letter text"
                 value={editableText}
                 onChange={(e) => setEditableText(e.target.value)}
                 style={{
@@ -474,6 +475,7 @@ export default function CoverLetterPanel({
               <Muted>No resumes found. Create one first.</Muted>
             ) : (
               <select
+                aria-label="Resume"
                 value={resumeId || ""}
                 onChange={(e) => {
                   const id = e.target.value || "";
@@ -496,6 +498,7 @@ export default function CoverLetterPanel({
           <Section>
             <Label icon={<AlignLeft size={14} />}>Job Description *</Label>
             <textarea
+              aria-label="Job description"
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
               placeholder="Paste the job description here (up to 100k characters)…"
@@ -511,6 +514,7 @@ export default function CoverLetterPanel({
           <Section>
             <Label icon={<Building2 size={14} />}>Company Name</Label>
             <input
+              aria-label="Company name"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="e.g. Acme Corp"
@@ -521,6 +525,7 @@ export default function CoverLetterPanel({
           <Section>
             <Label icon={<User size={14} />}>Hiring Manager</Label>
             <input
+              aria-label="Hiring manager"
               value={hiringManagerName}
               onChange={(e) => setHiringManagerName(e.target.value)}
               placeholder="e.g. Jane Smith"
@@ -533,6 +538,7 @@ export default function CoverLetterPanel({
           <Section>
             <Label icon={<Globe size={14} />}>Target Country</Label>
             <input
+              aria-label="Target country"
               value={targetCountryCode}
               onChange={(e) => setTargetCountryCode(e.target.value)}
               placeholder="e.g. US, IN, GB"
@@ -546,6 +552,7 @@ export default function CoverLetterPanel({
             <Section>
               <Label icon={<Palette size={14} />}>Tone</Label>
               <select
+                aria-label="Tone"
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
                 style={selectStyle}
@@ -560,6 +567,7 @@ export default function CoverLetterPanel({
             <Section>
               <Label icon={<AlignLeft size={14} />}>Length</Label>
               <select
+                aria-label="Length"
                 value={length}
                 onChange={(e) => setLength(e.target.value)}
                 style={selectStyle}
@@ -577,6 +585,7 @@ export default function CoverLetterPanel({
           <Section>
             <Label icon={<Info size={14} />}>Additional Context</Label>
             <textarea
+              aria-label="Additional context"
               value={additionalContext}
               onChange={(e) => setAdditionalContext(e.target.value)}
               placeholder="Optional: verifiable facts about your experience not captured in your resume…"

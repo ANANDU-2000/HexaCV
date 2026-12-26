@@ -1,16 +1,17 @@
 # Deployment checklist
 
-Nothing here has been run. The branch `feat/job-assistant` is not pushed or deployed.
+Nothing here has been run. No deploy of this version has been made or checked.
 
 ## Before the first deploy
 
+- [ ] Confirm the Firebase project. The repo (`.firebaserc`, `vercel.json`, the security policy) uses `hexacv`.
 - [ ] Firebase project `hexacv` is on the Blaze plan and has a budget alert.
 - [ ] Firestore exists in `asia-south1`.
 - [ ] Email/password and Google sign-in are on; `www.hexacv.online` is an authorised domain.
 - [ ] The five secrets are set ([ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)).
 - [ ] Vercel has the `VITE_` variables. Vercel is on Pro if you will charge.
 - [ ] Privacy, Terms and Refund pages reviewed by a lawyer; support email set.
-- [ ] `npm run check`, `npm test`, `npm run build` and `npm run build:functions` pass.
+- [ ] `npm run check`, `npm test`, `npm run test:integration`, `npm run build` and `npm run build:functions` pass.
 - [ ] Domain auto-renew is on (`hexacv.online` expires 2027-01-13).
 
 ## Deploy, in this order

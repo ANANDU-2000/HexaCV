@@ -71,6 +71,8 @@ export type InvokeParams = {
   temperature?: number;
   thinking?: Record<string, unknown>;
   reasoning?: Record<string, unknown>;
+  /** Cancels the request, including its retries. */
+  signal?: AbortSignal;
 };
 
 export type ToolCall = {
@@ -372,8 +374,9 @@ const computeBackoffDelay = (
   return Math.min(Math.max(jittered, retryAfterMs ?? 0), RETRY_MAX_DELAY_MS);
 };
 
-// Retries non-2xx responses and network errors with exponential backoff, then
-// returns the final Response so callers keep their existing error handling.
+// Retries rate limits, server errors and network errors with exponential backoff,
+// then returns the final Response so callers keep their existing error handling.
+// Other 4xx answers will not change on a second try.
 const fetchWithBackoff = async (
   url: string,
   init: FetchInit
@@ -383,7 +386,8 @@ const fetchWithBackoff = async (
   for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
     try {
       const response = await fetch(url, init);
-      if (response.ok || attempt === RETRY_MAX_RETRIES) {
+      const transient = response.status === 429 || response.status >= 500;
+      if (response.ok || !transient || attempt === RETRY_MAX_RETRIES) {
         return response;
       }
 
@@ -401,7 +405,7 @@ const fetchWithBackoff = async (
       await sleep(computeBackoffDelay(attempt, retryAfterMs));
     } catch (error) {
       lastError = error;
-      if (attempt === RETRY_MAX_RETRIES) throw error;
+      if (init.signal?.aborted || attempt === RETRY_MAX_RETRIES) throw error;
       console.warn(
         `LLM request retry ${attempt + 1}/${RETRY_MAX_RETRIES} after network error`
       );
@@ -500,6 +504,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
           authorization: `Bearer ${config.apiKey}`,
         },
         body: JSON.stringify(requestPayload),
+        signal: params.signal,
       });
 
       if (!response.ok) {
@@ -518,7 +523,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       return (await response.json()) as InvokeResult;
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
-      if (configs.length > 1) {
+      if (configs.length > 1 && !params.signal?.aborted) {
         console.warn("LLM request failed, trying next configured API key...");
         continue;
       }

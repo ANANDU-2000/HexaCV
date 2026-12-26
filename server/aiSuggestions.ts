@@ -41,7 +41,8 @@ export interface ResumeSuggestions {
  */
 export async function generateResumeSuggestions(
   resume: Resume,
-  jobDescription: string
+  jobDescription: string,
+  opts?: TrackedInvokeOptions
 ): Promise<ResumeSuggestions> {
   if (!jobDescription.trim()) {
     throw new Error("Job description is required");
@@ -194,7 +195,7 @@ REGIONAL TARGETING AND ATS CONTEXT (${countryCode || "IN"} to ${targetCountryCod
           },
         },
       },
-    });
+    }, opts);
 
     const content = response.choices[0]?.message.content;
     if (!content || typeof content !== "string") {
@@ -224,7 +225,8 @@ REGIONAL TARGETING AND ATS CONTEXT (${countryCode || "IN"} to ${targetCountryCod
  */
 export async function calculateKeywordAlignment(
   resume: Resume,
-  jobDescription: string
+  jobDescription: string,
+  opts?: TrackedInvokeOptions
 ): Promise<{ score: number; matchedKeywords: string[]; missingKeywords: string[] }> {
   if (!jobDescription.trim()) {
     return { score: 0, matchedKeywords: [], missingKeywords: [] };
@@ -274,7 +276,7 @@ export async function calculateKeywordAlignment(
         },
       },
     },
-  });
+  }, opts);
 
   const content = response.choices[0]?.message.content;
   if (!content || typeof content !== "string") {
@@ -426,7 +428,9 @@ export async function generateLinkedInAbout(input: {
   jobTitle: string;
   skills: string;
   experienceHighlights: string;
-}): Promise<string> {
+},
+  opts?: TrackedInvokeOptions
+): Promise<string> {
   const response = await trackedInvokeLLM("linkedin", {
     messages: [
       {
@@ -460,7 +464,7 @@ Write a first-person LinkedIn About section, 3-5 short paragraphs, ending with w
       },
     },
     temperature: 0.6,
-  });
+  }, opts);
 
   const content = response.choices[0]?.message.content;
   if (!content || typeof content !== "string") throw new Error("No response from LLM");
@@ -468,7 +472,7 @@ Write a first-person LinkedIn About section, 3-5 short paragraphs, ending with w
   return (result.about || "").trim();
 }
 
-export async function atsAudit(resumeText: string, jobDescription: string): Promise<{
+export async function atsAudit(resumeText: string, jobDescription: string, opts?: TrackedInvokeOptions): Promise<{
   overallScore: number;
   formattingIssues: string[];
   missingKeywords: string[];
@@ -516,7 +520,7 @@ export async function atsAudit(resumeText: string, jobDescription: string): Prom
       },
     },
     temperature: 0.2,
-  });
+  }, opts);
 
   const content = response.choices[0]?.message.content;
   if (!content || typeof content !== "string") throw new Error("No response from LLM");
@@ -525,7 +529,8 @@ export async function atsAudit(resumeText: string, jobDescription: string): Prom
 
 export async function generateInterviewQuestions(
   resumeText: string,
-  jobDescription: string
+  jobDescription: string,
+  opts?: TrackedInvokeOptions
 ): Promise<{
   behavioralQuestions: string[];
   technicalQuestions: string[];
@@ -562,7 +567,7 @@ export async function generateInterviewQuestions(
       },
     },
     temperature: 0.3,
-  });
+  }, opts);
 
   const content = response.choices[0]?.message.content;
   if (!content || typeof content !== "string") throw new Error("No response from LLM");
@@ -575,7 +580,9 @@ export async function generateRecruiterOutreach(input: {
   jobTitle: string;
   companyName: string;
   roleSummary: string;
-}): Promise<string> {
+},
+  opts?: TrackedInvokeOptions
+): Promise<string> {
   const response = await trackedInvokeLLM("outreach", {
     messages: [
       {
@@ -607,7 +614,7 @@ Write a short (under 120 words), specific outreach message referencing one concr
       },
     },
     temperature: 0.6,
-  });
+  }, opts);
 
   const content = response.choices[0]?.message.content;
   if (!content || typeof content !== "string") throw new Error("No response from LLM");

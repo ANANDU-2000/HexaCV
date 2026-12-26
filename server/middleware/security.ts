@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction, Express } from 'express';
+import superjson from 'superjson';
 
 // Production CSP — this is the primary policy when the Node app serves HTML
 // directly (local `npm start` on Render, or any direct hit to the API origin).
@@ -81,6 +82,8 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
 // paid AI use is limited by credits, daily quotas and the spend ceiling.
 type Window = { count: number; resetTime: number };
 
+const TOO_MANY = 'Too many requests. Please try again later.';
+
 export function rateLimiter(limit: number, windowMs: number, cost: (req: Request) => number = () => 1) {
   const windows = new Map<string, Window>();
   return (req: Request, res: Response, next: NextFunction) => {
@@ -103,7 +106,11 @@ export function rateLimiter(limit: number, windowMs: number, cost: (req: Request
     record.count += units;
 
     if (record.count > limit) {
-      res.status(429).json({ error: 'Too many requests. Please try again later.' });
+      // tRPC calls need tRPC's own error shape, or the client cannot read the message.
+      const error = req.originalUrl?.startsWith('/api/trpc')
+        ? superjson.serialize({ message: TOO_MANY, code: -32029, data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 } })
+        : TOO_MANY;
+      res.status(429).json({ error });
       return;
     }
 

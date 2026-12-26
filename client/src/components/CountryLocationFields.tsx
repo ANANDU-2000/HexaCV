@@ -467,6 +467,7 @@ export default function CountryLocationFields({
           <Input
             id="country-phone"
             value={phone}
+            aria-label="Phone number"
             placeholder="e.g. +1 (555) 019-2834"
             onChange={(e) => handlePhoneUpdate(e.target.value)}
             className="border-slate-200 rounded-lg"
@@ -609,6 +610,7 @@ export default function CountryLocationFields({
             <Input
               id="raw-location"
               value={location}
+              aria-label="Location"
               placeholder="e.g. San Francisco, CA"
               onChange={(e) => onLocationStringChange(e.target.value)}
               className="border-slate-200 rounded-lg text-sm bg-slate-50/50 dark:bg-white/5"
