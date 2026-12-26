@@ -8,10 +8,18 @@ import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus } from "@shared/applications";
+import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus, type ApplicationSummary } from "@shared/applications";
 import { Plus } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+
+/** Says how an application went out, so an emailed one reads differently from one applied on a website. */
+function deliveryLine({ delivery }: ApplicationSummary): string | null {
+  if (!delivery || delivery.status === "cancelled") return null;
+  if (delivery.status === "scheduled") return delivery.test ? "Test email waiting" : "Email waiting to be sent";
+  if (delivery.status === "sent") return delivery.test ? `Test email sent to you ${ago(delivery.at)}` : `Email sent ${ago(delivery.at)}`;
+  return "Email needs your attention";
+}
 
 export default function Applications() {
   const { user } = useAuth();
@@ -128,7 +136,7 @@ export default function Applications() {
                 <Chip tone={app.status === "draft" ? "missing" : "have"}>{STATUS_LABEL[app.status]}</Chip>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`}
+                {deliveryLine(app) ?? (app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`)}
                 {followUpDue(app) && <span className="ml-2 font-semibold text-foreground">Follow-up due</span>}
               </p>
             </Link>

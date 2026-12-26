@@ -411,9 +411,31 @@ export default function ApplicationPage() {
               </>
             )}
 
+            {app.email && (
+              <Card title="The email">
+                {app.delivery && (
+                  <p className="mt-1 text-sm font-medium">
+                    {app.delivery.test ? "Test, to your own inbox. " : `To ${app.delivery.to}. `}
+                    {app.delivery.status === "sent"
+                      ? `Sent ${new Date(app.delivery.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. Gmail message ID ${app.delivery.messageId}.`
+                      : app.delivery.status === "scheduled"
+                        ? "Waiting to be sent."
+                        : app.delivery.status === "cancelled"
+                          ? "Cancelled."
+                          : "Not confirmed as sent."}
+                  </p>
+                )}
+                <p className="mt-2 text-sm font-medium">{app.email.subject}</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm">{app.email.body}</p>
+                <Link href="/auto-apply" className="mt-2 inline-flex min-h-11 items-center text-sm underline">
+                  Manage it in Auto Apply
+                </Link>
+              </Card>
+            )}
+
             <Card title="Send it">
               <p className="mt-1 text-sm text-muted-foreground">
-                You apply on the employer's page. HexaCV never submits anything for you.
+                Apply on the employer's page here. Emails go out only through Auto Apply, after you switch it on.
               </p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <Button variant="outline" className="h-11" onClick={download}>

@@ -1,4 +1,4 @@
-/** Phone tabs: Today, Jobs, Applications, CV and Me. */
+/** Phone tabs: Today, Jobs, Auto Apply, Applications and Me. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { sectionFor, type Section } from "@/lib/nav";
@@ -20,6 +20,7 @@ import {
   Settings,
   ShieldCheck,
   UserRound,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -30,16 +31,17 @@ type Item = { icon: LucideIcon; label: string; path: string; section: Section };
 const tabs: Item[] = [
   { icon: House, label: "Today", path: "/dashboard", section: "today" },
   { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
+  { icon: Zap, label: "Auto Apply", path: "/auto-apply", section: "autoApply" },
   { icon: Send, label: "Applications", path: "/applications", section: "applications" },
-  { icon: FileText, label: "CV", path: "/cv", section: "cv" },
 ];
 
 const meItems: Item[] = [
+  { icon: FileText, label: "CV", path: "/cv", section: "cv" },
+  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
   { icon: Sparkles, label: "Recommended", path: "/recommended", section: "recommended" },
   { icon: Target, label: "Career gaps", path: "/gaps", section: "gaps" },
   { icon: Mic, label: "Interview practice", path: "/interview", section: "interview" },
   { icon: MessageCircle, label: "Assistant", path: "/assistant", section: "assistant" },
-  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
   { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
   { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
   { icon: Settings, label: "Settings", path: "/dashboard/settings", section: "settings" },

@@ -138,8 +138,9 @@ export async function listApplications(userId: string): Promise<ApplicationSumma
   const rows = await getStore().list<ApplicationRecord>(COLLECTION, { where: [["userId", "==", userId]] });
   return rows
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map(({ id, status, followUpDate, appliedAt, interviewAt, updatedAt, job }) => ({
+    .map(({ id, status, followUpDate, appliedAt, interviewAt, updatedAt, delivery, job }) => ({
       id,
+      delivery: delivery ?? null,
       status,
       followUpDate,
       appliedAt,

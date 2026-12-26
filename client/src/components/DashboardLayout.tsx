@@ -21,7 +21,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Sparkles, Target, Mic, MessageCircle
+  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Sparkles, Target, Mic, MessageCircle, Zap
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -35,15 +35,17 @@ import { trpc } from "@/lib/trpc";
 const menuItems = [
   { icon: House, label: "Today", path: "/dashboard", section: "today" },
   { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
-  { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved" },
   { icon: Send, label: "Applications", path: "/applications", section: "applications" },
+  { icon: Zap, label: "Auto Apply", path: "/auto-apply", section: "autoApply" },
+  { icon: FileText, label: "CV Studio", path: "/cv", section: "cv" },
+  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
+  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
+  // Extras below the main path.
+  { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved", extra: true },
   { icon: Sparkles, label: "Recommended", path: "/recommended", section: "recommended" },
   { icon: Target, label: "Career gaps", path: "/gaps", section: "gaps" },
   { icon: Mic, label: "Interview practice", path: "/interview", section: "interview" },
   { icon: MessageCircle, label: "Assistant", path: "/assistant", section: "assistant" },
-  { icon: FileText, label: "CV Studio", path: "/cv", section: "cv" },
-  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
-  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
   { icon: ShieldCheck, label: "Admin", path: "/admin", section: "admin", adminOnly: true },
 ];
 
@@ -208,7 +210,7 @@ function DashboardLayoutContent({
                   ? "tab" in item && item.tab === activeAdminTab
                   : "section" in item && item.section === section;
                 return (
-                  <SidebarMenuItem key={item.path}>
+                  <SidebarMenuItem key={item.path} className={"extra" in item ? "mt-2 border-t border-sidebar-border pt-2" : undefined}>
                     <SidebarMenuButton
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}

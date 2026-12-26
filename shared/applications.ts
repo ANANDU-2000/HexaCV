@@ -94,7 +94,7 @@ export type Application = {
 
 export type ApplicationSummary = Pick<
   Application,
-  "id" | "status" | "followUpDate" | "appliedAt" | "interviewAt" | "updatedAt"
+  "id" | "status" | "followUpDate" | "appliedAt" | "interviewAt" | "updatedAt" | "delivery"
 > & { title: string; company: string };
 
 type Content = ResumeSection["content"];
