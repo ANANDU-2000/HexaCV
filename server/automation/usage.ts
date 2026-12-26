@@ -11,6 +11,7 @@ export function usage(items: QueueItem[], now: Date, timezone: string) {
   return {
     today: times.filter(t => localParts(t, timezone).day === today).length,
     week: times.filter(t => now.getTime() - t.getTime() < 7 * 86_400_000).length,
+    month: times.filter(t => now.getTime() - t.getTime() < 30 * 86_400_000).length,
     waiting: items.filter(i => i.status === "scheduled").length,
   };
 }

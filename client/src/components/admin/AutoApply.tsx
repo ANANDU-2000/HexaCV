@@ -17,7 +17,8 @@ const SWITCHES = [
 
 const NUMBERS = [
   ["maxDailyLimit", "Most emails a day per person", 1, 50],
-  ["maxWeeklyLimit", "Most emails a week per person", 1, 200],
+  ["maxWeeklyLimit", "Most emails a week per person", 1, 350],
+  ["maxMonthlyLimit", "Most emails in 30 days per person", 1, 1000],
   ["delayMinutes", "Minutes to wait before sending", 0, 1440],
   ["maxAgeDays", "Ignore listings older than (days)", 1, 90],
 ] as const;

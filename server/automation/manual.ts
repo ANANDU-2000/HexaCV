@@ -86,6 +86,7 @@ async function enqueue(
   const weekly = Math.min(rule.weeklyLimit, settings.maxWeeklyLimit);
   if (at <= now && used.today >= daily) refuse(`You've reached today's limit of ${daily} emails.`);
   if (at <= now && used.week >= weekly) refuse(`You've reached this week's limit of ${weekly} emails.`);
+  if (at <= now && used.month >= settings.maxMonthlyLimit) refuse(`You've reached the ${settings.maxMonthlyLimit} emails allowed in 30 days.`);
 
   const stamp = now.toISOString();
   const item: QueueItem = {

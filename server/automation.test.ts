@@ -6,6 +6,7 @@ import { listItems } from "./automation/queue";
 import { getSettings, saveSettings } from "./automation/settings";
 import { runAutomation } from "./automation/worker";
 import { scheduleSend, sendNow } from "./automation/manual";
+import { sendOne } from "./automation/send";
 import { getRule } from "./automation/access";
 import type { PrepareDeps } from "./automation/prepare";
 import * as db from "./db";
@@ -17,6 +18,7 @@ import { saveProfile } from "./jobs/profile";
 import { appRouter } from "./routers";
 import { getStore, resetStoreForTests } from "./store";
 import { EMPTY_PROFILE } from "@shared/jobs";
+import { AI_BUDGET_MESSAGE, assertQuotaAllowed, logUsage, userSpendUsd } from "./usageTracker";
 
 beforeAll(() => {
   vi.stubEnv("GOOGLE_CLIENT_ID", "id");
@@ -338,6 +340,126 @@ describe("automatic sending", () => {
     expect((await items())[0].status).toBe("confirm");
     await run(later(3 * 24 * 60));
     expect((await items())[0]).toMatchObject({ status: "cancelled", error: "The closing date has passed." });
+  });
+
+  const list = async (rows: Array<[string, string, Partial<IndexEntry>?]>) => {
+    const posted = "2027-01-03T00:00:00.000Z";
+    const entries = rows.map(([n, title, over]): IndexEntry => ({
+      id: n.repeat(32), title, company: "Acme", location: "Kochi", cities: ["Kochi"], workMode: "onsite", level: "entry",
+      minYears: 0, isTech: true, skills: ["React", "JavaScript"], employmentType: null, salary: null, postedAt: posted,
+      source: "technopark", publisher: null, applyUrl: "https://example.com/a", applyEmail: `${n}@acme.in`,
+      emailBasis: "asked", firstSeenAt: posted, lastSeenAt: posted, sourceId: "s", dedupeKey: n, contentHash: n,
+      hidden: false, ...over,
+    }));
+    await writeIndex(entries);
+    for (const e of entries) await getStore().set("jobs", e.id, { ...e, description: "Send your resume to us.", status: "open" });
+  };
+
+  it("takes an entry-level job in the same line of work, after exact matches", async () => {
+    const jobs: Array<[string, string, Partial<IndexEntry>?]> = [
+      ["a", "MERN Stack Trainee", { company: "Mern" }],
+      ["b", "Sales Trainee", { company: "Sales" }],
+      ["c", "Software Developer", { company: "Senior", level: "senior", minYears: 5 }],
+      ["d", "Web Developer", { company: "Thin", skills: ["React", "Java", "Go", "AWS"] }],
+      ["e", "Junior React Developer", { company: "Exact" }],
+    ];
+    await list(jobs);
+    await run(MORNING);
+    expect((await items()).map(i => i.company).sort()).toEqual(["Exact", "Mern"]);
+    // With room for one only, the job that names the target role goes first.
+    await setUp({ dailyLimit: 1 });
+    await list(jobs);
+    await run(MORNING);
+    expect((await items()).map(i => i.company)).toEqual(["Exact"]);
+  });
+
+  it("keeps to the limit for 30 days", async () => {
+    await saveSettings({ ...(await getSettings()), maxMonthlyLimit: 1 });
+    await post("Acme");
+    await post("Globex");
+    await prepareAndSend();
+    await run(later(24 * 60));
+    await run(later(48 * 60));
+    expect(sent).toHaveLength(1);
+    expect((await caller().automation.overview()).rule.note).toBe("You've reached the 1 emails allowed in 30 days.");
+  });
+
+  it("does not let two sends at once pass the daily limit", async () => {
+    await post("Acme");
+    await post("Globex");
+    await run(MORNING);
+    const [one, two] = await items();
+    const rule = { ...(await getRule(USER)), dailyLimit: 1 };
+    const settings = await getSettings();
+    const send = (item: typeof one) => sendOne(item, rule, settings, later(31), gmail);
+    await Promise.all([send(one), send(two)]);
+    await send(two);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("applies once per role, however the source writes the company or the address", async () => {
+    await list([["a", "React Developer", { company: "Acme Pvt Ltd" }]]);
+    await prepareAndSend();
+    expect(sent).toHaveLength(1);
+    await list([["b", "React Developer", { company: "Acme" }]]);
+    await run(later(24 * 60));
+    await run(later(48 * 60));
+    expect(sent).toHaveLength(1);
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("does not queue a role the person cancelled, from any address", async () => {
+    await post("Acme");
+    await run(MORNING);
+    await caller().automation.cancel({ id: (await items())[0].id });
+    await post("Acme", { email: "hr@acme.in" });
+    await run(later(60));
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("writes the application again when the CV changes, and never sends the old one", async () => {
+    await post("Acme");
+    await run(MORNING);
+    const [before] = await items();
+    const resume = (await db.getResume("cv1"))!;
+    await db.updateResume("cv1", USER, { content: resume.content.replace('"JavaScript"', '"TypeScript"') });
+    expect(await run(later(31))).toEqual({ sent: 0, prepared: 1 });
+    const [after] = await items();
+    expect(after).toMatchObject({ id: before.id, status: "scheduled" });
+    const app = await getApplication(USER, after.applicationId);
+    expect(JSON.stringify(app.sections)).toContain("TypeScript");
+    await run(later(90));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("cancels what is waiting when Gmail is disconnected, and can prepare it again", async () => {
+    await post("Acme");
+    await run(MORNING);
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    await caller().gmail.disconnect();
+    vi.unstubAllGlobals();
+    expect((await items())[0]).toMatchObject({ status: "cancelled", error: "You disconnected Gmail." });
+    expect((await getRule(USER)).status).toBe("paused");
+    await run(later(60));
+    expect(sent).toHaveLength(0);
+
+    const state = new URL(await startConnect(USER)).searchParams.get("state")!;
+    await finishConnect(USER, await receiveCallback(state, "code", gmail));
+    await patchRule(USER, { status: "active" });
+    await run(later(120));
+    await run(later(160));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("stops preparing when the person's AI allowance is used up", async () => {
+    await logUsage({ stage: "cover_letter", provider: "x", model: "m", userId: USER, tokensIn: 1, tokensOut: 1, costUsd: 3, latencyMs: 1, status: "success" });
+    await post("Acme");
+    await run(MORNING);
+    expect(await items()).toEqual([]);
+    expect((await getRule(USER)).note).toBe(AI_BUDGET_MESSAGE);
+    await expect(assertQuotaAllowed({ userId: USER, planTier: "paid" })).rejects.toThrow(AI_BUDGET_MESSAGE);
+    await expect(assertQuotaAllowed({ userId: "someone-else", planTier: "paid" })).resolves.toBeTruthy();
+    expect(await userSpendUsd(USER, new Date(Date.now() + 31 * 86_400_000))).toBe(0);
   });
 
   it("needs a Pro pass when the admin says so", async () => {

@@ -2,7 +2,7 @@
 import type { AutomationSettings, QueueItem } from "@shared/automation";
 import { workRestriction } from "@shared/workRules";
 import { isConfirmed } from "./contacts";
-import { ApplicationError, getApplication, patchApplication } from "../applications/store";
+import { ApplicationError, cvChanged, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { GmailError, type GmailDeps } from "../gmail/client";
 import { openSender } from "../gmail/connection";
@@ -14,7 +14,7 @@ import { getStore } from "../store";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { deadlinePassed, postAsJob, qualifies } from "./match";
 import { cvSections } from "./prepare";
-import { listByStatus, listItems, logActivity, moveItem, removeItem } from "./queue";
+import { listByStatus, listItems, logActivity, moveItem, recentAddresses, removeItem, roleKey } from "./queue";
 import { inWindow, localParts, nextSendTime } from "./time";
 import { usage } from "./usage";
 
@@ -39,12 +39,31 @@ export async function setDelivery(item: QueueItem, status: "scheduled" | "sent" 
   }
 }
 
-export async function cancelItem(item: QueueItem, reason: string) {
-  const moved = await moveItem(item.id, ["confirm", "scheduled", "failed", "check"], { status: "cancelled", error: reason });
+const CV_CHANGED = "Your CV changed after this was written.";
+const SAME_ADDRESS = "You already emailed that address in the last 30 days.";
+/** Reasons that can pass, so the job may be prepared again. */
+const PASSING = [CV_CHANGED, SAME_ADDRESS, "That address needs your yes first."];
+
+export async function cancelItem(item: QueueItem, reason: string, more: Partial<QueueItem> = {}) {
+  const moved = await moveItem(item.id, ["confirm", "scheduled", "failed", "check"], {
+    status: "cancelled",
+    error: reason,
+    requeue: PASSING.includes(reason),
+    ...more,
+  });
   if (!moved) return false;
   await setDelivery(moved, "cancelled");
   await logActivity(item.userId, "cancelled", `${label(item)}: ${reason}`);
   return true;
+}
+
+/** Cancels everything of one person's that hasn't gone, so it can be prepared again. */
+export async function cancelQueued(userId: string, reason: string): Promise<number> {
+  let cancelled = 0;
+  for (const item of await listItems(userId)) {
+    if (["confirm", "scheduled"].includes(item.status) && (await cancelItem(item, reason, { requeue: true }))) cancelled++;
+  }
+  return cancelled;
 }
 
 /** Questions about jobs that have since closed or changed are withdrawn. */
@@ -78,9 +97,19 @@ async function noLongerValid(item: QueueItem, now: Date, awaiting = false): Prom
     if (item.manual && !item.test && !item.mayWork && workRestriction(post.text)) return "The post limits who may work there.";
     if (!item.manual && !qualifies(postAsJob(post), profile, true)) return "It no longer matches your preferences.";
   }
-  const app = await getStore().get<{ userId: string; status: string }>("applications", item.applicationId);
+  const app = await getStore().get<ApplicationRecord>("applications", item.applicationId);
   if (!app || app.userId !== item.userId) return "You deleted the application.";
   if (!item.test && !["draft", "ready"].includes(app.status)) return "You already applied or closed it.";
+  // What the person sends themselves is what they looked at; Auto Apply checks again.
+  if (item.manual) return null;
+  if (await cvChanged(app, (await getRule(item.userId)).resumeId)) return CV_CHANGED;
+  if (!item.test) {
+    const gone = (await listItems(item.userId)).filter(
+      i => i.id !== item.id && !i.test && ["sent", "sending", "check"].includes(i.status)
+    );
+    if (gone.some(i => roleKey(i) === roleKey(item))) return "You already applied to this role.";
+    if (recentAddresses(gone, now).has(item.to.toLowerCase())) return SAME_ADDRESS;
+  }
   return null;
 }
 
@@ -126,13 +155,42 @@ export async function sendOne(
     await postpone(nextSendTime(now, rule));
     return false;
   }
+  // One send at a time per person, so two can't both take the last place under a limit.
+  if (!(await holdSlot(item.userId))) return false;
+  let ready: Awaited<ReturnType<typeof claim>>;
+  try {
+    ready = await claim(item, rule, settings, now);
+  } finally {
+    await getStore().delete("locks", slot(item.userId));
+  }
+  if (!ready) return false;
+  const { app, email, pdf, claimed } = ready;
+
+  return deliver(item, app, email, pdf, claimed, now, direct, gmail);
+}
+
+const slot = (userId: string) => `send_${userId}`;
+
+async function holdSlot(userId: string): Promise<boolean> {
+  return getStore().transaction(async tx => {
+    const lock = await tx.get<{ until: number }>("locks", slot(userId));
+    if (lock && lock.until > Date.now()) return false;
+    tx.set("locks", slot(userId), { until: Date.now() + 60_000 });
+    return true;
+  });
+}
+
+/** Takes the item for sending, if the limits still have room for it. */
+async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSettings, now: Date) {
+  const postpone = (to: Date) => moveItem(item.id, ["scheduled"], { scheduledAt: to.toISOString() });
   const used = usage((await listItems(item.userId)).filter(i => i.test === item.test), now, rule.timezone);
   if (
     used.today >= Math.min(rule.dailyLimit, settings.maxDailyLimit) ||
-    used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit)
+    used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) ||
+    used.month >= settings.maxMonthlyLimit
   ) {
     await postpone(item.manual ? new Date(now.getTime() + 86_400_000) : nextSendTime(now, rule, localParts(now, rule.timezone).day));
-    return false;
+    return null;
   }
 
   const app = await getApplication(item.userId, item.applicationId);
@@ -143,11 +201,11 @@ export async function sendOne(
     if (!(error instanceof PdfError)) throw error;
     await moveItem(item.id, ["scheduled"], { status: "failed", error: error.message });
     await setDelivery(item, "failed");
-    return false;
+    return null;
   }
   if (!app.email) {
     await cancelItem(item, "The email text is missing.");
-    return false;
+    return null;
   }
 
   // Only one run can take an item from "scheduled" to "sending".
@@ -156,14 +214,25 @@ export async function sendOne(
     claimedAt: now.toISOString(),
     attempts: item.attempts + 1,
   });
-  if (!claimed) return false;
+  return claimed && { app, email: app.email, pdf, claimed };
+}
 
+async function deliver(
+  item: QueueItem,
+  app: ApplicationRecord,
+  email: NonNullable<ApplicationRecord["email"]>,
+  pdf: Buffer,
+  claimed: QueueItem,
+  now: Date,
+  direct: boolean,
+  gmail?: GmailDeps
+) {
   try {
     const sender = await openSender(item.userId, gmail);
     const { messageId } = await sender.send({
       to: item.test ? sender.email : item.to,
-      subject: item.test ? `[Test, would go to ${item.to}] ${app.email.subject}` : app.email.subject,
-      body: app.email.body,
+      subject: item.test ? `[Test, would go to ${item.to}] ${email.subject}` : email.subject,
+      body: email.body,
       attachment: { name: cvFileName(cvSections(app), item.company), mimeType: "application/pdf", bytes: pdf },
     });
     await moveItem(item.id, ["sending"], { status: "sent", sentAt: now.toISOString(), messageId, error: null });

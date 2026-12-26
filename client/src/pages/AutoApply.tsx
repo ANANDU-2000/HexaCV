@@ -144,6 +144,11 @@ function Controls() {
                   ? "Test mode: every email goes to your own inbox."
                   : "Emails go to the addresses employers give for applications."}
             </p>
+            {!off && (
+              <p className={hint}>
+                Sent {data.used.today} today, {data.used.month} of {settings.maxMonthlyLimit} in the last 30 days.
+              </p>
+            )}
           </div>
           {!off && (
             <div className="flex flex-wrap gap-2">

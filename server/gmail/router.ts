@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
+import { getRule, patchRule } from "../automation/access";
+import { cancelQueued } from "../automation/send";
 import { GmailError } from "./client";
 import { connectionStatus, disconnect, finishConnect, gmailAvailable, startConnect } from "./connection";
 
@@ -32,6 +34,11 @@ export const gmailRouter = router({
 
   disconnect: protectedProcedure.mutation(async ({ ctx }) => {
     await disconnect(ctx.user.id);
+    // Nothing is left waiting for an inbox that is no longer there.
+    await cancelQueued(ctx.user.id, "You disconnected Gmail.");
+    if ((await getRule(ctx.user.id)).status === "active") {
+      await patchRule(ctx.user.id, { status: "paused", note: "You disconnected Gmail. Connect it again, then resume." });
+    }
     return { success: true };
   }),
 });

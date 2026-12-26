@@ -5,7 +5,7 @@
 import type { CareerProfile, Education, EligibilityCheck, EmploymentType, JobMatch, JobSummary } from "./jobs";
 import { EDUCATION_LABEL, EDUCATION_LEVELS } from "./jobs";
 import { blockers, compareMatches, matchJob } from "./matching";
-import { normalizeRole } from "./roles";
+import { normalizeRole, roleFamily } from "./roles";
 
 export type Recommendation = {
   job: JobSummary;
@@ -56,6 +56,24 @@ const words = (text: string) => normalizeRole(text).split(/[^a-z0-9+#.]+/).filte
 export function matchingRole(title: string, roles: string[]): string | null {
   const have = new Set(words(title));
   return roles.find(role => words(role).length > 0 && words(role).every(w => have.has(w))) ?? null;
+}
+
+const startingOut = /\b(trainee|fresher|intern|internship|junior|jr|apprentice|graduate)\b/i;
+
+/**
+ * For someone starting out, whose titles rarely match word for word: an
+ * entry-level job in the same line of work that names their skills. Returns the
+ * target role it is close to.
+ */
+export function nearRole(job: JobSummary, profile: CareerProfile, matched: string[]): string | null {
+  if (profile.yearsExperience === null || profile.yearsExperience > 2) return null;
+  if (job.level === "senior" || job.level === "mid") return null;
+  const entry = job.level === "entry" || job.level === "intern" || (job.minYears !== null && job.minYears <= 1) || startingOut.test(job.title);
+  if (!entry) return null;
+  // Two of their skills, or one when the listing hardly names any.
+  if (matched.length < 2 && !(matched.length === 1 && job.skills.length <= 2)) return null;
+  const family = roleFamily(job.title);
+  return family ? (profile.targetRoles.find(role => roleFamily(role) === family) ?? null) : null;
 }
 
 /** Every check for one job, including the ones that depend on its type. */

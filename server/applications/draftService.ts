@@ -7,6 +7,7 @@ import { isAiPaused } from "../apiKeyManager";
 import { isEffectivelyPaid } from "../billing/plans";
 import { consumeBuildCredit, releaseBuildCredit } from "../credits";
 import * as db from "../db";
+import { AI_BUDGET_MESSAGE, aiBudgetSpent } from "../usageTracker";
 import { draftApplication } from "./draft";
 import { ApplicationError, patchApplication, type ApplicationRecord } from "./store";
 
@@ -18,6 +19,8 @@ export async function writeDraft(userId: string, id: string, questions: string[]
     throw new ApplicationError("PRECONDITION_FAILED", "AI is temporarily unavailable. Try again shortly.");
   }
   const paid = isEffectivelyPaid(await db.getSubscription(userId));
+  // Said plainly here, before a credit is taken for a draft that can't be written.
+  if (await aiBudgetSpent(userId, paid)) throw new ApplicationError("PRECONDITION_FAILED", AI_BUDGET_MESSAGE);
 
   const app = await patchApplication(userId, id, current => {
     if (current.job.description.length < MIN_DESCRIPTION) {

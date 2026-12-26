@@ -97,6 +97,7 @@ export const automationRouter = router({
       settings: {
         maxDailyLimit: settings.maxDailyLimit,
         maxWeeklyLimit: settings.maxWeeklyLimit,
+        maxMonthlyLimit: settings.maxMonthlyLimit,
         delayMinutes: settings.delayMinutes,
         maxAgeDays: settings.maxAgeDays,
         forceSafeMode: settings.forceSafeMode,
@@ -113,7 +114,7 @@ export const automationRouter = router({
         asking: count("confirm"),
         failed: count("failed") + count("check"),
       },
-      used: { today: used.today, week: used.week },
+      used: { today: used.today, week: used.week, month: used.month },
       items: items.slice(0, 50),
       // Suitable jobs that must be applied to on a website.
       byHand: candidates.filter(c => !c.to).slice(0, 10),
@@ -212,7 +213,7 @@ export const automationRouter = router({
     await patchRule(ctx.user.id, { status: "off", consentAt: null, note: null });
     let cancelled = 0;
     for (const item of await listItems(ctx.user.id)) {
-      if (["confirm", "scheduled"].includes(item.status) && (await cancelItem(item, "You stopped Auto Apply."))) cancelled++;
+      if (["confirm", "scheduled"].includes(item.status) && (await cancelItem(item, "You stopped Auto Apply.", { byPerson: true }))) cancelled++;
     }
     await logActivity(ctx.user.id, "stopped", `${cancelled} waiting emails cancelled.`);
     return { cancelled };
@@ -239,7 +240,7 @@ export const automationRouter = router({
 
   cancel: protectedProcedure.input(itemId).mutation(async ({ input, ctx }) => {
     const item = await ownItem(ctx.user.id, input.id);
-    if (!(await cancelItem(item, "You cancelled it."))) fail("It is too late to cancel that one.");
+    if (!(await cancelItem(item, "You cancelled it.", { byPerson: true }))) fail("It is too late to cancel that one.");
     return { success: true };
   }),
 
@@ -313,7 +314,8 @@ export const automationRouter = router({
           requirePaid: z.boolean(),
           forceSafeMode: z.boolean(),
           maxDailyLimit: z.number().int().min(1).max(50),
-          maxWeeklyLimit: z.number().int().min(1).max(200),
+          maxWeeklyLimit: z.number().int().min(1).max(350),
+          maxMonthlyLimit: z.number().int().min(1).max(1000),
           delayMinutes: z.number().int().min(0).max(24 * 60),
           maxAgeDays: z.number().int().min(1).max(90),
           emailInstructions: z.string().max(600),

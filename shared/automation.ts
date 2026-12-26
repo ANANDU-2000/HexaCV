@@ -44,6 +44,8 @@ export type AutomationSettings = {
   forceSafeMode: boolean;
   maxDailyLimit: number;
   maxWeeklyLimit: number;
+  /** Most emails per person in any 30 days. */
+  maxMonthlyLimit: number;
   /** Time to look over an email and cancel it before it can go. */
   delayMinutes: number;
   /** Listings published longer ago than this are left alone. */
@@ -56,8 +58,9 @@ export const DEFAULT_SETTINGS: AutomationSettings = {
   enabled: true,
   requirePaid: true,
   forceSafeMode: false,
-  maxDailyLimit: 5,
-  maxWeeklyLimit: 20,
+  maxDailyLimit: 10,
+  maxWeeklyLimit: 70,
+  maxMonthlyLimit: 200,
   delayMinutes: 30,
   maxAgeDays: 14,
   emailInstructions: "",
@@ -85,6 +88,10 @@ export type QueueItem = {
   company: string;
   /** Test emails of this one sent or queued today. */
   testRuns?: number;
+  /** Cancelled by circumstance, so it may be prepared again later. */
+  requeue?: boolean;
+  /** The person cancelled it, so this role is not queued again from anywhere. */
+  byPerson?: boolean;
   /** The person confirmed they may work where the listing requires. */
   mayWork?: boolean;
   /** The application address. In safe mode the email goes to the person instead. */

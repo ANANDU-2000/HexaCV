@@ -242,6 +242,33 @@ function countGuestCallsToday(guestKey: string): number {
   return kept.length;
 }
 
+/** Each person's spend by day, so a 30-day total is one read. */
+type UserSpend = { userId: string; days: Record<string, number> };
+const BUDGET_DAYS = 30;
+
+const recentDays = (days: Record<string, number>, now: Date) => {
+  const first = dayKey(new Date(now.getTime() - (BUDGET_DAYS - 1) * MS_PER_DAY));
+  return Object.fromEntries(Object.entries(days).filter(([day]) => day >= first));
+};
+
+export async function userSpendUsd(userId: string, now = new Date()): Promise<number> {
+  const saved = await getStore().get<UserSpend>("aiUserSpend", userId);
+  return Object.values(recentDays(saved?.days ?? {}, now)).reduce((sum, usd) => sum + usd, 0);
+}
+
+export const AI_BUDGET_MESSAGE = "You've used your AI allowance for the last 30 days. It frees up as older use drops off.";
+
+/** True when this person's AI calls have cost as much as their plan allows. */
+export async function aiBudgetSpent(userId: string, paid: boolean): Promise<boolean> {
+  const set = Number(
+    paid
+      ? (process.env.AI_USER_BUDGET_PAID_USD ?? ENV.aiBudgetPaidUsd)
+      : (process.env.AI_USER_BUDGET_FREE_USD ?? ENV.aiBudgetFreeUsd)
+  );
+  const budget = Number.isFinite(set) && set >= 0 ? set : paid ? 2 : 0.25;
+  return (await userSpendUsd(userId)) >= budget;
+}
+
 export function recordGuestCall(guestKey: string): void {
   const key = guestKey || "anonymous";
   const list = guestCallTimestamps.get(key) ?? [];
@@ -281,6 +308,9 @@ export async function assertQuotaAllowed(
     throw new Error(
       "AI daily quota exceeded for your plan. Try again tomorrow or upgrade."
     );
+  }
+  if (opts?.userId != null && status.planTier !== "guest" && (await aiBudgetSpent(opts.userId, status.planTier === "paid"))) {
+    throw new Error(AI_BUDGET_MESSAGE);
   }
   return status;
 }
@@ -481,6 +511,14 @@ export async function logUsage(
     const day = dayKey(row.createdAt);
     await getStore().transaction(async tx => {
       const totals = await tx.get<DayTotals>("aiDaily", day);
+      // Every read comes before the first write, as Firestore requires.
+      const payer = row.userId && entry.costUsd > 0 ? row.userId : null;
+      const spent = payer ? await tx.get<UserSpend>("aiUserSpend", payer) : null;
+      if (payer) {
+        const days = recentDays(spent?.days ?? {}, row.createdAt);
+        days[day] = (days[day] ?? 0) + entry.costUsd;
+        tx.set("aiUserSpend", payer, { userId: payer, days });
+      }
       const spendByModel = { ...(totals?.spendByModel ?? {}) };
       // Model ids contain "/" and ".", so they are kept as map keys.
       spendByModel[row.model] = (spendByModel[row.model] ?? 0) + entry.costUsd;

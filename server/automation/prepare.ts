@@ -1,18 +1,27 @@
 /** Turns qualifying jobs into scheduled emails, each with its own CV. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
-import { applyChanges, type Application, type ApplicationEmail } from "@shared/applications";
+import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail } from "@shared/applications";
 import { composeEmail } from "../applications/email";
 import { jobSkills } from "../applications/draft";
 import { writeDraft } from "../applications/draftService";
-import { ApplicationError, createApplication, getApplication, patchApplication } from "../applications/store";
+import {
+  ApplicationError,
+  createApplication,
+  cvChanged,
+  getApplication,
+  listApplications,
+  patchApplication,
+  refreshFromCv,
+} from "../applications/store";
 import { PdfError, renderCvPdf } from "../cv/pdf";
 import { getConnection } from "../gmail/connection";
 import { getProfile } from "../jobs/profile";
 import { getPost } from "../hiring/posts";
+import { AI_BUDGET_MESSAGE, aiBudgetSpent } from "../usageTracker";
 import { getJob } from "../jobs/search";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { findCandidates, type Candidate } from "./match";
-import { addItem, getItem, listItems, logActivity, queueId, recentAddresses } from "./queue";
+import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
 import { nextSendTime } from "./time";
 import { usage } from "./usage";
 
@@ -53,7 +62,8 @@ async function prepareOne(
 ): Promise<boolean> {
   const { userId } = rule;
   const id = queueId(userId, candidate.company, candidate.title, candidate.to!, test);
-  if ((await getItem(id)) || !(await stillOpen(userId, candidate))) return false;
+  const existing = await getItem(id);
+  if ((existing && !reusable(existing)) || !(await stillOpen(userId, candidate))) return false;
 
   const applicationId = await createApplication(
     userId,
@@ -61,6 +71,11 @@ async function prepareOne(
   );
   let app = await getApplication(userId, applicationId);
   if (!test && APPLIED.includes(app.status)) return false;
+  // Written from an older CV: write it again, unless the person has made the email their own.
+  if (await cvChanged(app, rule.resumeId)) {
+    if (app.email?.edited || app.draftCount >= MAX_DRAFTS) return false;
+    app = await refreshFromCv(userId, applicationId, rule.resumeId);
+  }
   if (!app.draftedAt) {
     await deps.draft(userId, applicationId);
     app = await getApplication(userId, applicationId);
@@ -107,6 +122,7 @@ export async function blockedReason(rule: RuleRecord, settings: AutomationSettin
   if (!(await planAllows(rule.userId, settings))) return "Auto Apply needs a Pro pass.";
   if ((await getConnection(rule.userId))?.status !== "connected") return "Connect Gmail again.";
   if ((await getProfile(rule.userId)).yearsExperience === null) return "Add your years of experience to your profile.";
+  if (await aiBudgetSpent(rule.userId, true)) return AI_BUDGET_MESSAGE;
   return null;
 }
 
@@ -124,24 +140,32 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   const test = rule.safeMode || settings.forceSafeMode;
   const items = (await listItems(userId)).filter(i => i.test === test);
   const used = usage(items, now, rule.timezone);
+  const monthLeft = settings.maxMonthlyLimit - used.month - used.waiting;
   let room = Math.min(
     Math.min(rule.dailyLimit, settings.maxDailyLimit) - used.today - used.waiting,
-    Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting
+    Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting,
+    monthLeft
   );
+  const monthNote = monthLeft <= 0 ? `You've reached the ${settings.maxMonthlyLimit} emails allowed in 30 days.` : null;
   const budget = Math.min(PER_PERSON_PER_RUN, limit);
   let asking = items.filter(i => i.status === "confirm").length;
   if (budget <= 0 || (room <= 0 && (test || asking >= MAX_ASKING))) {
-    await stop(null);
+    await stop(monthNote);
     return 0;
   }
 
   const recently = recentAddresses(items, now);
+  // One application per role, across sources, including ones made on a website.
+  const taken = rolesTaken(items);
+  if (!test) {
+    for (const app of await listApplications(userId)) if (APPLIED.includes(app.status)) taken.add(roleKey(app));
+  }
 
   let added = 0;
-  let note: string | null = null;
+  let note = monthNote;
   for (const candidate of await findCandidates(userId, settings, now)) {
     if (added >= budget) break;
-    if (!candidate.to || recently.has(candidate.to.toLowerCase())) continue;
+    if (!candidate.to || recently.has(candidate.to.toLowerCase()) || taken.has(roleKey(candidate))) continue;
     // A test only reaches the person, so there is nothing to confirm.
     const ask = !test && !!candidate.confirm;
     if (ask ? asking >= MAX_ASKING : room <= 0) continue;
@@ -151,6 +175,7 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
         if (ask) asking++;
         else room--;
         recently.add(candidate.to.toLowerCase());
+        taken.add(roleKey(candidate));
       }
     } catch (error) {
       if (!(error instanceof ApplicationError || error instanceof PdfError)) throw error;

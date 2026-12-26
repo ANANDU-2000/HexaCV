@@ -75,13 +75,17 @@ Walk-in drives are never emailed; they show as "Needs you".
 
 Pro: 10 a day, 200 a month. Pro Plus (not built): 20 and 400. These are ceilings; nothing suitable means nothing sent.
 
-Recorded AI cost is about $0.0041 for tailoring and $0.0013 for the email, so roughly ₹0.5 to ₹0.8 an application, or ₹100 to ₹160 for 200 a month. Only a few calls so far: measure again in stage 3.
+Recorded AI cost is about $0.0041 for tailoring and $0.0013 for the email, so roughly ₹0.5 to ₹0.8 an application, or ₹100 to ₹160 for 200 a month. Only a few calls so far, and no new measurement was made in stage 3: measure again on the first real sends.
+
+One person's AI calls are capped at $2 (Pro) and $0.25 (free) in any 30 days (`AI_USER_BUDGET_PAID_USD`, `AI_USER_BUDGET_FREE_USD`).
+
+**Open:** a ₹299 Pro pass gives 60 credits and each new application uses one, so a pass stops at 60 applications (plus the 2 free each month), well short of 200. Changing the credits is the owner's decision.
 
 ## Stages, one per chat
 
 1. **Safety fixes (done):** the two recipient faults, the work-permit blocker, no dropped or inflated skill levels.
 2. **Infopark and Technopark sources (built, not deployed):** adapters in `server/jobs/providers.ts` with a switch per source; new listings only, at most 2 requests a second; the recipient rules above; a permission request to both parks (the owner sends it); the supply report.
-3. **Complete the email workflow:** broader title matching for entry-level roles, monthly limit and higher admin caps, AI budget checked before model calls, the recheck before sending, cross-source duplicates, disconnect cancels queued sends.
+3. **Complete the email workflow (built, not deployed):** broader title matching for entry-level roles, monthly limit and higher admin caps, AI budget checked before model calls, the recheck before sending, cross-source duplicates, disconnect cancels queued sends.
 4. **Set up once, then watch:** one activation flow from the existing screens; Home as in [home-mockup.html](home-mockup.html); Find Jobs shows matched, left out with the reason, processed.
 5. **Admin:** sends succeeded and failed, AI cost per application, source health.
 6. **Go live, each only on the owner's yes:** test send to their own inbox; deploy and secrets; Google verification (started during stage 3); live Razorpay.
@@ -95,22 +99,22 @@ From reading the code and two small probes. Every row still needs its own test.
 
 | Case | Today | To do |
 |------|-------|-------|
-| Same job from three sources | partly | one record per company and role |
-| Same role, different vacancy IDs | partly | show "possible duplicate" |
+| Same job from three sources | done | one application per company and role |
+| Same role, different vacancy IDs | done | treated as one role and applied to once |
 | Expires after scheduling | done | test |
 | US citizens only | done | common wordings only |
 | 5 years asked, 1 held | done when the years are read | test |
 | careers@ or support@ | done | test |
 | Address but no CV instructions | done | asks the person once, or never for general mailboxes |
-| CV edited after scheduling | **missing** | pause and recheck |
+| CV edited after scheduling | done | written again from the new CV; an email you edited is left to you |
 | Gmail token expires, rate limit, timeout | done | test |
-| Monthly limit | **missing** | only daily and weekly exist |
-| AI budget used up | partly | a credit is checked first; no money budget |
+| Monthly limit | done | 200 in any 30 days, set by the admin |
+| AI budget used up | done | $2 (Pro) or $0.25 (free) per person in any 30 days |
 | You pause | done | test |
-| Two workers, same job | done | also make the limit count safe |
+| Two workers, same job | done | one send at a time per person |
 | Recipient replies | not needed | no follow-ups exist |
-| You disconnect Gmail | partly | queued items are not cancelled |
-| You change location | partly | hand-queued items are not rechecked |
+| You disconnect Gmail | done | queued emails cancelled, Auto Apply paused |
+| You change location | done for Auto Apply | emails you queue yourself are sent as you chose |
 
 ## Google
 

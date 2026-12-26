@@ -15,6 +15,9 @@ export const ENV = {
   aiQuotaGuest: process.env.AI_QUOTA_GUEST ?? "3",
   aiQuotaFree: process.env.AI_QUOTA_FREE ?? "20",
   aiQuotaPaid: process.env.AI_QUOTA_PAID ?? "200",
+  /** Most one person's AI calls may cost in any 30 days. */
+  aiBudgetFreeUsd: process.env.AI_USER_BUDGET_FREE_USD ?? "0.25",
+  aiBudgetPaidUsd: process.env.AI_USER_BUDGET_PAID_USD ?? "2",
   razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? "",
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",

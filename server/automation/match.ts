@@ -4,10 +4,11 @@ import { freshnessOf } from "@shared/freshness";
 import type { HiringPost } from "@shared/hiring";
 import type { CareerProfile, JobSummary } from "@shared/jobs";
 import { blockers } from "@shared/matching";
-import { checkJob, matchingRole } from "@shared/recommend";
+import { checkJob, matchingRole, nearRole } from "@shared/recommend";
 import { workRestriction } from "@shared/workRules";
 import { listPosts } from "../hiring/posts";
 import { confirmedIds, contactId } from "./contacts";
+import { roleKey } from "./queue";
 import { getProfile } from "../jobs/profile";
 import { publicSummary } from "../jobs/search";
 import { readIndex } from "../jobs/jobIndex";
@@ -21,6 +22,8 @@ export type Candidate = {
   to: string | null;
   /** The listing only names the address, so the person says yes once before it is used. */
   confirm?: boolean;
+  /** Close to a target role rather than matching its words. */
+  close?: boolean;
   applyUrl: string;
   postedAt: string | null;
   reasons: string[];
@@ -64,10 +67,12 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
   // Someone who only wants remote work is not sent to a job that doesn't say it is.
   if (profile.workModes.length === 1 && profile.workModes[0] === "remote" && job.workMode !== "remote") return null;
   const role = matchingRole(job.title, profile.targetRoles);
-  if (!chosenByThem && (profile.targetRoles.length ? !role : match.matched.length < 2)) return null;
+  const near = role ? null : nearRole(job, profile, match.matched);
+  if (!chosenByThem && (profile.targetRoles.length ? !role && !near : match.matched.length < 2)) return null;
   return [
     ...(chosenByThem ? ["You added this post"] : []),
     ...(role ? [`Matches your target role "${role}"`] : []),
+    ...(near ? [`Entry-level job close to your target role "${near}"`] : []),
     ...(match.matched.length ? [`Names ${match.matched.join(", ")}, which you list`] : []),
     ...match.checks.filter(c => c.status === "meets").map(c => c.detail),
   ];
@@ -75,9 +80,6 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
 
 /** Sends by itself, then waits for a yes, then website only. */
 const readiness = (c: Candidate) => (!c.to ? 0 : c.confirm ? 1 : 2);
-
-const sameJob = (c: Pick<Candidate, "company" | "title">) =>
-  `${c.company}|${c.title}`.toLowerCase().replace(/[^a-z0-9|]+/g, "");
 
 export async function findCandidates(userId: string, settings: AutomationSettings, now: Date): Promise<Candidate[]> {
   const [profile, posts, index, confirmed] = await Promise.all([getProfile(userId), listPosts(userId), readIndex(), confirmedIds(userId)]);
@@ -102,12 +104,13 @@ export async function findCandidates(userId: string, settings: AutomationSetting
     const to = entry.applyEmail ?? null;
     const confirm = !!to && entry.emailBasis === "contact" && !confirmed.has(contactId(userId, { company, source, email: to }));
     if (walkIn) reasons.unshift("Walk-in drive: attend in person");
-    listed.push({ jobId: id, postId: null, title, company, to, confirm, applyUrl, postedAt, reasons });
+    const close = !!profile.targetRoles.length && !matchingRole(title, profile.targetRoles);
+    listed.push({ jobId: id, postId: null, title, company, to, confirm, close, applyUrl, postedAt, reasons });
   }
   listed.sort((a, b) => b.postedAt!.localeCompare(a.postedAt!));
 
   const seen = new Set<string>();
   return [...own, ...listed]
-    .filter(c => !seen.has(sameJob(c)) && !!seen.add(sameJob(c)))
-    .sort((a, b) => readiness(b) - readiness(a));
+    .filter(c => !seen.has(roleKey(c)) && !!seen.add(roleKey(c)))
+    .sort((a, b) => readiness(b) - readiness(a) || Number(!!a.close) - Number(!!b.close));
 }

@@ -118,6 +118,43 @@ export async function createApplication(
   return id;
 }
 
+/** The same data written the same way, whatever order a database returns it in. */
+const stable = (value: unknown): string =>
+  Array.isArray(value)
+    ? `[${value.map(stable).join(",")}]`
+    : value && typeof value === "object"
+      ? `{${Object.entries(value)
+          .filter(([, v]) => v !== undefined)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`)
+          .join(",")}}`
+      : JSON.stringify(value) ?? "";
+
+/** True when the application was written from a CV that has since changed, or another one. */
+export async function cvChanged(app: ApplicationRecord, resumeId: string): Promise<boolean> {
+  const resume = await db.getResume(resumeId);
+  if (!resume || resume.userId !== app.userId || resume.deletedAt) return true;
+  return stable(resumeSections(resume.content)) !== stable(app.sections);
+}
+
+/** Starts the writing again from the CV as it is now. Status and notes are kept. */
+export async function refreshFromCv(userId: string, id: string, resumeId: string): Promise<ApplicationRecord> {
+  const resume = await db.getResume(resumeId);
+  if (!resume || resume.userId !== userId || resume.deletedAt) {
+    throw new ApplicationError("NOT_FOUND", "Resume not found.");
+  }
+  return patchApplication(userId, id, () => ({
+    resumeId: resume.id,
+    resumeTitle: resume.title,
+    sections: resumeSections(resume.content),
+    changes: [],
+    coverLetter: "",
+    draftedAt: null,
+    email: undefined,
+    unchecked: false,
+  }));
+}
+
 export async function patchApplication(
   userId: string,
   id: string,

@@ -16,6 +16,17 @@ const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "")
 export const queueId = (userId: string, company: string, title: string, to: string, test: boolean) =>
   `${userId}_${hashOf(squash(company), squash(title), to.toLowerCase(), test ? "test" : "")}`;
 
+/** The same role at the same company, however a source writes the company's name. */
+export const roleKey = (item: { company: string; title: string }) =>
+  `${squash(item.company.replace(/\b(private|pvt|limited|ltd|llp|llc|inc)\b\.?/gi, ""))}|${squash(item.title)}`;
+
+/** A cancelled item that may be prepared afresh. */
+export const reusable = (item: QueueItem) => item.status === "cancelled" && !!item.requeue;
+
+/** Roles that already have an email queued, sent or turned down by the person. */
+export const rolesTaken = (items: QueueItem[]) =>
+  new Set(items.filter(i => i.status !== "cancelled" || i.byPerson).map(roleKey));
+
 /** No second email to the same address within this long. */
 const SAME_ADDRESS_DAYS = 30;
 
@@ -45,7 +56,8 @@ export const listByStatus = (status: QueueStatus) =>
 /** False when that job is already queued, sent or cancelled. */
 export async function addItem(item: QueueItem): Promise<boolean> {
   return getStore().transaction(async tx => {
-    if (await tx.get(QUEUE, item.id)) return false;
+    const current = await tx.get<QueueItem>(QUEUE, item.id);
+    if (current && !reusable(current)) return false;
     tx.set(QUEUE, item.id, item);
     return true;
   });
