@@ -153,7 +153,7 @@ export default function ResumePreview({
   sample: isSample = false,
 }: ResumePreviewProps) {
   // A sample shown on a public page must not add a second page title.
-  const Name = isSample ? "p" : "h1";
+  const Name = "p";
   const [countriesList, setCountriesList] = useState<any[]>([]);
 
   const template = getDefaultTemplate();

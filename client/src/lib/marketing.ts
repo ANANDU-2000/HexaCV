@@ -31,39 +31,51 @@ export type SeoPage = {
 };
 
 export const HOME_META = {
-  title: "AI Job Search Assistant for India | HexaCV",
+  title: "HexaCV | AI career growth platform for India",
   description:
-    "Find early-career tech jobs in India, see which of your skills each one names, tailor your CV and track every application. Free to start.",
+    "Build your resume, find early-career tech jobs in India, see the skills each one asks for, practise interviews and track applications. Free to start.",
 };
 
 export const HOME_FAQ: Faq[] = [
   {
-    q: "Does HexaCV apply to jobs for me?",
-    a: "No. It helps you find jobs, prepare each application and keep track. You submit on the employer's own site, so nothing is ever sent in your name without you.",
+    q: "What is HexaCV?",
+    a: "A career toolkit for early-career tech roles in India: a resume builder, job search with skill matching, a career assistant, interview practice and an application tracker.",
   },
   {
-    q: "Can it get me an interview or a job?",
-    a: "No tool can promise that. HexaCV helps you pick roles that fit and send a clearer, more relevant application.",
+    q: "Is HexaCV free to use?",
+    a: `Searching, saving and tracking jobs are free. A free account includes ${free.creditsPerMonth} credits a month for AI work. The Pro pass is ${price} with ${pro.credits} credits, paid once.`,
   },
   {
-    q: "Where do the jobs come from?",
-    a: "From company careers pages and job search listings. Each job shows when it was listed and links to the employer's page, where you apply.",
+    q: "How does the AI resume builder work?",
+    a: "You upload or write your CV, say which role you want, and check the suggested wording line by line. Rewrites are compared with your own text and unsupported claims are removed. Automatic checks can miss things, so read everything before you send it.",
   },
   {
-    q: "How is the match worked out?",
-    a: "Location, work mode and experience in the listing are compared with your career profile, and you see which named skills you listed and which you did not. There is no percentage score.",
+    q: "Can I create job-specific resumes?",
+    a: "Yes. You can tailor your CV to one job and approve each change, or make a named copy and edit it. Saved versions can be compared and restored.",
   },
   {
-    q: "Will the AI invent experience for me?",
-    a: "It is built not to. Rewrites are checked against your CV and unsupported text is removed; when tailoring to a job, a change that adds a number, skill or name you never wrote is dropped. Automatic checks can miss things, so read everything before you send it.",
+    q: "How does AI job matching work?",
+    a: "Matching itself uses no AI: location, work mode, experience and named skills in a listing are compared with your profile. You see which you have and which you don't, with no percentage score. AI can explain the result or plan how to close a gap.",
   },
   {
-    q: "What does it cost?",
-    a: `Searching, saving and tracking jobs are free. A free account includes ${free.creditsPerMonth} credits a month for AI work. The Pro pass is ${price} with ${pro.credits} credits, paid once and never renewed by itself.`,
+    q: "Can I track job applications?",
+    a: "Yes. Each application keeps its stage, follow-up and interview dates, notes and how it ended. Jobs found elsewhere can be added too. Reminders appear inside HexaCV; no emails are sent.",
   },
   {
-    q: "What happens to my CV?",
-    a: "A saved CV is stored with your account so you can edit and reuse it. To read an uploaded CV or run an AI action, the text needed is sent to our AI provider. HexaCV does not send your CV to employers.",
+    q: "Does HexaCV apply to jobs for me, or promise an interview?",
+    a: "Neither. You submit on the employer's own site, and no tool can promise an interview or a job.",
+  },
+  {
+    q: "Is my personal information secure?",
+    a: "Data travels over HTTPS and every request is checked by our server; browsers have no direct access to the database. To run an AI feature, the text it needs is sent to our AI provider. No system is perfectly secure. The Privacy Policy has the details.",
+  },
+  {
+    q: "Can I cancel a paid plan?",
+    a: "There is nothing to cancel: the pass is paid once and never renews. A full refund is available within 7 days if you have used no more than 2 of its credits. See the Refund Policy.",
+  },
+  {
+    q: "How are AI credits used?",
+    a: "One credit tailors an application, builds a resume, writes a learning plan, gives five interview questions with feedback, or covers 10 assistant messages. If an AI task fails, the credit is returned.",
   },
 ];
 

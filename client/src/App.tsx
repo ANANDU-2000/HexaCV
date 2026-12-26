@@ -2,43 +2,58 @@ import Analytics from "@/components/Analytics";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./shared/layout/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Landing from "./pages/Landing";
-import ResumeBuilder from "./pages/ResumeBuilder";
-import Targeting from "./pages/Targeting";
-import ParseReview from "./pages/ParseReview";
+const ResumeBuilder = lazy(() => import("./pages/ResumeBuilder"));
+const Targeting = lazy(() => import("./pages/Targeting"));
+const ParseReview = lazy(() => import("./pages/ParseReview"));
 
-import Dashboard from "./pages/Dashboard";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Refund from "./pages/Refund";
-import { PaymentFailed, PaymentSuccess } from "./pages/BillingResult";
+const PaymentFailed = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentFailed })));
+const PaymentSuccess = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentSuccess })));
 import CookiePolicy from "./pages/Cookie";
 import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
-import Jobs from "./pages/Jobs";
-import SavedJobs from "./pages/SavedJobs";
-import CareerProfilePage from "./pages/CareerProfilePage";
-import Applications from "./pages/Applications";
-import ApplicationPage from "./pages/ApplicationPage";
-import NewApplication from "./pages/NewApplication";
-import CvStudio from "./pages/CvStudio";
-import ResumeVersions from "./pages/ResumeVersions";
-import Recommended from "./pages/Recommended";
-import CareerGaps from "./pages/CareerGaps";
-import InterviewStudio from "./pages/InterviewStudio";
-import Assistant from "./pages/Assistant";
+const Jobs = lazy(() => import("./pages/Jobs"));
+const SavedJobs = lazy(() => import("./pages/SavedJobs"));
+const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
+const Applications = lazy(() => import("./pages/Applications"));
+const ApplicationPage = lazy(() => import("./pages/ApplicationPage"));
+const NewApplication = lazy(() => import("./pages/NewApplication"));
+const CvStudio = lazy(() => import("./pages/CvStudio"));
+const ResumeVersions = lazy(() => import("./pages/ResumeVersions"));
+const Recommended = lazy(() => import("./pages/Recommended"));
+const CareerGaps = lazy(() => import("./pages/CareerGaps"));
+const InterviewStudio = lazy(() => import("./pages/InterviewStudio"));
+const Assistant = lazy(() => import("./pages/Assistant"));
 import SeoPage from "./pages/SeoPage";
 import { SEO_PAGES } from "./lib/marketing";
+
+/** Shown while a signed-in screen's code is fetched. */
+function Loading() {
+  return (
+    <div role="status" className="mx-auto w-full max-w-3xl space-y-4 p-6">
+      <span className="sr-only">Loading…</span>
+      <div className="h-9 w-1/2 animate-pulse rounded-lg bg-muted" />
+      <div className="h-40 animate-pulse rounded-xl bg-muted" />
+      <div className="h-40 animate-pulse rounded-xl bg-muted" />
+    </div>
+  );
+}
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
+    <Suspense fallback={<Loading />}>
     <Switch>
       <Route path={"/"} component={Landing} />
       {/* One route for list and job, so the two-pane view keeps its place. */}
@@ -86,6 +101,7 @@ function Router() {
       {/* Final fallback route */}
       <Route component={NotFound} />
     </Switch>
+    </Suspense>
   );
 }
 

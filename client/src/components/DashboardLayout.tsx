@@ -243,7 +243,7 @@ function DashboardLayoutContent({
                     </Avatar>
                     <div className="flex-1 min-w-0 group-data-[collapsible=icon]:hidden">
                       <p className="text-sm font-medium truncate leading-none">
-                        {user?.name || "Admin User"}
+                        {user?.name || user?.email?.split("@")[0] || "Your account"}
                       </p>
                       <p className="text-xs text-sidebar-foreground/70 truncate mt-1.5">
                         {user?.email || "No email"}

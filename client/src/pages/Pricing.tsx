@@ -36,7 +36,7 @@ export default function Pricing() {
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
 
-      <main className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 880 }}>
+      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 880 }}>
         <div className="text-center">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Free to start. {rupees(pro.pricePaise)} when you're applying hard.

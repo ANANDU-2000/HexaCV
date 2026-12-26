@@ -1,95 +1,71 @@
 import { Link } from "wouter";
 import { openConsentBanner, analyticsAvailable } from "@/lib/analytics";
-import { SEO_PAGES } from "@/lib/marketing";
+import { RESOURCES } from "./navLinks";
 
-const footerLinks = {
-  product: [
-    { label: "Find jobs", href: "/jobs" },
-    { label: "Build a resume", href: "/builder/target" },
-    { label: "Pricing", href: "/pricing" },
-  ],
-  guides: SEO_PAGES.map(page => ({ label: page.name, href: page.path })),
-  legal: [
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Terms of Service", href: "/terms" },
-    { label: "Cookie Policy", href: "/cookies" },
-    { label: "Refund Policy", href: "/refund" },
-    { label: "Contact and support", href: "/contact" },
-  ],
-};
+type Item = { label: string; href: string; external?: boolean };
+
+const GROUPS: { title: string; links: Item[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "AI resume builder", href: "/ai-resume-builder" },
+      { label: "Job discovery", href: "/jobs" },
+      { label: "Career assistant", href: "/assistant" },
+      { label: "Interview preparation", href: "/interview" },
+      { label: "Application tracker", href: "/job-application-tracker" },
+      { label: "Pricing", href: "/pricing" },
+    ],
+  },
+  { title: "Resources", links: RESOURCES.filter(r => r.href !== "/ai-resume-builder" && r.href !== "/job-application-tracker") },
+  {
+    title: "Company and legal",
+    links: [
+      { label: "About HexaStack Solutions", href: "https://www.hexastacksolutions.com", external: true },
+      { label: "Contact and support", href: "/contact" },
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Terms of Service", href: "/terms" },
+      { label: "Cookie Policy", href: "/cookies" },
+      { label: "Refund Policy", href: "/refund" },
+    ],
+  },
+];
+
+const linkClass = "flex min-h-11 items-center text-sm text-white/75 no-underline hover:text-white hover:underline";
 
 export default function SiteFooter() {
   return (
-    <footer aria-label="Site footer" className="bg-[color:var(--ink)]">
-      <div className="mx-auto px-4 py-12 sm:px-8" style={{ maxWidth: 1280 }}>
-        <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex flex-col gap-3">
-            <span className="font-display text-lg font-semibold text-white">HexaCV</span>
-            <p className="max-w-[280px] text-sm leading-relaxed text-white/60">
-              Job search assistant for early-career tech roles in India. Built by HexaStack Solutions.
+    <footer aria-label="Site footer" className="bg-[#0B1F1B] text-white">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
+        <div className="grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <p className="font-display text-2xl font-semibold">HexaCV</p>
+            <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-white/75">
+              Your AI-powered career growth platform, for early-career tech roles in India.
             </p>
           </div>
-          <div>
-            <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-accent-warm">
-              Product
-            </h4>
-            <div className="flex flex-col">
-              {footerLinks.product.map((link) => (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  className="flex min-h-11 items-center text-sm font-medium text-white/60 no-underline hover:text-white"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-          <div>
-            <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-accent-warm">
-              Tools and guides
-            </h4>
-            <div className="flex flex-col">
-              {footerLinks.guides.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="flex min-h-11 items-center text-sm font-medium text-white/60 no-underline hover:text-white"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-          <div>
-            <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-accent-warm">
-              Legal
-            </h4>
-            <div className="flex flex-col">
-              {footerLinks.legal.map((link) => (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  className="flex min-h-11 items-center text-sm font-medium text-white/60 no-underline hover:text-white"
-                >
-                  {link.label}
-                </Link>
-              ))}
-              {analyticsAvailable && (
-                <button
-                  type="button"
-                  onClick={openConsentBanner}
-                  className="min-h-11 text-left text-sm font-medium text-white/60 hover:text-white"
-                >
+          {GROUPS.map(group => (
+            <nav key={group.title} aria-label={group.title}>
+              <h2 className="mb-2 text-sm font-semibold text-[#7FBFA8]">{group.title}</h2>
+              {group.links.map(link =>
+                link.external ? (
+                  <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link key={link.label} href={link.href} className={linkClass}>
+                    {link.label}
+                  </Link>
+                )
+              )}
+              {group.title === "Company and legal" && analyticsAvailable && (
+                <button type="button" onClick={openConsentBanner} className={`${linkClass} w-full text-left`}>
                   Cookie settings
                 </button>
               )}
-            </div>
-          </div>
+            </nav>
+          ))}
         </div>
-        <p className="pt-8 text-center text-xs text-white/40 sm:text-left">
-          © {new Date().getFullYear()} HexaStack Solutions. All rights reserved.
-        </p>
+        <p className="pt-8 text-sm text-white/65">© {new Date().getFullYear()} HexaStack Solutions. All rights reserved.</p>
       </div>
     </footer>
   );
