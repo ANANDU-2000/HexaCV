@@ -3,8 +3,8 @@
 Use the Google Cloud project **hexacv** (the Firebase one), not "My First Project". You type the secrets; never paste them into chat or commit them.
 
 1. **APIs & Services, Library:** enable **Gmail API**.
-2. **Google Auth Platform (consent screen):** app name HexaCV, your support email, audience **External**. Add the scopes `openid`, `email` and `.../auth/gmail.send`. While the app is in Testing, add your own address under **Test users**.
-3. **Clients, Create client:** type **Web application**. Authorised redirect URIs:
+2. **Google Auth Platform (consent screen):** on `hexacv` this already exists (Firebase sign-in made it): audience **External**, status **In production** (checked 26 December 2026). Leave it. The `.../auth/gmail.send` scope goes under **Data access** when you apply for verification.
+3. **Clients, Create client:** a new one named `HexaCV Gmail`, leaving the Firebase sign-in client alone. Type **Web application**. Authorised redirect URIs:
 
 ```
 http://localhost:3100/api/gmail/callback
@@ -40,8 +40,8 @@ npx firebase-tools functions:secrets:set TOKEN_ENCRYPTION_KEY
 
 ## Before real users
 
-- While the app is in **Testing**, Google ends each person's access after 7 days and allows 100 test users ([Google](https://support.google.com/cloud/answer/15549945?hl=en)).
-- Publish the app and apply for verification of `gmail.send`. Until verified, users see a warning and there is a user cap. Verification needs the privacy policy (already states Limited Use), a home page on a verified domain and a short demo video.
+- Until Google verifies `gmail.send`, people see an "unverified app" warning (Advanced, then continue), and at most 100 of them can ever grant it, over the life of the project.
+- Apply for verification before opening it to the public. It needs the privacy policy (already states Limited Use), a home page on a verified domain and a short demo video.
 
 ## Test it
 
