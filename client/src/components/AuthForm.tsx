@@ -1,6 +1,7 @@
 import { FirebaseError } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -14,6 +15,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
 import { guestHref, postLoginHref } from "@/const";
+import { track } from "@/lib/analytics";
 import { getFirebaseAuth, isAuthConfigured } from "@/lib/firebase";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -113,16 +115,21 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     }
   };
 
-  const withGoogle = () =>
-    run(async auth => {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+  const withGoogle = () => {
+    if (isSignUp) track("sign_up_start", { method: "google" });
+    return run(async auth => {
+      const result = await signInWithPopup(auth, new GoogleAuthProvider());
+      track(getAdditionalUserInfo(result)?.isNewUser ? "sign_up" : "login", { method: "google" });
     });
+  };
 
   const withEmail = (event: FormEvent) => {
     event.preventDefault();
+    if (isSignUp) track("sign_up_start", { method: "email" });
     void run(async auth => {
       if (!isSignUp) {
         await signInWithEmailAndPassword(auth, email.trim(), password);
+        track("login", { method: "email" });
         return;
       }
       const { user } = await createUserWithEmailAndPassword(
@@ -130,6 +137,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         email.trim(),
         password
       );
+      track("sign_up", { method: "email" });
       if (name.trim()) {
         await updateProfile(user, { displayName: name.trim() });
         // The token issued at sign-up has no name yet.

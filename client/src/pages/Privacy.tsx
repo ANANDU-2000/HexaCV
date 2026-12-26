@@ -32,7 +32,7 @@ export default function Privacy() {
         <section id="cookies">
           <h2 className="font-display text-lg font-semibold text-foreground">5. Cookies and session</h2>
           <LegalPlaceholder>
-            Session cookies for authentication; see also the Cookie Policy page.
+            Sign-in is kept in your browser's storage by Firebase Authentication. Google Analytics sets cookies only if you accept them. See the Cookie Policy page.
           </LegalPlaceholder>
         </section>
         <section>

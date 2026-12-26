@@ -5,6 +5,7 @@ import ResumePreview from "@/components/ResumePreview";
 import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
 import { buildExportFilename } from "@/lib/exportFilename";
 import { exportResumeToPDF } from "@/lib/pdfExport";
+import { track } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
 import {
   AlertDialog,
@@ -106,6 +107,7 @@ export default function ApplicationPage() {
   const onError = (error: { message: string }) => toast.error(error.message);
   const save = trpc.applications.save.useMutation({
     onSuccess: saved => {
+      if (saved.application.status === "applied" && app && app.status !== "applied") track("application_applied");
       utils.applications.get.setData({ id }, saved);
       return utils.applications.list.invalidate();
     },

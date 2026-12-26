@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "wouter";
 import { CheckCircle2, Lock } from "lucide-react";
 import { DEFAULT_PLANS, rupees } from "@shared/plans";
@@ -27,6 +28,9 @@ function Features({ items }: { items: string[] }) {
 export default function Pricing() {
   const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
   const { free, pro } = plans.data ?? DEFAULT_PLANS;
+  useEffect(() => {
+    document.title = "Pricing | HexaCV";
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">

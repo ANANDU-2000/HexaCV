@@ -16,6 +16,8 @@ import {
   getResumeExample,
 } from "../client/src/lib/resumeExamples";
 
+type Marketing = typeof import("../client/src/lib/marketing");
+
 const SITE_URL = "https://www.hexacv.online";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,31 +29,67 @@ interface RouteSpec {
   path: string;
   title?: string;
   description?: string;
+  /** Structured data added to this page. */
+  jsonLd?: object;
 }
 
 /** Static marketing routes (auth/app routes are excluded — no SEO value, client-only). */
 const STATIC_ROUTES: RouteSpec[] = [
-  { path: "/" },
   {
     path: "/pricing",
-    title: "Pricing — free to start, Pro ₹299 for 30 days | HexaCv",
+    title: "Pricing — free to start, Pro ₹299 for 30 days | HexaCV",
     description:
       "HexaCV is free to start with 2 credits a month. The Pro pass is ₹299 for 30 days and 60 credits, with no auto-renewal.",
   },
-  { path: "/terms", title: "Terms of Service | HexaCv" },
-  { path: "/privacy", title: "Privacy Policy | HexaCv" },
-  { path: "/refund", title: "Refund Policy | HexaCv" },
-  { path: "/cookies", title: "Cookie Policy | HexaCv" },
+  { path: "/terms", title: "Terms of Service | HexaCV" },
+  { path: "/privacy", title: "Privacy Policy | HexaCV" },
+  { path: "/refund", title: "Refund Policy | HexaCV" },
+  { path: "/cookies", title: "Cookie Policy | HexaCV" },
 ];
 
-function buildRouteList(): RouteSpec[] {
-  const routes = [...STATIC_ROUTES];
+const ld = (data: object) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+
+/** The home page FAQ and the search pages, from the same words the pages show. */
+function marketingRoutes({ HOME_FAQ, HOME_META, SEO_PAGES }: Marketing): RouteSpec[] {
+  return [
+    {
+      path: "/",
+      ...HOME_META,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: HOME_FAQ.map(item => ({
+          "@type": "Question",
+          name: item.q,
+          acceptedAnswer: { "@type": "Answer", text: item.a },
+        })),
+      },
+    },
+    ...SEO_PAGES.map(page => ({
+      path: page.path,
+      title: page.title,
+      description: page.description,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: page.name, item: `${SITE_URL}${page.path}` },
+        ],
+      },
+    })),
+  ];
+}
+
+function buildRouteList(marketing: Marketing): RouteSpec[] {
+  const routes = [...marketingRoutes(marketing), ...STATIC_ROUTES];
   for (const r of getAllResumeExampleRoutes()) {
     const example = getResumeExample(r.country, r.role);
     if (!example) continue;
     routes.push({
       path: r.path,
-      title: `${example.job.title} resume for ${example.countryName} | HexaCv`,
+      title: `${example.job.title} resume for ${example.countryName} | HexaCV`,
       description: `ATS-friendly ${example.job.title} resume example for ${example.countryName} — grounded rewrites from your real experience, no invented metrics. Build yours free.`,
     });
   }
@@ -97,7 +135,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
 /** Replace per-page title/description/canonical in the template. */
 function injectMeta(
   template: string,
-  { title, description, path: routePath }: RouteSpec
+  { title, description, jsonLd, path: routePath }: RouteSpec
 ): string {
   let page = template;
   if (title) {
@@ -146,9 +184,17 @@ function injectMeta(
       `<meta property="twitter:description" content="${description}" />`
     );
   }
-  // The landing page's structured data (app + FAQ) belongs to "/" only.
+  // The structured data in the template describes the home page only.
   if (routePath !== "/") {
     page = stripJsonLd(page);
+  }
+  if (jsonLd) {
+    page = page.replace("</head>", () => `${ld(jsonLd)}\n  </head>`);
+  }
+  // Search Console ownership, when verified by tag rather than by DNS.
+  const verification = process.env.VITE_GSC_VERIFICATION;
+  if (verification && routePath === "/") {
+    page = page.replace("</head>", () => `<meta name="google-site-verification" content="${verification}" />\n  </head>`);
   }
   return page;
 }
@@ -175,7 +221,9 @@ async function main(): Promise<void> {
       "/client/src/prerender-entry.tsx"
     )) as { render: (url: string) => string };
 
-    const routes = buildRouteList();
+    const routes = buildRouteList(
+      (await server.ssrLoadModule("/client/src/lib/marketing.ts")) as Marketing
+    );
     for (const route of routes) {
       const html = render(route.path);
       let page = template.replace(ROOT_MARKER, `<div id="root">${html}</div>`);

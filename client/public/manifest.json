@@ -1,7 +1,7 @@
 {
-  "name": "HexaCv - AI Resume Builder",
-  "short_name": "HexaCv",
-  "description": "Build, tailor, and export professional resumes with AI-powered job description alignment. Powered by HexaStack Solutions.",
+  "name": "HexaCV - Job Search Assistant",
+  "short_name": "HexaCV",
+  "description": "Find early-career tech jobs in India, tailor your CV and track every application. By HexaStack Solutions.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -10,6 +10,7 @@ import { getFirebaseAuth, getIdToken } from "./lib/firebase";
 import { getOrCreateDeviceUid, getOrCreateGuestSessionId } from "./lib/guestSession";
 import { installClientErrorReporter } from "./lib/runtimeErrorReporter";
 import "./index.css";
+import { mutationEvent, track } from "@/lib/analytics";
 
 if (typeof window !== "undefined") {
   // Earlier builds kept mock accounts, with plain-text passwords, in this browser.
@@ -62,17 +63,6 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
 }
 
 
-// Dynamic analytics loader
-const analyticsEndpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT;
-const analyticsWebsiteId = import.meta.env.VITE_ANALYTICS_WEBSITE_ID;
-if (analyticsEndpoint && analyticsWebsiteId) {
-  const script = document.createElement("script");
-  script.defer = true;
-  script.src = `${analyticsEndpoint}/umami`;
-  script.setAttribute("data-website-id", analyticsWebsiteId);
-  document.head.appendChild(script);
-}
-
 const queryClient = new QueryClient();
 
 // Signing in, out or switching accounts must not leave another session's data.
@@ -101,6 +91,12 @@ queryClient.getQueryCache().subscribe(event => {
 });
 
 queryClient.getMutationCache().subscribe(event => {
+  if (event.type === "updated" && event.action.type === "success") {
+    // tRPC keys a mutation as [["router", "procedure"]].
+    const key = event.mutation.options.mutationKey?.[0];
+    const found = Array.isArray(key) ? mutationEvent(key.join(".")) : null;
+    if (found) track(found.name, found.params);
+  }
   if (event.type === "updated" && event.action.type === "error") {
     const error = event.mutation.state.error;
     const msg = (error as any)?.message || "";

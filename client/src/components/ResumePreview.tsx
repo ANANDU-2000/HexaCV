@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { getDefaultTemplate } from "@/lib/templates";
 
 interface ResumePreviewProps {
+  /** A sample on a public page rather than the person's own CV. */
+  sample?: boolean;
   resume: Resume;
   /** Ignored: Classic ATS Blue is the only template. Kept so existing call sites stay unchanged. */
   templateId?: string;
@@ -148,7 +150,10 @@ export default function ResumePreview({
   onSectionSelect,
   pageOnly = false,
   placeholders = true,
+  sample: isSample = false,
 }: ResumePreviewProps) {
+  // A sample shown on a public page must not add a second page title.
+  const Name = isSample ? "p" : "h1";
   const [countriesList, setCountriesList] = useState<any[]>([]);
 
   const template = getDefaultTemplate();
@@ -260,12 +265,12 @@ export default function ResumePreview({
       >
         {/* Header */}
         <header className="text-center mb-4">
-          <h1
+          <Name
             className="text-3xl font-bold tracking-tight"
             style={{ color: tc.accent }}
           >
             {header.name || sample("Your Full Name")}
-          </h1>
+          </Name>
           {jobTitle && (
             <p className="text-sm mt-0.5" style={{ color: lightText }}>
               {jobTitle}

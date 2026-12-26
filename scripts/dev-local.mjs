@@ -31,6 +31,8 @@ const env = {
   RAZORPAY_KEY_SECRET: testKeys ? file.RAZORPAY_KEY_SECRET : "",
   RAZORPAY_LIVE: "",
   AI_PAUSED: "true",
+  // Analytics stays off locally unless an id is set for this run.
+  VITE_GA_MEASUREMENT_ID: process.env.VITE_GA_MEASUREMENT_ID ?? "",
   // Real public job listings, loaded into the in-memory store.
   JOBS_INGEST_ON_START: "true",
 };

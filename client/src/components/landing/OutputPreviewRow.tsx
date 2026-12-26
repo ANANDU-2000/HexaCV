@@ -10,11 +10,10 @@ export default function OutputPreviewRow() {
   return (
     <section
       aria-label="Real output previews"
-      className="mx-auto px-4 sm:px-8"
-      style={{ maxWidth: 1280, paddingTop: 72, paddingBottom: 72 }}
+      className="pt-10"
     >
       <div className="mb-10 text-center">
-        <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+        <h2 className="font-display text-2xl text-foreground">
           The output you actually get
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
@@ -23,7 +22,7 @@ export default function OutputPreviewRow() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 justify-items-center gap-6 sm:grid-cols-2">
         {SAMPLES.map(({ label, resume }) => (
           <figure key={resume.id} className="m-0 w-full" style={{ maxWidth: FRAME_WIDTH + 2 }}>
             <div
@@ -38,7 +37,7 @@ export default function OutputPreviewRow() {
                 }}
                 aria-hidden="true"
               >
-                <ResumePreview resume={resume} templateId={resume.templateId} zoom={100} />
+                <ResumePreview resume={resume} templateId={resume.templateId} zoom={100} sample />
               </div>
               <div
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-14"

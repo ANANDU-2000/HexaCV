@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
 
@@ -12,6 +12,9 @@ type Props = {
  * a centered prose column, and the shared footer.
  */
 export default function LegalPageShell({ title, children }: Props) {
+  useEffect(() => {
+    if (title) document.title = `${title} | HexaCV`;
+  }, [title]);
   return (
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
       <SiteHeader />

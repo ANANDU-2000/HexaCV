@@ -1,3 +1,4 @@
+import Analytics from "@/components/Analytics";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -26,6 +27,8 @@ import Applications from "./pages/Applications";
 import ApplicationPage from "./pages/ApplicationPage";
 import NewApplication from "./pages/NewApplication";
 import CvStudio from "./pages/CvStudio";
+import SeoPage from "./pages/SeoPage";
+import { SEO_PAGES } from "./lib/marketing";
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -62,6 +65,12 @@ function Router() {
       <Route path="/url" component={Dashboard} />
       <Route path="/resume-examples/:country/:role" component={ResumeExampleLanding} />
 
+      {SEO_PAGES.map(page => (
+        <Route key={page.path} path={page.path}>
+          <SeoPage page={page} />
+        </Route>
+      ))}
+
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />
@@ -83,6 +92,8 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
+          {/* Before the routes, so the page view is counted ahead of anything on the page. */}
+          <Analytics />
           <Router />
         </TooltipProvider>
       </ThemeProvider>

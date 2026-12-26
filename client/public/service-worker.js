@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hexacv-v4';
+const CACHE_NAME = 'hexacv-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/app.html',

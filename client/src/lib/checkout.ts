@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { track } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
 
 type RazorpayResponse = {
@@ -47,7 +48,7 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
   const verify = trpc.billing.verifyRazorpayPayment.useMutation();
   const [busy, setBusy] = useState(false);
 
-  const confirm = async (response: RazorpayResponse) => {
+  const confirm = async (response: RazorpayResponse, paise: number, currency: string) => {
     try {
       await verify.mutateAsync({
         orderId: response.razorpay_order_id,
@@ -59,6 +60,8 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
       navigate("/billing/failed?reason=unverified");
       return;
     }
+    // Only after the server has checked the payment.
+    track("purchase", { transaction_id: response.razorpay_order_id, value: paise / 100, currency });
     await Promise.all([utils.billing.invalidate(), utils.credits.getBalance.invalidate()]);
     setBusy(false);
     if (onPaid) onPaid();
@@ -70,6 +73,7 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
     try {
       const order = await create.mutateAsync();
       await loadRazorpay();
+      track("begin_checkout", { value: order.amount / 100, currency: order.currency });
       let failed = false;
       const checkout = new window.Razorpay!({
         key: order.keyId,
@@ -79,7 +83,7 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
         name: "HexaCV",
         description: "Pro pass",
         prefill: { name: user?.name ?? "", email: user?.email ?? "" },
-        handler: confirm,
+        handler: (response: RazorpayResponse) => confirm(response, order.amount, order.currency),
         modal: {
           ondismiss: () => {
             setBusy(false);

@@ -8,6 +8,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import JobDetailView from "@/components/jobs/JobDetailView";
 import { JobCard, ToggleChip, ago, selectClass } from "@/components/jobs/parts";
 import { getLoginUrl } from "@/const";
+import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
@@ -64,6 +65,14 @@ export default function Jobs() {
 
   useEffect(() => {
     if (!id) document.title = "Tech jobs in India for early careers | HexaCV";
+  }, [id]);
+
+  // Which filters are used, never the words typed.
+  useEffect(() => {
+    track("job_search", { has_query: !!q, city, work_mode: workMode, early_career: earlyCareer, tech_only: techOnly });
+  }, [q, city, workMode, posted, earlyCareer, techOnly]);
+  useEffect(() => {
+    if (id) track("job_view");
   }, [id]);
 
   const search = trpc.jobs.search.useQuery(

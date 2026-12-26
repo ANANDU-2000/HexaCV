@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { analyticsAvailable, openConsentBanner } from "@/lib/analytics";
 
 const T = {
   surface: '#131b33',
@@ -188,6 +189,12 @@ function PreferencesForm() {
           </button>
         </label>
       </div>
+
+      {analyticsAvailable && (
+        <button type="button" onClick={openConsentBanner} className="min-h-11 text-sm font-bold underline" style={{ color: T.text }}>
+          Cookie settings
+        </button>
+      )}
 
       {/* AI Provider picker */}
       <div>

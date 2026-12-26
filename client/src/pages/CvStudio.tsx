@@ -16,7 +16,7 @@ const GUEST_BANNER_AT = 2;
 /** Every CV tool in one list, so none of them needs its own menu entry. */
 const TOOLS = [
   { href: "/dashboard/matcher", title: "Match a CV to a job", detail: "Paste a job description and see what lines up." },
-  { href: "/dashboard/ats", title: "ATS check", detail: "See whether screening software can read your CV." },
+  { href: "/dashboard/ats", title: "ATS check", detail: "See which of a job's keywords your CV has." },
   { href: "/dashboard/analyzer", title: "CV review", detail: "Strengths, gaps and what to fix first." },
   { href: "/dashboard/jd-analyzer", title: "Read a job description", detail: "Pull out the skills and requirements it asks for." },
   { href: "/dashboard/cover-letter", title: "Cover letter", detail: "Draft one from your CV for a role." },

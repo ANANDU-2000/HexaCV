@@ -11,7 +11,8 @@ import type { Request, Response, NextFunction, Express } from 'express';
 //  - script-src has no 'unsafe-inline' or 'unsafe-eval' in production (the
 //    built HTML carries no inline scripts; JSON-LD is data, not script). Both
 //    are kept in dev for Vite/React tooling. https://checkout.razorpay.com is
-//    required for the Razorpay Checkout SDK loaded at runtime for payments.
+//    required for the Razorpay Checkout SDK loaded at runtime for payments, and
+//    the Google hosts for analytics the visitor has accepted.
 //  - frame-src allows Razorpay's checkout iframe; frame-ancestors 'none' stops
 //    other origins from framing the app (duplicates X-Frame-Options DENY).
 //  - object-src/base-uri/form-action are pinned to safe defaults.
@@ -30,10 +31,14 @@ export function contentSecurityPolicy(isProduction: boolean): string {
   // Local development may point at the Firebase Auth emulator.
   const emulator = isProduction ? "" : " http://127.0.0.1:9099";
 
+  // Google Analytics, which the page loads only after the visitor accepts.
+  const tagManager = "https://www.googletagmanager.com";
+  const analyticsHosts = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+
   const scriptSrc = isProduction
-    ? "'self' https://checkout.razorpay.com https://apis.google.com"
-    : "'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://apis.google.com";
-  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect}${
+    ? `'self' https://checkout.razorpay.com https://apis.google.com ${tagManager}`
+    : `'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://apis.google.com ${tagManager}`;
+  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect} ${analyticsHosts}${
     isProduction ? "" : ` ws: wss:${emulator}`
   }`;
   return [
@@ -42,7 +47,7 @@ export function contentSecurityPolicy(isProduction: boolean): string {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     `connect-src ${connectSrc}`,
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${analyticsHosts}`,
     `frame-src https://checkout.razorpay.com https://api.razorpay.com https://hexacv.firebaseapp.com${emulator}`,
     "frame-ancestors 'none'",
     "object-src 'none'",

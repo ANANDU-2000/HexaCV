@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { Sparkles, CheckCircle2, AlertCircle, RefreshCw, ChevronDown, ChevronRight, FileText, Gauge, Lightbulb, ArrowUp, ListChecks } from "lucide-react";
+import { Sparkles, CheckCircle2, AlertCircle, RefreshCw, ChevronDown, ChevronRight, FileText, Gauge, Lightbulb, ArrowUp } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
@@ -27,11 +27,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
   const [jobDescription, setJobDescription] = useState("");
   const [jdOpen, setJdOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<{
-    score: number; matchedKeywords: string[]; missingKeywords: string[];
-    formattingIssues?: string[]; topFixes?: string[];
-    summaryAdvice?: string;
-  } | null>(null);
+  const [scanResult, setScanResult] = useState<{ matchedKeywords: string[]; missingKeywords: string[] } | null>(null);
 
   const calculateScoreMutation = trpc.ai.calculateScore.useMutation();
   const suggestionsMutation = trpc.ai.generateSuggestions.useMutation();
@@ -41,6 +37,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
     if (!jobDescription.trim()) { toast.error("Please enter a job description"); return; }
 
     setIsScanning(true);
+    setScanResult(null);
     try {
       const selectedResume = resumes.find((r) => r.id === selectedResumeId);
       if (!selectedResume) throw new Error("Resume not found");
@@ -48,52 +45,24 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
       const alignment = await calculateScoreMutation.mutateAsync({
         resumeContent: selectedResume.content, jobDescription,
       });
-      const adv = await suggestionsMutation.mutateAsync({
-        resumeContent: selectedResume.content, jobDescription,
-      });
-
-      const missing = alignment.missingKeywords || [];
       setScanResult({
-        score: alignment.score,
         matchedKeywords: alignment.matchedKeywords || [],
-        missingKeywords: missing,
-        summaryAdvice: adv.summary || "Incorporate core keywords like " + missing.slice(0, 3).join(", "),
-        formattingIssues: missing.length > 3 ? ["Consider adding a Projects section", "Distribute keywords across sections"] : ["No major formatting issues detected"],
-        topFixes: missing.length > 0
-          ? [`Add ${missing.slice(0, 3).join(', ')} to your skills section`, "Use action verbs with quantified results", "Ensure job title matches target role"]
-          : ["Review keyword coverage", "Keep summary under 3 lines"],
+        missingKeywords: alignment.missingKeywords || [],
       });
-      toast.success("ATS scan complete!");
     } catch (err: any) {
-      // Server AI is sign-in only (guest policy) — don't fabricate a scan for
-      // a guest; prompt them to sign in instead. Only truly unexpected failures
-      // fall back to simulated demo metrics.
+      // A failed check shows nothing: there is no result to guess at.
       const code = err?.data?.code;
       const msg = err?.message || "";
-      if (code === "UNAUTHORIZED" || /sign in/i.test(msg)) {
-        setScanResult(null);
-        toast.error("Please sign in to use the ATS scanner.");
-        return;
-      }
-      if (code === "PAYMENT_REQUIRED" || /credit/i.test(msg)) {
-        setScanResult(null);
-        toast.error(msg || "Insufficient credits for the ATS scanner.");
-        return;
-      }
-      setScanResult({
-        score: 65, matchedKeywords: ["React", "TypeScript", "JavaScript", "HTML"],
-        missingKeywords: ["CI/CD", "AWS", "Docker", "Agile"],
-        formattingIssues: ["Consider adding a Projects section", "Distribute keywords across sections"],
-        topFixes: ["Add CI/CD, AWS, Docker to skills", "Use action verbs with quantified results", "Ensure job title matches target role"],
-        summaryAdvice: "Add concrete achievements and quantitative results.",
-      });
-      toast.warning("Demo mode — could not reach the scanner, showing simulated metrics.");
+      if (code === "UNAUTHORIZED" || /sign in/i.test(msg)) toast.error("Please sign in to use the ATS check.");
+      else if (code === "PAYMENT_REQUIRED" || /credit/i.test(msg)) toast.error(msg || "You're out of credits.");
+      else toast.error("The check didn't run. Please try again.");
     } finally {
       setIsScanning(false);
     }
   };
 
-  const scoreColor = scanResult ? (scanResult.score >= 80 ? T.success : scanResult.score >= 50 ? T.accent : '#ffb4ab') : T.muted;
+  const found = scanResult?.matchedKeywords.length ?? 0;
+  const total = found + (scanResult?.missingKeywords.length ?? 0);
 
   return (
     <div className="flex flex-col sm:flex-row gap-6">
@@ -145,15 +114,10 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
         </div>
 
         {scanResult && (
-          <div className="rounded-xl border p-6 flex flex-col items-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
-            <div
-              className="flex items-center justify-center w-28 h-28 rounded-full border-4 mb-3"
-              style={{ borderColor: scoreColor }}
-            >
-              <span className="text-3xl font-extrabold" style={{ color: T.text }}>{scanResult.score}%</span>
-            </div>
-            <p className="text-xs font-bold" style={{ color: scoreColor }}>
-              {scanResult.score >= 80 ? 'Strong Match' : scanResult.score >= 50 ? 'Needs Work' : 'Weak Match'}
+          <div className="rounded-xl border p-6 text-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
+            <p className="text-3xl font-extrabold" style={{ color: T.text }}>{found} of {total}</p>
+            <p className="mt-1 text-xs" style={{ color: T.muted }}>
+              keywords from this job description found in your CV. An AI reading, not an employer's score.
             </p>
           </div>
         )}
@@ -184,30 +148,14 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
               </div>
             </ResultCard>
             <ResultCard
-              icon={ListChecks} iconColor={T.primaryText}
-              title="Formatting Issues"
-            >
-              <ul className="space-y-1">
-                {(scanResult.formattingIssues?.length ? scanResult.formattingIssues : ["No formatting issues detected"]).map((issue, i) => (
-                  <li key={i} className="text-xs flex items-start gap-2" style={{ color: T.muted }}>
-                    <span className="mt-0.5">•</span>
-                    {issue}
-                  </li>
-                ))}
-              </ul>
-            </ResultCard>
-            <ResultCard
               icon={Lightbulb} iconColor="#eab308"
-              title="Top Fixes"
+              title="What to do"
             >
-              <ol className="space-y-1.5">
-                {(scanResult.topFixes?.length ? scanResult.topFixes : ["Review keyword coverage"]).map((fix, i) => (
-                  <li key={i} className="text-xs flex items-start gap-2" style={{ color: T.muted }}>
-                    <span className="flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold shrink-0 mt-0.5" style={{ backgroundColor: `${T.primary}30`, color: T.primaryText }}>{i + 1}</span>
-                    {fix}
-                  </li>
-                ))}
-              </ol>
+              <p className="text-xs leading-relaxed" style={{ color: T.muted }}>
+                {scanResult.missingKeywords.length
+                  ? "Add a missing keyword only if it is true for you, ideally in the project or job where you used it."
+                  : "No keywords from this description were reported missing."}
+              </p>
             </ResultCard>
           </div>
         ) : (
