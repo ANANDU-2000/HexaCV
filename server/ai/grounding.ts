@@ -1,3 +1,5 @@
+import { WRITING_RULES } from "@shared/writingRules";
+
 /**
  * Shared AI grounding / rewrite rules — single source for C1/C2 prompts.
  * Do not duplicate these strings in orchestrator or aiSuggestions.
@@ -23,7 +25,8 @@ export const STRICT_REWRITE_RULES =
   "5. Tailor wording to the candidate's job title and target role using keywords from the job description, but never fabricate experience.\n" +
   "6. If a bullet cannot be improved without inventing facts, return it nearly unchanged.\n" +
   "7. NEVER add skills, experiences, education, or sentences that are not in the source material.\n" +
-  "8. Return empty strings or empty arrays rather than inventing placeholder content.\n";
+  "8. Return empty strings or empty arrays rather than inventing placeholder content.\n" +
+  WRITING_RULES;
 
 /** Upload/parse extract — genuine content only. */
 export const EXTRACT_PARSE_RULES =

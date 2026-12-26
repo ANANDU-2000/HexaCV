@@ -1,12 +1,28 @@
-import { Pencil, Trash2 } from "lucide-react";
-import ResumePreview from "@/components/ResumePreview";
+import { Eye, Trash2 } from "lucide-react";
+import { useMemo } from "react";
+import CvPages from "@/components/CvPages";
+import { layoutCv } from "@shared/cvPdf";
 import type { Resume } from "@shared/types";
 
-/** A4 page width used by ResumePreview; scale to fit card frame. */
-const PREVIEW_PAGE_WIDTH = 794;
-const FRAME_WIDTH = 280;
 const FRAME_HEIGHT = 360;
-const SCALE = FRAME_WIDTH / PREVIEW_PAGE_WIDTH;
+
+/** The first page as it will download. */
+function FirstPage({ resume }: { resume: Resume }) {
+  const layout = useMemo(() => {
+    try {
+      return layoutCv(resume.sections);
+    } catch {
+      return null;
+    }
+  }, [resume]);
+  return layout ? (
+    <div className="mx-auto w-full max-w-[280px] pt-3">
+      <CvPages layout={layout} only={1} />
+    </div>
+  ) : (
+    <p className="p-4 text-sm text-muted-foreground">Open this CV to see what it still needs.</p>
+  );
+}
 
 interface ResumeHubCardProps {
   resume: Resume;
@@ -27,22 +43,15 @@ export default function ResumeHubCard({ resume, onEdit, onDelete }: ResumeHubCar
     <article
       className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card"
     >
-      {/* [output-frame] Scaled ResumePreview — same component as editor/export path */}
       <button
         type="button"
         onClick={() => onEdit(resume.id)}
         className="relative w-full overflow-hidden border-b border-border bg-muted text-left"
         style={{ height: FRAME_HEIGHT }}
-        aria-label={`Edit ${resume.title || "Untitled resume"}`}
+        aria-label={`Open ${resume.title || "Untitled resume"}`}
       >
-        <div
-          className="pointer-events-none absolute left-1/2 top-0 origin-top"
-          style={{
-            width: PREVIEW_PAGE_WIDTH,
-            transform: `translateX(-50%) scale(${SCALE})`,
-          }}
-        >
-          <ResumePreview resume={resume} templateId={resume.templateId} zoom={100} />
+        <div className="pointer-events-none" aria-hidden>
+          <FirstPage resume={resume} />
         </div>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-muted to-transparent" />
       </button>
@@ -63,8 +72,8 @@ export default function ResumeHubCard({ resume, onEdit, onDelete }: ResumeHubCar
             onClick={() => onEdit(resume.id)}
             className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
-            <Pencil className="h-4 w-4" />
-            Edit
+            <Eye className="h-4 w-4" />
+            Open
           </button>
           <button
             type="button"

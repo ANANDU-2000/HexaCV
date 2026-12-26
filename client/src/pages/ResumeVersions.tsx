@@ -48,7 +48,7 @@ export default function ResumeVersions() {
   return (
     <Page title="Resume versions" intro="Keep a version for each job, see what changed and go back when you need to.">
       {resumes.data && !resumes.data.length && (
-        <p className={`${panel} ${hint}`}>No saved resumes yet. <Link href="/cv" className="underline">Add one in CV Studio.</Link></p>
+        <p className={`${panel} ${hint}`}>No saved resumes yet. <Link href="/cv" className="underline">Add one in My CV.</Link></p>
       )}
       {resume && (
         <>

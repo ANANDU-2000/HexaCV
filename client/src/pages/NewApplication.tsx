@@ -1,14 +1,19 @@
-/** Start an application: pick the resume, and describe the job if it isn't listed here. */
+/**
+ * Start an application. From a listed job or a hiring post there is nothing to
+ * ask: it starts from the main CV and goes straight to preparing. Otherwise,
+ * describe the job here.
+ */
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt, selectClass } from "@/components/jobs/parts";
+import { Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Textarea } from "@/shared/ui/textarea";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 
@@ -31,7 +36,7 @@ export default function NewApplication() {
   const create = trpc.applications.create.useMutation({
     onSuccess: async ({ id }) => {
       await utils.applications.list.invalidate();
-      setLocation(`/applications/${id}`);
+      setLocation(`/applications/${id}?prepare=1`, { replace: true });
     },
     onError: error => {
       // Field checks come back as a list; show the first message of it.
@@ -48,10 +53,19 @@ export default function NewApplication() {
     if (existing) setLocation(`/applications/${existing}`, { replace: true });
   }, [existing]);
 
-  const chosen = resumeId || resumes.data?.[0]?.id || "";
+  const fromListing = !!jobId || !!postId;
+  const started = useRef(false);
+  const ready = !!user && !!resumes.data?.length && (jobId ? !!listed.data && !existing : !!postId && !!post);
+  const start = () => create.mutate(jobId ? { jobId } : { postId });
+  useEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true;
+    start();
+  }, [ready]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate(jobId ? { resumeId: chosen, jobId } : postId ? { resumeId: chosen, postId } : { resumeId: chosen, job });
+    create.mutate({ ...(resumeId && { resumeId }), job });
   };
   const field = (key: keyof typeof EMPTY_JOB) => ({
     id: `job-${key}`,
@@ -84,44 +98,40 @@ export default function NewApplication() {
             <p className="font-display text-lg">Add your resume first</p>
             <p className="mt-1 text-sm text-muted-foreground">Upload or write one, then come back here.</p>
             <Button asChild className="mt-4 h-11">
-              <Link href="/builder/upload">Add resume</Link>
+              <Link href="/cv">Add your CV</Link>
             </Button>
           </div>
         )}
 
-        {user && !!resumes.data?.length && (!jobId || listed.data) && (!postId || post) && (
+        {user && !!resumes.data?.length && fromListing && (
+          <div className="mt-5 rounded-xl border border-border bg-card p-4">
+            {create.isError ? (
+              <Button className="h-12 w-full" onClick={start}>
+                Try again
+              </Button>
+            ) : (
+              <p className="flex items-center gap-2 text-sm" role="status">
+                <Loader2 className="h-4 w-4 animate-spin" /> Starting your application
+              </p>
+            )}
+          </div>
+        )}
+
+        {user && !!resumes.data?.length && !fromListing && (
           <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-border bg-card p-4">
-            {listed.data && (
-              <div>
-                <p className="font-display text-lg">{listed.data.job.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {listed.data.job.company} · {listed.data.job.location}
-                </p>
-              </div>
+            {resumes.data.length > 1 && (
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                CV to start from
+                <select className={selectClass} value={resumeId} onChange={e => setResumeId(e.target.value)}>
+                  <option value="">Your main CV</option>
+                  {resumes.data.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.title || "Untitled CV"}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-
-            {post && (
-              <div>
-                <p className="font-display text-lg">{post.title}</p>
-                <p className="text-sm text-muted-foreground">
-                  {post.company} {post.location && `· ${post.location}`}
-                </p>
-              </div>
-            )}
-
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Resume to start from
-              <select className={selectClass} value={chosen} onChange={e => setResumeId(e.target.value)}>
-                {resumes.data.map(r => (
-                  <option key={r.id} value={r.id}>
-                    {r.title || "Untitled resume"}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {!jobId && !postId && (
-              <>
                 <label className="flex flex-col gap-1 text-sm font-medium">
                   Job title
                   <Input {...field("title")} required minLength={2} maxLength={150} className="h-11" />
@@ -145,11 +155,9 @@ export default function NewApplication() {
                     Paste it from the listing. The AI draft needs it.
                   </span>
                 </label>
-              </>
-            )}
 
             <Button type="submit" className="h-12 w-full" disabled={create.isPending}>
-              {create.isPending ? "Starting…" : "Start application"}
+              {create.isPending ? "Starting…" : "Prepare and apply"}
             </Button>
           </form>
         )}

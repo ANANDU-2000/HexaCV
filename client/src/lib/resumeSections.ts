@@ -92,9 +92,12 @@ const defaultContentFor = (
   }
 };
 
-/** Ensure resume always has all 10 standard sections in correct order */
+/** Ensure the resume has all 10 standard sections. An order the person chose is kept. */
 export function ensureStandardResumeSections(resume: Resume): Resume {
   const byType = new Map(resume.sections.map(s => [s.type, s]));
+  const place = (type: ResumeSection["type"]) => STANDARD_SECTION_ORDER.findIndex(d => d.type === type);
+  const saved = resume.sections.filter(s => place(s.type) >= 0).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const untouched = saved.every((s, i) => !s.placed && (!i || place(saved[i - 1].type) <= place(s.type)));
   const standardSections: ResumeSection[] = STANDARD_SECTION_ORDER.map(def => {
     const existing = byType.get(def.type);
     if (existing) {
@@ -153,7 +156,7 @@ export function ensureStandardResumeSections(resume: Resume): Resume {
 
       return {
         ...existing,
-        order: def.order,
+        order: untouched ? def.order : existing.order || def.order,
         visible: existing.visible !== false,
         content,
       };
@@ -169,11 +172,11 @@ export function ensureStandardResumeSections(resume: Resume): Resume {
 
   const extraSections = resume.sections
     .filter(s => !STANDARD_SECTION_ORDER.some(d => d.type === s.type))
-    .map((s, i) => ({ ...s, order: 10 + i + 1 }));
+    .map((s, i) => ({ ...s, order: s.order || 10 + i + 1 }));
 
   return {
     ...resume,
-    sections: [...standardSections, ...extraSections],
+    sections: [...standardSections, ...extraSections].sort((a, b) => a.order - b.order),
   };
 }
 
@@ -230,6 +233,9 @@ export function buildResumeFromParsed(
     { id: nanoid(), type: "languages", order: 9, visible: true, content: { languages: parsed.languages || [] } },
     { id: nanoid(), type: "references", order: 10, visible: true, content: { references: parsed.references || [] } },
   ];
+  if (parsed.customSections?.length) {
+    sections.push({ id: nanoid(), type: "custom", order: 11, visible: true, content: { customSections: parsed.customSections } });
+  }
 
   const matchedJobId = matchPresetJobByTitle(
     targetProfile?.targetRole || parsed.header?.jobTitle,

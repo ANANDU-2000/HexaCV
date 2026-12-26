@@ -4,6 +4,8 @@ import { trackedInvokeLLM, type TrackedInvokeOptions } from "./usageTracker";
 import { EXTRACT_PARSE_RULES } from "./ai/grounding";
 import { ParsedResume } from "../shared/types";
 import { nanoid } from "nanoid";
+import { addedStockPhrases } from "../shared/writingRules";
+import { datedAsWritten, notInProjects, ownHeadline, statedRole, toolsAsWritten } from "./cv/parsedChecks";
 import { resumeHasRealContent,
   isPlaceholderText,
   isAiGeneratedPhrase,
@@ -240,7 +242,9 @@ function validateParsedAgainstSource(
   const summary =
     parsed.summary &&
     textGroundedInSource(parsed.summary, sourceText, 0.45) &&
-    !isAiGeneratedPhrase(parsed.summary)
+    !isAiGeneratedPhrase(parsed.summary) &&
+    // "Motivated individual" and the like, when the person never wrote it.
+    !addedStockPhrases(parsed.summary, sourceText).length
       ? parsed.summary
       : "";
 
@@ -341,9 +345,10 @@ function validateParsedAgainstSource(
       a && textGroundedInSource(a, sourceText, 0.45) && !isAiGeneratedPhrase(a)
   );
 
-  const languages = (parsed.languages || []).filter(
-    l => l.language && textGroundedInSource(l.language, sourceText, 0.4)
-  );
+  // A level is only the person's to claim, so one the CV doesn't state is left off.
+  const languages = (parsed.languages || [])
+    .filter(l => l.language && textGroundedInSource(l.language, sourceText, 0.4))
+    .map(l => ({ ...l, proficiency: sourceText.toLowerCase().includes((l.proficiency || "").toLowerCase()) ? l.proficiency : "" }));
 
   const references = (parsed.references || []).filter(
     r =>
@@ -363,17 +368,28 @@ function validateParsedAgainstSource(
     sourceText,
     inferred.targetRole || inferred.jobTitle
   );
+  const jobs = datedAsWritten(experiences, sourceText);
+  header.jobTitle = ownHeadline(header.jobTitle, sourceText, jobs);
+  header.targetRole = ownHeadline(statedRole(header.targetRole, sourceText), sourceText, jobs);
+
+  const customSections = parsed.customSections
+    ?.map(section => ({
+      ...section,
+      items: section.items.filter(item => textGroundedInSource(item.title || item.description || "", sourceText, 0.6)),
+    }))
+    .filter(section => section.items.length);
 
   return {
     ...parsed,
+    customSections,
     header,
     summary,
     skills,
-    experiences,
-    projects,
+    experiences: jobs,
+    projects: toolsAsWritten(projects, sourceText),
     educations,
     certifications,
-    achievements,
+    achievements: notInProjects(achievements, projects),
     languages,
     references,
   };
@@ -499,6 +515,26 @@ export async function extractText(
  * Clean and deduplicate parsed resume object to prevent duplicate entries, AI-generated/hallucinated text,
  * and ensure ID uniqueness.
  */
+/** Publications, research interests and other sections of the person's own. */
+function cleanCustomSections(sections: ParsedResume["customSections"]) {
+  const clean = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  return (Array.isArray(sections) ? sections : [])
+    .map((section, i) => ({
+      id: `custom-${i + 1}`,
+      title: clean(section?.title),
+      items: (Array.isArray(section?.items) ? section.items : [])
+        .map((item, n) => ({
+          id: `custom-${i + 1}-${n + 1}`,
+          title: clean(item?.title),
+          subtitle: clean(item?.subtitle),
+          description: clean(item?.description),
+        }))
+        .filter(item => item.title || item.description),
+    }))
+    .filter(section => section.title && section.items.length)
+    .slice(0, 6);
+}
+
 function deduplicateParsedResume(parsed: ParsedResume): ParsedResume {
   const cleanString = (str: string | undefined | null) => (str || "").trim();
 
@@ -804,7 +840,7 @@ function deduplicateParsedResume(parsed: ParsedResume): ParsedResume {
       seenLanguages.add(key);
       return {
         language,
-        proficiency: cleanString(lang.proficiency) || "Conversational",
+        proficiency: cleanString(lang.proficiency),
       };
     })
     .filter((lang): lang is NonNullable<typeof lang> => lang !== null);
@@ -851,6 +887,7 @@ function deduplicateParsedResume(parsed: ParsedResume): ParsedResume {
     achievements,
     languages,
     references,
+    customSections: cleanCustomSections(parsed.customSections),
   };
 }
 
@@ -890,7 +927,8 @@ export async function parseResumeWithLLM(
             "5. NO HALLUCINATIONS — empty string/array beats a fabricated field.\n" +
             "6. Generate a unique ID per experience/project/education/reference/cert.\n" +
             "7. EMPTY OVER INVENTED.\n" +
-            "8. Map content into exactly these 10 sections, in order: header, summary, skills, experiences, projects, educations, certifications, achievements, languages, references.\n" +
+            "8. Map content into these sections: header, summary, skills, experiences, projects, educations, certifications, achievements, languages, references. Put only what fits none of them (publications, research interests, volunteering and the like) in customSections under the heading the CV uses.\n" +
+            "Positions held, awards and activities written under a degree have no field there: put each in achievements, in the CV's words.\n" +
             '9. Numbered section headers in the source (e.g. "#3 Skills") are a hint — use them to route content correctly.\n' +
             "10. Output strictly the JSON, no wrapping prose.",
         },
@@ -1079,6 +1117,24 @@ export async function parseResumeWithLLM(
                   ],
                 },
               },
+              customSections: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    items: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: { title: { type: "string" }, subtitle: { type: "string" }, description: { type: "string" } },
+                        required: ["title", "subtitle", "description"],
+                      },
+                    },
+                  },
+                  required: ["title", "items"],
+                },
+              },
             },
             required: [
               "header",
@@ -1091,6 +1147,7 @@ export async function parseResumeWithLLM(
               "achievements",
               "languages",
               "references",
+              "customSections",
             ],
           },
         },

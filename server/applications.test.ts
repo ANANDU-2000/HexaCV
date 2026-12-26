@@ -18,6 +18,7 @@ const reply = (body: unknown) => ({ choices: [{ message: { content: JSON.stringi
 /** The cover letter call fails; only the tailoring call answers. */
 const tailoring = (body: unknown) =>
   llm.mockImplementation(async (stage: string) => {
+    if (stage === "target" && reviewing) return { choices: [{ message: { content: '{"findings":[],"questions":[]}' } }] } as any;
     if (stage !== "application_tailor") throw new Error("letter unavailable");
     return reply(body);
   });
@@ -90,7 +91,10 @@ async function setUp(credits = 1) {
   return { me, id };
 }
 
+let reviewing = true;
+
 beforeEach(() => {
+  reviewing = true;
   resetStoreForTests();
   llm.mockReset();
 });
@@ -142,6 +146,26 @@ describe("applications", () => {
     expect(content.experiences![0].description[0]).toBe(resume.experiences[0].description[0]);
     expect(content.summary).toBe(good.summary);
     expect(content.skills![0].skills[0]).toBe("React");
+  });
+
+  it("switches rewording off when the second check can't run", async () => {
+    const { me, id } = await setUp();
+    tailoring(good);
+    reviewing = false;
+    const { application } = await me.applications.draft({ id, questions: [] });
+    expect(application.unchecked).toBe(true);
+    expect(application.changes.filter(c => c.kind !== "skills").map(c => c.accepted)).not.toContain(true);
+  });
+
+  it("writes a plain email again after the draft works, unless the person changed it", async () => {
+    const { me, id } = await setUp();
+    const plain = await me.applications.writeEmail({ id });
+    expect(plain.application.email?.source).toBe("template");
+    await me.applications.save({ id, email: { subject: "Mine", body: "My own words" } });
+    tailoring(good);
+    await me.applications.draft({ id, questions: [] });
+    const kept = await me.applications.writeEmail({ id });
+    expect(kept.application.email?.body).toBe("My own words");
   });
 
   it("gives the credit back when drafting fails, and asks for one when there is none", async () => {

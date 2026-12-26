@@ -91,6 +91,8 @@ export interface ResumeSection {
   type: ResumeSectionType;
   order: number;
   visible: boolean;
+  /** Set once the person has arranged the sections, so their order is kept. */
+  placed?: boolean;
   content: {
     header?: ResumeHeader;
     summary?: string;

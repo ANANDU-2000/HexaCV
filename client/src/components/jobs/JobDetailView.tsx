@@ -65,7 +65,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
           <Button asChild variant="accent" className="h-12 basis-full sm:basis-auto sm:flex-1">
             <Link href={data.applicationId ? `/applications/${data.applicationId}` : `/apply/new?job=${id}`}>
               <Sparkles className="h-4 w-4" />
-              {data.applicationId ? "Open my application" : "Prepare my application"}
+              {data.applicationId ? "Open my application" : "Prepare and apply"}
             </Link>
           </Button>
         )}
@@ -163,6 +163,17 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
           </>
         )}
       </section>
+
+      {user && (
+        <p className="mt-4 flex flex-wrap gap-x-5">
+          <Link href={`/gaps?job=${id}`} className="inline-flex h-11 items-center text-sm underline">
+            Skills to build for this job
+          </Link>
+          <Link href="/interview" className="inline-flex h-11 items-center text-sm underline">
+            Practise the interview
+          </Link>
+        </p>
+      )}
 
       <section className="mt-6 border-t border-border pt-5">
         <h3 className="font-display text-xl">About the job</h3>

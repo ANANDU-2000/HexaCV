@@ -27,10 +27,21 @@ export const gmailAvailable = () => !!oauthConfig() && !!encryptionKey();
 
 const oneTime = () => randomBytes(24).toString("base64url");
 
-export async function startConnect(userId: string): Promise<string> {
+/** Our own pages that may ask for Gmail, and get the person back afterwards. */
+const RETURN_PATH = /^\/(auto-apply|applications\/[A-Za-z0-9_-]{1,200})$/;
+
+export async function returnPath(state: unknown): Promise<string> {
+  const found =
+    typeof state === "string" && /^[A-Za-z0-9_-]{20,64}$/.test(state)
+      ? await getStore().get<{ returnTo?: string }>(STATES, state)
+      : null;
+  return found?.returnTo && RETURN_PATH.test(found.returnTo) ? found.returnTo : "/auto-apply";
+}
+
+export async function startConnect(userId: string, returnTo?: string): Promise<string> {
   const state = oneTime();
   const url = consentUrl(state);
-  await getStore().set(STATES, state, { userId, expiresAt: Date.now() + TEN_MINUTES });
+  await getStore().set(STATES, state, { userId, returnTo: returnTo ?? null, expiresAt: Date.now() + TEN_MINUTES });
   return url;
 }
 

@@ -2,13 +2,13 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Chip, SignInPrompt, ago } from "@/components/jobs/parts";
-import { followUpDue, localToday } from "@/lib/today";
+import { APPLICATION_VIEWS, followUpDue, inView, localToday, type ApplicationView } from "@/lib/today";
 import { applicationStats } from "@shared/applicationStats";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus, type ApplicationSummary } from "@shared/applications";
+import { STATUS_LABEL, type ApplicationSummary } from "@shared/applications";
 import { Plus } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -24,19 +24,17 @@ function deliveryLine({ delivery }: ApplicationSummary): string | null {
 export default function Applications() {
   const { user } = useAuth();
   const query = trpc.applications.list.useQuery(undefined, { enabled: !!user });
-  // The chosen stage lives in the address, so Today can link straight to it.
+  // The chosen view lives in the address, so Home can link straight to it.
   const [, navigate] = useLocation();
-  const asked = new URLSearchParams(useSearch()).get("status");
-  const filter: ApplicationStatus | "all" = APPLICATION_STATUSES.find(s => s === asked) ?? "all";
-  const setFilter = (next: ApplicationStatus | "all") =>
-    navigate(next === "all" ? "/applications" : `/applications?status=${next}`, { replace: true });
+  const asked = new URLSearchParams(useSearch()).get("view");
+  const view: ApplicationView = APPLICATION_VIEWS.find(v => v.id === asked)?.id ?? "all";
+  const setView = (next: ApplicationView) => navigate(next === "all" ? "/applications" : `/applications?view=${next}`, { replace: true });
   useEffect(() => {
     document.title = "Applications | HexaCV";
   }, []);
 
   const all = query.data ?? [];
-  const shown = filter === "all" ? all : all.filter(a => a.status === filter);
-  const count = (status: ApplicationStatus) => all.filter(a => a.status === status).length;
+  const shown = all.filter(a => inView(a, view));
   const stats = applicationStats(all, localToday());
 
   return (
@@ -59,25 +57,23 @@ export default function Applications() {
           {query.isError && <p className="text-sm">{query.error.message}</p>}
 
           {all.length > 0 && (
-            <div className="grid grid-cols-4 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-8" role="group" aria-label="Filter by stage">
-              {(["all", ...APPLICATION_STATUSES] as const).map(status => {
-                const total = status === "all" ? all.length : count(status);
-                const active = filter === status;
+            <div className="grid grid-cols-5 gap-px overflow-hidden rounded-xl border border-border bg-border" role="group" aria-label="Which applications">
+              {APPLICATION_VIEWS.map(({ id, label }) => {
+                const total = all.filter(a => inView(a, id)).length;
+                const active = view === id;
                 return (
                   <button
-                    key={status}
+                    key={id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setFilter(status)}
+                    onClick={() => setView(id)}
                     className={cn(
                       "flex min-h-16 flex-col items-center justify-center px-1 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       active ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
                     )}
                   >
                     <span className={cn("font-display text-xl", !active && !total && "text-muted-foreground")}>{total}</span>
-                    <span className={cn("text-[11px] leading-tight", !active && "text-muted-foreground")}>
-                      {status === "all" ? "All" : STATUS_LABEL[status]}
-                    </span>
+                    <span className={cn("text-[11px] leading-tight", !active && "text-muted-foreground")}>{label}</span>
                   </button>
                 );
               })}
@@ -106,7 +102,7 @@ export default function Applications() {
 
           {all.length > 0 && !shown.length && (
             <p className="rounded-xl border border-border p-6 text-center text-sm text-muted-foreground">
-              Nothing at this stage.
+              Nothing here yet.
             </p>
           )}
 
@@ -114,7 +110,7 @@ export default function Applications() {
             <div className="rounded-xl border border-border p-6 text-center">
               <p className="font-display text-lg">No applications yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Open a job and choose “Prepare my application”.
+                Open a job and choose “Prepare and apply”.
               </p>
               <Button asChild className="mt-4 h-11">
                 <Link href="/jobs">Browse jobs</Link>

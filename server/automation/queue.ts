@@ -4,7 +4,7 @@ import type { ActivityEntry, QueueItem, QueueStatus } from "@shared/automation";
 import { hashOf } from "../jobs/normalize";
 import { getStore } from "../store";
 
-const QUEUE = "automationQueue";
+export const QUEUE = "automationQueue";
 const LOG = "automationLog";
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -15,6 +15,22 @@ const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "")
  */
 export const queueId = (userId: string, company: string, title: string, to: string, test: boolean) =>
   `${userId}_${hashOf(squash(company), squash(title), to.toLowerCase(), test ? "test" : "")}`;
+
+/** No second email to the same address within this long. */
+const SAME_ADDRESS_DAYS = 30;
+
+/** Addresses that were mailed lately or are about to be. */
+export function recentAddresses(items: QueueItem[], now: Date): Set<string> {
+  return new Set(
+    items
+      .filter(
+        i =>
+          ["scheduled", "sending", "sent", "check"].includes(i.status) &&
+          now.getTime() - Date.parse(i.sentAt ?? i.createdAt) < SAME_ADDRESS_DAYS * 86_400_000
+      )
+      .map(i => i.to.toLowerCase())
+  );
+}
 
 export const getItem = (id: string) => getStore().get<QueueItem>(QUEUE, id);
 

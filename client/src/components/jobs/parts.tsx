@@ -78,33 +78,45 @@ export function JobCard({
   const differs = match?.checks.filter(c => c.status === "differs") ?? [];
   const summary = match && skillSummary(match);
   return (
-    <Link
-      href={href}
-      aria-current={selected ? "true" : undefined}
+    <div
       className={cn(
-        "block rounded-xl border bg-card p-4 no-underline transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40",
         selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
       )}
     >
-      <h2 className="font-display text-lg leading-snug text-foreground">{job.title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {job.company} · {job.location}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {job.workMode !== "unknown" && <Chip>{WORK_MODE_LABEL[job.workMode]}</Chip>}
-        {LEVEL_LABEL[job.level] && <Chip>{LEVEL_LABEL[job.level]}</Chip>}
-        {job.minYears !== null && <Chip>{job.minYears}+ yrs</Chip>}
-        {job.salary && <Chip>{job.salary}</Chip>}
-        {NOTABLE.includes(freshnessOf(job.postedAt).label) && <Chip>{freshnessOf(job.postedAt).label}</Chip>}
-      </div>
-      {summary && <p className="mt-3 text-sm font-medium text-primary">{summary}</p>}
-      {differs.map(check => (
-        <p key={check.label} className="mt-1 text-sm text-muted-foreground">
-          {check.label}: {check.detail}
+      <Link
+        href={href}
+        aria-current={selected ? "true" : undefined}
+        className="block p-4 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <h2 className="font-display text-lg leading-snug text-foreground">{job.title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {job.company} · {job.location}
         </p>
-      ))}
-      <p className="mt-3 text-xs text-muted-foreground">{listedWhen(job)}</p>
-    </Link>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {job.workMode !== "unknown" && <Chip>{WORK_MODE_LABEL[job.workMode]}</Chip>}
+          {LEVEL_LABEL[job.level] && <Chip>{LEVEL_LABEL[job.level]}</Chip>}
+          {job.minYears !== null ? <Chip>{job.minYears}+ yrs</Chip> : <Chip tone="missing">Experience not stated</Chip>}
+          {job.salary ? <Chip>{job.salary}</Chip> : <Chip tone="missing">Pay not stated</Chip>}
+          {NOTABLE.includes(freshnessOf(job.postedAt).label) && <Chip>{freshnessOf(job.postedAt).label}</Chip>}
+        </div>
+        {summary && <p className="mt-3 text-sm font-medium text-primary">{summary}</p>}
+        {differs.map(check => (
+          <p key={check.label} className="mt-1 text-sm text-muted-foreground">
+            {check.label}: {check.detail}
+          </p>
+        ))}
+        <p className="mt-3 text-xs text-muted-foreground">{listedWhen(job)}</p>
+      </Link>
+      <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
+        <span className="text-xs text-muted-foreground">{job.applyEmail ? "Apply by email" : "Apply on the employer's site"}</span>
+        <Button asChild variant="outline" className="h-11">
+          <Link href={`/apply/new?job=${job.id}`} aria-label={`Prepare an application for ${job.title} at ${job.company}`}>
+            Prepare
+          </Link>
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -7,6 +7,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import JobDetailView from "@/components/jobs/JobDetailView";
 import { JobCard, ToggleChip, ago, selectClass } from "@/components/jobs/parts";
+import JobTabs from "@/components/jobs/JobTabs";
 import { getLoginUrl } from "@/const";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -36,12 +37,16 @@ export default function Jobs() {
   const city = CITIES.find(c => c === params.get("city"));
   const workMode = WORK_MODES.find(m => m === params.get("mode"));
   const posted = Number(params.get("days")) || undefined;
-  const earlyCareer = params.get("early") !== "0";
+  // "" is early career; links from before the experience list used early=0.
+  const experience = params.get("exp") ?? (params.get("early") === "0" ? "any" : "");
+  const earlyCareer = experience === "" || experience === "0";
+  const maxYears = experience === "0" || experience === "5" ? Number(experience) : undefined;
+  const statesPay = params.get("pay") === "1";
   const techOnly = params.get("tech") !== "0";
   const sort = params.get("sort") === "newest" ? "newest" : "match";
   const page = Number(params.get("page")) || 1;
   /** Filters that differ from the starting view. */
-  const changed = [city, workMode, posted, !earlyCareer, !techOnly].filter(Boolean).length;
+  const changed = [city, workMode, posted, experience, statesPay, !techOnly].filter(Boolean).length;
   const suffix = searchString ? `?${searchString}` : "";
 
   /** Changing a filter goes back to page one; paging keeps the filters. */
@@ -70,13 +75,13 @@ export default function Jobs() {
   // Which filters are used, never the words typed.
   useEffect(() => {
     track("job_search", { has_query: !!q, city, work_mode: workMode, early_career: earlyCareer, tech_only: techOnly });
-  }, [q, city, workMode, posted, earlyCareer, techOnly]);
+  }, [q, city, workMode, posted, experience, statesPay, techOnly]);
   useEffect(() => {
     if (id) track("job_view");
   }, [id]);
 
   const search = trpc.jobs.search.useQuery(
-    { q: q || undefined, city, workMode, postedWithinDays: posted, earlyCareer, techOnly, sort, page },
+    { q: q || undefined, city, workMode, postedWithinDays: posted, earlyCareer, maxYears, statesPay, techOnly, sort, page },
     { placeholderData: keepPreviousData }
   );
   const data = search.data;
@@ -115,8 +120,14 @@ export default function Jobs() {
         <option value="7">Last week</option>
         <option value="30">Last month</option>
       </select>
-      <ToggleChip pressed={earlyCareer} onClick={() => set({ early: earlyCareer ? "0" : null })}>
-        Early career
+      <select aria-label="Experience" className={selectClass} value={experience} onChange={e => set({ exp: e.target.value, early: null })}>
+        <option value="0">Fresher</option>
+        <option value="">Early career, up to 2 years</option>
+        <option value="5">Up to 5 years</option>
+        <option value="any">Any experience</option>
+      </select>
+      <ToggleChip pressed={statesPay} onClick={() => set({ pay: statesPay ? null : "1" })}>
+        Pay stated
       </ToggleChip>
       <ToggleChip pressed={techOnly} onClick={() => set({ tech: techOnly ? "0" : null })}>
         Tech roles
@@ -152,7 +163,7 @@ export default function Jobs() {
           <div className="rounded-xl border border-border p-6 text-center">
             <p className="font-display text-lg">No jobs match these filters</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {data.updatedAt ? "Try another city, or turn off Early career." : "No listings have been loaded yet."}
+              {data.updatedAt ? "Try another city or experience level." : "No listings have been loaded yet."}
             </p>
           </div>
         )}
@@ -196,14 +207,14 @@ export default function Jobs() {
     <DashboardLayout>
       <div className={cn("mx-auto pb-4", wide ? "max-w-6xl" : "max-w-3xl")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-display text-3xl">Jobs in India</h1>
+          <h1 className="font-display text-3xl">Find Jobs</h1>
           <Button asChild variant="outline" className="h-11">
             <Link href="/jobs/add">Add a hiring post</Link>
           </Button>
         </div>
+        <JobTabs active="all" />
         <p className="mt-1 text-sm text-muted-foreground">
-          From company careers pages{data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}. You apply on the employer's site.
-        </p>
+          Jobs in India from company careers pages{data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.         </p>
 
         <div className="mt-4 flex gap-2">
           <Input
@@ -227,7 +238,7 @@ export default function Jobs() {
                   variant="outline"
                   className="h-12"
                   disabled={!changed}
-                  onClick={() => set({ city: null, mode: null, days: null, early: null, tech: null })}
+                  onClick={() => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null })}
                 >
                   Reset
                 </Button>

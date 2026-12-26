@@ -13,10 +13,12 @@ function needSetup() {
 export const gmailRouter = router({
   status: protectedProcedure.query(({ ctx }) => connectionStatus(ctx.user.id)),
 
-  connect: protectedProcedure.mutation(async ({ ctx }) => {
-    needSetup();
-    return { url: await startConnect(ctx.user.id) };
-  }),
+  connect: protectedProcedure
+    .input(z.object({ returnTo: z.string().max(220) }).optional())
+    .mutation(async ({ input, ctx }) => {
+      needSetup();
+      return { url: await startConnect(ctx.user.id, input?.returnTo) };
+    }),
 
   finish: protectedProcedure.input(z.object({ ticket: z.string().max(64) })).mutation(async ({ input, ctx }) => {
     needSetup();

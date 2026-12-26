@@ -11,9 +11,8 @@ export const EDITOR_ADD_BUTTON_CLASS =
 export const EDITOR_ENTRY_CARD_CLASS =
   "border border-border p-5 rounded-xl space-y-4 bg-muted hover:border-muted-foreground/40 transition-colors";
 
+/** A line saying what goes in the section, with its add button. The section's name is on its row. */
 export function WizardTabIntro({
-  icon: Icon,
-  title,
   description,
   action,
 }: {
@@ -23,16 +22,8 @@ export function WizardTabIntro({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 pb-4 border-b border-border">
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 mt-0.5">
-          <Icon className="w-4.5 h-4.5 text-primary" />
-        </div>
-        <div>
-          <h3 className="font-bold text-foreground text-[15px] leading-tight">{title}</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{description}</p>
       {action}
     </div>
   );

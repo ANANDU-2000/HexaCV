@@ -1,6 +1,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt, ago } from "@/components/jobs/parts";
+import JobTabs from "@/components/jobs/JobTabs";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -19,9 +20,8 @@ export default function SavedJobs() {
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-3xl">
-        <h1 className="font-display text-3xl">
-          Saved jobs{saved.data?.length ? ` (${saved.data.length})` : ""}
-        </h1>
+        <h1 className="font-display text-3xl">Find Jobs</h1>
+        <JobTabs active="saved" />
         <div className="mt-5 space-y-3">
           {!user && <SignInPrompt title="Keep the jobs you like" body="Log in to save jobs and come back to them." />}
           {saved.isLoading && user && <Skeleton className="h-28 rounded-xl" />}

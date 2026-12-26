@@ -1,12 +1,9 @@
 /** Auto Apply: the person's rules, the admin's limits and the send queue. */
-import { DEFAULT_CV_DESIGN } from "./cvDesigns";
 
 export type AutomationStatus = "off" | "active" | "paused";
 
 export type SendRules = {
   resumeId: string;
-  /** Which of CV_DESIGNS the attached PDF uses. */
-  cvDesign: string;
   dailyLimit: number;
   weeklyLimit: number;
   /** "HH:mm" in the person's time zone. */
@@ -28,7 +25,6 @@ export type AutomationRule = SendRules & {
 
 export const DEFAULT_RULE: AutomationRule = {
   resumeId: "",
-  cvDesign: DEFAULT_CV_DESIGN,
   dailyLimit: 3,
   weeklyLimit: 10,
   startTime: "09:00",
@@ -86,9 +82,13 @@ export type QueueItem = {
   applicationId: string;
   title: string;
   company: string;
+  /** Test emails of this one sent or queued today. */
+  testRuns?: number;
   /** The application address. In safe mode the email goes to the person instead. */
   to: string;
   test: boolean;
+  /** Sent or scheduled by the person from the application, not by Auto Apply. */
+  manual?: boolean;
   status: QueueStatus;
   scheduledAt: string;
   claimedAt: string | null;

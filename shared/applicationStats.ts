@@ -2,7 +2,7 @@
 import type { ApplicationSummary } from "./applications";
 
 export function applicationStats(apps: ApplicationSummary[], today: string) {
-  const sent = apps.filter(a => a.appliedAt || ["applied", "interview", "offer", "rejected"].includes(a.status));
+  const sent = apps.filter(a => a.appliedAt || ["applied", "replied", "interview", "offer", "rejected"].includes(a.status));
   const interviewed = sent.filter(a => a.interviewAt || a.status === "interview" || a.status === "offer");
   return {
     total: apps.length,

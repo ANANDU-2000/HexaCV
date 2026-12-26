@@ -1,6 +1,7 @@
 /** Listed jobs that share the person's skills or target roles, with the reasons. */
 import Page, { hint, panel } from "@/components/career/Page";
 import { Chip, MatchChecks, listedWhen } from "@/components/jobs/parts";
+import JobTabs from "@/components/jobs/JobTabs";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -12,7 +13,7 @@ export default function Recommended() {
   const query = trpc.career.recommendations.useQuery(undefined, { enabled: !!user });
   const data = query.data;
   return (
-    <Page title="Recommended for you" intro="Real listings that share your skills or target roles. No score, and no guess about who gets hired.">
+    <Page title="Find Jobs" tabs={<JobTabs active="for-you" />} intro="Real listings that share your skills or target roles. No score, and no guess about who gets hired.">
       {query.isLoading && <Skeleton className="h-48 rounded-xl" />}
       {query.isError && <p className="text-sm">{query.error.message}</p>}
       {data?.basis === "resume" && <p className={hint}>Based on skills in your latest resume. Save a career profile to control this.</p>}
@@ -54,6 +55,9 @@ export default function Recommended() {
           </div>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <Button asChild className="h-11">
+              <Link href={`/apply/new?job=${job.id}`}>Prepare</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11">
               <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">Apply on site</a>
             </Button>
             <Button asChild variant="outline" className="h-11">

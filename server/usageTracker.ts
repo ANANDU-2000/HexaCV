@@ -499,6 +499,10 @@ export async function logUsage(
 /**
  * Wrap invokeLLM: B3 quotas/spend + B1 routes + A3/A4 + usage_logs.
  */
+/** Long thinking makes short writing jobs time out. Gemini requires some, so it gets the least useful amount. */
+const defaultReasoning = (model: string) =>
+  model.startsWith("deepseek/") ? { enabled: false } : model.startsWith("google/") ? { effort: "low" } : undefined;
+
 export async function trackedInvokeLLM(
   stage: string,
   params: InvokeParams,
@@ -560,7 +564,7 @@ export async function trackedInvokeLLM(
   const invokeParams: InvokeParams = {
     ...params,
     model: selectedModel,
-    reasoning: params.reasoning ?? (selectedModel.startsWith("deepseek/") ? { enabled: false } : undefined),
+    reasoning: params.reasoning ?? defaultReasoning(selectedModel),
   };
   const timeoutMs = opts?.timeoutMs || DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();

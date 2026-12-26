@@ -32,6 +32,7 @@ const Applications = lazy(() => import("./pages/Applications"));
 const ApplicationPage = lazy(() => import("./pages/ApplicationPage"));
 const NewApplication = lazy(() => import("./pages/NewApplication"));
 const CvStudio = lazy(() => import("./pages/CvStudio"));
+const CvView = lazy(() => import("./pages/CvView"));
 const ResumeVersions = lazy(() => import("./pages/ResumeVersions"));
 const Recommended = lazy(() => import("./pages/Recommended"));
 const CareerGaps = lazy(() => import("./pages/CareerGaps"));
@@ -62,6 +63,7 @@ function Router() {
       <Route path="/jobs/add" component={HiringPosts} />
       <Route path="/jobs/:id?" component={Jobs} />
       <Route path="/cv" component={CvStudio} />
+      <Route path="/cv/view" component={CvView} />
       <Route path="/cv/versions" component={ResumeVersions} />
       <Route path="/recommended" component={Recommended} />
       <Route path="/gaps" component={CareerGaps} />

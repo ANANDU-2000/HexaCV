@@ -15,6 +15,8 @@ import { extractText, parseResumeWithLLM } from "./fileParser";
 import { isResumeParseTextTooLong, validateResumeUpload } from "./uploadValidation";
 import { keepCvFile, listCvFiles, readCvFile, removeCvFile } from "./cv/originals";
 import { isAiPaused } from "./apiKeyManager";
+import { cvRouter } from "./cv/router";
+import { fillProfileFromCv } from "./jobs/profile";
 import { TRPCError } from "@trpc/server";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
 import {
@@ -128,6 +130,7 @@ export const appRouter = router({
   profile: profileRouter,
   jobSources: jobSourcesRouter,
   applications: applicationsRouter,
+  cv: cvRouter,
   hiring: hiringRouter,
   gmail: gmailRouter,
   automation: automationRouter,
@@ -294,7 +297,7 @@ export const appRouter = router({
               "Invalid country selection. Pick a country from the list or skip for now.",
           });
         }
-        return db.createResume({
+        const resume = await db.createResume({
           id,
           userId: ctx.user.id,
           title: input.title,
@@ -302,6 +305,8 @@ export const appRouter = router({
           content: input.content,
           jobDescriptionId: input.jobDescriptionId || null,
         });
+        await fillProfileFromCv(ctx.user.id, input.content);
+        return resume;
       }),
       
     update: protectedProcedure

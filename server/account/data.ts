@@ -13,6 +13,7 @@ type Row = Record<string, unknown>;
 /** Collections queried by `userId`, with how to find each record's document id. */
 const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => string]> = [
   ["resumes", row => row.id as string],
+  ["cvWritings", row => row.id as string],
   ["resumeHistory", row => row.id as string],
   ["applications", row => row.id as string],
   ["cvFiles", row => row.id as string],

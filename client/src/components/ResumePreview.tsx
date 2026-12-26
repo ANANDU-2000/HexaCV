@@ -630,18 +630,14 @@ export default function ResumePreview({
                   </section>
                 );
               case "references":
-                if (
-                  !sec.content.references ||
-                  sec.content.references.length === 0
-                )
-                  return null;
+                if (!sec.content.references?.some(r => !r.availableOnRequest && r.name?.trim())) return null;
                 return (
                   <section key={sec.id}>
                     <SectionHeading color={tc.accent} borderColor={tc.border}>
                       References
                     </SectionHeading>
                     <div className="grid grid-cols-2 gap-3 mt-1">
-                      {sec.content.references.map((ref: any, idx: number) => (
+                      {sec.content.references.filter(r => !r.availableOnRequest && r.name?.trim()).map((ref: any, idx: number) => (
                         <div
                           key={ref.id || idx}
                           className="text-[12px]"
@@ -649,34 +645,23 @@ export default function ResumePreview({
                           <p className="font-bold" style={{ color: textColor }}>
                             {ref.name}
                           </p>
-                          {ref.availableOnRequest ? (
-                            <p
-                              className="italic text-[11px] mt-0.5"
-                              style={{ color: mutedColor }}
-                            >
-                              Available upon request
-                            </p>
-                          ) : (
-                            <>
-                              <p
-                                className="text-[11.5px]"
-                                style={{ color: lightText }}
-                              >
-                                {ref.title}{" "}
-                                {ref.company ? `at ${ref.company}` : ""}
-                              </p>
-                              <p
-                                className="text-[11px] mt-0.5"
-                                style={{ color: mutedColor }}
-                              >
-                                {ref.email && <span>{ref.email}</span>}
-                                {ref.email && ref.phone && (
-                                  <span className="mx-1.5">•</span>
-                                )}
-                                {ref.phone && <span>{ref.phone}</span>}
-                              </p>
-                            </>
-                          )}
+                          <p
+                            className="text-[11.5px]"
+                            style={{ color: lightText }}
+                          >
+                            {ref.title}{" "}
+                            {ref.company ? `at ${ref.company}` : ""}
+                          </p>
+                          <p
+                            className="text-[11px] mt-0.5"
+                            style={{ color: mutedColor }}
+                          >
+                            {ref.email && <span>{ref.email}</span>}
+                            {ref.email && ref.phone && (
+                              <span className="mx-1.5">•</span>
+                            )}
+                            {ref.phone && <span>{ref.phone}</span>}
+                          </p>
                         </div>
                       ))}
                     </div>

@@ -127,7 +127,7 @@ export default function HeaderTab({
             </span>
           )}
         </div>
-        <div className="col-span-2">
+        <div className="col-span-full">
           <CountryLocationFields
             compact
             countryCode={

@@ -1,6 +1,8 @@
 /** Career profile and saved jobs: one person's data, always keyed by their id. */
 import { EMPTY_PROFILE, type CareerProfile, type JobSummary } from "@shared/jobs";
 import { canonicalSkill, extractSkills } from "@shared/skills";
+import { resumeSections } from "@shared/applications";
+import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
 import * as db from "../db";
 import { getStore } from "../store";
 import { getJob } from "./search";
@@ -38,6 +40,16 @@ export async function saveProfile(
   };
   await getStore().set(PROFILES, userId, { ...profile, userId });
   return profile;
+}
+
+/** Fills the blank job preferences from a CV, so they aren't typed twice. Never blocks the caller. */
+export async function fillProfileFromCv(userId: string, content: string): Promise<void> {
+  try {
+    const next = fillBlanks(await getProfile(userId), suggestProfile(resumeSections(content)));
+    if (next) await saveProfile(userId, next);
+  } catch (error) {
+    console.warn("[profile] could not read the CV:", (error as Error).message);
+  }
 }
 
 function stringsIn(value: unknown, out: string[] = []): string[] {

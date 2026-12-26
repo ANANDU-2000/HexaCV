@@ -15,6 +15,10 @@ export type JobFilters = {
   /** Hide senior roles and ones asking for more than two years. */
   earlyCareer?: boolean;
   techOnly?: boolean;
+  /** Most years a listing may ask for. A listing that doesn't say stays. */
+  maxYears?: number;
+  /** Only listings that name their pay. */
+  statesPay?: boolean;
   postedWithinDays?: number;
   sort?: "newest" | "match";
   page?: number;
@@ -35,6 +39,8 @@ function passes(job: JobSummary, filters: JobFilters, words: string[], since: st
   if (filters.techOnly && !job.isTech) return false;
   if (filters.earlyCareer && !isEarlyCareer(job)) return false;
   if (filters.city && !job.cities.includes(filters.city)) return false;
+  if (filters.maxYears !== undefined && job.minYears !== null && job.minYears > filters.maxYears) return false;
+  if (filters.statesPay && !job.salary) return false;
   if (filters.workMode && job.workMode !== filters.workMode) return false;
   if (since && dateOf(job) < since) return false;
   if (words.length) {

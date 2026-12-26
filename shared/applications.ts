@@ -5,6 +5,7 @@ export const APPLICATION_STATUSES = [
   "draft",
   "ready",
   "applied",
+  "replied",
   "interview",
   "offer",
   "rejected",
@@ -16,6 +17,7 @@ export const STATUS_LABEL: Record<ApplicationStatus, string> = {
   draft: "Preparing",
   ready: "Ready to apply",
   applied: "Applied",
+  replied: "Replied",
   interview: "Interview",
   offer: "Offer",
   rejected: "Not selected",
@@ -43,7 +45,8 @@ export type ResumeChange = {
 
 export type AnswerDraft = { question: string; answer: string };
 
-export type ApplicationEmail = { subject: string; body: string; source: "ai" | "template" };
+/** `edited` marks wording the person changed, which is never written over. */
+export type ApplicationEmail = { subject: string; body: string; source: "ai" | "template"; edited?: boolean };
 
 /** An email application: what became of the message. */
 export type Delivery = {
@@ -79,11 +82,15 @@ export type Application = {
   email?: ApplicationEmail | null;
   delivery?: Delivery | null;
   draftedAt: string | null;
+  /** The independent check didn't run on the latest draft. */
+  unchecked?: boolean;
   draftCount: number;
   notes: string;
   /** yyyy-mm-dd */
   followUpDate: string | null;
   appliedAt: string | null;
+  /** When the person marked that the employer wrote back. */
+  repliedAt?: string | null;
   /** yyyy-mm-ddThh:mm in the person's own time, as they typed it. */
   interviewAt: string | null;
   /** Why it ended or what was offered, in their words. */
@@ -161,6 +168,7 @@ export function resumeText(content: Content): string {
     ...(content.projects ?? []).flatMap(p => [p.name, p.description, ...(p.technologies ?? [])]),
     ...(content.educations ?? []).flatMap(e => [e.degree, e.field, e.institution]),
     ...(content.certifications ?? []).flatMap(c => [c.name, c.issuer]),
+    ...(content.customSections ?? []).flatMap(c => (c.items ?? []).flatMap(i => [i.title, i.description])),
     ...(content.achievements ?? []),
   ]
     .filter(Boolean)

@@ -49,6 +49,8 @@ export async function writeDraft(userId: string, id: string, questions: string[]
       answers: draft.answers,
       coverLetter: draft.coverLetter || current.coverLetter,
       draftedAt: new Date().toISOString(),
+      // An unchecked letter carried over keeps the warning with it.
+      unchecked: !draft.reviewed || (!draft.coverLetter && !!current.coverLetter && !!current.unchecked),
       draftCount: current.draftCount + 1,
       draftingUntil: null,
     }));

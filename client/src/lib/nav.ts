@@ -1,7 +1,7 @@
-/** Which main section a page belongs to, so the sidebar and the phone tabs agree. */
+/** Which page this is, and which of the five menu entries it sits under. */
 export const SECTION_LABEL = {
-  today: "Today",
-  jobs: "Jobs",
+  today: "Home",
+  jobs: "Find Jobs",
   saved: "Saved jobs",
   recommended: "Recommended",
   gaps: "Career gaps",
@@ -9,7 +9,7 @@ export const SECTION_LABEL = {
   assistant: "Assistant",
   applications: "Applications",
   autoApply: "Auto Apply",
-  cv: "CV Studio",
+  cv: "My CV",
   profile: "Career profile",
   billing: "Plan & billing",
   settings: "Settings",
@@ -34,6 +34,27 @@ const RULES: [Section, RegExp][] = [
   ["settings", /^\/dashboard\/settings(\/|$)/],
   ["admin", /^\/(admin|url|dashboard\/admin)(\/|$)/],
 ];
+
+export type MenuEntry = "home" | "jobs" | "applications" | "cv" | "settings" | "admin";
+
+const MENU_OF: Record<Section, MenuEntry> = {
+  today: "home",
+  jobs: "jobs",
+  saved: "jobs",
+  recommended: "jobs",
+  applications: "applications",
+  gaps: "applications",
+  interview: "applications",
+  cv: "cv",
+  assistant: "cv",
+  autoApply: "settings",
+  profile: "settings",
+  billing: "settings",
+  settings: "settings",
+  admin: "admin",
+};
+
+export const menuFor = (section: Section | null): MenuEntry | null => (section ? MENU_OF[section] : null);
 
 export function sectionFor(path: string): Section | null {
   const pathname = path.split(/[?#]/)[0];

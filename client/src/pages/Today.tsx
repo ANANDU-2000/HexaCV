@@ -1,16 +1,14 @@
 /** The signed-in home: what is waiting, where applications stand, and jobs worth a look. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
-import { followUpDue, needsAttention, type Attention } from "@/lib/today";
+import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { STATUS_LABEL, type ApplicationStatus } from "@shared/applications";
 import { ChevronRight, CircleDashed } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "wouter";
-
-const PIPELINE: ApplicationStatus[] = ["draft", "ready", "applied", "interview", "offer"];
 
 const NEXT_STEP: Record<Attention["kind"], string> = {
   interview: "Prepare for the interview",
@@ -35,6 +33,47 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
   );
 }
 
+/** Auto Apply's state, with the one switch that matters from here. */
+function AutoApply() {
+  const utils = trpc.useUtils();
+  const overview = trpc.automation.overview.useQuery();
+  const done = { onSuccess: () => utils.automation.overview.invalidate(), onError: (error: { message: string }) => toast.error(error.message) };
+  const pause = trpc.automation.pause.useMutation(done);
+  const resume = trpc.automation.resume.useMutation(done);
+  const data = overview.data;
+  if (!data) return null;
+
+  const status = data.rule.status;
+  const next = data.items.filter(i => i.status === "scheduled").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+  const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <Section title="Sending" more={{ href: "/auto-apply", label: "Auto Apply settings" }}>
+      <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <p className="font-medium">Auto Apply is {status === "active" ? "on" : status === "paused" ? "paused" : "off"}</p>
+          <p className="text-sm text-muted-foreground">
+            {next.length ? `${next.length} email${next.length > 1 ? "s" : ""} waiting` : "No emails waiting"}
+            {data.rule.note ? ` · ${data.rule.note}` : ""}
+          </p>
+        </div>
+        {status === "active" && (
+          <Button variant="outline" className="h-11" disabled={pause.isPending} onClick={() => pause.mutate()}>
+            Pause
+          </Button>
+        )}
+        {status === "paused" && (
+          <Button className="h-11" disabled={resume.isPending} onClick={() => resume.mutate()}>
+            Resume
+          </Button>
+        )}
+      </div>
+      {next.slice(0, 3).map(item => (
+        <Row key={item.id} href={`/applications/${item.applicationId}`} title={item.title} detail={`${item.company} · ${when(item.scheduledAt)}${item.test ? " · test, to you" : ""}`} />
+      ))}
+    </Section>
+  );
+}
+
 function Row({ href, title, detail, note }: { href: string; title: string; detail: string; note?: string }) {
   return (
     <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
@@ -55,7 +94,7 @@ export default function Today() {
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
   const jobs = trpc.jobs.search.useQuery({ earlyCareer: true, techOnly: true, sort: "match" }, enabled);
   useEffect(() => {
-    document.title = "Today | HexaCV";
+    document.title = "Home | HexaCV";
   }, []);
 
   if (!user) {
@@ -67,7 +106,7 @@ export default function Today() {
             <Link href="/jobs">Browse jobs</Link>
           </Button>
           <Button asChild variant="outline" className="h-11">
-            <Link href="/cv">Open CV Studio</Link>
+            <Link href="/cv">Open My CV</Link>
           </Button>
         </div>
       </div>
@@ -81,7 +120,7 @@ export default function Today() {
     ? []
     : [
         { done: !!resumes.data?.length, href: "/cv", title: "Add your CV", detail: "Upload one or write it here." },
-        { done: !!jobs.data?.hasProfile, href: "/profile", title: "Add your skills and cities", detail: "Jobs are compared with these." },
+        { done: !!jobs.data?.hasProfile, href: "/profile", title: "Check your job preferences", detail: "Roles, cities and experience, read from your CV." },
         { done: apps.length > 0, href: "/jobs", title: "Prepare your first application", detail: "Open a job and choose Prepare." },
       ];
   const todo = steps.filter(s => !s.done);
@@ -92,7 +131,7 @@ export default function Today() {
         <p className="text-sm text-muted-foreground">
           {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         </p>
-        <h1 className="font-display text-3xl">{user.name ? `Hi, ${user.name.split(" ")[0]}` : "Today"}</h1>
+        <h1 className="font-display text-3xl">{user.name ? `Hi, ${user.name.split(" ")[0]}` : "Home"}</h1>
       </div>
 
       {loading && <Skeleton className="h-32 rounded-xl" />}
@@ -127,18 +166,20 @@ export default function Today() {
         </Section>
       )}
 
+      <AutoApply />
+
       {apps.length > 0 && (
         <section>
           <h2 className="font-display text-xl">Where things stand</h2>
-          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {PIPELINE.map(status => (
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {APPLICATION_VIEWS.slice(1).map(({ id, label }) => (
               <Link
-                key={status}
-                href={`/applications?status=${status}`}
+                key={id}
+                href={`/applications?view=${id}`}
                 className="rounded-xl border border-border bg-card p-3 text-foreground no-underline hover:border-primary/40"
               >
-                <span className="block font-display text-2xl">{apps.filter(a => a.status === status).length}</span>
-                <span className="block text-xs text-muted-foreground">{STATUS_LABEL[status]}</span>
+                <span className="block font-display text-2xl">{apps.filter(a => inView(a, id)).length}</span>
+                <span className="block text-xs text-muted-foreground">{label}</span>
               </Link>
             ))}
           </div>

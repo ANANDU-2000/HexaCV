@@ -1,7 +1,10 @@
 /** Account settings: profile, sign-in, privacy, a copy of your data, and deletion. */
+import { SignInPrompt } from "@/components/jobs/parts";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ChevronRight } from "lucide-react";
+import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { analyticsAvailable, openConsentBanner } from "@/lib/analytics";
 import { getFirebaseAuth } from "@/lib/firebase";
@@ -179,9 +182,33 @@ function DeleteAccount() {
   );
 }
 
+/** Everything about the job search that used to have its own menu entry. */
+function JobSearch() {
+  const { user } = useAuth();
+  const links = [
+    { href: "/profile", title: "Job preferences", detail: "Roles, cities, experience, salary and companies to skip." },
+    { href: "/auto-apply", title: "Auto Apply", detail: "Gmail, daily limit, sending hours, pause or stop." },
+    { href: "/dashboard/billing", title: "Plan and billing", detail: "Your credits and Pro pass." },
+    ...(user?.role === "admin" ? [{ href: "/admin", title: "Admin", detail: "Manage HexaCV." }] : []),
+  ];
+  return (
+    <nav aria-label="Job search settings" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {links.map(link => (
+        <Link key={link.href} href={link.href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted sm:px-6">
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{link.title}</span>
+            <span className="block text-sm text-muted-foreground">{link.detail}</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export default function UserSettings() {
   const { user } = useAuth();
-  if (!user) return null;
+  if (!user) return <SignInPrompt title="Settings" body="Log in to manage your account and job search." />;
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
       <h1 className="font-display text-2xl font-semibold">Settings</h1>
@@ -190,6 +217,7 @@ export default function UserSettings() {
           This account is suspended. You can still download or delete your data. Write to support to sort it out.
         </p>
       )}
+      <JobSearch />
       <Profile />
       <SignIn />
       <Privacy />

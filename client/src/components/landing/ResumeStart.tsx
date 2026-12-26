@@ -2,7 +2,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { ArrowRight, FileText, Linkedin, Pencil, Upload } from "lucide-react";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeUpload } from "@/_core/hooks/useResumeUpload";
 import ParseLoader from "@/components/ParseLoader";
 import { track } from "@/lib/analytics";
@@ -29,7 +28,6 @@ function CardText({ icon: Icon, title, text }: { icon: typeof Upload; title: str
 }
 
 export default function ResumeStart() {
-  const { isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
   const [pasting, setPasting] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -56,9 +54,9 @@ export default function ResumeStart() {
       sectionsFound: summary.sectionsFound,
       createdAt: new Date().toISOString(),
     });
-    // Carry the role found in the file into the next step.
+    // Carry the role found in the file into the job-specific tools.
     prefillTargetRoleFromParsed(parsed);
-    setLocation("/builder/target");
+    setLocation("/cv/view?from=draft");
   };
 
   const usePasted = () => {
@@ -146,9 +144,7 @@ export default function ResumeStart() {
               type="button"
               variant="accent"
               className="mt-3 min-h-11"
-              onClick={() =>
-                setLocation(isAuthenticated ? "/builder/review-draft" : "/login?redirect=/builder/review-draft&convert=true")
-              }
+              onClick={() => setLocation("/cv/view?from=draft")}
             >
               Continue <ArrowRight className="h-4 w-4" />
             </Button>

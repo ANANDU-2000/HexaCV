@@ -12,12 +12,10 @@ import { getPost } from "../hiring/posts";
 import { getJob } from "../jobs/search";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { findCandidates, type Candidate } from "./match";
-import { addItem, getItem, listItems, logActivity, queueId } from "./queue";
+import { addItem, getItem, listItems, logActivity, queueId, recentAddresses } from "./queue";
 import { nextSendTime } from "./time";
 import { usage } from "./usage";
 
-/** No second email to the same address within this long. */
-const SAME_ADDRESS_DAYS = 30;
 const PER_PERSON_PER_RUN = 2;
 
 export type PrepareDeps = {
@@ -34,7 +32,7 @@ export const livePrepare: PrepareDeps = {
 /** The CV as it would be attached right now. */
 export const cvSections = (app: Application) => applyChanges(app.sections, app.changes, jobSkills(app));
 
-const APPLIED = ["applied", "interview", "offer", "rejected", "withdrawn"];
+const APPLIED = ["applied", "replied", "interview", "offer", "rejected", "withdrawn"];
 
 async function stillOpen(userId: string, c: Candidate): Promise<boolean> {
   return c.jobId ? (await getJob(c.jobId))?.status === "open" : !!(await getPost(userId, c.postId!));
@@ -63,7 +61,7 @@ async function prepareOne(
     app = await getApplication(userId, applicationId);
   }
   // Fails here, before anything is queued, if the CV can't be printed.
-  renderCvPdf(cvSections(app), rule.cvDesign);
+  renderCvPdf(cvSections(app));
   const email = app.email ?? (await deps.compose(userId, app, settings.emailInstructions));
 
   const scheduledAt = nextSendTime(new Date(now.getTime() + settings.delayMinutes * 60_000), rule).toISOString();
@@ -132,15 +130,7 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
     return 0;
   }
 
-  const recently = new Set(
-    items
-      .filter(
-        i =>
-          ["scheduled", "sending", "sent", "check"].includes(i.status) &&
-          now.getTime() - Date.parse(i.sentAt ?? i.createdAt) < SAME_ADDRESS_DAYS * 86_400_000
-      )
-      .map(i => i.to.toLowerCase())
-  );
+  const recently = recentAddresses(items, now);
 
   let added = 0;
   let note: string | null = null;

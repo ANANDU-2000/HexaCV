@@ -3,14 +3,15 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { mergeContent, resumeSections } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
-import { DEFAULT_CV_DESIGN } from "@shared/cvDesigns";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { resumeHasRealContent } from "../contentValidation";
 import * as db from "../db";
 import { connectionStatus } from "../gmail/connection";
 import { getProfile } from "../jobs/profile";
 import { readIndex } from "../jobs/jobIndex";
+import { ApplicationError, getApplication } from "../applications/store";
 import { getRule, patchRule, planAllows } from "./access";
+import { itemsFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { findCandidates } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, recentActivity } from "./queue";
 import { cancelItem, setDelivery } from "./send";
@@ -22,7 +23,6 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:3
 const rulesInput = z
   .object({
     resumeId: z.string().min(1, "Choose a CV.").max(64),
-    cvDesign: z.string().max(40).default(DEFAULT_CV_DESIGN),
     dailyLimit: z.number().int().min(1).max(100),
     weeklyLimit: z.number().int().min(1).max(500),
     startTime: time,
@@ -33,6 +33,17 @@ const rulesInput = z
   .refine(r => r.startTime < r.endTime, { message: "The sending hours must end after they start.", path: ["endTime"] });
 
 const itemId = z.object({ id: z.string().min(10).max(200) });
+const applicationRef = z.object({ applicationId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) });
+
+/** Turns expected failures into the matching tRPC error. */
+async function run<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ApplicationError) throw new TRPCError({ code: error.code, message: error.message });
+    throw error;
+  }
+}
 
 const fail = (message: string): never => {
   throw new TRPCError({ code: "PRECONDITION_FAILED", message });
@@ -105,6 +116,49 @@ export const automationRouter = router({
       activity,
     };
   }),
+
+  /** What the application page needs to offer the right way of sending. */
+  forApplication: protectedProcedure.input(applicationRef).query(({ input, ctx }) =>
+    run(async () => {
+      const userId = ctx.user.id;
+      const app = await getApplication(userId, input.applicationId);
+      const settings = await getSettings();
+      const [to, items, gmail, allowed, rule] = await Promise.all([
+        recipientFor(userId, app),
+        itemsFor(userId, input.applicationId),
+        connectionStatus(userId),
+        planAllows(userId, settings),
+        getRule(userId),
+      ]);
+      return {
+        to,
+        gmail,
+        allowed,
+        paused: rule.status === "paused",
+        testOnly: settings.forceSafeMode,
+        items: items.map(({ userId: _, ...item }) => item),
+      };
+    })
+  ),
+
+  /** One application, now. `test` sends it to the person's own inbox. */
+  send: protectedProcedure
+    .input(applicationRef.extend({ test: z.boolean() }))
+    .mutation(({ input, ctx }) =>
+      run(async () => {
+        await sendNow(ctx.user.id, input.applicationId, input.test);
+        return { success: true };
+      })
+    ),
+
+  schedule: protectedProcedure
+    .input(applicationRef.extend({ at: z.string().datetime() }))
+    .mutation(({ input, ctx }) =>
+      run(async () => {
+        await scheduleSend(ctx.user.id, input.applicationId, new Date(input.at));
+        return { success: true };
+      })
+    ),
 
   save: protectedProcedure.input(rulesInput).mutation(async ({ input, ctx }) => {
     const settings = await getSettings();

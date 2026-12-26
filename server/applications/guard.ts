@@ -3,6 +3,7 @@
  * brings in a number, a named skill or a name they never stated is thrown away.
  */
 import { extractSkills } from "@shared/skills";
+import { addedStockPhrases, addsLevel } from "@shared/writingRules";
 import { isAiGeneratedPhrase, wordOverlapRatio } from "../contentValidation";
 
 const numbers = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
@@ -21,14 +22,39 @@ export function isSafeRewrite(
 ): boolean {
   if (!rewritten.trim() || rewritten.length > original.length * 2 + 80) return false;
   if (isAiGeneratedPhrase(rewritten) && !isAiGeneratedPhrase(original)) return false;
-  if (wordOverlapRatio(original, rewritten) < 0.25) return false;
+  if (addedStockPhrases(rewritten, original).length || addsLevel(rewritten, `${original}\n${nameSource}`)) return false;
+  // Very short lines share few words with any good rewording, such as "Did bug fixing" and "Fixed bugs".
+  if (original.trim().split(/\s+/).length >= 5 && wordOverlapRatio(original, rewritten) < 0.25) return false;
 
-  const known = new Set(numbers(original));
-  if (numbers(rewritten).some(n => !known.has(n))) return false;
-
-  const skills = new Set(extractSkills(skillSource));
-  if (extractSkills(rewritten).some(s => !skills.has(s))) return false;
-
-  const names = nameSource.toLowerCase();
-  return properNouns(rewritten).every(word => names.includes(word.toLowerCase()));
+  return onlyStates(rewritten, original, skillSource, nameSource);
 }
+
+/** The numbers, named skills and names in the text that the person never wrote. */
+export function unstated(text: string, numberSource: string, skillSource: string, nameSource: string): string[] {
+  const known = new Set(numbers(numberSource));
+  const skills = new Set(extractSkills(skillSource));
+  const names = nameSource.toLowerCase();
+  return [
+    ...numbers(text).filter(n => !known.has(n)),
+    ...extractSkills(text).filter(s => !skills.has(s)),
+    ...properNouns(text).filter(word => !names.includes(word.toLowerCase())),
+  ];
+}
+
+const onlyStates = (text: string, numberSource: string, skillSource: string, nameSource: string) =>
+  !unstated(text, numberSource, skillSource, nameSource).length;
+
+/** Whether every number, named skill and name the person wrote is still there. */
+export function keepsFacts(original: string, rewritten: string): boolean {
+  const after = rewritten.toLowerCase();
+  const skills = new Set(extractSkills(rewritten));
+  return (
+    numbers(original).every(n => after.includes(n)) &&
+    extractSkills(original).every(s => skills.has(s)) &&
+    properNouns(original).every(word => after.includes(word.toLowerCase()))
+  );
+}
+
+/** A newly written passage, such as a summary, checked against the whole CV. */
+export const isGroundedText = (text: string, cv: string) =>
+  !!text.trim() && !addedStockPhrases(text, cv).length && !addsLevel(text, cv) && onlyStates(text, cv, cv, cv);

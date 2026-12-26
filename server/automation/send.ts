@@ -52,13 +52,14 @@ async function noLongerValid(item: QueueItem, now: Date): Promise<string | null>
     const entry = (await readIndex()).entries.find(e => e.id === item.jobId);
     if (!entry || entry.hidden) return "The job is no longer listed.";
     if (entry.applyEmail !== item.to) return "The listing no longer gives that address.";
-    if (!qualifies(publicSummary(entry), profile, false)) return "It no longer matches your preferences.";
+    // Someone sending it themselves has already decided the job suits them.
+    if (!item.manual && !qualifies(publicSummary(entry), profile, false)) return "It no longer matches your preferences.";
   } else {
     const post = await getPost(item.userId, item.postId!);
     if (!post) return "You deleted the post.";
     if (post.email !== item.to) return "The post no longer has that address.";
     if (deadlinePassed(post.deadline, now)) return "The closing date has passed.";
-    if (!qualifies(postAsJob(post), profile, true)) return "It no longer matches your preferences.";
+    if (!item.manual && !qualifies(postAsJob(post), profile, true)) return "It no longer matches your preferences.";
   }
   const app = await getStore().get<{ userId: string; status: string }>("applications", item.applicationId);
   if (!app || app.userId !== item.userId) return "You deleted the application.";
@@ -66,17 +67,36 @@ async function noLongerValid(item: QueueItem, now: Date): Promise<string | null>
   return null;
 }
 
-async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSettings, now: Date, gmail?: GmailDeps) {
+/** Auto Apply sends only while active. What the person queued goes unless they paused. */
+const held = (item: QueueItem, rule: RuleRecord) => (item.manual ? rule.status === "paused" : rule.status !== "active");
+
+async function fail(item: QueueItem, reason: string) {
+  if (await moveItem(item.id, ["scheduled"], { status: "failed", error: reason })) await setDelivery(item, "failed");
+  return false;
+}
+
+/** `direct`: the person pressed Send just now, so nothing holds it back. */
+export async function sendOne(
+  item: QueueItem,
+  rule: RuleRecord,
+  settings: AutomationSettings,
+  now: Date,
+  gmail?: GmailDeps,
+  direct = false
+) {
   const postpone = (to: Date) => moveItem(item.id, ["scheduled"], { scheduledAt: to.toISOString() });
 
-  if (rule.status !== "active") return false;
-  // A test never turns into a real send, or a real one into a test: queue it afresh.
-  if (item.test !== (rule.safeMode || settings.forceSafeMode)) {
+  if (!direct && held(item, rule)) return false;
+  if (item.manual) {
+    if (!item.test && settings.forceSafeMode) return fail(item, "Emails to employers are paused for now.");
+  } else if (item.test !== (rule.safeMode || settings.forceSafeMode)) {
+    // A test never turns into a real send, or a real one into a test: queue it afresh.
     await removeItem(item.id);
     await logActivity(item.userId, "removed", `${label(item)}: safe mode changed`);
     return false;
   }
   if (!(await planAllows(item.userId, settings))) {
+    if (item.manual) return fail(item, "Sending from HexaCV needs a Pro pass.");
     await patchRule(item.userId, { status: "paused", note: "Auto Apply needs a Pro pass." });
     return false;
   }
@@ -85,7 +105,7 @@ async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSe
     await cancelItem(item, invalid);
     return false;
   }
-  if (!inWindow(now, rule)) {
+  if (!item.manual && !inWindow(now, rule)) {
     await postpone(nextSendTime(now, rule));
     return false;
   }
@@ -94,14 +114,14 @@ async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSe
     used.today >= Math.min(rule.dailyLimit, settings.maxDailyLimit) ||
     used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit)
   ) {
-    await postpone(nextSendTime(now, rule, localParts(now, rule.timezone).day));
+    await postpone(item.manual ? new Date(now.getTime() + 86_400_000) : nextSendTime(now, rule, localParts(now, rule.timezone).day));
     return false;
   }
 
   const app = await getApplication(item.userId, item.applicationId);
   let pdf: Buffer;
   try {
-    pdf = renderCvPdf(cvSections(app), rule.cvDesign);
+    pdf = renderCvPdf(cvSections(app));
   } catch (error) {
     if (!(error instanceof PdfError)) throw error;
     await moveItem(item.id, ["scheduled"], { status: "failed", error: error.message });
@@ -136,11 +156,14 @@ async function sendOne(item: QueueItem, rule: RuleRecord, settings: AutomationSe
   } catch (error) {
     const kind = error instanceof GmailError ? error.kind : "refused";
     const message = (error as Error).message.slice(0, 300);
-    if (kind === "auth") {
+    if (kind === "auth" && item.manual) {
+      await moveItem(item.id, ["sending"], { status: "failed", error: message });
+      await setDelivery(item, "failed");
+    } else if (kind === "auth") {
       // Nothing was sent. Hold everything until Gmail is connected again.
       await moveItem(item.id, ["sending"], { status: "scheduled", claimedAt: null, attempts: item.attempts });
       await patchRule(item.userId, { status: "paused", note: message });
-    } else if (kind === "retry" && claimed.attempts < MAX_ATTEMPTS) {
+    } else if (kind === "retry" && !direct && claimed.attempts < MAX_ATTEMPTS) {
       const later = new Date(now.getTime() + RETRY_MINUTES * claimed.attempts * 60_000);
       await moveItem(item.id, ["sending"], { status: "scheduled", claimedAt: null, scheduledAt: later.toISOString(), error: message });
     } else {
@@ -175,7 +198,7 @@ export async function sendDue(settings: AutomationSettings, now: Date, gmail?: G
     // One email per person per run, so messages go out spaced apart.
     if (served.has(item.userId)) continue;
     const rule = await getRule(item.userId);
-    if (rule.status !== "active") continue;
+    if (held(item, rule)) continue;
     served.add(item.userId);
     try {
       if (await sendOne(item, rule, settings, now, gmail)) sent++;

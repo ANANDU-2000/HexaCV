@@ -5,6 +5,8 @@ import { patchRule } from "./automation/access";
 import { listItems } from "./automation/queue";
 import { getSettings, saveSettings } from "./automation/settings";
 import { runAutomation } from "./automation/worker";
+import { scheduleSend, sendNow } from "./automation/manual";
+import { getRule } from "./automation/access";
 import type { PrepareDeps } from "./automation/prepare";
 import * as db from "./db";
 import { SEND_SCOPE, type GmailDeps } from "./gmail/client";
@@ -315,5 +317,103 @@ describe("automatic sending", () => {
     for (const collection of ["automationQueue", "automationLog", "automationRules", "gmailConnections", "hiringPosts"]) {
       expect(await getStore().list(collection)).toEqual([]);
     }
+  });
+});
+
+/** An application for a hiring post, with its email written, ready to send by hand. */
+async function ready(company: string, over: { email?: string } = {}) {
+  const saved = await post(company, over);
+  const { id } = await caller().applications.create({ postId: saved.id });
+  await patchApplication(USER, id, () => ({ email: { subject: "Application", body: "Hello", source: "template" } }));
+  return id;
+}
+
+describe("sending it yourself", () => {
+  beforeEach(async () => {
+    await setUp();
+    // Auto Apply was never switched on.
+    await patchRule(USER, { status: "off", consentAt: null });
+  });
+
+  it("sends at once, at any hour, records it and leaves Auto Apply alone", async () => {
+    const id = await ready("Acme");
+    const night = new Date("2027-01-04T20:00:00.000Z");
+    await sendNow(USER, id, false, night, gmail);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("To: jobs@acme.in");
+    expect((await getApplication(USER, id)).status).toBe("applied");
+    expect(await getRule(USER)).toMatchObject({ status: "off", consentAt: null, safeMode: false });
+    await expect(sendNow(USER, id, false, later(5), gmail)).rejects.toThrow("already");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("can test to the person first and then send for real", async () => {
+    const id = await ready("Acme");
+    await sendNow(USER, id, true, MORNING, gmail);
+    expect(sent[0]).toContain(`To: ${ME}`);
+    expect((await getApplication(USER, id)).status).toBe("ready");
+    await sendNow(USER, id, true, later(1), gmail);
+    await sendNow(USER, id, false, later(2), gmail);
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toContain("To: jobs@acme.in");
+  });
+
+  it("needs a Pro pass", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    const id = await ready("Acme");
+    await expect(sendNow(USER, id, false, MORNING, gmail)).rejects.toThrow("Pro pass");
+    await expect(sendNow(USER, id, true, MORNING, gmail)).rejects.toThrow("Pro pass");
+    expect(sent).toHaveLength(0);
+    expect(await items()).toEqual([]);
+  });
+
+  it("holds a scheduled email while paused, and Stop all cancels it", async () => {
+    const id = await ready("Acme");
+    await scheduleSend(USER, id, later(60), MORNING);
+    await patchRule(USER, { status: "paused" });
+    await run(later(90));
+    expect(sent).toHaveLength(0);
+    await patchRule(USER, { status: "off" });
+    await run(later(91));
+    expect(sent).toHaveLength(1);
+
+    const other = await ready("Beta");
+    await scheduleSend(USER, other, later(200), later(100));
+    await caller().automation.stop();
+    expect((await items()).find(i => i.applicationId === other)?.status).toBe("cancelled");
+    await run(later(300));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("takes over the email Auto Apply had waiting for that job", async () => {
+    await patchRule(USER, { status: "active", consentAt: MORNING.toISOString() });
+    await post("Acme");
+    await run(MORNING);
+    const [waiting] = await items();
+    await sendNow(USER, waiting.applicationId, false, later(1), gmail);
+    await run(later(60));
+    expect(sent).toHaveLength(1);
+    expect(await items()).toHaveLength(1);
+  });
+
+  it("refuses a second mail to the same address and stops at the daily limit", async () => {
+    await patchRule(USER, { dailyLimit: 2 });
+    await sendNow(USER, await ready("Acme"), false, MORNING, gmail);
+    const twin = await ready("Acme Labs", { email: "jobs@acme.in" });
+    await expect(sendNow(USER, twin, false, later(1), gmail)).rejects.toThrow("last 30 days");
+    await sendNow(USER, await ready("Beta"), false, later(2), gmail);
+    await expect(sendNow(USER, await ready("Gamma"), false, later(3), gmail)).rejects.toThrow("limit of 2");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("says why a send failed, and it can be tried again", async () => {
+    const id = await ready("Acme");
+    sendAnswer = () => new Response(JSON.stringify({ error: { message: "bad request" } }), { status: 400 });
+    await expect(sendNow(USER, id, false, MORNING, gmail)).rejects.toThrow();
+    expect((await items())[0].status).toBe("failed");
+    expect((await getApplication(USER, id)).status).toBe("ready");
+    sendAnswer = () => new Response(JSON.stringify({ id: "ok" }), { status: 200 });
+    await sendNow(USER, id, false, later(1), gmail);
+    expect((await items())[0].status).toBe("sent");
   });
 });

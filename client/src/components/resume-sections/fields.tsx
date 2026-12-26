@@ -449,7 +449,7 @@ export function ReferenceFields({
           htmlFor={availableId}
           className="text-xs font-semibold text-muted-foreground cursor-pointer"
         >
-          Available upon request
+          Leave off the CV (give it on request)
         </Label>
       </div>
 
@@ -497,7 +497,7 @@ export function ReferenceFields({
               </span>
             )}
           </Field>
-          <Field label="Phone" labelClassName={cls.label} className="col-span-2 sm:col-span-2">
+          <Field label="Phone" labelClassName={cls.label} className="col-span-full">
             <Input
               aria-label="Phone"
               placeholder="e.g. +1 (555) 019-2834"

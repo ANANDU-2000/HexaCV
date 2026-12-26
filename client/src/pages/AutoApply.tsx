@@ -1,6 +1,5 @@
 /** Auto Apply: connect Gmail, set the rules, switch it on, and see every email. */
 import { useAuth } from "@/_core/hooks/useAuth";
-import { CvDesignPicker, useCvDesign } from "@/components/CvDesignPicker";
 import { previewCvPdf } from "@/lib/pdfExport";
 import { resumeSections } from "@shared/applications";
 import Page, { hint, panel } from "@/components/career/Page";
@@ -49,7 +48,6 @@ function Controls() {
   const overview = trpc.automation.overview.useQuery(undefined, { enabled: !!user, refetchInterval: 60_000 });
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
   const [edited, setEdited] = useState<SendRules | null>(null);
-  const [, setDownloadDesign] = useCvDesign();
   const [consent, setConsent] = useState(false);
   const refresh = () => utils.automation.overview.invalidate();
 
@@ -96,7 +94,6 @@ function Controls() {
   const { rule, settings, gmail, counts } = data;
   const rules: SendRules = edited ?? {
     resumeId: rule.resumeId || resumes.data?.[0]?.id || "",
-    cvDesign: rule.cvDesign,
     dailyLimit: rule.dailyLimit,
     weeklyLimit: rule.weeklyLimit,
     startTime: rule.startTime,
@@ -234,14 +231,6 @@ function Controls() {
             )}
           </label>
           <div className="sm:col-span-2">
-            <CvDesignPicker
-              label="CV design used in your emails"
-              value={rules.cvDesign}
-              onChange={cvDesign => {
-                set({ cvDesign });
-                setDownloadDesign(cvDesign);
-              }}
-            />
             <Button
               type="button"
               variant="link"
@@ -249,12 +238,12 @@ function Controls() {
               disabled={!chosen}
               onClick={() =>
                 chosen &&
-                previewCvPdf(resumeSections(chosen.content), rules.cvDesign).catch(error =>
+                previewCvPdf(resumeSections(chosen.content)).catch(error =>
                   toast.error(error instanceof Error ? error.message : "Couldn't make the PDF.")
                 )
               }
             >
-              Preview this CV in the chosen design
+              Preview the PDF your emails will attach
             </Button>
           </div>
           <label className={label}>

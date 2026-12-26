@@ -21,11 +21,11 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Bookmark, Send, UserRound, FileText, CreditCard, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Sparkles, Target, Mic, MessageCircle, Zap
+  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { SECTION_LABEL, sectionFor } from "@/lib/nav";
+import { SECTION_LABEL, menuFor, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
 import { ADMIN_TABS } from "./admin/tabs";
@@ -33,20 +33,12 @@ import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 
 const menuItems = [
-  { icon: House, label: "Today", path: "/dashboard", section: "today" },
-  { icon: Briefcase, label: "Jobs", path: "/jobs", section: "jobs" },
-  { icon: Send, label: "Applications", path: "/applications", section: "applications" },
-  { icon: Zap, label: "Auto Apply", path: "/auto-apply", section: "autoApply" },
-  { icon: FileText, label: "CV Studio", path: "/cv", section: "cv" },
-  { icon: UserRound, label: "Career profile", path: "/profile", section: "profile" },
-  { icon: CreditCard, label: "Plan & billing", path: "/dashboard/billing", section: "billing" },
-  // Extras below the main path.
-  { icon: Bookmark, label: "Saved jobs", path: "/saved", section: "saved", extra: true },
-  { icon: Sparkles, label: "Recommended", path: "/recommended", section: "recommended" },
-  { icon: Target, label: "Career gaps", path: "/gaps", section: "gaps" },
-  { icon: Mic, label: "Interview practice", path: "/interview", section: "interview" },
-  { icon: MessageCircle, label: "Assistant", path: "/assistant", section: "assistant" },
-  { icon: ShieldCheck, label: "Admin", path: "/admin", section: "admin", adminOnly: true },
+  { icon: House, label: "Home", path: "/dashboard", menu: "home" },
+  { icon: Briefcase, label: "Find Jobs", path: "/jobs", menu: "jobs" },
+  { icon: Send, label: "Applications", path: "/applications", menu: "applications" },
+  { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
+  { icon: Settings, label: "Settings", path: "/dashboard/settings", menu: "settings" },
+  { icon: ShieldCheck, label: "Admin", path: "/admin", menu: "admin", adminOnly: true },
 ];
 
 const adminMenuItems = ADMIN_TABS.map(tab => ({
@@ -208,9 +200,9 @@ function DashboardLayoutContent({
                 if (!isAdminRoute && (item as any).adminOnly && user?.role !== 'admin') return null;
                 const isActive = isAdminRoute
                   ? "tab" in item && item.tab === activeAdminTab
-                  : "section" in item && item.section === section;
+                  : "menu" in item && item.menu === menuFor(section);
                 return (
-                  <SidebarMenuItem key={item.path} className={"extra" in item ? "mt-2 border-t border-sidebar-border pt-2" : undefined}>
+                  <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}

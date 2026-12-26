@@ -1,0 +1,85 @@
+/**
+ * The CV on screen, drawn from the same layout as the PDF, so what is shown is
+ * what downloads. Sharp on any screen, including phones.
+ */
+import { PAGE, type CvLayout, type CvMark, type CvTextItem } from "@shared/cvPdf";
+import type { MouseEvent } from "react";
+
+const FAMILY = {
+  helvetica: "Helvetica, Arial, 'Liberation Sans', sans-serif",
+  times: "'Times New Roman', Times, 'Liberation Serif', serif",
+};
+
+function Text({ item }: { item: CvTextItem | Extract<CvMark, { kind: "text" }> }) {
+  return (
+    <text
+      x={item.x}
+      y={item.y}
+      fontSize={item.size}
+      fontFamily={FAMILY[item.font]}
+      fontWeight={item.weight === "bold" ? 700 : 400}
+      fontStyle={item.weight === "italic" ? "italic" : "normal"}
+      fill={item.color}
+      letterSpacing={item.charSpace}
+      // Holds each line to the PDF's width, whatever font this device substitutes.
+      textLength={item.width || undefined}
+      lengthAdjust="spacingAndGlyphs"
+      style={{ whiteSpace: "pre" }}
+    >
+      {item.text}
+    </text>
+  );
+}
+
+type Props = {
+  layout: CvLayout;
+  only?: number;
+  /** Called with the heading of the part that was clicked, or null for the top of the CV. */
+  onSelect?: (heading: string | null) => void;
+};
+
+export default function CvPages({ layout, only, onSelect }: Props) {
+  const pages = layout.doc.getNumberOfPages();
+  const select = (page: number, event: MouseEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const y = ((event.clientY - box.top) / box.height) * PAGE.height;
+    // The part clicked starts at the last heading above the click, on this page or an earlier one.
+    const above = layout.items.filter(i => i.heading && (i.page < page || (i.page === page && i.y - i.size <= y)));
+    onSelect?.(above.at(-1)?.text ?? null);
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      {(only ? [only] : Array.from({ length: pages }, (_, i) => i + 1)).map(page => (
+        <svg
+          key={page}
+          viewBox={`0 0 ${PAGE.width} ${PAGE.height}`}
+          className={`h-auto w-full rounded-sm border border-border bg-white shadow-sm${onSelect ? " cursor-pointer" : ""}`}
+          onClick={onSelect && (event => select(page, event))}
+          role="group"
+          aria-label={`Page ${page} of ${pages}`}
+        >
+          {layout.marks
+            .filter(mark => mark.page === page)
+            .map((mark, i) =>
+              mark.kind === "rule" ? (
+                <line key={i} x1={mark.x} x2={mark.x + mark.width} y1={mark.y} y2={mark.y} stroke={mark.color} strokeWidth={0.8} />
+              ) : (
+                <Text key={i} item={mark} />
+              )
+            )}
+          {layout.items
+            .filter(item => item.page === page)
+            .map((item, i) =>
+              item.url ? (
+                <a key={i} href={item.url} target="_blank" rel="noopener noreferrer">
+                  <Text item={item} />
+                </a>
+              ) : (
+                <Text key={i} item={item} />
+              )
+            )}
+        </svg>
+      ))}
+    </div>
+  );
+}

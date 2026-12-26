@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Application } from "@shared/applications";
-import { CV_DESIGNS } from "@shared/cvDesigns";
+import { checkCv } from "@shared/cvCheck";
 import type { ResumeSection } from "@shared/types";
 import { composeEmail, supportedSentences } from "./applications/email";
 import { keepCvFile, listCvFiles, MAX_CV_FILES, readCvFile } from "./cv/originals";
@@ -26,11 +26,23 @@ describe("CV PDF", () => {
     expect(cvFileName(sections, "Acme Labs")).toBe("Asha-Nair-Acme-Labs-CV.pdf");
   });
 
-  it.each(CV_DESIGNS.map(d => d.id))("keeps the words readable in the %s design", async design => {
-    const text = await extractText(renderCvPdf(sections, design), "cv.pdf");
+  it("keeps every word readable and passes the layout check", async () => {
+    const text = await extractText(renderCvPdf(sections), "cv.pdf");
     for (const words of ["Asha Nair", "asha@example.test", "Web:", "React, JavaScript", "Bus Tracker", "Rs. 0."]) {
       expect(text).toContain(words);
     }
+    expect(checkCv(sections)).toEqual({ pages: 1, problems: [] });
+  });
+
+  it("lays out a long CV over pages with nothing lost or stranded", () => {
+    const jobs = Array.from({ length: 12 }, (_, i) => ({
+      id: String(i), company: `Company ${i}`, role: `Engineer ${i}`, startDate: "Jan 2020", endDate: "Dec 2020", current: false,
+      description: Array.from({ length: 4 }, (_, n) => `Built part ${i}-${n} of the billing system used by the finance team every day of the month.`),
+    }));
+    const long = [...sections, { id: "e", type: "experience", order: 4, visible: true, content: { experiences: jobs } }] as ResumeSection[];
+    const check = checkCv(long);
+    expect(check.pages).toBeGreaterThan(1);
+    expect(check.problems.filter(p => !p.includes("pages long"))).toEqual([]);
   });
 
   it("keeps references, long links and dated blank entries on the page", async () => {

@@ -2,10 +2,7 @@ import { TabsContent } from "@/shared/ui/tabs";
 import { Button } from "@/shared/ui/button";
 import {
   Briefcase,
-  Sparkles,
   Plus,
-  ThumbsUp,
-  ThumbsDown,
 } from "lucide-react";
 import { nanoid } from "nanoid";
 import {
@@ -19,22 +16,12 @@ export interface ExperienceTabProps {
   getSectionContent: (type: string) => any;
   updateSection: (type: string, fields: any) => void;
   moveItem: (sectionType: string, index: number, direction: "up" | "down") => void;
-  feedbackTarget: "summary" | "bullets" | null;
-  isFeedbackPending: boolean;
-  sendAiFeedback: (rating: "up" | "down") => void;
-  rewritingExpId: string | null;
-  handleRewriteExperienceBullets: (idx: number) => void;
 }
 
 export default function ExperienceTab({
   getSectionContent,
   updateSection,
   moveItem,
-  feedbackTarget,
-  isFeedbackPending,
-  sendAiFeedback,
-  rewritingExpId,
-  handleRewriteExperienceBullets,
 }: ExperienceTabProps) {
   return (
     <TabsContent value="experience" className="space-y-5">
@@ -111,62 +98,7 @@ export default function ExperienceTab({
                   });
                 }}
                 trackBulletEdits
-                descriptionLabelAction={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      rewritingExpId === (exp.id || String(idx))
-                    }
-                    onClick={() =>
-                      handleRewriteExperienceBullets(idx)
-                    }
-                    className="h-7 text-[10px] font-bold gap-1 bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 hover:text-primary"
-                  >
-                    {rewritingExpId === (exp.id || String(idx)) ? (
-                      <>
-                        <span className="w-3 h-3 border-2 border-success border-t-transparent rounded-full animate-spin" />
-                        Rewriting...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3 h-3" />
-                        Rewrite Bullets
-                      </>
-                    )}
-                  </Button>
-                }
               />
-              {feedbackTarget === "bullets" &&
-                rewritingExpId === null && (
-                <div className="flex items-center gap-2 pt-2">
-                  <span className="text-xs text-muted-foreground">
-                    Was this AI rewrite helpful?
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1"
-                    disabled={isFeedbackPending}
-                    onClick={() => sendAiFeedback("up")}
-                  >
-                    <ThumbsUp className="w-3.5 h-3.5" />
-                    Yes
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1"
-                    disabled={isFeedbackPending}
-                    onClick={() => sendAiFeedback("down")}
-                  >
-                    <ThumbsDown className="w-3.5 h-3.5" />
-                    No
-                  </Button>
-                </div>
-              )}
             </EditableEntryCard>
           )
         )}

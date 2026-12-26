@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { useResumeStorage } from '@/_core/hooks/useResumeStorage';
 import ResumeAIGenerator from '@/components/ResumeAIGenerator';
+import DashboardLayout from '@/components/DashboardLayout';
 import ResumeEditor from '@/components/ResumeEditor';
 import ResumeLinkedInImporter from '@/components/ResumeLinkedInImporter';
 import ResumeScratchBuilder from '@/components/ResumeScratchBuilder';
@@ -134,7 +135,7 @@ export default function ResumeBuilder() {
 
   const initialDraft = typeof window !== 'undefined' ? loadTargetDraft() : null;
   const [setupTargetRole, setSetupTargetRole] = useState(initialDraft?.role || '');
-  const [setupExperience, setSetupExperience] = useState(initialDraft?.experience || '3-5 yrs');
+  const [setupExperience, setSetupExperience] = useState(initialDraft?.experience || '');
   const [setupMarket, setSetupMarket] = useState(initialDraft?.market || 'Global');
   const [setupTargetCountryCode, setSetupTargetCountryCode] = useState(
     initialDraft?.targetCountryCode || '',
@@ -376,33 +377,12 @@ export default function ResumeBuilder() {
 
   if (activeResume) {
     return (
-      <div className="min-h-screen bg-background font-sans text-foreground">
+      <DashboardLayout>
         {!isAuthenticated && (
           <GuestBanner onSignIn={() => setLocation('/login?convert=true')} />
         )}
-        <BuilderHeader
-          modeTitle="Live editor"
-          onBack={() => {
-            setActiveResume(null);
-            navigateToMode('home');
-          }}
-          action={
-            <Button
-              variant="outline"
-              onClick={() => {
-                setActiveResume(null);
-                navigateToMode('home');
-              }}
-              className="hidden h-9 rounded-lg border-border bg-card text-xs font-bold sm:inline-flex"
-            >
-              View drafts
-            </Button>
-          }
-        />
-        <main className="h-[calc(100vh-64px)] w-full px-2 py-2 sm:px-4 sm:py-3">
-          <ResumeEditor resume={activeResume} onUpdate={handleResumeUpdate} />
-        </main>
-      </div>
+        <ResumeEditor resume={activeResume} onUpdate={handleResumeUpdate} />
+      </DashboardLayout>
     );
   }
 

@@ -4,7 +4,9 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt } from "@/components/jobs/parts";
 import { useEffect, type ReactNode } from "react";
 
-export default function Page({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+type Props = { title: string; intro: string; tabs?: ReactNode; children: ReactNode };
+
+export default function Page({ title, intro, tabs, children }: Props) {
   const { user } = useAuth();
   useEffect(() => {
     document.title = `${title} | HexaCV`;
@@ -13,6 +15,7 @@ export default function Page({ title, intro, children }: { title: string; intro:
     <DashboardLayout>
       <div className="mx-auto max-w-3xl">
         <h1 className="font-display text-3xl">{title}</h1>
+        {tabs}
         <p className="mt-1 text-sm text-muted-foreground">{intro}</p>
         <div className="mt-5 space-y-4">
           {user ? children : <SignInPrompt title={title} body="Log in to use this with your profile." />}

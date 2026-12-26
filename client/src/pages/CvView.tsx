@@ -1,0 +1,351 @@
+/**
+ * One CV, finished: the page as it will download, what was reworded, and what to
+ * check. An upload lands here and is written without any questions first.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import { toast } from "sonner";
+import { Download, Loader2, Pencil, Sparkles } from "lucide-react";
+import type { ParsedResume, Resume } from "@shared/types";
+import { checkLayout } from "@shared/cvCheck";
+import { layoutCv, PdfError, UnprintableError, type CvLayout } from "@shared/cvPdf";
+import { cvQuestions } from "@shared/cvQuestions";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
+import { useResumeUpload } from "@/_core/hooks/useResumeUpload";
+import CvPages from "@/components/CvPages";
+import DashboardLayout from "@/components/DashboardLayout";
+import ResumePreview from "@/components/ResumePreview";
+import { clearEntryDraft, loadEntryDraft, saveEntryDraft } from "@/lib/entryDraft";
+import { downloadCvPdf } from "@/lib/pdfExport";
+import { buildResumeFromParsed } from "@/lib/resumeSections";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/shared/ui/button";
+
+export default function CvView() {
+  return (
+    <DashboardLayout>
+      <CvScreen />
+    </DashboardLayout>
+  );
+}
+
+const card = "rounded-xl border border-border bg-card p-4";
+const message = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
+
+type Page = { layout: CvLayout | null; problems: string[]; blocked: string | null };
+
+/** The PDF layout, or why the PDF can't be made. */
+function usePage(resume: Resume | null): Page {
+  return useMemo(() => {
+    if (!resume) return { layout: null, problems: [], blocked: null };
+    try {
+      const layout = layoutCv(resume.sections);
+      return { layout, problems: checkLayout(resume.sections, layout).problems, blocked: null };
+    } catch (error) {
+      if (!(error instanceof PdfError)) throw error;
+      return { layout: null, problems: [], blocked: error instanceof UnprintableError ? null : error.message };
+    }
+  }, [resume]);
+}
+
+function CvScreen() {
+  const { isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+  const params = new URLSearchParams(useSearch());
+  const id = params.get("id");
+  const fromDraft = params.get("from") === "draft";
+  const wantsWrite = params.get("write") === "1";
+
+  const storage = useResumeStorage();
+  const utils = trpc.useUtils();
+  const { parseText } = useResumeUpload();
+  const createResume = trpc.resume.create.useMutation();
+  const write = trpc.cv.write.useMutation();
+  const choose = trpc.cv.choose.useMutation();
+  const writing = trpc.cv.writing.useQuery({ resumeId: id ?? "none" }, { enabled: !!id && isAuthenticated });
+
+  const [resume, setResume] = useState<Resume | null>(null);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const fallbackRef = useRef<HTMLDivElement>(null);
+  const draftStarted = useRef(false);
+  const writeStarted = useRef<string | null>(null);
+
+  // An upload from before sign-in, or one just made: save it and move to its own address.
+  useEffect(() => {
+    if (!fromDraft || draftStarted.current) return;
+    draftStarted.current = true;
+    void (async () => {
+      const draft = loadEntryDraft();
+      if (!draft) return setLocation("/cv", { replace: true });
+      let parsed = draft.parsed as ParsedResume | undefined;
+      if (!parsed && draft.rawText) {
+        const read = await parseText(draft.rawText);
+        if (!read) return setError("We couldn't read that text. Go back and try again.");
+        parsed = read;
+        saveEntryDraft({ ...draft, parsed });
+      }
+      if (!parsed) return setLocation("/cv", { replace: true });
+      const built = buildResumeFromParsed(parsed, { isAuthenticated });
+      if (!isAuthenticated) return setResume(built);
+      try {
+        const row = await createResume.mutateAsync({
+          title: built.title,
+          templateId: "classic-ats-blue",
+          content: JSON.stringify({ sections: built.sections }),
+        });
+        clearEntryDraft();
+        await utils.resume.list.invalidate();
+        setLocation(`/cv/view?id=${row.id}&write=1`, { replace: true });
+      } catch (e) {
+        setResume(built);
+        setError(message(e, "Your CV couldn't be saved. Try again."));
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the upload
+  }, [fromDraft]);
+
+  useEffect(() => {
+    if (!id) {
+      if (!fromDraft) setLocation("/cv", { replace: true });
+      return;
+    }
+    let current = true;
+    setError(null);
+    void storage.listResumes().then(list => {
+      if (!current) return;
+      const found = list.find(r => r.id === id) ?? null;
+      setSavedIds(list.map(r => r.id));
+      setResume(found);
+      if (!found) setError("That CV wasn't found.");
+    });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- storage is rebuilt on every render
+  }, [id, isAuthenticated, version]);
+
+  const improve = useCallback(async () => {
+    if (!id) return;
+    setError(null);
+    try {
+      const result = await write.mutateAsync({ resumeId: id });
+      await Promise.all([utils.resume.list.invalidate(), utils.cv.writing.invalidate()]);
+      setVersion(v => v + 1);
+      setLocation(`/cv/view?id=${result.resumeId}`, { replace: true });
+    } catch (e) {
+      setError(message(e, "The writing didn't finish. Try again."));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trpc helpers are stable
+  }, [id]);
+
+  useEffect(() => {
+    if (!wantsWrite || !isAuthenticated || !id || !writing.isSuccess || writeStarted.current === id) return;
+    writeStarted.current = id;
+    void improve();
+  }, [wantsWrite, isAuthenticated, id, writing.isSuccess, improve]);
+
+  const page = usePage(resume);
+  const questions = writing.data?.questions ?? (resume ? cvQuestions(resume.sections) : []);
+  const written = writing.data && writing.data.resumeId === id ? writing.data : null;
+  const copyId = writing.data && writing.data.resumeId !== id && savedIds.includes(writing.data.resumeId) ? writing.data.resumeId : null;
+
+  const download = async () => {
+    if (!resume) return;
+    const name = resume.sections.find(s => s.type === "header")?.content.header?.name ?? "";
+    const file = `${name.replace(/[^A-Za-z0-9\u00C0-\u00FF]+/g, "-").replace(/^-+|-+$/g, "") || "My"}-CV.pdf`;
+    try {
+      const kind = await downloadCvPdf(resume.sections, file, fallbackRef.current);
+      if (kind === "picture") {
+        toast.warning("Your CV has letters our PDF fonts can't draw, so it was saved as a picture. Some employer systems can't read that.");
+      }
+    } catch (e) {
+      toast.error(message(e, "The PDF couldn't be made."));
+    }
+  };
+
+  const edit = async () => {
+    if (!resume) return;
+    if (fromDraft && !isAuthenticated) {
+      try {
+        await storage.saveResume(resume);
+      } catch {
+        return toast.error("You already have 3 CVs saved on this device. Sign in to keep more.");
+      }
+      clearEntryDraft();
+    }
+    setLocation(`/dashboard/builder/edit?id=${encodeURIComponent(resume.id)}`);
+  };
+
+  const keep = async (changeId: string, accepted: boolean) => {
+    if (!written) return;
+    try {
+      await choose.mutateAsync({ writingId: written.id, changeId, accepted });
+      await utils.cv.writing.invalidate();
+      setVersion(v => v + 1);
+    } catch (e) {
+      toast.error(message(e, "That didn't save."));
+    }
+  };
+
+  if (!resume) {
+    return (
+      <div className="mx-auto w-full max-w-lg py-16 text-center">
+        {error ? (
+          <>
+            <p className="text-sm" role="alert">{error}</p>
+            <Button asChild variant="outline" className="mt-4 h-11">
+              <Link href="/cv">Back to my CVs</Link>
+            </Button>
+          </>
+        ) : (
+          <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+            <Loader2 className="h-4 w-4 animate-spin" /> Opening your CV
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-6 font-sans">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-2xl sm:text-3xl">{resume.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            This is exactly what downloads.
+            {(questions.length > 0 || page.problems.length > 0 || written) && (
+              <button
+                type="button"
+                className="ml-1 inline-flex min-h-11 items-center underline lg:hidden"
+                onClick={() => document.getElementById("cv-notes")?.scrollIntoView({ behavior: "smooth" })}
+              >
+                See what to check
+              </button>
+            )}
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button variant="accent" className="h-12 flex-1 sm:flex-none" onClick={download} disabled={!!page.blocked}>
+            <Download className="h-4 w-4" /> Download PDF
+          </Button>
+          <Button variant="outline" className="h-12 flex-1 sm:flex-none" onClick={edit}>
+            <Pencil className="h-4 w-4" /> Edit
+          </Button>
+          {isAuthenticated && !written && !copyId && !write.isPending && (
+            <Button variant="outline" className="h-12 flex-1 sm:flex-none" onClick={improve}>
+              <Sparkles className="h-4 w-4" /> Improve the wording
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {write.isPending && (
+        <div className={`${card} flex items-center gap-3`} role="status">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
+          <p className="text-sm">
+            Improving the wording and checking it against what you wrote. This usually takes under a minute. Your own CV stays as it is.
+          </p>
+        </div>
+      )}
+      {error && (
+        <div className={`${card} flex flex-wrap items-center gap-3`} role="alert">
+          <p className="min-w-0 flex-1 text-sm">{error}</p>
+          {isAuthenticated && id && (
+            <Button variant="outline" className="h-11" onClick={improve} disabled={write.isPending}>
+              Try again
+            </Button>
+          )}
+        </div>
+      )}
+      {copyId && (
+        <div className={`${card} flex flex-wrap items-center gap-3`}>
+          <p className="min-w-0 flex-1 text-sm">A version with improved wording is ready.</p>
+          <Button asChild className="h-11">
+            <Link href={`/cv/view?id=${copyId}`}>Open it</Link>
+          </Button>
+        </div>
+      )}
+      {!isAuthenticated && (
+        <div className={`${card} flex flex-wrap items-center gap-3`}>
+          <p className="min-w-0 flex-1 text-sm">Sign in and we improve the wording, keeping your facts as they are.</p>
+          <Button asChild className="h-11">
+            <Link href={`/login?redirect=${encodeURIComponent(fromDraft ? "/cv/view?from=draft" : `/cv/view?id=${id}`)}&convert=true`}>
+              Sign in to improve it
+            </Link>
+          </Button>
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <section aria-label="Preview of your CV" className="min-w-0">
+          {page.layout ? (
+            <CvPages layout={page.layout} />
+          ) : page.blocked ? (
+            <p className={card}>{page.blocked}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <ResumePreview resume={resume} contentRef={fallbackRef} placeholders={false} />
+            </div>
+          )}
+        </section>
+
+        <aside id="cv-notes" className="flex scroll-mt-4 flex-col gap-4">
+          {(questions.length > 0 || page.problems.length > 0) && (
+            <div className={card}>
+              <h2 className="font-display text-lg">Please check</h2>
+              <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
+                {[...page.problems, ...questions].map(text => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {written && (
+            <div className={card}>
+              <h2 className="font-display text-lg">What was reworded</h2>
+              {!written.reviewed && (
+                <p className="mt-2 text-sm text-destructive">The second check didn't run. Read these before you send the CV.</p>
+              )}
+              {!written.changes.length && <p className="mt-2 text-sm text-muted-foreground">Your wording was already clear.</p>}
+              <ul className="mt-1 divide-y divide-border">
+                {written.changes.map(change => (
+                  <li key={change.id} className="py-3">
+                    <p className="text-sm font-medium">{change.label}</p>
+                    {change.after.map((line, i) =>
+                      line === change.before[i] ? null : (
+                        <div key={i} className="mt-2 text-sm">
+                          <p className={change.accepted ? "" : "text-muted-foreground line-through"}>{line}</p>
+                          {change.before[i] && (
+                            <p className={change.accepted ? "mt-1 text-muted-foreground" : "mt-1"}>
+                              <span className="font-medium">You wrote: </span>
+                              {change.before[i]}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    )}
+                    <Button
+                      variant="outline"
+                      className="mt-2 h-11"
+                      disabled={choose.isPending}
+                      onClick={() => keep(change.id, !change.accepted)}
+                    >
+                      {change.accepted ? "Use my words" : "Use the new wording"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <Link href={`/cv/view?id=${written.sourceResumeId}`} className="inline-flex min-h-11 items-center text-sm underline">
+                Open your original
+              </Link>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -41,7 +41,9 @@ function body({ content }: ResumeSection): Paragraph[] {
     ...(content.certifications ?? []).map(c => bullet(join([c.name, c.issuer, c.date], ", "))),
     ...(content.achievements ?? []).filter(Boolean).map(bullet),
     ...(content.languages ?? []).map(l => bullet(join([l.language, l.proficiency], " - "))),
-    ...(content.references ?? []).map(r => text(r.availableOnRequest ? "Available on request" : join([r.name, r.title, r.company, r.email, r.phone]))),
+    ...(content.references ?? [])
+      .filter(r => !r.availableOnRequest && r.name?.trim())
+      .map(r => text(join([r.name, r.title, r.company, r.email, r.phone]))),
     ...(content.customSections ?? []).flatMap(c => [
       new Paragraph({ text: c.title, heading: HeadingLevel.HEADING_2 }),
       ...c.items.flatMap(i => [strong(join([i.title, i.subtitle])), ...(i.description ? [text(i.description)] : [])]),

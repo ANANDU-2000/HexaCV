@@ -12,11 +12,14 @@ import {
 } from "@shared/applications";
 import { extractSkills } from "@shared/skills";
 import { protectedProcedure, router } from "../_core/trpc";
+import { isAiPaused } from "../apiKeyManager";
+import { getRule } from "../automation/access";
 import * as db from "../db";
 import { safeApplyUrl } from "../jobs/normalize";
 import { isEffectivelyPaid } from "../billing/plans";
 import { jobSkills } from "./draft";
 import { writeDraft } from "./draftService";
+import { composeEmail } from "./email";
 import {
   ApplicationError,
   createApplication,
@@ -47,6 +50,15 @@ async function run<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The CV to start from: the one chosen for Auto Apply, else the latest. */
+async function mainResumeId(userId: string): Promise<string> {
+  const [rule, resumes] = await Promise.all([getRule(userId), db.listResumes(userId)]);
+  // The list comes newest first.
+  const id = (resumes.find(r => r.id === rule.resumeId) ?? resumes[0])?.id;
+  if (!id) throw new ApplicationError("PRECONDITION_FAILED", "Add your CV first.");
+  return id;
+}
+
 function view(record: ApplicationRecord) {
   const { userId: _, draftingUntil: __, ...application } = record;
   const have = new Set(extractSkills(resumeText(mergeContent(record.sections))));
@@ -72,7 +84,7 @@ export const applicationsRouter = router({
   create: protectedProcedure
     .input(
       z.object({
-        resumeId: z.string().min(1).max(64),
+        resumeId: z.string().min(1).max(64).optional(),
         jobId: z
           .string()
           .regex(/^[a-f0-9]{32}$/)
@@ -94,7 +106,8 @@ export const applicationsRouter = router({
     )
     .mutation(({ input, ctx }) =>
       run(async () => {
-        const { resumeId, jobId, postId, job } = input;
+        const { jobId, postId, job } = input;
+        const resumeId = input.resumeId ?? (await mainResumeId(ctx.user.id));
         if (jobId) return { id: await createApplication(ctx.user.id, { resumeId, jobId }) };
         if (postId) return { id: await createApplication(ctx.user.id, { resumeId, postId }) };
         if (!job) throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a job or describe one." });
@@ -116,12 +129,35 @@ export const applicationsRouter = router({
     )
     .mutation(({ input, ctx }) => run(async () => view(await writeDraft(ctx.user.id, input.id, input.questions)))),
 
+  /**
+   * Writes the email once. AI is used only where a credit already paid for the draft,
+   * so a plain email nobody touched is written again after a draft that failed at first.
+   */
+  writeEmail: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
+    run(async () => {
+      const userId = ctx.user.id;
+      const app = await getApplication(userId, input.id);
+      const replaceable = (a: typeof app) =>
+        !a.email || (a.email.source === "template" && !a.email.edited && !!a.draftedAt && a.delivery?.status !== "scheduled");
+      if (!replaceable(app)) return view(app);
+      const paid = isEffectivelyPaid(await db.getSubscription(userId));
+      // Written from the CV as it will be attached.
+      const tailored = { ...app, sections: applyChanges(app.sections, app.changes, jobSkills(app)) };
+      const email = await composeEmail(tailored, {
+        useAi: !!app.draftedAt && !isAiPaused(),
+        opts: { userId, planTier: paid ? "paid" : "free" },
+      });
+      return view(await patchApplication(userId, app.id, current => ({ email: replaceable(current) ? email : current.email })));
+    })
+  ),
+
   save: protectedProcedure
     .input(
       z.object({
         id: applicationId,
         accepted: z.record(z.string().max(120), z.boolean()).optional(),
         coverLetter: z.string().max(6000).optional(),
+        email: z.object({ subject: z.string().max(200), body: z.string().max(4000) }).optional(),
         answers: z
           .array(z.object({ question: z.string().max(200), answer: z.string().max(2000) }))
           .max(MAX_QUESTIONS)
@@ -143,13 +179,21 @@ export const applicationsRouter = router({
     )
     .mutation(({ input, ctx }) =>
       run(async () => {
-        const { id, accepted, ...fields } = input;
+        const { id, accepted, email, ...fields } = input;
         const saved = await patchApplication(ctx.user.id, id, current => ({
           ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)),
+          ...(email && {
+            email: {
+              ...email,
+              source: current.email?.source ?? "template",
+              edited: !!current.email?.edited || email.subject !== current.email?.subject || email.body !== current.email?.body,
+            },
+          }),
           ...(accepted && {
             changes: current.changes.map(c => ({ ...c, accepted: accepted[c.id] ?? c.accepted })),
           }),
-          ...(fields.status === "applied" && !current.appliedAt && { appliedAt: new Date().toISOString() }),
+          ...((fields.status === "applied" || fields.status === "replied") && !current.appliedAt && { appliedAt: new Date().toISOString() }),
+          ...(fields.status === "replied" && !current.repliedAt && { repliedAt: new Date().toISOString() }),
         }));
         return view(saved);
       })

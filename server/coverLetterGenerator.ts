@@ -33,6 +33,7 @@
  *   - No new DB tables, no second billing system, no template changes.
  */
 
+import { addsLevel, CLAIMS_FIT, LETTER_RULES, sentences } from "@shared/writingRules";
 import { randomUUID } from "node:crypto";
 import { AI_GROUNDING_RULES, COUNTRY_GROUNDING_RULES } from "./ai/grounding";
 import { textGroundedInSource } from "./contentValidation";
@@ -630,7 +631,7 @@ function dropUnsupportedSentences(
   userContext: string,
   extraContext = ""
 ): { kept: string; dropped: string[] } {
-  const parts = (text || "").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const parts = sentences(text || "");
   const kept: string[] = [];
   const dropped: string[] = [];
   for (const sentence of parts) {
@@ -667,7 +668,10 @@ function acceptCoverLetterBody(
     for (const d of dropped) {
       warnings.push(`Dropped from the letter: "${d.slice(0, 120)}..." is not grounded in the resume, the user's context, or the job description.`);
     }
-    return kept.trim();
+    return sentences(kept)
+      .filter(sentence => !CLAIMS_FIT.test(sentence) && !addsLevel(sentence, resumeText))
+      .join(" ")
+      .trim();
   };
 
   const greeting = acceptSection(ai.greeting);
@@ -685,8 +689,10 @@ function acceptCoverLetterBody(
     }
   }
 
-  const closing = acceptSection(ai.closing);
-  const signoff = acceptSection(ai.signoff);
+  // A closing that only claimed a fit is replaced by one that claims nothing.
+  const closing = acceptSection(ai.closing) || (bodyParagraphs.length && toStr(ai.closing) ? "I look forward to hearing from you." : "");
+  // "Sincerely, Name" goes on two lines.
+  const signoff = acceptSection(ai.signoff).replace(/^([A-Za-z ]+,)\s+/, "$1\n");
 
   if (greeting && bodyParagraphs.length > 0 && closing && signoff) {
     // keep — structural completeness is expected.
@@ -772,6 +778,7 @@ export function buildCoverLetterSystemPrompt(): string {
     AI_GROUNDING_RULES +
     COVER_LETTER_GROUNDING_RULES +
     COUNTRY_GROUNDING_RULES +
+    LETTER_RULES +
     "Always respond with valid JSON matching the provided schema."
   );
 }

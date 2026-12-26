@@ -2,7 +2,7 @@
  * Single home for the `hexacv_target_panel_draft` localStorage draft.
  *
  * Every page that reads/writes the target panel draft (Landing, Targeting,
- * ResumeBuilder, ResumeUploader, ResumeEditor, ContextualEditor) must go
+ * ResumeBuilder, ResumeUploader) must go
  * through these helpers — no local copies of the key or its get/set logic.
  *
  * Canonical shape (superset of what every consumer needs):

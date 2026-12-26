@@ -1,11 +1,11 @@
 /**
- * The CV as a one-column PDF with real text, so applicant systems can read it.
- * The browser and the server draw it from this same code.
+ * The one HexaCV design: a single column of real text, so applicant systems can
+ * read it. The browser and the server draw it from this same code.
  */
 import { jsPDF } from "jspdf";
 import { mergeContent } from "./applications";
-import { cvDesign } from "./cvDesigns";
-import type { ResumeSection, ResumeSectionType } from "./types";
+import { blockOrder, customKind, experienceTitle, type CvBlock } from "./cvOrder";
+import type { ResumeSection } from "./types";
 
 export class PdfError extends Error {}
 /** The built-in fonts can't draw some character in the CV. */
@@ -30,171 +30,205 @@ export function printable(value: string): string {
   return plain;
 }
 
-const WIDTH = 595;
-const HEIGHT = 842;
-const INK = "#1f2328";
-const MUTED = "#5b626b";
-const ORDER: ResumeSectionType[] = [
-  "summary",
-  "skills",
-  "experience",
-  "projects",
-  "education",
-  "certifications",
-  "achievements",
-  "languages",
-  "custom",
-  "references",
-];
+/** A4 in points. */
+export const PAGE = { width: 595, height: 842 };
+const INK = "#1c1f24";
+const SOFT = "#3d444d";
+const MUTED = "#636b75";
+const ACCENT = "#175c4a";
+const RULE = "#cfdcd7";
+
+export type CvSpacing = { margin: number; body: number; leading: number; gap: number };
+export const SPACING: CvSpacing = { margin: 48, body: 9.8, leading: 1.4, gap: 11 };
+/** Used when a few lines would otherwise spill onto one more page. */
+const TIGHT: CvSpacing = { margin: 42, body: 9.5, leading: 1.32, gap: 8 };
+
+type Font = "helvetica" | "times";
+type Weight = "normal" | "bold" | "italic";
+/** How a piece of text is drawn, so the screen preview can copy the PDF. */
+type Style = { size: number; font: Font; weight: Weight; color: string; charSpace?: number };
+
+/** One piece of the person's text on the page. */
+export type CvTextItem = Style & { page: number; x: number; y: number; width: number; text: string; url?: string; heading?: boolean };
+/** Bullets, separators and rules: drawn, but not part of the CV's words. */
+export type CvMark =
+  | (Style & { kind: "text"; page: number; x: number; y: number; text: string; width: number })
+  | { kind: "rule"; page: number; x: number; y: number; width: number; color: string };
+export type CvLayout = {
+  doc: jsPDF;
+  items: CvTextItem[];
+  marks: CvMark[];
+  spacing: CvSpacing;
+  /** How far down the last page the text reaches, 0 to 1. */
+  lastPageFill: number;
+};
 
 const shown = (url: string) => url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
 /** Only web and mail links become clickable. */
 const href = (url: string) =>
   /^(https?:\/\/|mailto:)/i.test(url) ? url : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url) ? `https://${url}` : undefined;
 
-type Look = { size?: number; weight?: "normal" | "bold" | "italic"; color?: string };
+type Look = { size?: number; weight?: Weight; color?: string; font?: Font };
 type Part = { text: string; url?: string };
 
-export function buildCvPdf(sections: ResumeSection[], designId?: string | null): jsPDF {
+function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   const content = mergeContent(sections);
   const header = content.header;
   const name = header?.name?.trim();
   if (!header || !name) throw new PdfError("Add your name to the CV first.");
 
-  const style = cvDesign(designId);
-  const { margin, bodySize, lineHeight, accent } = style;
-  const right = WIDTH - margin;
-  const width = WIDTH - 2 * margin;
+  const { margin, body, leading, gap } = spacing;
+  const right = PAGE.width - margin;
+  const width = right - margin;
+  const bottom = PAGE.height - margin;
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   doc.setProperties({ title: `${printable(name)} - CV`, author: printable(name) });
+  const items: CvTextItem[] = [];
+  const marks: CvMark[] = [];
   let y = margin;
+  let style: Style = { size: body, font: "helvetica", weight: "normal", color: INK };
 
-  const use = ({ size = bodySize, weight = "normal", color = INK }: Look = {}) => {
-    doc.setFont(style.font, weight);
+  const use = ({ size = body, weight = "normal", color = INK, font = "helvetica" }: Look = {}) => {
+    style = { size, weight, color, font };
+    doc.setFont(font, weight);
     doc.setFontSize(size);
     doc.setTextColor(color);
   };
   /** jsPDF measures with kerning it doesn't draw, so letters are measured one at a time. */
   const widthOf = (text: string) => Array.from(text).reduce((sum, c) => sum + doc.getTextWidth(c), 0);
+  /** Every piece of text goes through here, so the checker sees the whole page. */
+  const put = (text: string, x: number, baseline: number, extra: { url?: string; charSpace?: number; heading?: boolean } = {}) => {
+    const { url, charSpace = 0, heading } = extra;
+    if (url) doc.textWithLink(text, x, baseline, { url });
+    else doc.text(text, x, baseline, charSpace ? { charSpace } : undefined);
+    const width = widthOf(text) + charSpace * text.length;
+    items.push({ ...style, charSpace: charSpace || undefined, page: doc.getNumberOfPages(), x, y: baseline, width, text, url, heading });
+  };
+  const mark = (text: string, x: number, baseline: number) => {
+    doc.text(text, x, baseline);
+    marks.push({ ...style, kind: "text", page: doc.getNumberOfPages(), x, y: baseline, text, width: widthOf(text) });
+  };
   const ensure = (height: number) => {
-    if (y + height > HEIGHT - margin) {
+    if (y + height > bottom) {
       doc.addPage();
       y = margin;
     }
   };
+  const lineOf = (size: number) => size * leading;
+  // A few points spare: readers substitute fonts that run slightly wider than these measurements.
+  const wrap = (value: string, max: number) => doc.splitTextToSize(value, max - 4) as string[];
+
   /** Wrapped text from x, moving down the page. */
-  const write = (value: string | undefined, look: Look & { x?: number; max?: number; center?: boolean } = {}) => {
+  const write = (value: string | undefined, look: Look & { x?: number; max?: number } = {}) => {
     if (!value?.trim()) return;
-    const { size = bodySize, x = margin, max = right - x, center = false } = look;
+    const { size = body, x = margin, max = right - x } = look;
     use(look);
-    for (const text of doc.splitTextToSize(printable(value.trim()), max) as string[]) {
-      ensure(size * lineHeight);
+    for (const text of wrap(printable(value.trim()), max)) {
+      ensure(lineOf(size));
       use(look);
-      doc.text(text, center ? WIDTH / 2 : x, y + size, center ? { align: "center" } : undefined);
-      y += size * lineHeight;
+      put(text, x, y + size);
+      y += lineOf(size);
     }
   };
   const bullet = (value: string) => {
     if (!value.trim()) return;
-    ensure(bodySize * lineHeight);
-    use({ color: accent });
-    doc.text("•", margin + 2, y + bodySize);
-    write(value, { x: margin + 12 });
+    ensure(lineOf(body));
+    use({ color: MUTED });
+    mark("•", margin + 2, y + body);
+    write(value, { x: margin + 12, color: SOFT });
     y += 1.5;
   };
+
+  const small: Look = { size: body - 0.8, color: MUTED };
   /** A title with a date or link against the right edge, on the same line. */
-  const row = (title: string, aside: string, url?: string) => {
-    const small: Look = { size: bodySize - 0.8, color: MUTED };
-    const strong: Look = { weight: "bold", size: bodySize + 0.4 };
+  const row = (title: string, aside: string, url?: string, keep = 3) => {
+    const strong: Look = { weight: "bold", size: body + 0.4 };
     use(small);
     const text = printable(aside);
     const asideWidth = text ? widthOf(text) : 0;
     const beside = !!text && asideWidth < width * 0.45;
-    const max = beside ? width - asideWidth - 12 : width;
+    const max = beside ? width - asideWidth - 14 : width;
     use(strong);
-    const titleLines = (doc.splitTextToSize(printable(title.trim()), max) as string[]).length;
-    ensure(Math.max(3, titleLines + 1) * bodySize * lineHeight);
+    const titleLines = wrap(printable(title.trim()), max).length;
+    // The title stays with at least a line or two of what follows it.
+    ensure((titleLines + keep - 1) * lineOf(body));
     const top = y;
+    const page = doc.getNumberOfPages();
     write(title, { ...strong, max });
     if (!text) return;
     use(small);
-    if (beside) {
-      if (url) doc.textWithLink(text, right - asideWidth, top + bodySize, { url });
-      else doc.text(text, right, top + bodySize, { align: "right" });
-      if (y === top) y += bodySize * lineHeight;
+    if (beside && doc.getNumberOfPages() === page) {
+      put(text, right - asideWidth, top + body + 0.4, { url });
+      if (y === top) y += lineOf(body);
       return;
     }
-    for (const line of doc.splitTextToSize(text, width - 4) as string[]) {
-      ensure(bodySize * lineHeight);
+    for (const line of wrap(text, width - 4)) {
+      ensure(lineOf(body));
       use(small);
-      if (url) doc.textWithLink(line, margin, y + bodySize, { url });
-      else doc.text(line, margin, y + bodySize);
-      y += bodySize * lineHeight;
+      put(line, margin, y + body, { url });
+      y += lineOf(body);
     }
   };
+
+  const headingSize = 9.4;
   const heading = (title: string) => {
-    y += style.sectionGap;
-    // Room for the heading and a few lines, so it is never left alone at the foot of a page.
-    ensure(style.headingSize * 2 + 4 * bodySize * lineHeight);
-    use({ size: style.headingSize, weight: "bold", color: accent });
-    const bar = style.marker === "bar";
-    if (bar) {
-      doc.setFillColor(accent);
-      doc.rect(margin, y + 1.5, 3, style.headingSize - 1, "F");
-    }
-    doc.text(printable(title.toUpperCase()), margin + (bar ? 10 : 0), y + style.headingSize);
-    y += style.headingSize + 4;
-    if (!bar) {
-      doc.setDrawColor(accent);
-      doc.setLineWidth(0.6);
-      doc.line(margin, y, right, y);
-    }
-    y += 5;
+    y += gap;
+    // Room for the heading and a first entry, so it is never left alone at the foot of a page.
+    ensure(headingSize + 9 + 4 * lineOf(body));
+    use({ size: headingSize, weight: "bold", color: ACCENT });
+    put(printable(title.toUpperCase()), margin, y + headingSize, { charSpace: 0.9, heading: true });
+    y += headingSize + 4.5;
+    doc.setDrawColor(RULE);
+    doc.setLineWidth(0.8);
+    doc.line(margin, y, right, y);
+    marks.push({ kind: "rule", page: doc.getNumberOfPages(), x: margin, y, width, color: RULE });
+    y += 6;
   };
+
   /** Contact details and links, packed onto as few lines as fit. */
   const contacts = (parts: Part[]) => {
-    const size = bodySize - 0.4;
+    const size = body - 0.5;
     const look: Look = { size, color: MUTED };
     use(look);
-    const gap = "  ·  ";
+    const between = "   |   ";
     const lines: Part[][] = [];
     let used = 0;
-    const pieces = parts.flatMap(part =>
-      (doc.splitTextToSize(printable(part.text), width - 4) as string[]).map(text => ({ ...part, text }))
-    );
+    const pieces = parts.flatMap(part => wrap(printable(part.text), width - 4).map(text => ({ ...part, text })));
     for (const part of pieces) {
-      const text = part.text;
-      const length = widthOf(text);
-      const extra = widthOf(gap) + length;
+      const length = widthOf(part.text);
+      const extra = widthOf(between) + length;
       if (!lines.length || used + extra > width) {
-        lines.push([{ ...part, text }]);
+        lines.push([part]);
         used = length;
       } else {
-        lines[lines.length - 1].push({ ...part, text });
+        lines[lines.length - 1].push(part);
         used += extra;
       }
     }
     for (const line of lines) {
-      let x = style.center ? (WIDTH - widthOf(line.map(p => p.text).join(gap))) / 2 : margin;
+      let x = margin;
       line.forEach((part, i) => {
         if (i) {
-          doc.text(gap, x, y + size);
-          x += widthOf(gap);
+          use({ size, color: "#b4bcc4" });
+          mark(between, x, y + size);
+          x += widthOf(between);
+          use(look);
         }
-        if (part.url) doc.textWithLink(part.text, x, y + size, { url: part.url });
-        else doc.text(part.text, x, y + size);
+        put(part.text, x, y + size, { url: part.url });
         x += widthOf(part.text);
       });
-      y += size * lineHeight;
+      y += lineOf(size);
     }
   };
 
-  write(name, { size: style.nameSize, weight: "bold", center: style.center });
-  write(header.jobTitle || header.targetRole, { size: bodySize + 1.6, color: accent, center: style.center });
-  y += 2;
+  write(name, { size: 25, weight: "bold", font: "times" });
+  y -= 3;
+  write(header.jobTitle || header.targetRole, { size: 11.2, color: ACCENT });
+  y += 3;
   contacts([
-    ...(header.email ? [{ text: header.email, url: `mailto:${header.email}` }] : []),
-    ...[header.phone, header.location].filter(Boolean).map(text => ({ text })),
+    ...(header.phone?.trim() ? [{ text: header.phone.trim() }] : []),
+    ...(header.email?.trim() ? [{ text: header.email.trim(), url: `mailto:${header.email.trim()}` }] : []),
+    ...(header.location?.trim() ? [{ text: header.location.trim() }] : []),
   ]);
   contacts(
     (header.links ?? [])
@@ -202,11 +236,26 @@ export function buildCvPdf(sections: ResumeSection[], designId?: string | null):
       .filter(p => p.text)
   );
 
-  const blocks: Partial<Record<ResumeSectionType, () => void>> = {
+  const dates = (start?: string, end?: string, current?: boolean) => [start, current ? "Present" : end].filter(Boolean).join(" - ");
+  const customs = (kind: CvBlock) => {
+    for (const custom of content.customSections ?? []) {
+      if (customKind(custom.title) !== kind || !custom.items?.length) continue;
+      heading(custom.title);
+      custom.items.forEach((item, i) => {
+        const title = [item.title, item.subtitle].filter(Boolean).join(", ");
+        if (!item.description?.trim()) return bullet(title);
+        if (i) y += 4;
+        row(title, "", undefined, 2);
+        write(item.description, { color: SOFT });
+      });
+    }
+  };
+
+  const blocks: Record<CvBlock, () => void> = {
     summary: () => {
       if (!content.summary?.trim()) return;
       heading("Summary");
-      write(content.summary);
+      write(content.summary, { color: SOFT });
     },
     skills: () => {
       const groups = (content.skills ?? []).filter(c => c.skills?.length);
@@ -215,31 +264,31 @@ export function buildCvPdf(sections: ResumeSection[], designId?: string | null):
       for (const group of groups) {
         const list = printable(group.skills.join(", ")).replace(/\s+/g, " ");
         const label = group.category ? `${printable(group.category)}:` : "";
-        ensure(bodySize * lineHeight);
+        ensure(lineOf(body));
         use({ weight: "bold" });
-        let labelWidth = label ? widthOf(label) + 3.5 : 0;
+        let labelWidth = label ? widthOf(label) + 4 : 0;
         if (labelWidth > width / 2) {
           // A very long group name gets its own line.
           write(label, { weight: "bold" });
           labelWidth = 0;
-        } else if (label) doc.text(label, margin, y + bodySize);
-        use();
-        const first = (doc.splitTextToSize(list, width - labelWidth) as string[])[0] ?? "";
-        doc.text(first, margin + labelWidth, y + bodySize);
-        y += bodySize * lineHeight;
-        write(list.slice(first.length));
-        y += 1;
+        } else if (label) put(label, margin, y + body);
+        use({ color: SOFT });
+        const first = wrap(list, width - labelWidth)[0] ?? "";
+        put(first, margin + labelWidth, y + body);
+        y += lineOf(body);
+        write(list.slice(first.length), { color: SOFT });
+        y += 1.5;
       }
     },
     experience: () => {
-      if (!content.experiences?.length) return;
-      heading("Experience");
-      content.experiences.forEach((e, i) => {
-        if (i) y += 5;
-        const dates = [e.startDate, e.current ? "Present" : e.endDate].filter(Boolean).join(" - ");
-        row(e.role || e.company, dates);
-        if (e.role) write(e.company, { color: accent });
-        y += 2;
+      const entries = content.experiences ?? [];
+      if (!entries.length) return;
+      heading(experienceTitle(entries));
+      entries.forEach((e, i) => {
+        if (i) y += 7;
+        row(e.role || e.company, dates(e.startDate, e.endDate, e.current));
+        if (e.role) write(e.company, { color: SOFT, weight: "italic" });
+        y += 2.5;
         for (const line of e.description ?? []) bullet(line);
       });
     },
@@ -247,38 +296,49 @@ export function buildCvPdf(sections: ResumeSection[], designId?: string | null):
       if (!content.projects?.length) return;
       heading("Projects");
       content.projects.forEach((p, i) => {
-        if (i) y += 5;
+        if (i) y += 7;
         row(p.name, shown(p.link ?? ""), href(p.link ?? ""));
         const lines = (p.description ?? "").split("\n").filter(l => l.trim());
         if (lines.length > 1) lines.forEach(bullet);
-        else write(lines[0]);
-        write((p.technologies ?? []).join(", "), { size: bodySize - 0.8, color: MUTED });
+        else write(lines[0], { color: SOFT });
+        write((p.technologies ?? []).join(", "), small);
       });
     },
     education: () => {
       if (!content.educations?.length) return;
       heading("Education");
       content.educations.forEach((e, i) => {
-        if (i) y += 4;
+        if (i) y += 5;
         const degree = [e.degree, e.field].filter(Boolean).join(", ");
-        row(degree || e.institution, e.graduationDate ?? "");
+        row(degree || e.institution, e.graduationDate ?? "", undefined, 2);
         // A number is a grade point average; words such as "First Class" speak for themselves.
         const grade = e.gpa && (/^[\d./ %]+$/.test(e.gpa) ? `GPA ${e.gpa}` : e.gpa);
-        write([degree ? e.institution : "", grade].filter(Boolean).join("  ·  "));
+        write([degree ? e.institution : "", grade].filter(Boolean).join("  -  "), { color: SOFT });
       });
     },
     certifications: () => {
       if (!content.certifications?.length) return;
       heading("Certifications");
       for (const c of content.certifications) {
-        const dated = c.date ?? "";
-        ensure(bodySize * lineHeight);
+        const dated = printable(c.date ?? "");
+        ensure(lineOf(body));
         const top = y;
-        write([c.name, c.issuer].filter(Boolean).join("  ·  "), { max: dated ? width - 90 : width });
-        if (dated) {
-          use({ size: bodySize - 0.8, color: MUTED });
-          doc.text(printable(dated), right, top + bodySize, { align: "right" });
+        const page = doc.getNumberOfPages();
+        write([c.name, c.issuer].filter(Boolean).join(", "), { color: SOFT, max: dated ? width - 90 : width });
+        if (dated && doc.getNumberOfPages() === page) {
+          use(small);
+          put(dated, right - widthOf(dated), top + body);
         }
+        const link = href(c.link?.trim() ?? "");
+        if (link) {
+          for (const text of wrap(printable(shown(c.link!.trim())), width - 4)) {
+            ensure(lineOf(body));
+            use(small);
+            put(text, margin, y + body, { url: link });
+            y += lineOf(body);
+          }
+        }
+        y += 1.5;
       }
     },
     achievements: () => {
@@ -289,34 +349,39 @@ export function buildCvPdf(sections: ResumeSection[], designId?: string | null):
     languages: () => {
       if (!content.languages?.length) return;
       heading("Languages");
-      write(content.languages.map(l => [l.language, l.proficiency].filter(Boolean).join(" - ")).join(", "));
+      write(content.languages.map(l => [l.language, l.proficiency].filter(Boolean).join(" - ")).join(", "), { color: SOFT });
     },
     references: () => {
-      const people = (content.references ?? []).filter(r => r.availableOnRequest || r.name?.trim());
+      // "Available on request" tells an employer nothing, so only named people are printed.
+      const people = (content.references ?? []).filter(r => !r.availableOnRequest && r.name?.trim());
       if (!people.length) return;
       heading("References");
-      if (people.every(r => r.availableOnRequest)) return write("Available on request.");
-      for (const r of people.filter(p => !p.availableOnRequest)) {
-        write([r.name, r.title, r.company].filter(Boolean).join("  ·  "), { weight: "bold" });
-        write([r.email, r.phone].filter(Boolean).join("  ·  "));
+      for (const r of people) {
+        write([r.name, r.title, r.company].filter(Boolean).join(", "), { weight: "bold" });
+        write([r.email, r.phone].filter(Boolean).join("   |   "), { color: SOFT });
+        y += 2;
       }
     },
-    custom: () => {
-      for (const custom of content.customSections ?? []) {
-        if (!custom.items?.length) continue;
-        heading(custom.title);
-        for (const item of custom.items) {
-          row([item.title, item.subtitle].filter(Boolean).join("  ·  "), "");
-          write(item.description);
-        }
-      }
-    },
+    "custom:interests": () => customs("custom:interests"),
+    "custom:publications": () => customs("custom:publications"),
+    custom: () => customs("custom"),
   };
-  // The person's own section order first, then anything it leaves out.
-  const own = sections
-    .filter(s => s.visible !== false)
-    .sort((a, b) => a.order - b.order)
-    .map(s => s.type);
-  for (const type of Array.from(new Set([...own, ...ORDER]))) blocks[type]?.();
-  return doc;
+
+  const visible = sections.filter(s => s.visible !== false);
+  for (const block of blockOrder(visible, content)) blocks[block]();
+
+  const last = doc.getNumberOfPages();
+  const lowest = Math.max(margin, ...items.filter(item => item.page === last).map(item => item.y));
+  return { doc, items, marks, spacing, lastPageFill: (lowest - margin) / (bottom - margin) };
 }
+
+/** The CV laid out, tightened a little when that saves a nearly empty last page. */
+export function layoutCv(sections: ResumeSection[]): CvLayout {
+  const first = draw(sections, SPACING);
+  const pages = first.doc.getNumberOfPages();
+  if (pages < 2 || first.lastPageFill > 0.22) return first;
+  const tighter = draw(sections, TIGHT);
+  return tighter.doc.getNumberOfPages() < pages ? tighter : first;
+}
+
+export const buildCvPdf = (sections: ResumeSection[]): jsPDF => layoutCv(sections).doc;

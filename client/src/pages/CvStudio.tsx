@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { ChevronRight, FilePlus2, Loader2, Upload } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
+import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
+import ParseLoader from "@/components/ParseLoader";
+import { createDraftId, saveEntryDraft } from "@/lib/entryDraft";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumeHubCard from "@/components/ResumeHubCard";
 import { Button } from "@/shared/ui/button";
@@ -21,6 +24,9 @@ const TOOLS = [
   { href: "/dashboard/analyzer", title: "CV review", detail: "Strengths, gaps and what to fix first." },
   { href: "/dashboard/jd-analyzer", title: "Read a job description", detail: "Pull out the skills and requirements it asks for." },
   { href: "/dashboard/cover-letter", title: "Cover letter", detail: "Draft one from your CV for a role." },
+  { href: "/interview", title: "Interview practice", detail: "Rehearse questions for a role." },
+  { href: "/gaps", title: "Skill gaps", detail: "See what a job asks for that you don't list yet." },
+  { href: "/assistant", title: "Ask for help", detail: "Questions about your CV or an application." },
 ];
 
 /** The layout waits for sign-in to settle, so the list loads from the right place. */
@@ -55,7 +61,7 @@ function CvList() {
   }, [storage]);
 
   useEffect(() => {
-    document.title = "CV Studio | HexaCV";
+    document.title = "My CV | HexaCV";
     refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; refresh after mutations
   }, []);
@@ -63,8 +69,17 @@ function CvList() {
   const guestDraftCount = !isAuthenticated ? resumes.length : 0;
   const showGuestBanner = !isAuthenticated && guestDraftCount >= GUEST_BANNER_AT;
 
-  const handleEdit = (id: string) => {
-    setLocation(`/dashboard/builder/edit?id=${encodeURIComponent(id)}`);
+  const handleOpen = (id: string) => {
+    setLocation(`/cv/view?id=${encodeURIComponent(id)}`);
+  };
+
+  const fileInput = useRef<HTMLInputElement>(null);
+  const { parseFile, parsing, phase, error: uploadError } = useResumeUpload();
+  const upload = async (file: File) => {
+    const parsed = await parseFile(file);
+    if (!parsed) return;
+    saveEntryDraft({ id: createDraftId(), source: "upload", filename: file.name, parsed, createdAt: new Date().toISOString() });
+    setLocation("/cv/view?from=draft");
   };
 
   const handleNewResume = () => setLocation("/builder/target");
@@ -104,18 +119,36 @@ function CvList() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-4 font-sans">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl">CV Studio</h1>
+          <h1 className="font-display text-3xl">My CV</h1>
           <p className="mt-1 text-sm text-muted-foreground">Your CVs, and the tools to improve them.</p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           <Button variant="accent" className="h-12 flex-1" onClick={handleNewResume}>
             <FilePlus2 className="h-4 w-4" /> New CV
           </Button>
-          <Button variant="outline" className="h-12 flex-1" onClick={() => setLocation("/builder/upload")}>
+          <Button variant="outline" className="h-12 flex-1" onClick={() => fileInput.current?.click()} disabled={parsing}>
             <Upload className="h-4 w-4" /> Upload a CV
           </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={RESUME_FILE_ACCEPT}
+            className="hidden"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void upload(file);
+            }}
+          />
         </div>
       </div>
+
+      {uploadError && (
+        <p className="text-sm text-destructive" role="alert">
+          {uploadError}
+        </p>
+      )}
+      <ParseLoader open={parsing} phase={phase} />
 
       {/* [guest-banner] Persistent at 2/3 of the 3-draft guest cap */}
       {showGuestBanner && (
@@ -167,7 +200,7 @@ function CvList() {
             <ResumeHubCard
               key={resume.id}
               resume={resume}
-              onEdit={handleEdit}
+              onEdit={handleOpen}
               onDelete={setPendingDeleteId}
             />
           ))}
@@ -175,7 +208,7 @@ function CvList() {
       )}
 
       <section>
-        <h2 className="font-display text-xl">Check and improve</h2>
+        <h2 className="font-display text-xl">Check against a job</h2>
         <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {TOOLS.map(tool => (
             <Link key={tool.href} href={tool.href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">

@@ -9,10 +9,12 @@ import {
   type ResumeChange,
 } from "@shared/applications";
 import { extractSkills } from "@shared/skills";
+import { sentences } from "@shared/writingRules";
 import { STRICT_REWRITE_RULES } from "../ai/grounding";
 import { generateCoverLetter, validateCoverLetterClaims } from "../coverLetterGenerator";
+import { reviewLines, type ReviewLine } from "../cv/review";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
-import { isSafeRewrite } from "./guard";
+import { isSafeRewrite, keepsFacts } from "./guard";
 
 const TIMEOUT_MS = 60_000;
 
@@ -112,7 +114,7 @@ export function buildChanges(app: Application, ai: AiDraft): ResumeChange[] {
 
   const summary = content.summary?.trim();
   const newSummary = ai.summary?.trim();
-  if (summary && newSummary && isSafeRewrite(summary, newSummary, all, all)) {
+  if (summary && newSummary && isSafeRewrite(summary, newSummary, all, all) && keepsFacts(summary, newSummary)) {
     add({ id: "summary", kind: "summary", itemId: null, label: "Summary", before: [summary], after: [newSummary] });
   }
 
@@ -129,7 +131,7 @@ export function buildChanges(app: Application, ai: AiDraft): ResumeChange[] {
       // A bullet may only name skills it already named.
       after: bullets.map((old, i) => {
         const line = String(next[i] ?? "").trim();
-        return isSafeRewrite(old, line, `${old}\n${item.role}`, all) ? line : old;
+        return isSafeRewrite(old, line, `${old}\n${item.role}`, all) && keepsFacts(old, line) ? line : old;
       }),
     });
   }
@@ -138,7 +140,7 @@ export function buildChanges(app: Application, ai: AiDraft): ResumeChange[] {
     const old = item.description?.trim();
     const next = ai.projects?.find(p => p.id === item.id)?.description?.trim();
     const own = `${old}\n${item.name}\n${(item.technologies ?? []).join(", ")}`;
-    if (!old || !next || !isSafeRewrite(old, next, own, all)) continue;
+    if (!old || !next || !isSafeRewrite(old, next, own, all) || !keepsFacts(old, next)) continue;
     add({ id: `project:${item.id}`, kind: "project", itemId: item.id, label: item.name, before: [old], after: [next] });
   }
 
@@ -163,26 +165,92 @@ export function buildAnswers(app: Application, questions: string[], ai: AiDraft)
   return questions.map((question, i) => {
     const answer = String(ai.answers?.[i]?.answer ?? "").trim().slice(0, 900);
     if (!answer) return { question, answer: "" };
-    const sentences = answer.split(/(?<=[.!?])\s+/);
-    const { accepted } = validateCoverLetterClaims(sentences, resume, listing(app), "", app.job.company);
+    const { accepted } = validateCoverLetterClaims(sentences(answer), resume, listing(app), "", app.job.company);
     return { question, answer: accepted.join(" ") };
   });
 }
 
-export async function draftApplication(app: Application, questions: string[], opts: TrackedInvokeOptions) {
-  const ai = await askModel(app, questions, opts);
-  let coverLetter = "";
-  try {
-    const letter = await generateCoverLetter(
-      mergeContent(app.sections),
-      { jobDescription: listing(app), companyName: app.job.company, length: "short" } as Parameters<
-        typeof generateCoverLetter
-      >[1],
-      { ...opts, timeoutMs: TIMEOUT_MS } as Parameters<typeof generateCoverLetter>[2]
+/** The letter's sentences, keyed by paragraph and place; greeting and sign-off are not claims. */
+const letterSentences = (letter: string) =>
+  letter.split(/\n\s*\n/).map(paragraph =>
+    /^(dear|hello|sincerely|regards)\b/i.test(paragraph.trim()) ? [paragraph] : sentences(paragraph)
+  );
+
+const isProse = (paragraph: string) => !/^(dear|hello|sincerely|regards)\b/i.test(paragraph.trim());
+
+/**
+ * A second model reads each reworded line and each sentence of the letter. A
+ * line it questions goes back to the person's own words; a sentence it can't
+ * support is left out. No rewriting rounds: the original is always safe.
+ */
+export async function checkDraft(app: Application, changes: ResumeChange[], letter: string, opts: TrackedInvokeOptions) {
+  const paragraphs = letter ? letterSentences(letter) : [];
+  const claims: ReviewLine[] = paragraphs.flatMap((sentences, p) =>
+    isProse(sentences[0])
+      ? sentences.map((sentence, s) => ({
+          id: `letter:${p}:${s}`,
+          context: "Cover letter sentence. Saying they are applying, interested or thankful is not a claim.",
+          original: "",
+          proposed: sentence,
+        }))
+      : []
+  );
+  const reworded: ReviewLine[] = changes
+    .filter(c => c.kind !== "skills")
+    .flatMap(c =>
+      c.after.flatMap((line, i) =>
+        line === c.before[i] ? [] : [{ id: `${c.id}:${i}`, context: c.label, original: c.before[i] ?? "", proposed: line }]
+      )
     );
-    coverLetter = letter.quality === "full" ? letter.fullText : "";
+  const lines = [...reworded, ...claims];
+  if (!lines.length) return { changes, coverLetter: letter, reviewed: true };
+  let rejected: Set<string>;
+  try {
+    const facts = `Applying for: ${app.job.title} at ${app.job.company}\n${resumeText(mergeContent(app.sections))}`;
+    const review = await reviewLines(lines, facts, opts, 25_000);
+    rejected = new Set(
+      review.findings
+        // Wording notes don't cost the letter a sentence; claims the CV can't back do.
+        .filter(f => !f.id.startsWith("letter:") || ["unsupported", "changed_meaning"].includes(f.problem))
+        .map(f => f.id)
+    );
   } catch (error) {
-    console.warn("[applications] cover letter failed:", (error as Error).message);
+    // Rewording nobody checked stays off until the person switches it on.
+    console.warn("[applications] draft review failed:", (error as Error).message);
+    return { changes: changes.map(c => (c.kind === "skills" ? c : { ...c, accepted: false })), coverLetter: letter, reviewed: false };
   }
-  return { changes: buildChanges(app, ai), answers: buildAnswers(app, questions, ai), coverLetter };
+  return {
+    reviewed: true,
+    changes: changes.flatMap(c => {
+      if (c.kind === "skills") return [c];
+      const after = c.after.map((line, i) => (rejected.has(`${c.id}:${i}`) ? c.before[i] ?? line : line));
+      return after.join("\n") === c.before.join("\n") ? [] : [{ ...c, after }];
+    }),
+    coverLetter: paragraphs
+      .map((sentences, p) => sentences.filter((_, s) => !rejected.has(`letter:${p}:${s}`)).join(" "))
+      .filter(Boolean)
+      .join("\n\n"),
+  };
+}
+
+export async function draftApplication(app: Application, questions: string[], opts: TrackedInvokeOptions) {
+  const letter = async () => {
+    try {
+      const written = await generateCoverLetter(
+        mergeContent(app.sections),
+        { jobDescription: listing(app), companyName: app.job.company, length: "short" } as Parameters<
+          typeof generateCoverLetter
+        >[1],
+        { ...opts, timeoutMs: TIMEOUT_MS } as Parameters<typeof generateCoverLetter>[2]
+      );
+      return written.quality === "full" ? written.fullText : "";
+    } catch (error) {
+      console.warn("[applications] cover letter failed:", (error as Error).message);
+      return "";
+    }
+  };
+  // Side by side: one after the other could outlast the request.
+  const [ai, coverLetter] = await Promise.all([askModel(app, questions, opts), letter()]);
+  const checked = await checkDraft(app, buildChanges(app, ai), coverLetter, opts);
+  return { ...checked, answers: buildAnswers(app, questions, ai) };
 }

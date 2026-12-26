@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { sectionFor } from "./nav";
+import { menuFor, sectionFor } from "./nav";
 
 describe("sectionFor", () => {
   it("keeps a page under its main section", () => {
     expect(sectionFor("/dashboard")).toBe("today");
+    expect(menuFor(sectionFor("/saved"))).toBe("jobs");
+    expect(menuFor(sectionFor("/auto-apply?ticket=x"))).toBe("settings");
+    expect(menuFor(sectionFor("/applications/x1"))).toBe("applications");
     expect(sectionFor("/jobs/abc?city=Pune")).toBe("jobs");
     expect(sectionFor("/apply/new?job=abc")).toBe("applications");
     expect(sectionFor("/applications/x1")).toBe("applications");
