@@ -30,6 +30,8 @@ export type JobSummary = {
   applyUrl: string;
   /** An address the listing gives for applications, when it gives one. */
   applyEmail?: string | null;
+  /** The listing's own words when it only takes people allowed to work elsewhere. */
+  workRule?: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
 };
@@ -94,7 +96,7 @@ export const EMPTY_PROFILE: CareerProfile = {
 export type CheckStatus = "meets" | "differs" | "unknown";
 
 export type EligibilityCheck = {
-  label: "Location" | "Work mode" | "Experience" | "Level" | "Education" | "Job type" | "Salary" | "Company";
+  label: "Location" | "Work mode" | "Experience" | "Level" | "Education" | "Job type" | "Salary" | "Company" | "Work permit";
   status: CheckStatus;
   detail: string;
   /** A difference here rules the job out, unlike a missing skill. */

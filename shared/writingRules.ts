@@ -8,6 +8,8 @@
  * estimate figures, found in some public resume skills, are deliberately left out.
  */
 
+import { extractSkills } from "./skills";
+
 /** Wording that reads as machine-written or says nothing. */
 export const STOCK_PHRASES: RegExp[] = [
   /results[- ](driven|oriented)/i,
@@ -46,10 +48,62 @@ const LEVELS = /\b(proficien\w+|expert(ise)?|advanced|strong(ly)?|skilled|deep(l
 
 export function addedLevels(text: string, source: string): string[] {
   const own = source.toLowerCase();
-  return (text.match(LEVELS) ?? []).filter(word => !own.includes(word.toLowerCase()));
+  return [...(text.match(LEVELS) ?? []).filter(word => !own.includes(word.toLowerCase())), ...claimsMore(text, source)];
 }
 
 export const addsLevel = (text: string, source: string) => addedLevels(text, source).length > 0;
+
+/** Words that say someone knows only a little. "Machine learning" and "Visual Basic" are names, not levels. */
+const HEDGE =
+  /(?<!visual )\bbasics?\b(?!\s+auth)|\bbeginner\b|\blittle\b|\bfamiliar(?:ity)?\b|\bexposure\b|\bsome (?:knowledge|experience)\b|\b(?:currently|still) learning\b|\(\s*learning\s*\)|^\W*learning\b(?!\s+(?:and|&|management))/i;
+/** A hedge that opens a line covers every item after it: "Basic knowledge of HTML, CSS". */
+const LEADING_HEDGE = /^\W*(?:basics?|beginner|familiar(?:ity)?|exposure|some (?:knowledge|experience|exposure)|(?:currently |still )?learning)\b(?:[^,]*?\b(?:of|in|with|to)\b|\s*:)/i;
+
+/** The items of a CV's lines, each marked when the person claims only a little of it. */
+function statedItems(source: string): Array<{ item: string; hedged: boolean }> {
+  return source.split(/[\n;|\u2022]+|(?<=[.!?])\s+/).flatMap(line => {
+    const body = line.replace(/^[^:,]{0,30}:\s*/, "");
+    const all = LEADING_HEDGE.test(line.trim()) || LEADING_HEDGE.test(body.trim());
+    return body
+      .split(",")
+      .map(item => ({ item: item.trim(), hedged: all || HEDGE.test(item) }))
+      .filter(entry => entry.item);
+  });
+}
+
+const names = (text: string, name: string) =>
+  new RegExp(`(?<![A-Za-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "i").test(text);
+
+/** A short hedged item without its hedge, or the skills a longer one names. */
+function hedgedNames(item: string): string[] {
+  const bare = item
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\b(a|basics?|beginner|little|familiar(ity)?|exposure|some|knowledge|experience|currently|still|learning|level|of|in|with|to)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/^\W+|[^A-Za-z0-9+#]+$/g, "");
+  return bare.length > 1 && bare.split(" ").length <= 3 ? [bare] : extractSkills(item);
+}
+
+/** A skill the person only claims a little of, stated in the text as if in full. */
+export function claimsMore(text: string, source: string): string[] {
+  const items = statedItems(source);
+  const little = items.filter(i => i.hedged).flatMap(i => hedgedNames(i.item));
+  return Array.from(new Set(little)).filter(
+    name =>
+      !items.some(i => !i.hedged && names(i.item, name)) &&
+      sentences(text).some(sentence => names(sentence, name) && !HEDGE.test(sentence))
+  );
+}
+
+/** The skill as the person rated it: "React" read from "little react" is "React (basic)". */
+export function levelledSkill(skill: string, source: string): string {
+  if (HEDGE.test(skill)) return skill;
+  const mentions = statedItems(source).filter(i => names(i.item, skill));
+  if (!mentions.length || mentions.some(i => !i.hedged)) return skill;
+  const said = mentions[0].item;
+  const level = /beginner/i.test(said) ? "beginner" : /learning/i.test(said) ? "learning" : /familiar|exposure/i.test(said) ? "familiar" : "basic";
+  return `${skill} (${level})`;
+}
 
 /** Words that claim charge, completion or a setting, each with what the source must have said to earn it. */
 const CHARGE: Array<[RegExp, RegExp]> = [
@@ -59,6 +113,8 @@ const CHARGE: Array<[RegExp, RegExp]> = [
   [/\b(headed|directed|oversaw|oversees|overseeing)\b/i, /\b(head|direct|overs)/i],
   // "Studied BSc" doesn't say it was finished, and a listed tool doesn't say where it was used.
   [/\bcompleted\b/i, /\bcomplet/i],
+  // Using an API is not integrating it.
+  [/\bintegrat(ed|es|ing)\b/i, /\bintegrat/i],
   [/\benvironments?\b/i, /\benvironment/i],
 ];
 

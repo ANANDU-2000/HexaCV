@@ -72,7 +72,7 @@ export function rankJobs(jobs: JobSummary[], profile: CareerProfile, limit = 20)
     .map(job => ({ job, match: checkJob(job, profile), role: matchingRole(job.title, profile.targetRoles) }))
     .filter(r => r.match.matched.length > 0 || r.role)
     // A senior title or an excluded company is never a suggestion, however well the skills overlap.
-    .filter(r => !blockers(r.match).some(c => c.label === "Level" || c.label === "Company"))
+    .filter(r => !blockers(r.match).some(c => c.label === "Level" || c.label === "Company" || c.label === "Work permit"))
     // A clear experience gap is not a recommendation.
     .filter(r => r.job.minYears === null || profile.yearsExperience === null || r.job.minYears <= profile.yearsExperience + 1)
     .sort(

@@ -84,6 +84,8 @@ export type QueueItem = {
   company: string;
   /** Test emails of this one sent or queued today. */
   testRuns?: number;
+  /** The person confirmed they may work where the listing requires. */
+  mayWork?: boolean;
   /** The application address. In safe mode the email goes to the person instead. */
   to: string;
   test: boolean;

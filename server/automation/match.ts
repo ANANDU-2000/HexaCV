@@ -5,6 +5,7 @@ import type { HiringPost } from "@shared/hiring";
 import type { CareerProfile, JobSummary } from "@shared/jobs";
 import { blockers } from "@shared/matching";
 import { checkJob, matchingRole } from "@shared/recommend";
+import { workRestriction } from "@shared/workRules";
 import { listPosts } from "../hiring/posts";
 import { getProfile } from "../jobs/profile";
 import { publicSummary } from "../jobs/search";
@@ -40,6 +41,7 @@ export function postAsJob(post: HiringPost): JobSummary {
     source: "lever",
     publisher: null,
     applyUrl: post.applyUrl,
+    workRule: workRestriction(post.text),
     firstSeenAt: post.createdAt,
     lastSeenAt: post.createdAt,
   };

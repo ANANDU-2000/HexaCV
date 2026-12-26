@@ -12,6 +12,7 @@ import { getProfile } from "../jobs/profile";
 import { readIndex } from "../jobs/jobIndex";
 import { ApplicationError, getApplication } from "../applications/store";
 import { getRule, patchRule, planAllows } from "./access";
+import { workRestriction } from "@shared/workRules";
 import { itemsFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { findCandidates } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
@@ -133,6 +134,7 @@ export const automationRouter = router({
       ]);
       return {
         to,
+        workRule: workRestriction(app.job.description),
         gmail,
         allowed,
         paused: rule.status === "paused",
@@ -144,19 +146,19 @@ export const automationRouter = router({
 
   /** One application, now. `test` sends it to the person's own inbox. */
   send: protectedProcedure
-    .input(applicationRef.extend({ test: z.boolean() }))
+    .input(applicationRef.extend({ test: z.boolean(), mayWork: z.boolean().optional() }))
     .mutation(({ input, ctx }) =>
       run(async () => {
-        await sendNow(ctx.user.id, input.applicationId, input.test);
+        await sendNow(ctx.user.id, input.applicationId, input.test, new Date(), undefined, input.mayWork);
         return { success: true };
       })
     ),
 
   schedule: protectedProcedure
-    .input(applicationRef.extend({ at: z.string().datetime() }))
+    .input(applicationRef.extend({ at: z.string().datetime(), mayWork: z.boolean().optional() }))
     .mutation(({ input, ctx }) =>
       run(async () => {
-        await scheduleSend(ctx.user.id, input.applicationId, new Date(input.at));
+        await scheduleSend(ctx.user.id, input.applicationId, new Date(input.at), new Date(), input.mayWork);
         return { success: true };
       })
     ),

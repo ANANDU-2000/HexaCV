@@ -406,6 +406,15 @@ describe("sending it yourself", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it("asks before sending to a listing that limits who may work there", async () => {
+    const id = await ready("Acme");
+    await patchApplication(USER, id, app => ({ job: { ...app.job, description: `US citizens only. ${app.job.description}` } }));
+    await expect(sendNow(USER, id, false, MORNING, gmail)).rejects.toThrow("who may work there");
+    expect(sent).toHaveLength(0);
+    await sendNow(USER, id, false, MORNING, gmail, true);
+    expect(sent).toHaveLength(1);
+  });
+
   it("says why a send failed, and it can be tried again", async () => {
     const id = await ready("Acme");
     sendAnswer = () => new Response(JSON.stringify({ error: { message: "bad request" } }), { status: 400 });

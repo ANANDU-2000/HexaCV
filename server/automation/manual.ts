@@ -4,6 +4,7 @@
  * settings or state: it works whether that is on or off.
  */
 import type { QueueItem } from "@shared/automation";
+import { workRestriction } from "@shared/workRules";
 import { ApplicationError, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { PdfError, renderCvPdf } from "../cv/pdf";
 import type { GmailDeps } from "../gmail/client";
@@ -40,7 +41,14 @@ export async function itemsFor(userId: string, applicationId: string) {
 }
 
 /** Checks everything, then puts one email in the queue for `at`. */
-async function enqueue(userId: string, applicationId: string, test: boolean, at: Date, now: Date): Promise<QueueItem> {
+async function enqueue(
+  userId: string,
+  applicationId: string,
+  test: boolean,
+  at: Date,
+  now: Date,
+  mayWork = false
+): Promise<QueueItem> {
   const settings = await getSettings();
   if (!settings.enabled) refuse("Sending is switched off right now.");
   if (!test && settings.forceSafeMode) refuse("Emails to employers are paused for now. You can still send a test to yourself.");
@@ -51,6 +59,9 @@ async function enqueue(userId: string, applicationId: string, test: boolean, at:
   if (!app.email?.subject.trim() || !app.email.body.trim()) refuse("Write the email first.");
   if (!test && !["draft", "ready"].includes(app.status)) refuse("You already applied to this one or closed it.");
   const to = (await recipientFor(userId, app)) ?? refuse("This job gives no application email. Apply on the employer's site.");
+  if (!test && !mayWork && workRestriction(app.job.description)) {
+    refuse("This listing limits who may work there. Confirm that you can before sending.");
+  }
   try {
     renderCvPdf(cvSections(app));
   } catch (error) {
@@ -83,6 +94,7 @@ async function enqueue(userId: string, applicationId: string, test: boolean, at:
     to,
     test,
     manual: true,
+    ...(mayWork && { mayWork }),
     status: "scheduled",
     scheduledAt: at.toISOString(),
     claimedAt: null,
@@ -117,8 +129,15 @@ async function enqueue(userId: string, applicationId: string, test: boolean, at:
 }
 
 /** Sends inside the request, at any hour, with the same claim step the scheduler uses. */
-export async function sendNow(userId: string, applicationId: string, test: boolean, now = new Date(), gmail?: GmailDeps) {
-  const item = await enqueue(userId, applicationId, test, now, now);
+export async function sendNow(
+  userId: string,
+  applicationId: string,
+  test: boolean,
+  now = new Date(),
+  gmail?: GmailDeps,
+  mayWork = false
+) {
+  const item = await enqueue(userId, applicationId, test, now, now, mayWork);
   await sendOne(item, await getRule(userId), await getSettings(), now, gmail, true);
   const after = await getItem(item.id);
   if (after?.status === "check") refuse("Gmail didn't confirm it. Look in your Sent folder before sending again.");
@@ -126,10 +145,10 @@ export async function sendNow(userId: string, applicationId: string, test: boole
   return after!;
 }
 
-export async function scheduleSend(userId: string, applicationId: string, at: Date, now = new Date()) {
+export async function scheduleSend(userId: string, applicationId: string, at: Date, now = new Date(), mayWork = false) {
   if (at.getTime() < now.getTime() + 60_000) refuse("Choose a time later than now.");
   if (at.getTime() > now.getTime() + MAX_AHEAD_DAYS * 86_400_000) refuse(`Choose a time within ${MAX_AHEAD_DAYS} days.`);
-  const item = await enqueue(userId, applicationId, false, at, now);
+  const item = await enqueue(userId, applicationId, false, at, now, mayWork);
   await logActivity(userId, "scheduled", `${item.title} at ${item.company}, to ${item.to}`);
   return item;
 }

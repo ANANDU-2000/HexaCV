@@ -140,6 +140,7 @@ export default function ApplicationPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [allPages, setAllPages] = useState(false);
   const [at, setAt] = useState("");
+  const [mayWork, setMayWork] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
   const prepared = useRef(false);
   const connected = useRef(false);
@@ -351,19 +352,20 @@ export default function ApplicationPage() {
   const open = !!app && (app.status === "draft" || app.status === "ready");
   const canFit = !!data && !data.application.draftedAt && data.canDraft && data.draftsLeft > 0;
   const busy = step !== null || save.isPending || send.isPending || schedule.isPending;
+  const unconfirmed = !!mail?.workRule && !mayWork;
   const canSend = !!mail?.to && mail.allowed && mail.gmail.status === "connected" && !!app?.email;
 
   const sendIt = async (test: boolean) => {
     if (!(await saved())) return;
     send.mutate(
-      { applicationId: id, test },
+      { applicationId: id, test, mayWork },
       { onSuccess: () => toast.success(test ? `Test sent to ${mail?.gmail.email}` : `Sent to ${mail?.to}`) }
     );
   };
   const scheduleIt = async () => {
     if (!at || !(await saved())) return;
     schedule.mutate(
-      { applicationId: id, at: new Date(at).toISOString() },
+      { applicationId: id, at: new Date(at).toISOString(), mayWork },
       { onSuccess: () => toast.success(`Scheduled for ${when(new Date(at).toISOString())}`) }
     );
   };
@@ -597,13 +599,19 @@ export default function ApplicationPage() {
                     <span className="block text-muted-foreground">The address the listing gives for applications. Your CV goes as a PDF.</span>
                   </p>
                   {emailFields}
+                  {open && mail.workRule && (
+                    <label className="mt-3 flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
+                      <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={mayWork} onChange={e => setMayWork(e.target.checked)} />
+                      <span>The listing says: "{mail.workRule}" I am allowed to work there.</span>
+                    </label>
+                  )}
                   {open && app.email && real?.status !== "check" && (
                     <div className="mt-3 flex flex-col gap-2">
                       {canSend ? (
                         <>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button variant="accent" className="h-12 w-full sm:w-auto sm:self-start" disabled={busy || mail.testOnly}>
+                              <Button variant="accent" className="h-12 w-full sm:w-auto sm:self-start" disabled={busy || mail.testOnly || unconfirmed}>
                                 <Send className="mr-2 h-4 w-4" /> {send.isPending ? "Sending…" : "Send now"}
                               </Button>
                             </AlertDialogTrigger>
@@ -626,7 +634,7 @@ export default function ApplicationPage() {
                               Or send later
                               <Input type="datetime-local" className="h-11 w-auto" value={at} onChange={e => setAt(e.target.value)} />
                             </label>
-                            <Button variant="outline" className="h-11" disabled={busy || !at || mail.testOnly} onClick={scheduleIt}>
+                            <Button variant="outline" className="h-11" disabled={busy || !at || mail.testOnly || unconfirmed} onClick={scheduleIt}>
                               Schedule
                             </Button>
                           </div>

@@ -1,5 +1,6 @@
 /** Sends what is due, after checking again that it still should go. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
+import { workRestriction } from "@shared/workRules";
 import { ApplicationError, getApplication, patchApplication } from "../applications/store";
 import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { GmailError, type GmailDeps } from "../gmail/client";
@@ -54,11 +55,13 @@ async function noLongerValid(item: QueueItem, now: Date): Promise<string | null>
     if (entry.applyEmail !== item.to) return "The listing no longer gives that address.";
     // Someone sending it themselves has already decided the job suits them.
     if (!item.manual && !qualifies(publicSummary(entry), profile, false)) return "It no longer matches your preferences.";
+    if (item.manual && !item.test && !item.mayWork && entry.workRule) return "The listing now limits who may work there.";
   } else {
     const post = await getPost(item.userId, item.postId!);
     if (!post) return "You deleted the post.";
     if (post.email !== item.to) return "The post no longer has that address.";
     if (deadlinePassed(post.deadline, now)) return "The closing date has passed.";
+    if (item.manual && !item.test && !item.mayWork && workRestriction(post.text)) return "The post limits who may work there.";
     if (!item.manual && !qualifies(postAsJob(post), profile, true)) return "It no longer matches your preferences.";
   }
   const app = await getStore().get<{ userId: string; status: string }>("applications", item.applicationId);

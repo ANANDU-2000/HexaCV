@@ -4,7 +4,7 @@ import { trackedInvokeLLM, type TrackedInvokeOptions } from "./usageTracker";
 import { EXTRACT_PARSE_RULES } from "./ai/grounding";
 import { ParsedResume } from "../shared/types";
 import { nanoid } from "nanoid";
-import { addedStockPhrases } from "../shared/writingRules";
+import { addedStockPhrases, levelledSkill } from "../shared/writingRules";
 import { datedAsWritten, notInProjects, ownHeadline, statedRole, toolsAsWritten, datedItems, describedAsWritten, employmentAsWritten, studiesAsWritten, titlesAsWritten, withoutEcho } from "./cv/parsedChecks";
 import { resumeHasRealContent,
   isPlaceholderText,
@@ -254,7 +254,7 @@ function validateParsedAgainstSource(
       skills: (group.skills || []).filter(
         s =>
           s && textGroundedInSource(s, sourceText, 0.6) && !isPlaceholderText(s)
-      ),
+      ).map(s => levelledSkill(s, sourceText)),
     }))
     .filter(g => g.skills.length > 0);
 

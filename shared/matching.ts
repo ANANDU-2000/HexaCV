@@ -102,13 +102,19 @@ function companyCheck(job: JobSummary, profile: CareerProfile): EligibilityCheck
     : null;
 }
 
+const workPermitCheck = (job: JobSummary): EligibilityCheck | null =>
+  job.workRule
+    ? { label: "Work permit", status: "differs", detail: `The listing says: "${job.workRule}"`, required: true }
+    : null;
+
 /** The differences that rule a job out. */
 export function blockers(match: JobMatch): EligibilityCheck[] {
   return match.checks.filter(c => c.required && c.status === "differs");
 }
 
 export function matchJob(job: JobSummary, profile: CareerProfile): JobMatch {
-  const mine = new Set(profile.skills.map(s => canonicalSkill(s).toLowerCase()));
+  // "React (basic)" still counts as React.
+  const mine = new Set(profile.skills.map(s => canonicalSkill(s.replace(/\s*\((basic|beginner|learning|familiar)\)$/i, "")).toLowerCase()));
   return {
     checks: [
       locationCheck(job, profile),
@@ -117,6 +123,7 @@ export function matchJob(job: JobSummary, profile: CareerProfile): JobMatch {
       levelCheck(job, profile),
       salaryCheck(job, profile),
       companyCheck(job, profile),
+      workPermitCheck(job),
     ].filter((check): check is EligibilityCheck => check !== null),
     matched: job.skills.filter(s => mine.has(s.toLowerCase())),
     missing: job.skills.filter(s => !mine.has(s.toLowerCase())),
