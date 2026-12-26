@@ -26,67 +26,11 @@ export type ApiKeyMeta = {
 
 export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured">[] = [
   {
-    keyName: "GEMINI_API_KEY",
-    label: "Google Gemini Primary API Key",
-    category: "AI & LLM",
-    description: "Primary Google Gemini 1.5 Flash & Pro AI key for resume parsing, AI optimization, and scoring.",
-    providerUrl: "https://aistudio.google.com/app/apikey",
-  },
-  {
-    keyName: "GEMINI_API_KEY_2",
-    label: "Google Gemini Secondary API Key",
-    category: "AI & LLM",
-    description: "Secondary Google Gemini key used for failover redundancy and high-load requests.",
-    providerUrl: "https://aistudio.google.com/app/apikey",
-  },
-  {
-    keyName: "GROK_API_KEY",
-    label: "Groq / Grok AI Key",
-    category: "AI & LLM",
-    description: "Ultra-fast Groq LLaMA-3 / Grok inference API key for rapid resume suggestions.",
-    providerUrl: "https://console.groq.com/keys",
-  },
-  {
     keyName: "OPENROUTER_API_KEY",
-    label: "OpenRouter Multi-Model Key",
+    label: "OpenRouter key",
     category: "AI & LLM",
-    description: "Cheap/free-tier OpenRouter key (first in failover). Default model via OPENROUTER_MODEL.",
+    description: "The one AI provider. The model is set by OPENROUTER_MODEL.",
     providerUrl: "https://openrouter.ai/keys",
-  },
-  {
-    keyName: "OPENCODE_API_KEY",
-    label: "OpenCode AI API Key",
-    category: "AI & LLM",
-    description: "Rewrite-tier OpenCode key. Default model via OPENCODE_MODEL (e.g. glm-5.2).",
-    providerUrl: "https://opencode.ai",
-  },
-  {
-    keyName: "BYNARA_API_KEY",
-    label: "Bynara AI Router Key",
-    category: "AI & LLM",
-    description: "Rewrite-tier Bynara router key for high-speed AI completions.",
-    providerUrl: "https://router.bynara.id",
-  },
-  {
-    keyName: "TOKENROUTER_API_KEY",
-    label: "TokenRouter AI Key",
-    category: "AI & LLM",
-    description: "Rewrite-tier TokenRouter fallback for LLM completions.",
-    providerUrl: "https://tokenrouter.com",
-  },
-  {
-    keyName: "OPENAI_API_KEY",
-    label: "OpenAI API Key",
-    category: "AI & LLM",
-    description: "Premium OpenAI key (gpt-4o-mini / gpt-4o). Tried after free/rewrite providers. Set OPENAI_MODEL.",
-    providerUrl: "https://platform.openai.com/api-keys",
-  },
-  {
-    keyName: "HUGGINGFACE_API_KEY",
-    label: "HuggingFace API Token",
-    category: "AI & LLM",
-    description: "HuggingFace Hub token (not used by invokeLLM chat path today).",
-    providerUrl: "https://huggingface.co/settings/tokens",
   },
   {
     keyName: "RAZORPAY_KEY_ID",
@@ -123,25 +67,6 @@ export async function testApiKey(keyName: string): Promise<{ success: boolean; m
   }
 
   try {
-    if (keyName === "GEMINI_API_KEY" || keyName === "GEMINI_API_KEY_2") {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${keyVal.trim()}`);
-      if (res.ok) {
-        return { success: true, message: "Google Gemini API key verified successfully! Response OK (200)." };
-      }
-      const data = await res.json().catch(() => ({}));
-      return { success: false, message: `Gemini API error (${res.status}): ${data?.error?.message || res.statusText}` };
-    }
-
-    if (keyName === "GROK_API_KEY") {
-      const res = await fetch("https://api.groq.com/openai/v1/models", {
-        headers: { Authorization: `Bearer ${keyVal.trim()}` },
-      });
-      if (res.ok) {
-        return { success: true, message: "Groq / Grok API key verified successfully! Response OK (200)." };
-      }
-      return { success: false, message: `Groq API returned HTTP ${res.status}` };
-    }
-
     if (keyName === "OPENROUTER_API_KEY") {
       const res = await fetch("https://openrouter.ai/api/v1/models", {
         headers: { Authorization: `Bearer ${keyVal.trim()}` },
@@ -196,20 +121,7 @@ let modelRoutingCache: ModelRoutingCache | null = null;
 
 function buildDefaultSeedRows(): ModelRoute[] {
   const now = new Date();
-  const specs: Array<{
-    provider: string;
-    model: string;
-    tier: string;
-    priority: number;
-  }> = [
-    { provider: "openrouter", model: ENV.openrouterModel || "google/gemma-4-31b-it:free", tier: "cheap", priority: 10 },
-    { provider: "opencode", model: ENV.opencodeModel || "glm-5.2", tier: "rewrite", priority: 20 },
-    { provider: "bynara", model: ENV.bynaraModel || "glm-5.2-free", tier: "rewrite", priority: 30 },
-    { provider: "tokenrouter", model: ENV.tokenrouterModel || "z-ai/glm-5.2-free", tier: "rewrite", priority: 40 },
-    { provider: "openai", model: ENV.openaiModel || "gpt-4o-mini", tier: "premium", priority: 50 },
-    { provider: "gemini", model: "gemini-2.0-flash", tier: "cheap", priority: 60 },
-    { provider: "groq", model: "llama-3.3-70b-versatile", tier: "cheap", priority: 70 },
-  ];
+  const specs = [{ provider: "openrouter", model: ENV.openrouterModel, tier: "cheap", priority: 10 }];
 
   const stages: Array<{ stage: string; tiers: string[] }> = [
     { stage: "default", tiers: ["cheap", "rewrite", "premium"] },

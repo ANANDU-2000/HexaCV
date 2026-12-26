@@ -9,16 +9,6 @@ import { getAiQuotaConfig, getGlobalSpendUsdToday } from "../usageTracker";
 
 export type HealthCheck = { name: string; state: "ok" | "warn" | "fail"; detail: string };
 
-const AI_KEYS = [
-  "OPENROUTER_API_KEY",
-  "OPENAI_API_KEY",
-  "GEMINI_API_KEY",
-  "GROK_API_KEY",
-  "OPENCODE_API_KEY",
-  "BYNARA_API_KEY",
-  "TOKENROUTER_API_KEY",
-];
-
 export async function getHealth(): Promise<HealthCheck[]> {
   const [index, settings, sources, admins, spend] = await Promise.all([
     readIndex(),
@@ -35,7 +25,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
     process.env.DATA_STORE === "memory"
       ? { name: "Database", state: "warn", detail: "In memory: nothing is kept after a restart." }
       : { name: "Database", state: "ok", detail: "Firestore answered." },
-    AI_KEYS.some(key => process.env[key])
+    process.env.OPENROUTER_API_KEY
       ? { name: "AI provider", state: "ok", detail: "A key is set." }
       : { name: "AI provider", state: "fail", detail: "No key. Set OPENROUTER_API_KEY." },
     isAiPaused()

@@ -217,88 +217,16 @@ const normalizeToolChoice = (
 };
 
 const assertApiKey = () => {
-  if (
-    !ENV.grokApiKey &&
-    !ENV.geminiApiKey &&
-    !ENV.geminiApiKey2 &&
-    !ENV.bynaraApiKey &&
-    !ENV.tokenrouterApiKey &&
-    !ENV.opencodeApiKey &&
-    !ENV.openrouterApiKey &&
-    !ENV.openaiApiKey
-  ) {
-    throw new Error(
-      "No API key is configured. Please set OPENROUTER_API_KEY, OPENCODE_API_KEY, BYNARA_API_KEY, TOKENROUTER_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, GEMINI_API_KEY_2, or GROK_API_KEY in .env"
-    );
+  if (!ENV.openrouterApiKey) {
+    throw new Error("No AI key is configured. Set OPENROUTER_API_KEY.");
   }
 };
 
-type ApiKeyConfig = { apiKey: string; url: string; defaultModel?: string; isOpenAI?: boolean };
-
-const getApiKeyConfigs = (): ApiKeyConfig[] => {
-  const configs: ApiKeyConfig[] = [];
-
-  if (ENV.openrouterApiKey) {
-    configs.push({
-      apiKey: ENV.openrouterApiKey,
-      url: `${ENV.openrouterApiUrl.replace(/\/$/, "")}/chat/completions`,
-      defaultModel: ENV.openrouterModel || "google/gemma-4-31b-it:free",
-    });
-  }
-  if (ENV.opencodeApiKey) {
-    configs.push({
-      apiKey: ENV.opencodeApiKey,
-      url: `${ENV.opencodeApiUrl.replace(/\/$/, "")}/chat/completions`,
-      defaultModel: ENV.opencodeModel || "glm-5.2",
-    });
-  }
-  if (ENV.bynaraApiKey) {
-    configs.push({
-      apiKey: ENV.bynaraApiKey,
-      url: `${ENV.bynaraApiUrl.replace(/\/$/, "")}/chat/completions`,
-      defaultModel: ENV.bynaraModel || "glm-5.2-free",
-    });
-  }
-  if (ENV.tokenrouterApiKey) {
-    configs.push({
-      apiKey: ENV.tokenrouterApiKey,
-      url: `${ENV.tokenrouterApiUrl.replace(/\/$/, "")}/chat/completions`,
-      defaultModel: ENV.tokenrouterModel || "z-ai/glm-5.2-free",
-    });
-  }
-  // Premium: after free/rewrite tiers so cost stays low when cheaper keys work
-  if (ENV.openaiApiKey) {
-    configs.push({
-      apiKey: ENV.openaiApiKey,
-      url: `${ENV.openaiApiUrl.replace(/\/$/, "")}/chat/completions`,
-      defaultModel: ENV.openaiModel || "gpt-4o-mini",
-      isOpenAI: true,
-    });
-  }
-  if (ENV.geminiApiKey) {
-    configs.push({
-      apiKey: ENV.geminiApiKey,
-      url: "https://generativelanguage.googleapis.com/v1beta/openai/v1/chat/completions",
-      defaultModel: "gemini-1.5-flash",
-    });
-  }
-  if (ENV.geminiApiKey2) {
-    configs.push({
-      apiKey: ENV.geminiApiKey2,
-      url: "https://generativelanguage.googleapis.com/v1beta/openai/v1/chat/completions",
-      defaultModel: "gemini-1.5-flash",
-    });
-  }
-  if (ENV.grokApiKey) {
-    configs.push({
-      apiKey: ENV.grokApiKey,
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      defaultModel: "llama-3.3-70b-versatile",
-    });
-  }
-
-  return configs;
-};
+const openRouter = () => ({
+  apiKey: ENV.openrouterApiKey,
+  url: `${ENV.openrouterApiUrl.replace(/\/$/, "")}/chat/completions`,
+  defaultModel: ENV.openrouterModel,
+});
 
 const normalizeResponseFormat = ({
   responseFormat,
@@ -481,57 +409,28 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
-  const configs = getApiKeyConfigs();
-  let lastError: Error | null = null;
+  const config = openRouter();
+  // A "gpt-" name from an older caller means "whatever is configured".
+  payload.model = (model?.startsWith("gpt-") ? undefined : model) || config.defaultModel;
 
-  for (const config of configs) {
-    const requestPayload = { ...payload };
+  const response = await fetchWithBackoff(config.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify(payload),
+    signal: params.signal,
+  });
 
-    // Remap OpenAI-style model names for non-OpenAI providers only.
-    // When config.isOpenAI, pass through gpt-* (or fall back to OPENAI_MODEL).
-    let resolvedModel = model;
-    if (!config.isOpenAI && config.defaultModel && model?.startsWith("gpt-")) {
-      resolvedModel = config.defaultModel;
-    }
-
-    requestPayload.model = resolvedModel || config.defaultModel || requestPayload.model;
-
-    try {
-      const response = await fetchWithBackoff(config.url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${config.apiKey}`,
-        },
-        body: JSON.stringify(requestPayload),
-        signal: params.signal,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        const err = new Error(
-          `LLM invoke failed: ${response.status} ${response.statusText} – ${redact(errorText, 200)}`
-        );
-        if (response.status === 401 || response.status === 403 || response.status === 429) {
-          console.warn(`LLM key failed (${response.status}), trying next configured key...`);
-          lastError = err;
-          continue;
-        }
-        throw err;
-      }
-
-      return (await response.json()) as InvokeResult;
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      if (configs.length > 1 && !params.signal?.aborted) {
-        console.warn("LLM request failed, trying next configured API key...");
-        continue;
-      }
-      throw lastError;
-    }
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `LLM invoke failed: ${response.status} ${response.statusText} – ${redact(errorText, 200)}`
+    );
   }
 
-  throw lastError || new Error("LLM invoke failed: no API keys available");
+  return (await response.json()) as InvokeResult;
 }
 
 export type ModelInfo = {
@@ -549,8 +448,7 @@ export type ModelsResponse = {
 export async function listLLMModels(): Promise<ModelsResponse> {
   assertApiKey();
 
-  const configs = getApiKeyConfigs();
-  const config = configs[0];
+  const config = openRouter();
   const url = config.url.replace("/chat/completions", "/models");
 
   const response = await fetchWithBackoff(url, {

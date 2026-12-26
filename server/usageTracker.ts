@@ -320,19 +320,7 @@ export function getFallbackModels(
     : fromEnv;
   if (envList.length > 0) return envList;
 
-  const defaults = [
-    ENV.openrouterModel,
-    ENV.opencodeModel,
-    ENV.bynaraModel,
-    ENV.tokenrouterModel,
-    ...(options?.cheapOnly ? [] : [ENV.openaiModel]),
-    "gemini-2.0-flash",
-    "llama-3.3-70b-versatile",
-  ].filter((m): m is string => !!m && m.trim().length > 0);
-
-  return Array.from(new Set(defaults)).filter((m) =>
-    options?.cheapOnly ? !isPremiumModel(m) : true
-  );
+  return options?.cheapOnly && isPremiumModel(ENV.openrouterModel) ? [] : [ENV.openrouterModel];
 }
 
 function pruneAndCount(model: string, windowMs: number, now: number): number {
