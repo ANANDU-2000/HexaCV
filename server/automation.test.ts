@@ -361,6 +361,7 @@ describe("automatic sending", () => {
       ["b", "Sales Trainee", { company: "Sales" }],
       ["c", "Software Developer", { company: "Senior", level: "senior", minYears: 5 }],
       ["d", "Web Developer", { company: "Thin", skills: ["React", "Java", "Go", "AWS"] }],
+      ["f", "ColdFusion Developer", { company: "Other", skills: ["React", "JavaScript", "ColdFusion"] }],
       ["e", "Junior React Developer", { company: "Exact" }],
     ];
     await list(jobs);

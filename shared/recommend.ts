@@ -58,6 +58,17 @@ export function matchingRole(title: string, roles: string[]): string | null {
   return roles.find(role => words(role).length > 0 && words(role).every(w => have.has(w))) ?? null;
 }
 
+/** A title built round one technology is only close for someone who lists it. */
+const NAMED_TECH = /\b(java|python|php|ruby|golang|coldfusion|android|ios|flutter|angular|react|vue|node|laravel|django|salesforce|odoo|wordpress|shopify)\b|\.net\b|\bdot ?net\b/g;
+
+function namesAnotherTech(title: string, skills: string[]): boolean {
+  const named = (title.toLowerCase().match(NAMED_TECH) ?? []).map(word => word.replace(/^dot ?net$/, ".net"));
+  // Whole words, so knowing JavaScript is not knowing Java.
+  const lists = (word: string) =>
+    skills.some(skill => new RegExp(`(^|[^a-z])${word.replace(".", "\\.")}($|[^a-z])`).test(skill.toLowerCase()));
+  return named.length > 0 && !named.some(lists);
+}
+
 const startingOut = /\b(trainee|fresher|intern|internship|junior|jr|apprentice|graduate)\b/i;
 
 /**
@@ -70,8 +81,9 @@ export function nearRole(job: JobSummary, profile: CareerProfile, matched: strin
   if (job.level === "senior" || job.level === "mid") return null;
   const entry = job.level === "entry" || job.level === "intern" || (job.minYears !== null && job.minYears <= 1) || startingOut.test(job.title);
   if (!entry) return null;
-  // Two of their skills, or one when the listing hardly names any.
-  if (matched.length < 2 && !(matched.length === 1 && job.skills.length <= 2)) return null;
+  // Two of their skills, or one when a trainee listing hardly names any.
+  if (matched.length < 2 && !(matched.length === 1 && job.skills.length <= 2 && startingOut.test(job.title))) return null;
+  if (namesAnotherTech(job.title, profile.skills)) return null;
   const family = roleFamily(job.title);
   return family ? (profile.targetRoles.find(role => roleFamily(role) === family) ?? null) : null;
 }

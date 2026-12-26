@@ -35,7 +35,22 @@ The target was 5 or more new eligible email jobs per person per week. **Sample p
 Two reasons:
 
 - **Few entry-level openings.** Of 151 jobs posted that week, most ask for experience or have senior titles; 26 state 0 to 1 years and 41 state nothing.
-- **Strict title matching.** A job must contain every word of a target role, so "MERN Stack Trainee" does not match "React Developer". Seven jobs that week were open to a fresher and named a common tech skill, and the web profile got none of them. Fix this in stage 3.
+- **Strict title matching (changed in stage 3).** A job had to contain every word of a target role, so "MERN Stack Trainee" did not match "React Developer".
+
+### After looser entry-level matching (stage 3)
+
+For someone with up to 2 years, an entry-level job in the same line of work now counts when it names two of their skills (one for a trainee listing that names hardly any), unless the title is built on a technology they don't list. A second full read gave, over the same 7 days:
+
+| Sample profile | Sends by itself | Needs a yes | Website or walk-in | Total |
+|----------------|-----------------|-------------|--------------------|-------|
+| Fresher, web | 0 | 2 | 0 | 2 |
+| Fresher, Python or Java | 0 | 1 | 0 | 1 |
+| Fresher, testing | 0 | 2 | 0 | 2 |
+| Fresher, data | 0 | 0 | 1 | 1 |
+| Fresher, digital marketing | 1 | 1 | 0 | 2 |
+| 2 years, full stack | 1 | 1 | 0 | 2 |
+
+**Still short of 5 a week.** Matching was one limit; the number of entry-level openings is the larger one.
 
 **Outside Kerala there is no proven source of email jobs.** The site must not promise automatic sending where there are no email jobs.
 
