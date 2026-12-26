@@ -25,7 +25,7 @@ export default function SeoPage({ page }: { page: Page }) {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6 sm:px-8">
+      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6 sm:px-8">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <Link href="/" className="inline-flex min-h-11 items-center text-muted-foreground no-underline hover:text-foreground">
             Home

@@ -1,176 +1,192 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Layers, Menu, X } from "lucide-react";
+import { ChevronDown, Layers, Menu, Moon, Sun, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
-
-const NAV_LINKS = [
-  { label: "Jobs", href: "/jobs" },
-  { label: "How it works", href: "/#how-it-works" },
-  { label: "Pricing", href: "/pricing" },
-];
+import MobileNavigation from "./MobileNavigation";
+import { NAV_LINKS, RESOURCES } from "./navLinks";
 
 export function SiteBrand({ onClick }: { onClick?: () => void }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 no-underline" onClick={onClick}>
-      <div
-        className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-primary"
-        aria-hidden="true"
-      >
+    <Link href="/" className="flex min-h-11 items-center gap-2.5 no-underline" onClick={onClick}>
+      <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-primary" aria-hidden="true">
         <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
       </div>
-      <span className="font-display text-lg font-semibold tracking-tight text-primary">
-        HexaCV
-      </span>
+      <span className="font-display text-lg font-semibold tracking-tight text-primary">HexaCV</span>
     </Link>
+  );
+}
+
+/** The home-page section on screen, for the underline in the navigation. */
+function useSectionOnScreen(active: boolean) {
+  const [id, setId] = useState("");
+  useEffect(() => {
+    if (!active || !("IntersectionObserver" in window)) return;
+    const seen = new IntersectionObserver(
+      entries => entries.forEach(e => e.isIntersecting && setId(e.target.id)),
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    document.querySelectorAll("main section").forEach(section => seen.observe(section));
+    return () => seen.disconnect();
+  }, [active]);
+  return id;
+}
+
+/** A button that opens a list of links; closes on Escape or when focus leaves. */
+function Resources() {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <div
+      className="relative"
+      onBlur={e => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      onKeyDown={e => {
+        if (e.key !== "Escape") return;
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="resources-menu"
+        onClick={() => setOpen(v => !v)}
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        Resources
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <ul id="resources-menu" className="rise-in absolute right-0 top-full w-64 list-none rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-float)]">
+          {RESOURCES.map(link => (
+            <li key={link.href}>
+              <a href={link.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground no-underline hover:bg-muted">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
 type SiteHeaderProps = {
   /** Marketing overlay vs in-flow sticky bar. Default solid so pages without hero padding stay usable. */
   variant?: "solid" | "scroll-blur";
-  /** Existing callers (Landing) pass this; same as variant="scroll-blur". */
-  transparentOnScroll?: boolean;
   /** Log in / Dashboard / Sign out. Login and Register hide this to avoid duplicating their CTAs. */
   showAuth?: boolean;
+  /** Shows a light and dark switch. */
+  theme?: { dark: boolean; toggle: () => void };
 };
 
-export default function SiteHeader({
-  variant = "solid",
-  transparentOnScroll,
-  showAuth = true,
-}: SiteHeaderProps) {
+export default function SiteHeader({ variant = "solid", showAuth = true, theme }: SiteHeaderProps) {
   const { isAuthenticated, logout } = useAuth();
   const [location] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-
-  const scrollBlur = transparentOnScroll ?? variant === "scroll-blur";
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const section = useSectionOnScreen(location === "/");
+  const overlay = variant === "scroll-blur";
 
   useEffect(() => {
-    if (!scrollBlur) return;
+    if (!overlay) return;
     const onScroll = () => setScrolled(window.scrollY > 20);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [scrollBlur]);
+  }, [overlay]);
 
-  const overlayClear = scrollBlur && !scrolled;
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
-  const isActive = (href: string) => {
-    if (href.startsWith("/#")) return false;
-    return location === href;
+  const current = (href: string) => {
+    if (href.startsWith("/#")) return location === "/" && section === href.slice(2) ? ("location" as const) : undefined;
+    return location === href ? ("page" as const) : undefined;
   };
-
-  const closeMenu = () => setMenuOpen(false);
+  const clear = overlay && !scrolled && !menuOpen;
 
   return (
     <>
-    <header
-      className={`${
-        scrollBlur ? "fixed" : "sticky"
-      } top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        overlayClear
-          ? "border-b border-transparent bg-transparent"
-          : "border-b border-border bg-background/92 backdrop-blur-md"
-      }`}
-    >
-      <div
-        className="mx-auto flex h-16 items-center justify-between px-4 sm:px-8"
-        style={{ maxWidth: 1280 }}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground">
+        Skip to content
+      </a>
+      <header
+        className={`${overlay ? "fixed" : "sticky"} left-0 right-0 top-0 z-50 border-b transition-colors duration-300 ${
+          clear ? "border-transparent bg-transparent" : "border-border bg-background/95 backdrop-blur-md"
+        }`}
       >
-        <SiteBrand onClick={closeMenu} />
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+          <SiteBrand onClick={() => setMenuOpen(false)} />
 
-        <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.label}
-              href={link.href}
-              aria-current={isActive(link.href) ? "page" : undefined}
-              className={`text-sm font-medium no-underline transition-colors hover:text-foreground ${
-                isActive(link.href) ? "text-foreground" : "text-muted-foreground"
-              }`}
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        {showAuth ? (
-          <div className="hidden items-center gap-3 md:flex">
-            {!isAuthenticated ? (
-              <Link href="/login" className="no-underline">
-                <Button variant="ghost" className="min-h-11 text-foreground">
-                  Log in
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link href="/dashboard" className="no-underline">
-                  <Button variant="outline" className="min-h-11 rounded-[var(--radius)] border-border">
-                    Dashboard
-                  </Button>
-                </Link>
-                <Button
-                  variant="ghost"
-                  className="min-h-11 text-muted-foreground"
-                  onClick={() => logout()}
-                >
-                  Sign out
-                </Button>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="hidden md:block" />
-        )}
-
-        <button
-          type="button"
-          className="inline-flex min-h-11 min-w-11 items-center justify-center md:hidden"
-          aria-label="Toggle navigation"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {menuOpen && (
-        <div className="border-b border-border bg-background p-4 md:hidden">
-          <div className="flex flex-col gap-3">
-            {NAV_LINKS.map((link) => (
+          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
+            {NAV_LINKS.map(link => (
               <a
                 key={link.label}
                 href={link.href}
-                onClick={closeMenu}
-                aria-current={isActive(link.href) ? "page" : undefined}
-                className={`min-h-11 inline-flex items-center text-sm font-medium no-underline ${
-                  isActive(link.href) ? "text-foreground" : "text-muted-foreground"
-                }`}
+                aria-current={current(link.href)}
+                className="relative inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground no-underline transition-colors after:absolute after:inset-x-0 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-accent after:transition-transform hover:text-foreground hover:after:scale-x-100 aria-[current]:text-foreground aria-[current]:after:scale-x-100"
               >
                 {link.label}
               </a>
             ))}
-            {showAuth &&
-              (!isAuthenticated ? (
-                <Link href="/login" className="no-underline" onClick={closeMenu}>
-                  <Button variant="outline" className="min-h-11 w-full">
-                    Log in
-                  </Button>
-                </Link>
-              ) : (
-                <Link href="/dashboard" className="no-underline" onClick={closeMenu}>
-                  <Button variant="outline" className="min-h-11 w-full">
-                    Dashboard
-                  </Button>
-                </Link>
-              ))}
+            <Resources />
+          </nav>
+
+          <div className="flex items-center gap-1 sm:gap-2">
+            {theme && (
+              <button type="button" onClick={theme.toggle} aria-pressed={theme.dark} aria-label="Dark theme" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-muted">
+                {theme.dark ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
+              </button>
+            )}
+            {showAuth && !isAuthenticated && (
+              <>
+                <Button asChild variant="ghost" className="hidden min-h-11 lg:inline-flex">
+                  <Link href="/login">Sign in</Link>
+                </Button>
+                <Button asChild variant="accent" className="min-h-11 px-3 sm:px-4">
+                  <Link href="/register">
+                    <span className="hidden min-[420px]:inline">Get started free</span>
+                    <span className="min-[420px]:hidden">Start free</span>
+                  </Link>
+                </Button>
+              </>
+            )}
+            {showAuth && isAuthenticated && (
+              <>
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link href="/dashboard">Dashboard</Link>
+                </Button>
+                <Button variant="ghost" className="hidden min-h-11 text-muted-foreground lg:inline-flex" onClick={() => logout()}>
+                  Sign out
+                </Button>
+              </>
+            )}
+            <button
+              ref={menuButton}
+              type="button"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center lg:hidden"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              onClick={() => setMenuOpen(v => !v)}
+            >
+              {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+            </button>
           </div>
         </div>
-      )}
-    </header>
-    {scrollBlur ? <div className="h-16" aria-hidden="true" /> : null}
+        {menuOpen && <MobileNavigation signedIn={isAuthenticated} showAuth={showAuth} onNavigate={() => setMenuOpen(false)} />}
+      </header>
+      {overlay && <div className="h-16" aria-hidden="true" />}
     </>
   );
 }

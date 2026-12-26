@@ -18,7 +18,7 @@ export default function LegalPageShell({ title, children }: Props) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <main className="mx-auto w-full flex-1 px-4 py-10 sm:px-8" style={{ maxWidth: 720 }}>
+      <main id="main" className="mx-auto w-full flex-1 px-4 py-10 sm:px-8" style={{ maxWidth: 720 }}>
         {title ? (
           <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
             {title}

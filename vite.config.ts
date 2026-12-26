@@ -32,7 +32,7 @@ function vitePluginMetaCsp(): Plugin {
               tag: "meta",
               attrs: {
                 "http-equiv": "Content-Security-Policy",
-                content: contentSecurityPolicy(true),
+                content: contentSecurityPolicy(true).replace("; frame-ancestors 'none'", ""),
               },
               injectTo: "head-prepend",
             },

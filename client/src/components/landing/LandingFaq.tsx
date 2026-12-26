@@ -6,7 +6,7 @@ export default function LandingFaq({ items }: { items: Faq[] }) {
   return (
     <div className="divide-y divide-border border-y border-border">
       {items.map(item => (
-        <details key={item.q} className="group">
+        <details key={item.q} className="faq-item group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
             {item.q}
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
