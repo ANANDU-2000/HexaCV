@@ -45,15 +45,15 @@ npx firebase-tools functions:secrets:set TOKEN_ENCRYPTION_KEY
 
 ## Applying for verification
 
-State on 27 December 2026: the consent screen has the app name and the domain `hexacv.online`, but no home page, privacy or terms link, and no scope under Data access. Nothing has been submitted.
+State on 27 December 2026: branding is verified and published (home, privacy, terms and contact set), `gmail.send`, `openid` and `email` are under Data access with the justification below, and the `HexaCV Gmail` client has the live redirect URI. **Only the demo video is missing, so nothing has been submitted for data access.**
 
-**First, in this order**
+**Left to do**
 
-1. Deploy. The privacy page on the live site is still the old one, with no Gmail section, and Google reads the live page.
-2. Prove you own `hexacv.online` in [Google Search Console](https://search.google.com/search-console), signed in as a project owner.
-3. **Branding:** home page `https://www.hexacv.online/`, privacy `https://www.hexacv.online/privacy`, terms `https://www.hexacv.online/terms`, a 120 x 120 px logo and your developer email.
-4. **Data access:** add `https://www.googleapis.com/auth/gmail.send`. The app also asks for `openid` and `email`.
-5. Record the video, then submit from **Verification centre**.
+1. Record the video below on the live site and upload it to YouTube as **Unlisted**.
+2. **Data access:** paste the link under **Demo video** and save.
+3. **Verification centre, Prepare for verification:** confirm and submit.
+
+Before submitting, set `VITE_SUPPORT_EMAIL` on Vercel: the live privacy page still says the support address is "to be published".
 
 **Justification to paste**
 
