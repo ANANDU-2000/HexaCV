@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { DEFAULT_PLANS, PAID_TIERS, isPaidTier, rupees, type PaidTier } from "@shared/plans";
+import { DEFAULT_PLANS, isPaidTier, offersFrom, rupees, type PaidTier } from "@shared/plans";
 import { useProCheckout } from "@/lib/checkout";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -16,16 +16,17 @@ export default function BillingPortal() {
   const history = trpc.billing.history.useQuery();
   const { buy, busy } = useProCheckout();
   const [agreed, setAgreed] = useState(false);
-  const all = plans.data ?? DEFAULT_PLANS;
-  const forSale = PAID_TIERS.filter(tier => all[tier].forSale);
+  const offers = offersFrom(plans.data);
   const asked = new URLSearchParams(window.location.search).get("tier");
   const [tier, setTier] = useState<PaidTier>(isPaidTier(asked) ? asked : "pro");
-  const chosen = all[tier];
+  const chosen = offers.find(offer => offer.tier === tier) ?? offers[0];
+  const nameOf = (value: string) =>
+    offers.find(offer => offer.tier === value)?.name ?? (isPaidTier(value) ? DEFAULT_PLANS[value].name : "Pro");
 
   const usage = status.data;
   const isPro = usage?.plan === "pro";
   const off = usage?.mode === "off";
-  const current = usage && isPaidTier(usage.tier) ? all[usage.tier].name : isPro ? "Pro" : "Free";
+  const current = usage?.tier && usage.tier !== "free" ? nameOf(usage.tier) : isPro ? "Pro" : "Free";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -67,20 +68,20 @@ export default function BillingPortal() {
         </p>
         <fieldset className="mt-4 grid gap-2">
           <legend className="sr-only">Choose a pass</legend>
-          {forSale.map(option => {
-            const plan = all[option];
+          {offers.map(plan => {
+            const option = plan.tier;
             return (
               <label
                 key={option}
                 className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
-                  tier === option ? "border-primary bg-muted/50" : "border-border"
+                  chosen?.tier === option ? "border-primary bg-muted/50" : "border-border"
                 }`}
               >
                 <input
                   type="radio"
                   name="tier"
                   className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
-                  checked={tier === option}
+                  checked={chosen?.tier === option}
                   onChange={() => setTier(option)}
                 />
                 <span className="flex-1">
@@ -88,7 +89,8 @@ export default function BillingPortal() {
                     {plan.name} · {rupees(plan.pricePaise)} for {plan.days} days
                   </span>
                   <span className="block text-muted-foreground">
-                    Up to {plan.sends} Auto Apply emails, {plan.sendsPerDay} a day · {plan.credits} credits
+                    {plan.hasSends ? `Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day · ` : ""}
+                    {plan.credits} credits
                   </span>
                 </span>
               </label>
@@ -110,10 +112,10 @@ export default function BillingPortal() {
         </label>
         <Button
           className="mt-3 min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
-          disabled={!agreed || busy || !usage || off || !chosen.forSale}
-          onClick={() => void buy(tier)}
+          disabled={!agreed || busy || !usage || off || !chosen}
+          onClick={() => chosen && void buy(chosen.tier)}
         >
-          {busy ? "Opening payment…" : `Get ${chosen.name} — ${rupees(chosen.pricePaise)}`}
+          {busy ? "Opening payment…" : chosen ? `Get ${chosen.name} — ${rupees(chosen.pricePaise)}` : "No pass on sale"}
         </Button>
         <p className="mt-2 text-xs text-muted-foreground">
           {off
@@ -132,7 +134,7 @@ export default function BillingPortal() {
               <li key={payment.id} className="flex items-start justify-between gap-3 py-3 text-sm">
                 <div className="min-w-0">
                   <p className="text-foreground">
-                    {isPaidTier(payment.tier) ? all[payment.tier].name : "Pro"} pass, {payment.days} days
+                    {nameOf(payment.tier ?? "pro")} pass, {payment.days} days
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {day(payment.createdAt)}

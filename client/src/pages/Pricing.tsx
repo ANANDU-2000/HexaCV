@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
 import { CheckCircle2, Lock } from "lucide-react";
-import { DEFAULT_PLANS, rupees, type PaidTier } from "@shared/plans";
+import { DEFAULT_PLANS, offersFrom, rupees, type PaidTier } from "@shared/plans";
 import { trpc } from "@/lib/trpc";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
@@ -33,9 +33,12 @@ const PAID: Array<{ tier: PaidTier; note: string }> = [
 
 export default function Pricing() {
   const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
-  const all = plans.data ?? DEFAULT_PLANS;
-  const { free } = all;
-  const paid = PAID.filter(({ tier }) => all[tier].forSale);
+  const free = plans.data?.free ?? DEFAULT_PLANS.free;
+  const offers = offersFrom(plans.data);
+  const paid = PAID.flatMap(({ tier, note }) => {
+    const plan = offers.find(offer => offer.tier === tier);
+    return plan ? [{ tier, note, plan }] : [];
+  });
   useEffect(() => {
     document.title = "Pricing | HexaCV";
   }, []);
@@ -71,8 +74,7 @@ export default function Pricing() {
             </div>
           </section>
 
-          {paid.map(({ tier, note }) => {
-            const plan = all[tier];
+          {paid.map(({ tier, note, plan }) => {
             return (
               <section
                 key={tier}
@@ -87,7 +89,7 @@ export default function Pricing() {
                 <p className="mt-1 text-sm text-muted-foreground">{note}</p>
                 <Features
                   items={[
-                    `Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day at most`,
+                    ...(plan.hasSends ? [`Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day at most`] : []),
                     "A tailored CV and email for each job",
                     `${plan.credits} credits for tailoring by hand`,
                     "Everything in Free",
