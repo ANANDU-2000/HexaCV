@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { track } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
+import type { PaidTier } from "@shared/plans";
 
 type RazorpayResponse = {
   razorpay_order_id: string;
@@ -68,10 +69,10 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
     else navigate("/billing/success");
   };
 
-  const buy = async () => {
+  const buy = async (tier: PaidTier = "pro") => {
     setBusy(true);
     try {
-      const order = await create.mutateAsync();
+      const order = await create.mutateAsync({ tier });
       await loadRazorpay();
       track("begin_checkout", { value: order.amount / 100, currency: order.currency });
       let failed = false;
@@ -81,7 +82,7 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
         amount: order.amount,
         currency: order.currency,
         name: "HexaCV",
-        description: "Pro pass",
+        description: `${tier === "starter" ? "Starter" : tier === "proPlus" ? "Pro Plus" : "Pro"} pass`,
         prefill: { name: user?.name ?? "", email: user?.email ?? "" },
         handler: (response: RazorpayResponse) => confirm(response, order.amount, order.currency),
         modal: {

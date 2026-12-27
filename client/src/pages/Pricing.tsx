@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
 import { CheckCircle2, Lock } from "lucide-react";
-import { DEFAULT_PLANS, rupees } from "@shared/plans";
+import { DEFAULT_PLANS, rupees, type PaidTier } from "@shared/plans";
 import { trpc } from "@/lib/trpc";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
@@ -25,9 +25,17 @@ function Features({ items }: { items: string[] }) {
   );
 }
 
+const PAID: Array<{ tier: PaidTier; note: string }> = [
+  { tier: "starter", note: "Try Auto Apply for a week" },
+  { tier: "pro", note: "For an active month of applying" },
+  { tier: "proPlus", note: "More sends a day for a wider search" },
+];
+
 export default function Pricing() {
   const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
-  const { free, pro } = plans.data ?? DEFAULT_PLANS;
+  const all = plans.data ?? DEFAULT_PLANS;
+  const { free } = all;
+  const paid = PAID.filter(({ tier }) => all[tier].forSale);
   useEffect(() => {
     document.title = "Pricing | HexaCV";
   }, []);
@@ -36,19 +44,19 @@ export default function Pricing() {
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
 
-      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 880 }}>
+      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 1120 }}>
         <div className="text-center">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            Free to start. {rupees(pro.pricePaise)} when you're applying hard.
+            Free to start. Pay once when you want HexaCV to apply for you.
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-            The Pro pass is paid once, lasts {pro.days} days and never renews by itself. One credit
-            tailors one application, builds one resume, writes one learning plan, gives one interview practice set or
-            covers 10 assistant messages.
+          <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
+            A pass is paid once and never renews by itself. Auto Apply sends from your own Gmail, and a send is used only
+            when Gmail accepts the email: tests, failures and duplicates use none. Sends you don't use, because no
+            suitable jobs turned up, carry over to your next pass.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <section aria-label="Free plan" className="flex flex-col rounded-2xl border border-border bg-card p-6">
             <h2 className="font-display text-xl font-semibold">Free</h2>
             <p className="mt-2 font-display text-4xl font-semibold">₹0</p>
@@ -63,38 +71,53 @@ export default function Pricing() {
             </div>
           </section>
 
-          <section aria-label="Pro pass" className="flex flex-col rounded-2xl border border-accent-warm bg-card p-6">
-            <h2 className="font-display text-xl font-semibold">Pro pass</h2>
-            <p className="mt-2">
-              <span className="font-display text-4xl font-semibold">{rupees(pro.pricePaise)}</span>
-              <span className="ml-1.5 text-sm text-muted-foreground">for {pro.days} days</span>
-            </p>
-            <Features
-              items={[
-                `${pro.credits} credits for the ${pro.days} days`,
-                "Everything in Free",
-                "A credit is returned if a draft fails",
-              ]}
-            />
-            <Link
-              href="/dashboard/billing"
-              className="mb-3 mt-6 inline-flex min-h-12 items-center justify-center rounded-[18px] bg-accent-warm font-semibold text-white no-underline hover:bg-accent-warm/90"
-            >
-              Get Pro
-            </Link>
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              UPI, cards and net banking through Razorpay.
-            </p>
-          </section>
+          {paid.map(({ tier, note }) => {
+            const plan = all[tier];
+            return (
+              <section
+                key={tier}
+                aria-label={`${plan.name} pass`}
+                className={`flex flex-col rounded-2xl border bg-card p-6 ${tier === "pro" ? "border-accent-warm" : "border-border"}`}
+              >
+                <h2 className="font-display text-xl font-semibold">{plan.name}</h2>
+                <p className="mt-2">
+                  <span className="font-display text-4xl font-semibold">{rupees(plan.pricePaise)}</span>
+                  <span className="ml-1.5 text-sm text-muted-foreground">for {plan.days} days</span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{note}</p>
+                <Features
+                  items={[
+                    `Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day at most`,
+                    "A tailored CV and email for each job",
+                    `${plan.credits} credits for tailoring by hand`,
+                    "Everything in Free",
+                  ]}
+                />
+                <Link
+                  href={`/dashboard/billing?tier=${tier}`}
+                  className={`mb-3 mt-auto inline-flex min-h-12 items-center justify-center rounded-[18px] font-semibold no-underline ${
+                    tier === "pro"
+                      ? "bg-accent-warm text-white hover:bg-accent-warm/90"
+                      : "border border-border text-foreground hover:bg-muted/60"
+                  }`}
+                >
+                  Get {plan.name}
+                </Link>
+              </section>
+            );
+          })}
         </div>
 
-        <p className="mt-8 text-center text-xs text-muted-foreground">
-          By buying you agree to our{" "}
+        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          UPI, cards and net banking through Razorpay.
+        </p>
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for
+          applications by email. A pass does not guarantee interviews or a job. By buying you agree to our{" "}
           <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
           <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
-          <Link href="/refund" className="text-primary underline">Refund Policy</Link>. A pass does
-          not guarantee interviews or a job.
+          <Link href="/refund" className="text-primary underline">Refund Policy</Link>.
         </p>
       </main>
       <SiteFooter />

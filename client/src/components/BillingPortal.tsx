@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { DEFAULT_PLANS, rupees } from "@shared/plans";
+import { DEFAULT_PLANS, PAID_TIERS, isPaidTier, rupees, type PaidTier } from "@shared/plans";
 import { useProCheckout } from "@/lib/checkout";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -16,11 +16,16 @@ export default function BillingPortal() {
   const history = trpc.billing.history.useQuery();
   const { buy, busy } = useProCheckout();
   const [agreed, setAgreed] = useState(false);
+  const all = plans.data ?? DEFAULT_PLANS;
+  const forSale = PAID_TIERS.filter(tier => all[tier].forSale);
+  const asked = new URLSearchParams(window.location.search).get("tier");
+  const [tier, setTier] = useState<PaidTier>(isPaidTier(asked) ? asked : "pro");
+  const chosen = all[tier];
 
   const usage = status.data;
-  const { free, pro } = plans.data ?? DEFAULT_PLANS;
   const isPro = usage?.plan === "pro";
   const off = usage?.mode === "off";
+  const current = usage && isPaidTier(usage.tier) ? all[usage.tier].name : isPro ? "Pro" : "Free";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -28,7 +33,7 @@ export default function BillingPortal() {
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="font-display text-lg font-semibold text-foreground">
-          {!usage ? "Your plan" : isPro ? "Pro" : "Free"}
+          {!usage ? "Your plan" : current}
         </h2>
         {status.isError ? (
           <p className="mt-1 text-sm text-muted-foreground">Couldn't load your plan. Refresh to try again.</p>
@@ -43,6 +48,11 @@ export default function BillingPortal() {
                 : `${Math.min(usage.used, usage.limit)} of ${usage.limit} free credits used this month. They reset on ${day(usage.until)}.`}
               {usage.extra > 0 ? ` Includes ${usage.extra} extra on your account.` : ""}
             </p>
+            {usage.sends ? (
+              <p className="mt-1 text-sm text-foreground">
+                Auto Apply: {usage.sends.sent} of {usage.sends.total} emails sent, up to {usage.sends.perDay} a day.
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">Loading…</p>
@@ -50,13 +60,41 @@ export default function BillingPortal() {
       </section>
 
       <section className="rounded-2xl border border-accent-warm bg-card p-5">
-        <h2 className="font-display text-lg font-semibold text-foreground">
-          Pro pass — {rupees(pro.pricePaise)} for {pro.days} days
-        </h2>
+        <h2 className="font-display text-lg font-semibold text-foreground">Buy a pass</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {pro.credits} credits instead of {free.creditsPerMonth} a month. One credit tailors one
-          application, builds one resume or runs one AI check. Paid once, never renews by itself.
+          Paid once, never renews by itself. An Auto Apply send is used only when Gmail accepts the email, and sends
+          you don't use carry over to your next pass.
         </p>
+        <fieldset className="mt-4 grid gap-2">
+          <legend className="sr-only">Choose a pass</legend>
+          {forSale.map(option => {
+            const plan = all[option];
+            return (
+              <label
+                key={option}
+                className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+                  tier === option ? "border-primary bg-muted/50" : "border-border"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tier"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+                  checked={tier === option}
+                  onChange={() => setTier(option)}
+                />
+                <span className="flex-1">
+                  <span className="font-semibold text-foreground">
+                    {plan.name} · {rupees(plan.pricePaise)} for {plan.days} days
+                  </span>
+                  <span className="block text-muted-foreground">
+                    Up to {plan.sends} Auto Apply emails, {plan.sendsPerDay} a day · {plan.credits} credits
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
         <label className="mt-4 flex min-h-11 items-start gap-3 text-sm text-muted-foreground">
           <input
             type="checkbox"
@@ -72,10 +110,10 @@ export default function BillingPortal() {
         </label>
         <Button
           className="mt-3 min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
-          disabled={!agreed || busy || !usage || off}
-          onClick={() => void buy()}
+          disabled={!agreed || busy || !usage || off || !chosen.forSale}
+          onClick={() => void buy(tier)}
         >
-          {busy ? "Opening payment…" : isPro ? `Add ${pro.days} more days` : `Get Pro — ${rupees(pro.pricePaise)}`}
+          {busy ? "Opening payment…" : `Get ${chosen.name} — ${rupees(chosen.pricePaise)}`}
         </Button>
         <p className="mt-2 text-xs text-muted-foreground">
           {off
@@ -93,7 +131,9 @@ export default function BillingPortal() {
             {history.data.map(payment => (
               <li key={payment.id} className="flex items-start justify-between gap-3 py-3 text-sm">
                 <div className="min-w-0">
-                  <p className="text-foreground">Pro pass, {payment.days} days</p>
+                  <p className="text-foreground">
+                    {isPaidTier(payment.tier) ? all[payment.tier].name : "Pro"} pass, {payment.days} days
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {day(payment.createdAt)}
                     {payment.paymentId ? ` · ${payment.paymentId}` : ""}

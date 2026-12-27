@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPassView } from "./billing/plans";
+import { getPass, getPassView } from "./billing/plans";
+import { DEFAULT_PLANS } from "@shared/plans";
 import {
   appendCredit,
   consumeBuildCredit,
@@ -77,7 +78,7 @@ async function webhook(event: string, payment: object, secret = WEBHOOK_SECRET) 
 const payment = (orderId: string, extra: object = {}) => ({
   id: `pay_${orderId}`,
   order_id: orderId,
-  amount: 29900,
+  amount: DEFAULT_PLANS.pro.pricePaise,
   currency: "INR",
   ...extra,
 });
@@ -145,7 +146,7 @@ describe("buying the Pro pass", () => {
   beforeEach(setKeys);
 
   it("charges the server's price, which config can change", async () => {
-    expect((await order()).amount).toBe(29900);
+    expect((await order()).amount).toBe(DEFAULT_PLANS.pro.pricePaise);
     await getStore().set("config", "plans", { pro: { pricePaise: 19900, days: 7, credits: 10 } });
     expect((await order("order_2")).amount).toBe(19900);
     await pay("order_2");
@@ -215,7 +216,7 @@ describe("refunds", () => {
   it("takes back one pass, once, for a refund made in Razorpay", async () => {
     await order("order_2");
     await pay("order_2");
-    const refunded = payment("order_2", { amount_refunded: 29900 });
+    const refunded = payment("order_2", { amount_refunded: DEFAULT_PLANS.pro.pricePaise });
     expect(await webhook("refund.processed", refunded)).toBe(200);
     expect(await webhook("refund.processed", refunded)).toBe(200);
     expect(await daysLeft()).toBe(30);
@@ -285,5 +286,46 @@ describe("credits", () => {
     expect(await getUsage("u1")).toMatchObject({ plan: "pro", used: 1, remaining: 59 });
     await releaseBuildCredit("u1", "a");
     expect((await getUsage("u1")).remaining).toBe(60);
+  });
+});
+
+describe("plans", () => {
+  beforeEach(setKeys);
+
+  async function tierOrder(tier: "starter" | "pro" | "proPlus", orderId: string) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: orderId }))));
+    try {
+      return await createRazorpayOrder({ userId: "u1", tier });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it("charges each tier its own price and grants its days and sends", async () => {
+    const starter = await tierOrder("starter", "order_s");
+    expect(starter.amount).toBe(DEFAULT_PLANS.starter.pricePaise);
+    await pay("order_s");
+    expect(await daysLeft()).toBe(7);
+    expect(await getPass("u1")).toMatchObject({ tier: "starter", sends: 25, sent: 0, sendsPerDay: 5 });
+
+    expect((await tierOrder("proPlus", "order_p")).amount).toBe(DEFAULT_PLANS.proPlus.pricePaise);
+    await pay("order_p");
+    expect(await daysLeft()).toBe(37);
+    expect(await getPass("u1")).toMatchObject({ tier: "proPlus", sends: 225, sendsPerDay: 20 });
+  });
+
+  it("refuses a tier that isn't on sale and makes no order", async () => {
+    await getStore().set("config", "plans", { proPlus: { forSale: false } });
+    await expect(tierOrder("proPlus", "order_x")).rejects.toThrow("isn't on sale");
+    expect(await findPaymentOrderByRazorpayOrderId("order_x")).toBeNull();
+  });
+
+  it("takes back the sends a refunded order added, never below those already used", async () => {
+    await tierOrder("pro", "order_a");
+    await pay("order_a");
+    const pass = (await getPass("u1"))!;
+    await getStore().set("subscriptions", "u1", { ...pass, sent: 40 });
+    await webhook("refund.processed", payment("order_a", { amount_refunded: DEFAULT_PLANS.pro.pricePaise }));
+    expect((await getPass("u1"))?.sends).toBe(40);
   });
 });

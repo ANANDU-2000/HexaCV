@@ -73,7 +73,7 @@ export const adminRouter = router({
 
   /** A pass given or ended by hand. Paid passes go through Razorpay. */
   grantPass: adminProcedure
-    .input(z.object({ userId, tier: z.enum(["free", "pro"]), reason }))
+    .input(z.object({ userId, tier: z.enum(["free", "starter", "pro", "proPlus"]), reason }))
     .mutation(async ({ input, ctx }) => {
       const user = await existingUser(input.userId);
       const result = await db.updateSubscription(user.id, input.tier);

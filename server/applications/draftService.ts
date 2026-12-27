@@ -1,6 +1,7 @@
 /**
  * Writes one application's draft. One credit per application, taken on the first
- * draft and given back if it fails. Used by the studio and by Auto Apply.
+ * draft and given back if it fails. Used by the studio and by Auto Apply, which
+ * takes no credit: it is paid for in sends, used only when Gmail accepts an email.
  */
 import { MAX_DRAFTS } from "@shared/applications";
 import { isAiPaused } from "../apiKeyManager";
@@ -14,7 +15,13 @@ import { ApplicationError, patchApplication, type ApplicationRecord } from "./st
 const LOCK_MS = 3 * 60_000;
 const MIN_DESCRIPTION = 80;
 
-export async function writeDraft(userId: string, id: string, questions: string[]): Promise<ApplicationRecord> {
+export async function writeDraft(
+  userId: string,
+  id: string,
+  questions: string[],
+  options: { chargeCredit?: boolean } = {}
+): Promise<ApplicationRecord> {
+  const charge = options.chargeCredit !== false;
   if (isAiPaused()) {
     throw new ApplicationError("PRECONDITION_FAILED", "AI is temporarily unavailable. Try again shortly.");
   }
@@ -37,7 +44,8 @@ export async function writeDraft(userId: string, id: string, questions: string[]
 
   const unlock = () => patchApplication(userId, app.id, () => ({ draftingUntil: null }));
   const firstDraft = !app.draftedAt;
-  if (firstDraft && !(await consumeBuildCredit(userId, app.id)).ok) {
+  const charged = firstDraft && charge;
+  if (charged && !(await consumeBuildCredit(userId, app.id)).ok) {
     await unlock();
     throw new ApplicationError("PAYMENT_REQUIRED", "You're out of credits. A Pro pass adds more.");
   }
@@ -59,11 +67,11 @@ export async function writeDraft(userId: string, id: string, questions: string[]
     }));
   } catch (error) {
     console.warn("[applications] draft failed:", (error as Error).message);
-    if (firstDraft) await releaseBuildCredit(userId, app.id);
+    if (charged) await releaseBuildCredit(userId, app.id);
     await unlock();
     throw new ApplicationError(
       "INTERNAL_SERVER_ERROR",
-      `Couldn't write the draft${firstDraft ? ", so no credit was used" : ""}. Try again.`
+      `Couldn't write the draft${charged ? ", so no credit was used" : ""}. Try again.`
     );
   }
 }

@@ -19,6 +19,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
   ["cvFiles", row => row.id as string],
   ["automationQueue", row => row.id as string],
   ["automationLog", row => row.id as string],
+  ["sendCharges", row => row.itemId as string],
   ["hiringPosts", row => row.id as string],
   ["confirmedContacts", row => row.id as string],
   ["savedJobs", (row, userId) => `${userId}_${row.jobId}`],
