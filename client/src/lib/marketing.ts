@@ -5,10 +5,10 @@
  *
  * Only say what the product does today. No job, interview or result promises.
  */
-import { DEFAULT_PLANS, rupees } from "@shared/plans";
+import { DEFAULT_PLANS } from "@shared/plans";
 
-const { free, pro } = DEFAULT_PLANS;
-const price = `${rupees(pro.pricePaise)} for ${pro.days} days`;
+// Static text names no price: it is prerendered, and the server sets prices.
+const { free } = DEFAULT_PLANS;
 
 export type Faq = { q: string; a: string };
 
@@ -43,7 +43,7 @@ export const HOME_FAQ: Faq[] = [
   },
   {
     q: "Is HexaCV free to use?",
-    a: `Searching, saving and tracking jobs are free. A free account includes ${free.creditsPerMonth} credits a month for AI work. The Pro pass is ${price} with ${pro.credits} credits, paid once.`,
+    a: `Searching, saving and tracking jobs are free. A free account includes ${free.creditsPerMonth} credits a month for AI work. Paid passes are bought once and never renew by themselves; the Pricing page shows what each includes.`,
   },
   {
     q: "How does the AI resume builder work?",
@@ -110,7 +110,7 @@ export const SEO_PAGES: SeoPage[] = [
       {
         heading: "What it costs",
         text: [
-          `Editing and downloading are free. AI work uses credits: ${free.creditsPerMonth} a month on a free account, or ${pro.credits} with the Pro pass at ${price}.`,
+          `Editing and downloading are free. AI work uses credits: ${free.creditsPerMonth} a month on a free account, or more with a paid pass, bought once.`,
         ],
       },
     ],

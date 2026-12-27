@@ -34,7 +34,8 @@ const PAID: Array<{ tier: PaidTier; note: string }> = [
 export default function Pricing() {
   const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
   const free = plans.data?.free ?? DEFAULT_PLANS.free;
-  const offers = offersFrom(plans.data);
+  // Until the server answers (and in the prerendered page), offer nothing it may not sell.
+  const offers = plans.isPlaceholderData ? [] : offersFrom(plans.data);
   const paid = PAID.flatMap(({ tier, note }) => {
     const plan = offers.find(offer => offer.tier === tier);
     return plan ? [{ tier, note, plan }] : [];

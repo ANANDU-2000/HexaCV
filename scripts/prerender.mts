@@ -37,9 +37,9 @@ interface RouteSpec {
 const STATIC_ROUTES: RouteSpec[] = [
   {
     path: "/pricing",
-    title: "Pricing — free to start, Pro ₹299 for 30 days | HexaCV",
+    title: "Pricing — free to start, pay once, no auto-renewal | HexaCV",
     description:
-      "HexaCV is free to start with 2 credits a month. The Pro pass is ₹299 for 30 days and 60 credits, with no auto-renewal.",
+      "HexaCV is free to start with 2 credits a month. Paid passes are bought once and never renew by themselves.",
   },
   { path: "/terms", title: "Terms of Service | HexaCV" },
   { path: "/privacy", title: "Privacy Policy | HexaCV" },
