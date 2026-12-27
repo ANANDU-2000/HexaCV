@@ -51,7 +51,7 @@ npx firebase-tools functions:secrets:set TOKEN_ENCRYPTION_KEY
 
 - Watch the project's contact inbox: Google sends questions and rejections there.
 - The home page does not yet describe Auto Apply or why it asks for Gmail, which Google's verification requirements ask for. Expect a question about it, or fix it first.
-- The live privacy page still says the support address is "to be published". Set `VITE_SUPPORT_EMAIL` on Vercel.
+- The support address is now on the live privacy, refund, terms and contact pages (`VITE_SUPPORT_EMAIL`, set 27 December 2026).
 
 **Justification given**
 
