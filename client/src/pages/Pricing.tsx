@@ -53,9 +53,10 @@ export default function Pricing() {
             Free to start. Pay once when you want HexaCV to apply for you.
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
-            A pass is paid once and never renews by itself. Auto Apply sends from your own Gmail, and a send is used only
-            when Gmail accepts the email: tests, failures and duplicates use none. Sends you don't use, because no
-            suitable jobs turned up, carry over to your next pass.
+            A pass is paid once and never renews by itself.
+            {offers.some(offer => offer.hasSends)
+              ? " Auto Apply sends from your own Gmail, and a send is used only when Gmail accepts the email: tests, failures and duplicates use none. Sends you don't use, because no suitable jobs turned up, carry over to your next pass."
+              : " One credit tailors one application, builds one resume or runs one AI check."}
           </p>
         </div>
 
@@ -115,8 +116,10 @@ export default function Pricing() {
           UPI, cards and net banking through Razorpay.
         </p>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for
-          applications by email. A pass does not guarantee interviews or a job. By buying you agree to our{" "}
+          {offers.some(offer => offer.hasSends)
+            ? "Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for applications by email. "
+            : ""}
+          A pass does not guarantee interviews or a job. By buying you agree to our{" "}
           <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
           <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
           <Link href="/refund" className="text-primary underline">Refund Policy</Link>.

@@ -63,8 +63,10 @@ export default function BillingPortal() {
       <section className="rounded-2xl border border-accent-warm bg-card p-5">
         <h2 className="font-display text-lg font-semibold text-foreground">Buy a pass</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Paid once, never renews by itself. An Auto Apply send is used only when Gmail accepts the email, and sends
-          you don't use carry over to your next pass.
+          Paid once, never renews by itself.
+          {offers.some(offer => offer.hasSends)
+            ? " An Auto Apply send is used only when Gmail accepts the email, and sends you don't use carry over to your next pass."
+            : " One credit tailors one application, builds one resume or runs one AI check."}
         </p>
         <fieldset className="mt-4 grid gap-2">
           <legend className="sr-only">Choose a pass</legend>
