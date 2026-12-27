@@ -1,6 +1,6 @@
 /** The faults found by reading real output: each stays fixed. */
 import { describe, expect, it } from "vitest";
-import { applyAsks, plainAddresses } from "@shared/applyAsks";
+import { applyAsks, asksOwnDetails, plainAddresses } from "@shared/applyAsks";
 import type { Application } from "@shared/applications";
 import { layoutCv } from "@shared/cvPdf";
 import { rolesIn } from "@shared/hiring";
@@ -12,7 +12,9 @@ import { framedLetter } from "./applications/draft";
 import { subjectFor } from "./applications/email";
 import { isSafeRewrite } from "./applications/guard";
 import { datedItems, employmentAsWritten, studiesAsWritten, titlesAsWritten, withoutEcho } from "./cv/parsedChecks";
-import { minYearsOf } from "./jobs/normalize";
+import { EMPTY_PROFILE } from "@shared/jobs";
+import { minYearsOf, normalizeJob } from "./jobs/normalize";
+import { byFit } from "./jobs/search";
 import { findEmails } from "./recipients";
 
 describe("what a post asks for", () => {
@@ -215,5 +217,40 @@ describe("page breaks", () => {
       const heading = items.find(item => item.heading)!;
       expect(heading.page).toBe(items.find(item => item.text === "Role 0")!.page);
     }
+  });
+});
+
+describe("fit for the person", () => {
+  const job = (title: string, matched: string[]) => ({
+    job: { title } as never,
+    match: { checks: [], matched, missing: [] },
+  });
+
+  it("puts their own role ahead of another technology that shares more skills", () => {
+    const profile = { ...EMPTY_PROFILE, targetRoles: ["Python Developer"], skills: ["Python", "HTML", "CSS", "JavaScript"] };
+    const rows = [job("Freelance Wordpress Developer", ["HTML", "CSS", "JavaScript"]), job("Python Developer", ["Python"])];
+    expect(rows.sort(byFit(profile)).map(r => (r.job as { title: string }).title)).toEqual(["Python Developer", "Freelance Wordpress Developer"]);
+  });
+
+  it("reads the years a title asks for", () => {
+    const listed = normalizeJob("infopark", "infopark-all", {
+      externalId: "1",
+      title: "Oracle APEX Developer:Required Experience 6+ years",
+      company: "Acme",
+      location: "Kochi",
+      applyUrl: "https://example.com/1",
+      descriptionText: "Role purpose: build internal tools.",
+    });
+    expect(listed?.minYears).toBe(6);
+  });
+});
+
+describe("what a post asks for", () => {
+  const post = 'How to Apply: Email your resume with the subject "Software Engineer" and include the following details to be considered.\n1. Your experience in IT.\n2. Current location.\n3. Notice period required to join.\n4. Current remuneration and expected salary.';
+
+  it("reads the list that follows, not only the first line", () => {
+    expect(applyAsks(post).wantsLocation).toBe(true);
+    expect(asksOwnDetails(post)).toBe(true);
+    expect(asksOwnDetails("Send your resume to jobs@acme.in")).toBe(false);
   });
 });

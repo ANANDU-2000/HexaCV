@@ -63,7 +63,7 @@ export default function Overview() {
                 <Stat label="Revenue" value={money(data.payments.revenuePaise)} note={`${data.payments.refunded} refunded, ${money(data.payments.refundedPaise)}`} />
                 <Stat label="Payments" value={data.payments.successful} note={`${data.payments.failed} failed of ${data.payments.started} started`} />
                 <Stat label="Free to paid" value={`${data.users.freeToPaidPercent}%`} note={`${data.users.paying} users have paid, all time`} />
-                <Stat label="AI cost (estimate)" value={`$${data.ai.spendUsd.toFixed(2)}`} note={`${data.ai.calls} calls`} />
+                <Stat label="AI cost (estimate)" value={`$${data.ai.spendUsd.toFixed(data.ai.spendUsd < 1 ? 4 : 2)}`} note={`${data.ai.calls} calls`} />
                 <Stat label="Resumes added" value={data.activity.resumes} />
                 <Stat label="Applications started" value={data.activity.applications} note={`${data.activity.applied} marked applied`} />
                 <Stat label="Jobs saved" value={data.activity.savedJobs} />

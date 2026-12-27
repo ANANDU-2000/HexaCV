@@ -70,7 +70,14 @@ function ItemEvent({ item, zone, now, open }: { item: QueueItem; zone: string; n
       </p>
       {item.quote && <p className="border-l-2 border-border pl-2 text-muted-foreground">"{item.quote}"</p>}
       {item.why?.map(reason => <p key={reason}>{reason}</p>)}
-      {item.status === "confirm" && <p>The listing only names this as its contact email. We'll remember your answer.</p>}
+      {item.status === "confirm" && item.askFor === "details" ? (
+        <p>
+          The listing also asks for your salary or notice period.{" "}
+          <Link href={`/applications/${item.applicationId}`} className="underline">Add them to the email</Link> before you say yes.
+        </p>
+      ) : (
+        item.status === "confirm" && <p>The listing only names this as its contact email. We'll remember your answer.</p>
+      )}
       {sent && !item.test && !item.bouncedAt && <p className="text-muted-foreground">Accepted by Gmail does not mean read.</p>}
       {item.error && <p>{item.error}</p>}
       <ItemActions item={item}>

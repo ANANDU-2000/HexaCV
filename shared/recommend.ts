@@ -76,7 +76,7 @@ export function matchingRole(title: string, roles: string[]): string | null {
 /** A title built round one technology is only close for someone who lists it. */
 const NAMED_TECH = /\b(java|python|php|ruby|golang|coldfusion|android|ios|flutter|angular|react|vue|node|laravel|django|salesforce|odoo|wordpress|shopify)\b|\.net\b|\bdot ?net\b/g;
 
-function namesAnotherTech(title: string, skills: string[]): boolean {
+export function namesAnotherTech(title: string, skills: string[]): boolean {
   const named = (title.toLowerCase().match(NAMED_TECH) ?? []).map(word => word.replace(/^dot ?net$/, ".net"));
   // Whole words, so knowing JavaScript is not knowing Java.
   const lists = (word: string) =>

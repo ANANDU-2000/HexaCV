@@ -82,7 +82,7 @@ export default function ResumeExampleLanding() {
               Build your {job.title} resume for {countryName}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-primary-foreground/80">
-              Start from your real experience. HexaCv improves clarity and ATS fit without
+              Start from your real experience. HexaCV improves clarity and ATS fit without
               adding anything you did not do.
             </p>
             <div className="mx-auto mt-6 max-w-xs">

@@ -1,6 +1,7 @@
 /** Turns qualifying jobs into scheduled emails, each with its own CV. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
 import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail } from "@shared/applications";
+import { asksOwnDetails } from "@shared/applyAsks";
 import { composeEmail } from "../applications/email";
 import { jobSkills } from "../applications/draft";
 import { writeDraft } from "../applications/draftService";
@@ -56,8 +57,10 @@ async function prepareOne(
   now: Date,
   deps: PrepareDeps,
   /** Prepared and then left for the person's yes. */
-  ask = false
-): Promise<boolean> {
+  ask = false,
+  /** Room for another question. */
+  canAsk = true
+): Promise<false | "scheduled" | "asked"> {
   const { userId } = rule;
   const id = queueId(userId, candidate.company, candidate.title, candidate.to!, test);
   const existing = await getItem(id);
@@ -69,6 +72,11 @@ async function prepareOne(
   );
   let app = await getApplication(userId, applicationId);
   if (!test && APPLIED.includes(app.status)) return false;
+  // Salary or notice period asked for: never sent on its own, unless they have written the email.
+  const details = !test && !app.email?.edited && asksOwnDetails(app.job.description);
+  // A post of their own is sent by hand instead.
+  if (details && (!candidate.jobId || !canAsk)) return false;
+  ask ||= details;
   // Written from an older CV: write it again, unless the person has made the email their own.
   if (await cvChanged(app, rule.resumeId)) {
     if (app.email?.edited || app.draftCount >= MAX_DRAFTS) return false;
@@ -90,6 +98,7 @@ async function prepareOne(
     jobId: candidate.jobId,
     postId: candidate.postId,
     applicationId,
+    ...(details && { askFor: "details" as const }),
     title: candidate.title,
     company: candidate.company,
     to: candidate.to!,
@@ -113,7 +122,7 @@ async function prepareOne(
     ...(app.status === "draft" && { status: "ready" }),
   }));
   await logActivity(userId, ask ? "confirm" : "scheduled", `${candidate.title} at ${candidate.company}, to ${candidate.to}`);
-  return true;
+  return ask ? "asked" : "scheduled";
 }
 
 /** Why nothing can be prepared for this person at all, or null. */
@@ -171,9 +180,10 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
     const ask = !test && !!candidate.confirm;
     if (ask ? asking >= MAX_ASKING : room <= 0) continue;
     try {
-      if (await prepareOne(rule, settings, candidate, test, now, deps, ask)) {
+      const outcome = await prepareOne(rule, settings, candidate, test, now, deps, ask, asking < MAX_ASKING);
+      if (outcome) {
         added++;
-        if (ask) asking++;
+        if (outcome === "asked") asking++;
         else room--;
         recently.add(candidate.to.toLowerCase());
         taken.add(roleKey(candidate));

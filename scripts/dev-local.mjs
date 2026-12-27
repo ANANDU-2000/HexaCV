@@ -22,7 +22,9 @@ const env = {
   HOST: "127.0.0.1",
   DATA_STORE: "memory",
   // Keeps local accounts, CVs and the Gmail connection across restarts. Ignored by git.
-  LOCAL_STORE_FILE: ".data/local-store.json",
+  // `--store=<file>` keeps a run apart from your usual local data.
+  LOCAL_STORE_FILE:
+    process.argv.find(a => a.startsWith("--store="))?.slice(8) ?? ".data/local-store.json",
   FIREBASE_PROJECT_ID: "demo-hexacv",
   FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099",
   VITE_FIREBASE_PROJECT_ID: "demo-hexacv",

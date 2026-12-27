@@ -126,10 +126,10 @@ export function levelOf(title: string): JobLevel {
   return "unknown";
 }
 
-const YEARS = /\b(\d{1,2})(?:\.\d)?\s*(\+|plus)?\s*(?:(-|–|—|to)\s*\d{1,2}(?:\.\d)?\s*(\+)?\s*)?(?:years?|yrs?)\b/gi;
+const YEARS = /\b(\d{1,2})(?:\.\d)?\s*(\+|plus)?\s*(?:(-\s*to|-|–|—|to)\s*\d{1,2}(?:\.\d)?\s*(\+)?\s*)?(?:years?|yrs?)\b/gi;
 /** Years that describe the company, an age or a contract, not what the applicant needs. */
 const NOT_ASKED_BEFORE = /(\b(last|past|founded|for over|for more than|for nearly|in our|period of|combined|collective)|(^|\n)\s*for)\s*$/i;
-const NOT_ASKED_AFTER = /^\s*(ago\b|of age\b|old\b|in business\b|of (building|innovation|history|growth|trust|operations?|combined|collective)\b)/i;
+const NOT_ASKED_AFTER = /^\s*(ago\b|of age\b|old\b|in business\b|of ((building|innovation|history|growth|trust|combined|collective)\b|operations?\b(?![^.\n]{0,30}\bexperience\b)))/i;
 
 /**
  * The years of experience the description asks for. Separate requirements add up
@@ -217,7 +217,8 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
     cities,
     workMode: workModeOf(raw),
     level: levelOf(title),
-    minYears: minYearsOf(description),
+    // "Required Experience 6+ years" is often only in the title.
+    minYears: minYearsOf(`${title}\n${description}`),
     isTech: isTechTitle(title),
     skills: extractSkills(`${title}\n${description}`),
     employmentType: raw.employmentType?.trim() || null,

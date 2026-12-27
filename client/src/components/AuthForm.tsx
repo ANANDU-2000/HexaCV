@@ -285,7 +285,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </p>
 
           <p className="mt-5 text-center text-[11px] leading-relaxed text-muted-foreground">
-            By continuing, you agree to HexaCv&apos;s{" "}
+            By continuing, you agree to HexaCV&apos;s{" "}
             <Link href="/terms" className="underline">
               Terms
             </Link>{" "}

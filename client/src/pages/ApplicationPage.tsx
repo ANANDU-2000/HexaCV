@@ -687,9 +687,20 @@ export default function ApplicationPage() {
               ) : (
                 mail && (
                   <>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      This job gives no application email, so you apply on the employer's site with the CV above.
-                    </p>
+                    {/* A job typed in by hand is never emailed: only listings and saved hiring posts are. */}
+                    {/_m[0-9a-f]{32}$/.test(app.id) && /\S+@\S+\.[a-z]{2,}/i.test(app.job.description) ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        HexaCV emails only job listings and your saved hiring posts.{" "}
+                        <Link href="/jobs/add" className="underline" onClick={() => sessionStorage.setItem("hexacv:post", app.job.description)}>
+                          Add this as a hiring post
+                        </Link>{" "}
+                        to get the email written and addressed.
+                      </p>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        This job gives no application email, so you apply on the employer's site with the CV above.
+                      </p>
+                    )}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {app.job.applyUrl && (
                         <Button asChild variant="accent" className="h-11">

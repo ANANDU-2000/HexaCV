@@ -128,6 +128,12 @@ const trpcClient = trpc.createClient({
         if (guestSessionId) headers["x-guest-session-id"] = guestSessionId;
         return headers;
       },
+      // "Failed to fetch" tells nobody anything.
+      fetch: (input, init) =>
+        fetch(input, init as RequestInit).catch(error => {
+          if (error?.name !== "TypeError") throw error;
+          throw new Error("Can't reach HexaCV. Check your connection and try again.");
+        }),
     }),
   ],
 });

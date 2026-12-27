@@ -1,6 +1,7 @@
 /** Filtering, sorting and paging over the job index. */
 import type { CareerProfile, JobDetail, JobMatch, JobSummary, WorkMode } from "@shared/jobs";
-import { canMatch, compareMatches, matchJob } from "@shared/matching";
+import { blockers, canMatch, compareMatches, matchJob } from "@shared/matching";
+import { matchingRole, namesAnotherTech } from "@shared/recommend";
 import { normalizeRole } from "@shared/roles";
 import { getStore } from "../store";
 import { getBlockedJobs } from "./blocked";
@@ -52,6 +53,16 @@ function passes(job: JobSummary, filters: JobFilters, words: string[], since: st
   return true;
 }
 
+type Ranked = { job: JobSummary; match: JobMatch };
+
+/** Best fit: nothing ruling it out, then the person's own roles, then skills. */
+export function byFit(profile: CareerProfile) {
+  const role = ({ job }: Ranked) =>
+    matchingRole(job.title, profile.targetRoles) ? 0 : namesAnotherTech(job.title, profile.skills) ? 2 : 1;
+  return (a: Ranked, b: Ranked) =>
+    blockers(a.match).length - blockers(b.match).length || role(a) - role(b) || compareMatches(a.match, b.match);
+}
+
 export async function searchJobs(filters: JobFilters, profile: CareerProfile | null, now = new Date()) {
   const index = await readIndex();
   const words = (filters.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
@@ -67,9 +78,10 @@ export async function searchJobs(filters: JobFilters, profile: CareerProfile | n
       return { job, match: matching ? matchJob(job, matching) : null };
     });
 
+  const fit = matching && byFit(matching);
   rows.sort((a, b) => {
-    if (filters.sort === "match" && a.match && b.match) {
-      const best = compareMatches(a.match, b.match);
+    if (filters.sort === "match" && fit && a.match && b.match) {
+      const best = fit(a as Ranked, b as Ranked);
       if (best) return best;
     }
     return dateOf(b.job).localeCompare(dateOf(a.job));

@@ -7,7 +7,7 @@ import { getStore } from "../store";
 import type { FetchDeps } from "./http";
 import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIndex";
 import { officialHiringPage, type OfficialDeps } from "../recipients/official";
-import { hashOf, normalizeJob, type NormalizedJob } from "./normalize";
+import { hashOf, minYearsOf, normalizeJob, type NormalizedJob } from "./normalize";
 import { PROVIDERS, isJSearchConfigured } from "./providers";
 import {
   getJobSettings,
@@ -25,6 +25,8 @@ const WRITE_CONCURRENCY = 20;
 const LOCK_MS = 15 * 60_000;
 /** Company sites read in one run to check a contact address. */
 const SITES_PER_RUN = 25;
+/** The hourly function stops at 9 minutes: no new source starts late, so there is time to save. */
+const FETCH_BUDGET_MS = 6 * 60_000;
 
 export type IngestResult = {
   ran: number;
@@ -43,6 +45,7 @@ export type IngestOptions = {
   deps?: FetchDeps;
   /** How company hiring pages are read. Left out, they are only read on a live run. */
   official?: OfficialDeps;
+  budgetMs?: number;
 };
 
 async function inBatches<T>(items: T[], run: (item: T) => Promise<unknown>): Promise<void> {
@@ -133,6 +136,9 @@ async function run(options: IngestOptions): Promise<IngestResult> {
   const changed: Array<{ entry: IndexEntry; description: string }> = [];
   const closed: string[] = [];
   const result: IngestResult = { ran: 0, failed: 0, added: 0, closed: 0, open: 0 };
+  // A source counts as read only once its jobs are saved.
+  const read: JobSource[] = [];
+  const started = Date.now();
 
   const close = (entry: IndexEntry) => {
     next.delete(entry.id);
@@ -151,6 +157,8 @@ async function run(options: IngestOptions): Promise<IngestResult> {
       continue;
     }
     if (!options.force && !isDue(source, settings, now)) continue;
+    // Left due, so the next run takes it first among the ones still waiting.
+    if (result.ran && Date.now() - started >= (options.budgetMs ?? FETCH_BUDGET_MS)) continue;
 
     if (source.type === "jsearch") {
       if (options.boardsOnly) continue;
@@ -191,7 +199,8 @@ async function run(options: IngestOptions): Promise<IngestResult> {
       for (const { externalId, closesAt } of fetched.kept ?? []) {
         const entry = held.get(hashOf(source.id, externalId))!;
         found.add(entry.id);
-        next.set(entry.id, { ...entry, closesAt: closesAt ?? entry.closesAt, lastSeenAt: stamp });
+        // The text is not read again, so years named in the title are picked up here.
+        next.set(entry.id, { ...entry, minYears: entry.minYears ?? minYearsOf(entry.title), closesAt: closesAt ?? entry.closesAt, lastSeenAt: stamp });
       }
       for (const job of jobs) {
         const before = previous.get(job.id);
@@ -209,7 +218,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
         if (provider.complete || now.getTime() - Date.parse(old.lastSeenAt) > SEARCH_EXPIRY_MS) close(old);
       }
 
-      await saveSource({
+      read.push({
         ...source,
         // Listings still waiting are fetched on the next hourly run, not hours later.
         lastRunAt: fetched.more ? null : stamp,
@@ -237,6 +246,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     if (official) await proveContacts(Array.from(next.values()), official, now);
     await writeIndex(markDuplicates(Array.from(next.values())), now);
   }
+  for (const source of read) await saveSource(source);
 
   result.closed = closed.length;
   result.open = Array.from(next.values()).length;

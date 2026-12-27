@@ -420,6 +420,18 @@ describe("automatic sending", () => {
     expect(await getStore().list("confirmedContacts", {})).toHaveLength(0);
   });
 
+  it("waits for a yes when the listing asks for salary or notice period", async () => {
+    await list([["a", "React Developer", { company: "Beta" }]]);
+    await getStore().set("jobs", "a".repeat(32), {
+      ...(await getStore().get<object>("jobs", "a".repeat(32))),
+      description: "Send your resume to us with your notice period and expected salary.",
+    });
+    await run(MORNING);
+    await run(later(24 * 60));
+    expect(sent).toHaveLength(0);
+    expect(await items()).toMatchObject([{ status: "confirm", askFor: "details" }]);
+  });
+
   it("remembers that the roles and places were checked", async () => {
     await caller().automation.confirmProfile();
     expect((await caller().automation.overview()).rule.confirmedAt).toBeTruthy();

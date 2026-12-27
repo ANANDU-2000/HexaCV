@@ -90,6 +90,8 @@ export type QueueItem = {
   jobId: string | null;
   postId: string | null;
   applicationId: string;
+  /** Set when it waits for a yes because the listing asks for something only the person knows. */
+  askFor?: "details";
   title: string;
   company: string;
   /** Test emails of this one sent or queued today. */

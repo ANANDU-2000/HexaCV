@@ -608,7 +608,7 @@ function BuilderHeader({
             <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold text-primary">HexaCv</p>
+            <p className="truncate font-display text-sm font-semibold text-primary">HexaCV</p>
             <p className="truncate text-xs font-semibold text-muted-foreground">{modeTitle}</p>
           </div>
         </div>
@@ -1061,6 +1061,7 @@ function DraftsList({
               </Badge>
               <div className="flex gap-1">
                 <Button
+                  aria-label="Open resume"
                   size="icon"
                   variant="ghost"
                   onClick={(event) => {
@@ -1072,6 +1073,7 @@ function DraftsList({
                   <Edit3 className="h-3.5 w-3.5" />
                 </Button>
                 <Button
+                  aria-label="Delete resume"
                   size="icon"
                   variant="ghost"
                   onClick={(event) => onDelete(resume.id, event)}

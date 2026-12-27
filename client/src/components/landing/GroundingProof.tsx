@@ -12,7 +12,7 @@ export default function GroundingProof() {
             If it is not in your source, it does not stay
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-base text-muted-foreground">
-            HexaCv rewrites for clarity, then checks every claim against your upload or notes.
+            HexaCV rewrites for clarity, then checks every claim against your upload or notes.
             Filler and untraceable claims are stripped. Here is what that looks like.
           </p>
         </div>

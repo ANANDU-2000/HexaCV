@@ -3,7 +3,7 @@ import { matchJob } from "@shared/matching";
 import { EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
 import { canonicalSkill, extractSkills } from "@shared/skills";
 import type { TrpcContext } from "./_core/context";
-import { resetStoreForTests } from "./store";
+import { getStore, resetStoreForTests } from "./store";
 import { fetchJson } from "./jobs/http";
 import { runIngestion } from "./jobs/ingest";
 import { clearIndexCache, readIndex } from "./jobs/jobIndex";
@@ -87,6 +87,10 @@ describe("reading listings", () => {
     expect(minYearsOf("For 10+ years we have served customers")).toBeNull();
     expect(minYearsOf("We were founded 5 years ago")).toBeNull();
     expect(minYearsOf("You must be 18+ years of age")).toBeNull();
+    expect(minYearsOf("Oracle APEX Developer:Required Experience 6+ years\nRole purpose")).toBe(6);
+    expect(minYearsOf("Consultant: Required Experience : 7-to 10 Years")).toBe(7);
+    expect(minYearsOf("• 1-2 years of operations experience with processing")).toBe(1);
+    expect(minYearsOf("25+ years of trust and excellence")).toBeNull();
     expect(levelOf("Software Engineer II")).toBe("mid");
     expect(levelOf("SDE-1")).toBe("entry");
     expect(levelOf("Site Reliability Engineer- II")).toBe("mid");
@@ -283,5 +287,27 @@ describe("job routes", () => {
     await expect(
       admin.jobSources.add({ type: "greenhouse", token: "../evil", company: "X" })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("a refresh that is cut short", () => {
+  it("does not mark a source read when its jobs were not saved", async () => {
+    await onlySources(board);
+    const store = getStore();
+    const set = store.set.bind(store);
+    vi.spyOn(store, "set").mockImplementation(async (collection, id, data) => {
+      if (collection === "jobs") throw new Error("stopped");
+      return set(collection, id, data);
+    });
+    await expect(runIngestion({ force: true, deps: serving([posting(1)]) })).rejects.toThrow("stopped");
+    vi.restoreAllMocks();
+    expect((await listSources()).find(s => s.id === "greenhouse-acme")?.lastRunAt).toBeNull();
+  });
+
+  it("leaves the remaining sources due once its time is used", async () => {
+    await onlySources(board, { type: "greenhouse", token: "globex", company: "Globex" });
+    const result = await runIngestion({ force: true, budgetMs: 0, deps: serving([posting(1)]) });
+    expect(result?.ran).toBe(1);
+    expect((await listSources()).filter(s => s.enabled && !s.lastRunAt)).toHaveLength(1);
   });
 });

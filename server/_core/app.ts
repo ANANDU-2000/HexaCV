@@ -24,6 +24,7 @@ export type CreateAppOptions = {
 export function createApp(options: CreateAppOptions = {}): Express {
   const { serveClient = false } = options;
   const app = express();
+  app.disable("x-powered-by");
 
   // Behind a proxy, req.ip must be the visitor, or everyone shares one rate
   // limit. Cloud Functions reached through Vercel is two hops; check it after a

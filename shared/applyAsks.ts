@@ -48,6 +48,10 @@ const split = (text: string) =>
     // A list's own numbering is not a sentence.
     .filter(part => part && !/^\W*\d{1,2}[.)]?\W*$/.test(part));
 
+/** Details only the person can give, so an email without them is not ready to go. */
+export const asksOwnDetails = (post: string) =>
+  /\b(notice period|(current|expected) (ctc|salary|remuneration|compensation))\b/i.test(post);
+
 export function applyAsks(post: string): ApplyAsks {
   const text = plainAddresses(post);
   const parts = split(text);
@@ -60,7 +64,7 @@ export function applyAsks(post: string): ApplyAsks {
     if (!APPLY.test(sentence) && !OWN_WORDS.test(sentence)) return;
     add(sentence);
     // "…and include:" is followed by the list itself.
-    if (sentence.endsWith(":")) parts.slice(i + 1, i + 5).filter(next => next.length < 200).forEach(add);
+    if (sentence.endsWith(":") || /\bfollowing\b/i.test(sentence)) parts.slice(i + 1, i + 5).filter(next => next.length < 200).forEach(add);
   });
 
   const subject = SUBJECT.map(pattern => pattern.exec(text)?.[1]).find(Boolean) ?? TAG.exec(text)?.[1] ?? "";
@@ -70,7 +74,7 @@ export function applyAsks(post: string): ApplyAsks {
     requirements: Array.from(requirements).slice(0, 6),
     subject: subject.trim(),
     reference: REFERENCE.exec(text)?.[1] ?? "",
-    wantsLocation: /\bwhere you(['’]re| are) (based|located)\b|\byour (current )?location\b/i.test(asked),
+    wantsLocation: /\bwhere you(['’]re| are) (based|located)\b|\byour (current )?location\b|\bcurrent location\b/i.test(asked),
     wantsLinks: /\b(github|portfolio|linkedin)\b/i.test(asked),
   };
 }

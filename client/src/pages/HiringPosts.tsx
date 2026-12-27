@@ -20,7 +20,9 @@ const blank = { title: "", company: "", location: "", deadline: "", salary: "", 
 export default function HiringPosts() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
-  const [text, setText] = useState("");
+  // A post typed into an application can be carried over instead of pasted again.
+  const [text, setText] = useState(() => sessionStorage.getItem("hexacv:post") ?? "");
+  useEffect(() => sessionStorage.removeItem("hexacv:post"), []);
   const [sourceUrl, setSourceUrl] = useState("");
   const [analysis, setAnalysis] = useState<PostAnalysis | null>(null);
   const [form, setForm] = useState(blank);
