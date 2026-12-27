@@ -480,6 +480,11 @@ export function estimateCostUsd(
   } else if (m.startsWith("gpt-")) {
     inPerM = 0.15;
     outPerM = 0.6;
+  } else if (m) {
+    // Used only when OpenRouter reports no cost. The highest listed DeepSeek V4.1
+    // Flash rates (Dec 2026), so budgets are never under-counted.
+    inPerM = 0.58;
+    outPerM = 2.4;
   }
   return (tokensIn / 1_000_000) * inPerM + (tokensOut / 1_000_000) * outPerM;
 }

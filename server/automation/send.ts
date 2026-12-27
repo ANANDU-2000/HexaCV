@@ -17,6 +17,7 @@ import { cvSections } from "./prepare";
 import { listByStatus, listItems, logActivity, moveItem, recentAddresses, removeItem, roleKey } from "./queue";
 import { inWindow, localParts, nextSendTime } from "./time";
 import { usage } from "./usage";
+import { NO_SENDS_LEFT, chargeSend, sendAllowance } from "./sendCredits";
 
 const MAX_ATTEMPTS = 3;
 const RETRY_MINUTES = 15;
@@ -192,6 +193,28 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
     await postpone(item.manual ? new Date(now.getTime() + 86_400_000) : nextSendTime(now, rule, localParts(now, rule.timezone).day));
     return null;
   }
+  // The plan's own allowance. Tests reach only the person, so they don't count.
+  if (!item.test) {
+    const room = await sendAllowance(item.userId, settings);
+    if (room.left <= 0) {
+      if (item.manual) {
+        await moveItem(item.id, ["scheduled"], { status: "failed", error: NO_SENDS_LEFT });
+        await setDelivery(item, "failed");
+      } else {
+        await patchRule(item.userId, { status: "paused", note: NO_SENDS_LEFT });
+      }
+      return null;
+    }
+    if (used.today >= room.perDay) {
+      if (item.manual) {
+        await moveItem(item.id, ["scheduled"], { status: "failed", error: `Your plan allows ${room.perDay} emails a day. Try again tomorrow.` });
+        await setDelivery(item, "failed");
+      } else {
+        await postpone(nextSendTime(now, rule, localParts(now, rule.timezone).day));
+      }
+      return null;
+    }
+  }
 
   const app = await getApplication(item.userId, item.applicationId);
   let pdf: Buffer;
@@ -236,6 +259,13 @@ async function deliver(
       attachment: { name: cvFileName(cvSections(app), item.company), mimeType: "application/pdf", bytes: pdf },
     });
     await moveItem(item.id, ["sending"], { status: "sent", sentAt: now.toISOString(), messageId, error: null });
+    // Gmail accepted it: only now does it use one of the plan's sends.
+    try {
+      await chargeSend(item, messageId ?? null, now);
+    } catch (error) {
+      // The email has gone; a failed count must not turn it into a resend.
+      console.error("[automation] send not counted:", (error as Error).message);
+    }
     await setDelivery(item, "sent", messageId);
     await logActivity(item.userId, "sent", `${label(item)}${item.test ? " (test, to yourself)" : `, to ${item.to}`}`);
     return true;

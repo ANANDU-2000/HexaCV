@@ -411,6 +411,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
+  // Ask OpenRouter for the charged cost, so AI spend per application is measured, not guessed.
+  payload.usage = { include: true };
+
   const config = openRouter();
   // A "gpt-" name from an older caller means "whatever is configured".
   payload.model = (model?.startsWith("gpt-") ? undefined : model) || config.defaultModel;

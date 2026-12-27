@@ -10,6 +10,7 @@ import { sendOne } from "./automation/send";
 import { getRule } from "./automation/access";
 import type { PrepareDeps } from "./automation/prepare";
 import * as db from "./db";
+import { getPass } from "./billing/plans";
 import { SEND_SCOPE, type GmailDeps } from "./gmail/client";
 import { finishConnect, receiveCallback, startConnect } from "./gmail/connection";
 import { removePost, savePost } from "./hiring/posts";
@@ -600,6 +601,52 @@ describe("sending it yourself", () => {
     await expect(sendNow(USER, id, true, MORNING, gmail)).rejects.toThrow("Pro pass");
     expect(sent).toHaveLength(0);
     expect(await items()).toEqual([]);
+  });
+
+  it("uses a pass send only when Gmail accepts a real email", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await db.updateSubscription(USER, "starter");
+    const id = await ready("Acme");
+    await sendNow(USER, id, true, MORNING, gmail);
+    expect((await getPass(USER))?.sent).toBe(0);
+    await sendNow(USER, id, false, later(1), gmail);
+    const pass = await getPass(USER);
+    expect(pass).toMatchObject({ tier: "starter", sends: 25, sent: 1, sendsPerDay: 5 });
+    expect(await getStore().list("sendCharges")).toHaveLength(1);
+  });
+
+  it("uses no send when Gmail refuses or doesn't confirm", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await db.updateSubscription(USER, "starter");
+    sendAnswer = () => new Response("bad request", { status: 400 });
+    await expect(sendNow(USER, await ready("Acme"), false, MORNING, gmail)).rejects.toThrow();
+    expect((await getPass(USER))?.sent).toBe(0);
+    expect(await getStore().list("sendCharges")).toEqual([]);
+  });
+
+  it("stops when the pass has no sends left, and keeps unused sends for the next pass", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await db.updateSubscription(USER, "starter");
+    const pass = (await getPass(USER))!;
+    await getStore().set("subscriptions", USER, { ...pass, sends: 1, sent: 0 });
+    await sendNow(USER, await ready("Acme"), false, MORNING, gmail);
+    await expect(sendNow(USER, await ready("Beta"), false, later(1), gmail)).rejects.toThrow("no Auto Apply sends left");
+    expect(sent).toHaveLength(1);
+    // An ended pass with sends left over carries them into the next one.
+    await getStore().set("subscriptions", USER, { ...(await getPass(USER))!, sends: 5, sent: 2, endDate: new Date(Date.now() - 1000) });
+    await db.updateSubscription(USER, "starter");
+    expect(await getPass(USER)).toMatchObject({ sends: 28, sent: 0 });
+  });
+
+  it("holds to the plan's daily cap even when the person's own limit is higher", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await patchRule(USER, { dailyLimit: 10 });
+    await db.updateSubscription(USER, "starter");
+    const pass = (await getPass(USER))!;
+    await getStore().set("subscriptions", USER, { ...pass, sendsPerDay: 1 });
+    await sendNow(USER, await ready("Acme"), false, MORNING, gmail);
+    await expect(sendNow(USER, await ready("Beta"), false, later(1), gmail)).rejects.toThrow("1 emails a day");
+    expect(sent).toHaveLength(1);
   });
 
   it("holds a scheduled email while paused, and Stop all cancels it", async () => {

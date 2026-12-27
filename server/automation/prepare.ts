@@ -25,6 +25,7 @@ import { APPLIED, findCandidates, type Candidate } from "./match";
 import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
 import { nextSendTime } from "./time";
 import { usage } from "./usage";
+import { NO_SENDS_LEFT, sendAllowance } from "./sendCredits";
 
 const PER_PERSON_PER_RUN = 2;
 
@@ -34,7 +35,8 @@ export type PrepareDeps = {
 };
 
 export const livePrepare: PrepareDeps = {
-  draft: (userId, id) => writeDraft(userId, id, []),
+  // Auto Apply is paid for in sends, used only when Gmail accepts an email, not in credits.
+  draft: (userId, id) => writeDraft(userId, id, [], { chargeCredit: false }),
   compose: (userId, app, instructions) =>
     composeEmail(app, { instructions, useAi: true, opts: { userId, planTier: "paid", applicationId: app.id } }),
 };
@@ -156,7 +158,14 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
     Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) - used.week - used.waiting,
     monthLeft
   );
-  const monthNote = monthLeft <= 0 ? `You've reached the ${monthly} emails allowed in 30 days.` : null;
+  let monthNote = monthLeft <= 0 ? `You've reached the ${monthly} emails allowed in 30 days.` : null;
+  if (!test) {
+    // Prepare no more than the plan can still send, so AI isn't spent on emails that can't go.
+    const plan = await sendAllowance(userId, settings);
+    const planLeft = plan.left - used.waiting;
+    room = Math.min(room, planLeft, plan.perDay - used.today - used.waiting);
+    if (plan.left <= 0) monthNote = NO_SENDS_LEFT;
+  }
   const budget = Math.min(PER_PERSON_PER_RUN, limit);
   let asking = items.filter(i => i.status === "confirm").length;
   if (budget <= 0 || (room <= 0 && (test || asking >= MAX_ASKING))) {

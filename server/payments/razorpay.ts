@@ -4,6 +4,7 @@
  */
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { extendPass, getPlans, shrinkPass, type Pass } from "../billing/plans";
+import { type PaidTier } from "../../shared/plans";
 import { ENV } from "../_core/env";
 import { getStore } from "../store";
 
@@ -18,6 +19,9 @@ export type PaymentOrder = {
   /** What this order buys, fixed when it is created. */
   days: number;
   credits: number;
+  /** Auto Apply emails and daily cap the order buys. Older orders have neither. */
+  sends?: number;
+  sendsPerDay?: number;
   razorpayOrderId: string;
   razorpayPaymentId: string | null;
   status: PaymentOrderStatus;
@@ -116,15 +120,19 @@ export function paymentMode(): "off" | "test" | "live" {
   }
 }
 
-/** Create a Razorpay order for one Pro pass and store it as pending. */
-export async function createRazorpayOrder(params: { userId: string }): Promise<{
+export class PlanNotForSaleError extends Error {}
+
+/** Create a Razorpay order for one pass of the chosen tier and store it as pending. */
+export async function createRazorpayOrder(params: { userId: string; tier?: PaidTier }): Promise<{
   keyId: string;
   orderId: string;
   amount: number;
   currency: string;
 }> {
+  const tier: PaidTier = params.tier ?? "pro";
+  const plan = (await getPlans())[tier];
+  if (!plan.forSale) throw new PlanNotForSaleError(`${plan.name} isn't on sale.`);
   const { keyId, auth } = requireKeys();
-  const { pro } = await getPlans();
 
   const res = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
@@ -133,11 +141,11 @@ export async function createRazorpayOrder(params: { userId: string }): Promise<{
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      amount: pro.pricePaise,
+      amount: plan.pricePaise,
       currency: "INR",
       // Razorpay rejects receipts longer than 40 characters.
       receipt: `hcv_${randomUUID().replace(/-/g, "")}`,
-      notes: { userId: params.userId, tier: "pro" },
+      notes: { userId: params.userId, tier },
     }),
   });
   if (!res.ok) {
@@ -151,11 +159,13 @@ export async function createRazorpayOrder(params: { userId: string }): Promise<{
   const row: PaymentOrder = {
     id: randomUUID(),
     userId: params.userId,
-    tier: "pro",
-    amountPaise: pro.pricePaise,
+    tier,
+    amountPaise: plan.pricePaise,
     currency: "INR",
-    days: pro.days,
-    credits: pro.credits,
+    days: plan.days,
+    credits: plan.credits,
+    sends: plan.sends,
+    sendsPerDay: plan.sendsPerDay,
     razorpayOrderId: order.id,
     razorpayPaymentId: null,
     status: "pending",
@@ -164,7 +174,7 @@ export async function createRazorpayOrder(params: { userId: string }): Promise<{
   };
   await getStore().set(ORDERS, row.razorpayOrderId, row);
 
-  return { keyId, orderId: order.id, amount: pro.pricePaise, currency: "INR" };
+  return { keyId, orderId: order.id, amount: plan.pricePaise, currency: "INR" };
 }
 
 /**
@@ -200,7 +210,7 @@ export async function fulfillVerifiedPayment(params: {
       razorpayPaymentId: params.razorpayPaymentId || order.razorpayPaymentId,
       updatedAt: new Date(),
     };
-    tx.set("subscriptions", order.userId, extendPass(pass, order.userId, order, "razorpay"));
+    tx.set("subscriptions", order.userId, extendPass(pass, order.userId, order, "razorpay", order.tier || "pro"));
     tx.set(ORDERS, razorpayOrderId, updated);
 
     return { duplicate: false, order: updated };
@@ -299,6 +309,8 @@ export async function listUserPayments(userId: string) {
       createdAt: order.createdAt,
       amountPaise: order.amountPaise,
       days: order.days,
+      tier: order.tier || "pro",
+      sends: order.sends ?? null,
       status: order.status,
       paymentId: order.razorpayPaymentId,
     }));

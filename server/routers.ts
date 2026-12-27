@@ -21,13 +21,14 @@ import { TRPCError } from "@trpc/server";
 import { runResumePipeline } from "./ai/pipelineOrchestrator";
 import {
   createRazorpayOrder,
+  PlanNotForSaleError,
   verifyAndFulfillCheckout,
   listPaymentOrders,
   listUserPayments,
   paymentMode,
   adminRefundPaymentOrder,
 } from "./payments/razorpay";
-import { getPlans, isEffectivelyPaid } from "./billing/plans";
+import { getPass, getPlans, isActivePass, isEffectivelyPaid } from "./billing/plans";
 import {
   getUsage,
   consumeBuildCredit,
@@ -1212,17 +1213,32 @@ export const appRouter = router({
     /** Price and limits, for the public pricing page. */
     plans: publicProcedure.query(() => getPlans()),
 
-    status: protectedProcedure.query(async ({ ctx }) => ({
-      ...(await getUsage(ctx.user.id)),
-      mode: paymentMode(),
-    })),
+    status: protectedProcedure.query(async ({ ctx }) => {
+      const pass = await getPass(ctx.user.id);
+      const active = isActivePass(pass);
+      return {
+        ...(await getUsage(ctx.user.id)),
+        mode: paymentMode(),
+        tier: active ? pass.tier : "free",
+        // Auto Apply emails on the current pass: used only when Gmail accepts one.
+        sends:
+          active && pass.sends !== undefined
+            ? { total: pass.sends, sent: pass.sent ?? 0, perDay: pass.sendsPerDay ?? 0 }
+            : null,
+      };
+    }),
 
     history: protectedProcedure.query(({ ctx }) => listUserPayments(ctx.user.id)),
 
-    createCheckoutSession: protectedProcedure.mutation(async ({ ctx }) => {
+    createCheckoutSession: protectedProcedure
+      .input(z.object({ tier: z.enum(["starter", "pro", "proPlus"]).default("pro") }).optional())
+      .mutation(async ({ ctx, input }) => {
       try {
-        return await createRazorpayOrder({ userId: ctx.user.id });
+        return await createRazorpayOrder({ userId: ctx.user.id, tier: input?.tier ?? "pro" });
       } catch (e: any) {
+        if (e instanceof PlanNotForSaleError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+        }
         console.error("Razorpay order creation error:", e.message);
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
