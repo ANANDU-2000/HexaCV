@@ -45,17 +45,15 @@ npx firebase-tools functions:secrets:set TOKEN_ENCRYPTION_KEY
 
 ## Applying for verification
 
-State on 27 December 2026: branding is verified and published (home, privacy, terms and contact set), `gmail.send`, `openid` and `email` are under Data access with the justification below, and the `HexaCV Gmail` client has the live redirect URI. **Only the demo video is missing, so nothing has been submitted for data access.**
+**Submitted on 27 December 2026. Google shows data access as under review.** Branding is verified and published. The demo video is on YouTube as unlisted, with its link saved under Data access.
 
-**Left to do**
+**While the review runs**
 
-1. Record the video below on the live site and upload it to YouTube as **Unlisted**.
-2. **Data access:** paste the link under **Demo video** and save.
-3. **Verification centre, Prepare for verification:** confirm and submit.
+- Watch the project's contact inbox: Google sends questions and rejections there.
+- The home page does not yet describe Auto Apply or why it asks for Gmail, which Google's verification requirements ask for. Expect a question about it, or fix it first.
+- The live privacy page still says the support address is "to be published". Set `VITE_SUPPORT_EMAIL` on Vercel.
 
-Before submitting, set `VITE_SUPPORT_EMAIL` on Vercel: the live privacy page still says the support address is "to be published".
-
-**Justification to paste**
+**Justification given**
 
 > HexaCV helps job seekers in India apply for jobs by email. A user uploads a CV, chooses roles and limits, connects Gmail and turns sending on. HexaCV then writes a CV and a short email for each suitable job and sends it from the user's own address, within the daily limit and hours the user set. The user can pause or disconnect at any time.
 >
