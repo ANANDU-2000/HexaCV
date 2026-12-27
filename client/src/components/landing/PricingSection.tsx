@@ -11,6 +11,8 @@ const BOTH = ["Job search and skill matching", "Saved jobs and application track
 export default function PricingSection() {
   const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
   const { free, pro } = plans.data ?? DEFAULT_PLANS;
+  // Until the server answers (and in the prerendered page), no price is shown that it may not charge.
+  const known = !plans.isPlaceholderData && !!plans.data;
   const cards = [
     {
       name: "Free",
@@ -21,8 +23,8 @@ export default function PricingSection() {
     },
     {
       name: "Pro pass",
-      price: rupees(pro.pricePaise),
-      period: `for ${pro.days} days, paid once`,
+      price: known ? rupees(pro.pricePaise) : "…",
+      period: known ? `for ${pro.days} days, paid once` : "paid once",
       lines: [`${pro.credits} AI credits for the ${pro.days} days`, "Everything in Free", "Never renews by itself"],
       cta: { label: "Get the Pro pass", href: "/dashboard/billing", variant: "accent" as const },
     },

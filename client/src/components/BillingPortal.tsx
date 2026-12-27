@@ -16,7 +16,7 @@ export default function BillingPortal() {
   const history = trpc.billing.history.useQuery();
   const { buy, busy } = useProCheckout();
   const [agreed, setAgreed] = useState(false);
-  const offers = offersFrom(plans.data);
+  const offers = plans.isPlaceholderData ? [] : offersFrom(plans.data);
   const asked = new URLSearchParams(window.location.search).get("tier");
   const [tier, setTier] = useState<PaidTier>(isPaidTier(asked) ? asked : "pro");
   const chosen = offers.find(offer => offer.tier === tier) ?? offers[0];
