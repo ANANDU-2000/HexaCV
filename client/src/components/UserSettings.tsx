@@ -210,7 +210,7 @@ export default function UserSettings() {
   const { user } = useAuth();
   if (!user) return <SignInPrompt title="Settings" body="Log in to manage your account and job search." />;
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
+    <div className="w-full max-w-2xl space-y-4">
       <h1 className="font-display text-2xl font-semibold">Settings</h1>
       {user.suspended && (
         <p role="alert" className="rounded-xl border border-destructive p-4 text-sm">

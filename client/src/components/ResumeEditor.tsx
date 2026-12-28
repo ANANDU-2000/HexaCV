@@ -455,6 +455,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         <ArrowLeft className="h-4 w-4" /> Back to this CV
       </Link>
 
+      <h1 className="sr-only">Edit CV</h1>
       <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="CV name"

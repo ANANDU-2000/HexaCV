@@ -228,7 +228,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   <button
                     type="button"
                     onClick={resetPassword}
-                    className="text-xs font-semibold text-primary hover:underline"
+                    className="-my-2 inline-flex min-h-9 items-center text-xs font-semibold text-primary hover:underline"
                   >
                     Forgot password?
                   </button>

@@ -39,7 +39,7 @@ export default function Applications() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-3xl">Applications</h1>
           {user && (

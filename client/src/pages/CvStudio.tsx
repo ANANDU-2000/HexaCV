@@ -116,7 +116,7 @@ function CvList() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-4 font-sans">
+    <div className="flex w-full flex-col gap-5 pb-4 font-sans">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl">My CV</h1>
@@ -209,9 +209,9 @@ function CvList() {
 
       <section>
         <h2 className="font-display text-xl">Check against a job</h2>
-        <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {TOOLS.map(tool => (
-            <Link key={tool.href} href={tool.href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
+            <Link key={tool.href} href={tool.href} className="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-foreground no-underline hover:border-primary/40">
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{tool.title}</span>
                 <span className="block text-sm text-muted-foreground">{tool.detail}</span>

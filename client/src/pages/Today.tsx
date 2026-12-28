@@ -5,6 +5,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import AgentHome from "@/components/automation/AgentHome";
 import { setupSteps } from "@/lib/setup";
+import { CAREER_TOOLS } from "@/lib/careerTools";
 import { SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
 import { trpc } from "@/lib/trpc";
@@ -34,6 +35,48 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
       </div>
       <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
     </section>
+  );
+}
+
+/** The CV and the tools, one tap from Home. */
+function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
+  return (
+    <aside aria-label="Shortcuts" className="space-y-6">
+      <section>
+        <h2 className="font-display text-xl">Your CV</h2>
+        <div className="mt-2 rounded-xl border border-border bg-card p-4">
+          <p className="truncate font-medium">{resume?.title ?? "No CV yet"}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {resume ? "Applications are tailored from it." : "Upload one or write it here."}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button asChild className="h-11 flex-1">
+              <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : "/builder/upload"}>
+                {resume ? "Open" : "Upload a CV"}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 flex-1">
+              <Link href="/builder/target">New CV</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2 className="font-display text-xl">Career tools</h2>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {CAREER_TOOLS.map(tool => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3 text-sm font-medium text-foreground no-underline hover:border-primary/40"
+            >
+              <tool.icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden />
+              {tool.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </aside>
   );
 }
 
@@ -119,9 +162,12 @@ export default function Today() {
     </Section>
   );
 
+  const shortcuts = <Shortcuts resume={resumes.data?.[0]} />;
+  const columns = "grid gap-6 pb-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
+
   if (agent.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-2xl py-2">
+      <div className="w-full max-w-2xl py-2">
         <Skeleton className="h-64 rounded-2xl" />
       </div>
     );
@@ -129,15 +175,19 @@ export default function Today() {
 
   if (overview && overview.rule.status !== "off") {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-6 pb-4">
-        <AgentHome data={overview} name={firstName} />
-        {followUps}
+      <div className={columns}>
+        <div className="min-w-0 space-y-6">
+          <AgentHome data={overview} name={firstName} />
+          {followUps}
+        </div>
+        {shortcuts}
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-4">
+    <div className={columns}>
+      <div className="min-w-0 space-y-6">
       <div>
         <p className="text-sm text-muted-foreground">
           {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
@@ -182,6 +232,8 @@ export default function Today() {
           ))}
         </Section>
       )}
+      </div>
+      {shortcuts}
     </div>
   );
 }

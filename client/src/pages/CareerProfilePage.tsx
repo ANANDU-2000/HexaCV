@@ -146,14 +146,19 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Or anywhere in these states</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend className="sr-only">States and moving</legend>
+        <details open={initial.states.length > 0} className="rounded-xl border border-border bg-card px-4">
+        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium">
+          Or anywhere in these states{form.states.length > 0 && ` (${form.states.length} chosen)`}
+        </summary>
+        <div className="flex flex-wrap gap-2 pb-4">
           {STATES.map(state => (
             <ToggleChip key={state} pressed={form.states.includes(state)} onClick={() => update({ states: toggle(form.states, state) })}>
               {state}
             </ToggleChip>
           ))}
         </div>
+        </details>
         <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" className="h-4 w-4 accent-primary" checked={form.relocate} onChange={e => update({ relocate: e.target.checked })} />
           I'd move for a job outside these places
@@ -208,7 +213,8 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
         <Input id="excluded" className="h-11" value={excluded} onChange={e => setExcluded(e.target.value)} />
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* Stays in reach above the phone tabs while the long form scrolls. */}
+      <div className="sticky bottom-16 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:px-0">
         <Button type="submit" className="h-12 flex-1" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save profile"}
         </Button>
@@ -226,7 +232,7 @@ export default function CareerProfilePage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-2xl">
+      <div className="max-w-2xl">
         <h1 className="font-display text-3xl">Career profile</h1>
         <p className="mt-1 mb-6 text-sm text-muted-foreground">Used to compare jobs with what you can do.</p>
         {!user && <SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." />}

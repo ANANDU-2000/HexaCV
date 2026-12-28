@@ -390,7 +390,7 @@ export default function ApplicationPage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <Link href="/applications" className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All applications
         </Link>

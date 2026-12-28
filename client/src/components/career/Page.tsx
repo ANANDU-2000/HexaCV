@@ -13,7 +13,7 @@ export default function Page({ title, intro, tabs, children }: Props) {
   }, [title]);
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <h1 className="font-display text-3xl">{title}</h1>
         {tabs}
         <p className="mt-1 text-sm text-muted-foreground">{intro}</p>

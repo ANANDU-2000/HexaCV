@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Loader2, Upload, CheckCircle, AlertCircle, ChevronRight, FileText, UploadCloud } from 'lucide-react';
+import { Loader2, Upload, CheckCircle, AlertCircle, ChevronRight, FileText } from 'lucide-react';
 import { ParsedResume } from '@shared/types';
 import {
   validateResumeFile,
@@ -73,25 +73,14 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Header Section */}
-      <div className="text-center flex flex-col items-center gap-2 mb-4">
-        <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950/40 flex items-center justify-center mb-2 shadow-inner border border-blue-200 dark:border-blue-800">
-          <UploadCloud className="w-8 h-8 text-primary dark:text-blue-400" />
-        </div>
-        <h2 className="font-extrabold text-2xl text-slate-900 dark:text-slate-100">Let's Get Started</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Upload your existing resume to parse, or build from scratch.</p>
-      </div>
-
       {/* Drag-and-Drop Zone */}
       <div
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center text-center gap-4 cursor-pointer group relative overflow-hidden transition-all duration-300 ${
-          isDragActive 
-            ? 'border-primary bg-blue-500/10 shadow-lg shadow-blue-500/10' 
-            : 'border-blue-500/30 bg-blue-500/5 hover:bg-blue-500/8 dark:bg-blue-500/5 hover:border-primary/60 hover:shadow-md'
+        className={`border-2 border-dashed rounded-xl p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-4 cursor-pointer group relative overflow-hidden transition-all duration-300 ${
+          isDragActive ? 'border-primary bg-primary/10' : 'border-primary/30 bg-primary/5 hover:border-primary/60'
         }`}
       >
         <input
@@ -106,29 +95,29 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
           }}
         />
 
-        <div className="w-12 h-12 rounded-lg bg-blue-100/50 dark:bg-blue-950/30 flex items-center justify-center text-primary group-hover:scale-115 transition-transform duration-300">
-          <Upload className="w-6 h-6 text-primary dark:text-blue-400" />
+        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+          <Upload className="w-6 h-6 text-primary" />
         </div>
         
         <div>
-          <p className="text-base font-bold text-slate-800 dark:text-slate-200">Drag and drop your file here</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Supports PDF, DOCX, or TXT</p>
+          <p className="text-base font-bold text-foreground">Drag and drop your file here</p>
+          <p className="text-xs text-muted-foreground mt-1">Supports PDF, DOCX, or TXT</p>
         </div>
 
         <Button 
           type="button" 
           className="mt-2 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-6 rounded-lg transition-colors shadow-sm"
         >
-          Browse Files
+          Browse files
         </Button>
       </div>
 
       {/* File Info */}
       {file && (
-        <div className="border border-slate-200 dark:border-white/10 rounded-xl p-4 bg-slate-50/50 dark:bg-white/5 shadow-sm flex items-center justify-between animate-fade-slide-up">
+        <div className="border border-border rounded-xl p-4 bg-muted shadow-sm flex items-center justify-between animate-fade-slide-up">
           <div>
-            <p className="font-bold text-slate-800 dark:text-slate-200 text-sm">{file.name}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{(file.size / 1024).toFixed(2)} KB</p>
+            <p className="font-bold text-foreground text-sm">{file.name}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{(file.size / 1024).toFixed(2)} KB</p>
           </div>
           <Button
             variant="ghost"
@@ -188,23 +177,23 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
       {onStartFromScratch && !file && (
         <>
           <div className="relative flex items-center py-2">
-            <div className="flex-grow border-t border-slate-200 dark:border-white/10"></div>
-            <span className="flex-shrink-0 mx-4 text-xs font-bold text-slate-400 dark:text-slate-500 tracking-widest">OR</span>
-            <div className="flex-grow border-t border-slate-200 dark:border-white/10"></div>
+            <div className="flex-grow border-t border-border"></div>
+            <span className="flex-shrink-0 mx-4 text-xs font-bold text-muted-foreground tracking-widest">OR</span>
+            <div className="flex-grow border-t border-border"></div>
           </div>
 
           {/* Secondary Option Card */}
           <button 
             type="button"
             onClick={onStartFromScratch}
-            className="w-full rounded-lg p-4 flex items-center gap-4 text-left border border-slate-200 dark:border-white/10 bg-white/70 hover:bg-white dark:bg-white/5 dark:hover:bg-white/8 transition-all hover:scale-[1.01] hover:shadow-sm group"
+            className="w-full rounded-lg p-4 flex items-center gap-4 text-left border border-border bg-card transition-colors hover:border-primary/40 group"
           >
-            <div className="w-12 h-12 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center group-hover:bg-blue-100 dark:group-hover:bg-blue-950/50 transition-colors">
-              <FileText className="w-6 h-6 text-slate-500 dark:text-slate-400 group-hover:text-primary transition-colors" />
+            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center">
+              <FileText className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
             </div>
             <div className="flex-1">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">Start from Scratch</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Use our step-by-step builder to create a new CV.</p>
+              <h3 className="text-sm font-bold text-foreground">Start from Scratch</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Use our step-by-step builder to create a new CV.</p>
             </div>
             <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-primary transition-colors" />
           </button>

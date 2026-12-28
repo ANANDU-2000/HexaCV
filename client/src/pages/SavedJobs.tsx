@@ -19,7 +19,7 @@ export default function SavedJobs() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-3xl">
+      <div className="max-w-3xl">
         <h1 className="font-display text-3xl">Find Jobs</h1>
         <JobTabs active="saved" />
         <div className="mt-5 space-y-3">

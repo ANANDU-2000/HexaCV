@@ -10,6 +10,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -21,7 +22,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House
+  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Layers
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -31,6 +32,7 @@ import { BottomNav } from './BottomNav';
 import { ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
+import { CAREER_TOOLS } from "@/lib/careerTools";
 
 const menuItems = [
   { icon: House, label: "Home", path: "/dashboard", menu: "home" },
@@ -126,6 +128,8 @@ function DashboardLayoutContent({
     ? adminMenuItems.find(item => item.tab === activeAdminTab)?.label
     : section && SECTION_LABEL[section];
   const isMobile = useIsMobile();
+  // A tool listed on its own is highlighted alone, not along with the section it sits under.
+  const onTool = CAREER_TOOLS.some(tool => tool.section === section);
 
   // A layout effect, so a page that sets a more exact title does so afterwards and wins.
   useLayoutEffect(() => {
@@ -180,13 +184,13 @@ function DashboardLayoutContent({
             <div className="flex items-center gap-3 px-2 transition-all w-full">
               <button
                 onClick={toggleSidebar}
-                className="h-8 w-8 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+                className="h-9 w-9 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
                 aria-label="Toggle navigation"
               >
                 <PanelLeft className="h-4 w-4 text-sidebar-foreground/70" />
               </button>
               {!isCollapsed ? (
-                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="truncate font-display text-lg text-sidebar-foreground no-underline">
+                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="truncate py-1.5 font-display text-lg text-sidebar-foreground no-underline">
                   {isAdminRoute ? "Admin" : "HexaCV"}
                 </Link>
               ) : null}
@@ -200,7 +204,7 @@ function DashboardLayoutContent({
                 if (!isAdminRoute && (item as any).adminOnly && user?.role !== 'admin') return null;
                 const isActive = isAdminRoute
                   ? "tab" in item && item.tab === activeAdminTab
-                  : "menu" in item && item.menu === menuFor(section);
+                  : "menu" in item && item.menu === menuFor(section) && !onTool;
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
@@ -218,6 +222,26 @@ function DashboardLayoutContent({
                 );
               })}
             </SidebarMenu>
+            {!isAdminRoute && (
+              <>
+                <SidebarGroupLabel className="mt-4 px-4 text-sidebar-foreground/60">Career tools</SidebarGroupLabel>
+                <SidebarMenu className="px-2 py-1">
+                  {CAREER_TOOLS.map(tool => (
+                    <SidebarMenuItem key={tool.href}>
+                      <SidebarMenuButton
+                        isActive={tool.section === section}
+                        onClick={() => setLocation(tool.href)}
+                        tooltip={tool.label}
+                        className="h-10 font-normal"
+                      >
+                        <tool.icon className={`h-4 w-4 ${tool.section === section ? "text-sidebar-primary" : ""}`} />
+                        <span>{tool.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </>
+            )}
           </SidebarContent>
 
           <SidebarFooter className="p-3 space-y-2">
@@ -288,10 +312,20 @@ function DashboardLayoutContent({
       <SidebarInset>
         {isMobile && (
           <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
-            <div className="flex items-center gap-2 pl-2">
-              {isAdminRoute && <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />}
-              <span className="font-display tracking-tight text-foreground">{title ?? "HexaCV"}</span>
-            </div>
+            {/* The page's own heading names it, so the bar carries the brand. */}
+            {isAdminRoute ? (
+              <div className="flex items-center gap-2 pl-2">
+                <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
+                <span className="font-display tracking-tight text-foreground">{title ?? "Admin"}</span>
+              </div>
+            ) : (
+              <Link href="/dashboard" className="flex min-h-11 items-center gap-2 pl-2 no-underline">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary" aria-hidden>
+                  <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
+                </span>
+                <span className="font-display text-base text-foreground">HexaCV</span>
+              </Link>
+            )}
             {creditPillLabel && (
               <span className="mr-2 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground">
                 {creditPillLabel}
@@ -299,7 +333,10 @@ function DashboardLayoutContent({
             )}
           </div>
         )}
-        <main className={`flex-1 p-4 ${isMobile ? "pb-20" : ""}`}>{children}</main>
+        <main className={`flex-1 p-4 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
+          {/* One column for every page, so headings start at the same place. */}
+          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        </main>
       </SidebarInset>
 
       {isMobile && !isAdminRoute && <BottomNav />}

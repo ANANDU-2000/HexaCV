@@ -29,7 +29,7 @@ export default function BillingPortal() {
   const current = usage?.tier && usage.tier !== "free" ? nameOf(usage.tier) : isPro ? "Pro" : "Free";
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <div className="flex w-full max-w-2xl flex-col gap-4">
       <h1 className="font-display text-2xl font-semibold text-foreground">Plan and billing</h1>
 
       <section className="rounded-2xl border border-border bg-card p-5">

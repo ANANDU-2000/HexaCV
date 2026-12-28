@@ -74,7 +74,7 @@ export default function HiringPosts() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-2xl">
+      <div className="max-w-2xl">
         <Link href="/jobs" className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Jobs
         </Link>
