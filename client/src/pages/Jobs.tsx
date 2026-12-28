@@ -193,7 +193,7 @@ export default function Jobs() {
   if (!wide && id) {
     return (
       <DashboardLayout>
-        <div className="mx-auto max-w-3xl pb-4">
+        <div className="max-w-3xl pb-4">
           <Link href={`/jobs${suffix}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground">
             <ArrowLeft className="h-4 w-4" /> All jobs
           </Link>
@@ -205,7 +205,7 @@ export default function Jobs() {
 
   return (
     <DashboardLayout>
-      <div className={cn("mx-auto pb-4", wide ? "max-w-6xl" : "max-w-3xl")}>
+      <div className={cn("pb-4", wide ? "max-w-6xl" : "max-w-3xl")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-display text-3xl">Find Jobs</h1>
           <Button asChild variant="outline" className="h-11">

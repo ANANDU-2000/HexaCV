@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
+  ChevronRight,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
   Clock,
   Edit3,
   FileText,
-  Lightbulb,
   Linkedin,
   Lock,
   Plus,
@@ -52,6 +52,8 @@ import { ParsedResume, Resume } from '@shared/types';
 type BuilderMode = 'home' | 'upload' | 'scratch' | 'ai' | 'linkedin';
 
 type TargetProfile = ResumeTargetProfile;
+
+const TAB_LABEL = { upload: 'Upload', scratch: 'Write', ai: 'With AI', linkedin: 'LinkedIn' };
 
 const BUILDER_MODES: Array<{
   mode: Exclude<BuilderMode, 'home'>;
@@ -397,34 +399,13 @@ export default function ResumeBuilder() {
         onBack={() => (mode === 'home' ? setLocation('/') : navigateToMode('home'))}
       />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-24 pt-5 sm:px-6 lg:px-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
         {mode === 'home' ? (
-          <div className="space-y-12 sm:space-y-16">
-            {/* Hero Section — Premium */}
-            <div className="relative mx-auto max-w-3xl space-y-5 py-6 text-center sm:py-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold tracking-wide text-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-accent-warm" strokeWidth={1.75} />
-                ATS-Friendly Resume Builder
-              </div>
-              <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
-                Build & Optimize{' '}
-                <span className="text-accent-warm">
-                  Your Resume
-                </span>
-              </h1>
-              <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Create a professional, ATS-optimized resume in minutes. Upload an existing document, generate one with AI, or build it step-by-step.
-              </p>
-            </div>
-
-            {/* Creation Options Grid (4-columns on desktop) */}
-            <div className="space-y-5">
-              <div className="flex items-center gap-4">
-                <div className="h-px flex-1 bg-border" />
-                <h2 className="shrink-0 font-display text-lg font-semibold text-foreground">Create New Resume</h2>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="space-y-8">
+            <div>
+              <h1 className="font-display text-3xl text-foreground">New resume</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Choose how to start. You can change anything afterwards.</p>
+              <div className="mt-4 grid gap-2 md:grid-cols-2">
                 {BUILDER_MODES.map((item) => (
                   <ModeCard key={item.mode} item={item} onClick={() => navigateToMode(item.mode)} />
                 ))}
@@ -466,21 +447,27 @@ export default function ResumeBuilder() {
           </div>
         ) : (
           <section className="space-y-5">
-            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                {currentModeConfig && (
-                  <div className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border', currentModeConfig.tone)}>
-                    <currentModeConfig.icon className="h-6 w-6" />
-                  </div>
-                )}
-                <div>
-                  <h1 className="font-display text-xl font-semibold text-foreground">{currentModeConfig?.title}</h1>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">{currentModeConfig?.description}</p>
-                </div>
-              </div>
-              <Button variant="outline" onClick={() => navigateToMode('home')} className="h-10 rounded-xl bg-card text-sm font-bold">
-                Choose another option
-              </Button>
+            {/* The other ways in stay one tap away. */}
+            <nav aria-label="How to add your resume" className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-muted p-1">
+              {BUILDER_MODES.map(item => (
+                <button
+                  key={item.mode}
+                  type="button"
+                  aria-current={item.mode === mode ? 'page' : undefined}
+                  onClick={() => navigateToMode(item.mode)}
+                  className={cn(
+                    'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm',
+                    item.mode === mode ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" aria-hidden />
+                  {TAB_LABEL[item.mode]}
+                </button>
+              ))}
+            </nav>
+            <div>
+              <h1 className="font-display text-3xl text-foreground">{currentModeConfig?.title}</h1>
+              <p className="mt-1 text-sm leading-5 text-muted-foreground">{currentModeConfig?.description}</p>
             </div>
 
             {targetProfile ? (
@@ -524,17 +511,8 @@ export default function ResumeBuilder() {
               />
             )}
 
-            {!targetProfile && (
-              <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground shadow-sm">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[color:var(--warning)]/10 text-[color:var(--warning)]">
-                  <Lightbulb className="h-3.5 w-3.5" />
-                </div>
-                <span>Tip: Set a target role above to prefill job-specific suggestions across the builder.</span>
-              </div>
-            )}
-
-            <Card className="overflow-hidden rounded-2xl border-border bg-card shadow-sm">
-              <CardContent className="p-4 sm:p-6 lg:p-8">
+            <Card className="rounded-2xl border-border bg-card shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:py-0 max-sm:shadow-none">
+              <CardContent className="p-0 sm:p-6 lg:p-8">
                 {mode === 'upload' && (
                   <ResumeUploader onParsed={handleResumeLoad} onStartFromScratch={() => navigateToMode('scratch')} />
                 )}
@@ -560,29 +538,6 @@ export default function ResumeBuilder() {
           </section>
         )}
       </main>
-
-      {mode === 'home' && (
-        <nav className="fixed bottom-0 left-0 z-40 w-full border-t border-border bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur sm:hidden">
-          <div className="grid grid-cols-4 gap-2">
-            {BUILDER_MODES.map((item) => (
-              <Button
-                key={item.mode}
-                variant={item.primary ? 'default' : 'outline'}
-                onClick={() => navigateToMode(item.mode)}
-                className={cn(
-                  'flex h-auto flex-col items-center justify-center gap-1 rounded-xl py-2.5 text-[10px] font-bold leading-tight',
-                  item.primary
-                    ? 'bg-primary text-primary-foreground'
-                    : 'border-border bg-card text-foreground'
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                <span>{item.title.split(' ')[0]}</span>
-              </Button>
-            ))}
-          </div>
-        </nav>
-      )}
     </div>
   );
 }
@@ -629,7 +584,7 @@ function BuilderHeader({
                 variant="outline"
                 size="sm"
                 onClick={() => logout()}
-                className="h-11 min-w-11 rounded-lg border-border px-3 text-xs font-bold"
+                className="hidden h-11 min-w-11 rounded-lg border-border px-3 text-xs font-bold sm:inline-flex"
               >
                 Log out
               </Button>
@@ -664,49 +619,22 @@ function GuestBanner({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-function ModeCard({
-  item,
-  compact = false,
-  onClick,
-}: {
-  item: (typeof BUILDER_MODES)[number];
-  compact?: boolean;
-  onClick: () => void;
-}) {
+function ModeCard({ item, onClick }: { item: (typeof BUILDER_MODES)[number]; onClick: () => void }) {
   const Icon = item.icon;
-
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cn(
-        'group relative flex w-full flex-col gap-4 rounded-2xl border border-border bg-card p-6 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary',
-        compact ? 'min-h-[160px] gap-3 p-4' : 'min-h-[260px]',
-      )}
+      className="flex min-h-20 w-full items-center gap-3 rounded-xl border border-border bg-card p-4 text-left hover:border-primary/40"
     >
-      {/* Top gradient accent bar on hover */}
-      <div className="absolute inset-x-0 top-0 h-0.5 rounded-t-2xl bg-primary opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-      {/* Gradient icon container */}
-      <div className={cn(
-        'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg',
-        item.tone,
-        compact && 'h-10 w-10'
-      )}>
-        <Icon className={cn('h-5 w-5', compact && 'h-4 w-4')} />
-      </div>
-
-      {/* Text content */}
-      <div className="flex-1">
-        <h3 className="font-display text-base font-semibold text-foreground">{item.title}</h3>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
-      </div>
-
-      {/* Bottom CTA — fades in on hover */}
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-primary opacity-0 transition-all duration-300 group-hover:translate-x-1 group-hover:opacity-100">
-        Get started
-        <ArrowRight className="h-3.5 w-3.5" />
-      </div>
+      <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border', item.tone)}>
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-foreground">{item.title}</span>
+        <span className="block text-sm text-muted-foreground">{item.description}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </button>
   );
 }

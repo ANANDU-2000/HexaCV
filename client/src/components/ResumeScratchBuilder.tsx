@@ -48,10 +48,10 @@ interface ResumeScratchBuilderProps {
 /** Wizard-styled overrides so shared section fields match this page's look. */
 const SCRATCH_FIELD_CLASSES: SectionFieldClassNames = {
   input:
-    'rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200',
-  label: 'font-semibold text-slate-700 dark:text-slate-300 text-xs',
+    'rounded-lg border-border bg-muted mt-1 text-foreground',
+  label: 'font-semibold text-foreground text-xs',
   checkbox:
-    'w-4 h-4 rounded text-blue-650 focus:ring-blue-500 border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5',
+    'w-4 h-4 rounded text-primary focus:ring-primary border-border bg-muted',
 };
 
 export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefilledCountryCode }: ResumeScratchBuilderProps) {
@@ -102,18 +102,17 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
     { id: 'review', label: 'Review', icon: FileText },
   ];
 
-  const handleNextStep = () => {
-    const currentIndex = steps.findIndex((s) => s.id === currentStep);
-    if (currentIndex < steps.length - 1) {
-      setCurrentStep(steps[currentIndex + 1].id as any);
-    }
+  const stepIndex = steps.findIndex((s) => s.id === currentStep);
+  // A new section starts from its top, not wherever the last one was scrolled to.
+  const goTo = (id: string) => {
+    setCurrentStep(id as typeof currentStep);
+    window.scrollTo({ top: 0 });
   };
-
+  const handleNextStep = () => {
+    if (stepIndex < steps.length - 1) goTo(steps[stepIndex + 1].id);
+  };
   const handlePrevStep = () => {
-    const currentIndex = steps.findIndex((s) => s.id === currentStep);
-    if (currentIndex > 0) {
-      setCurrentStep(steps[currentIndex - 1].id as any);
-    }
+    if (stepIndex > 0) goTo(steps[stepIndex - 1].id);
   };
 
   const handleAddExperience = () => {
@@ -271,10 +270,10 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start text-slate-800 dark:text-slate-200">
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start text-foreground">
       {/* Desktop Sidebar Stepper — Premium */}
-      <div className="hidden md:flex md:col-span-3 lg:col-span-3 flex-col gap-1.5 border-r border-slate-200/60 dark:border-white/10 pr-6 sticky top-24">
-        <h3 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-[0.2em] pl-4 mb-3">Resume Steps</h3>
+      <div className="hidden md:flex md:col-span-3 lg:col-span-3 flex-col gap-1.5 border-r border-border pr-6 sticky top-24">
+        <h3 className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-[0.2em] pl-4 mb-3">Resume Steps</h3>
         {steps.map((step, index) => {
           const isActive = currentStep === step.id;
           const isDone = isStepCompleted(step.id);
@@ -286,17 +285,17 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
               className={cn(
                 'flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200',
                 isActive
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/20 scale-[1.02]'
+                  ? 'bg-primary text-white shadow-lg scale-[1.02]'
                   : isDone
-                    ? 'text-slate-600 hover:bg-slate-100/50 dark:text-slate-300 dark:hover:bg-white/5'
-                    : 'text-slate-400 hover:bg-slate-50/50 dark:text-slate-500 dark:hover:bg-white/5',
+                    ? 'text-foreground hover:bg-muted'
+                    : 'text-muted-foreground hover:bg-muted',
               )}
             >
               <span className={cn(
                 'flex items-center justify-center w-7 h-7 rounded-lg font-bold shrink-0 text-xs transition-all',
                 isActive && 'bg-white/20',
-                isDone && 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
-                !isActive && !isDone && 'bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500',
+                isDone && 'bg-primary/20 text-primary',
+                !isActive && !isDone && 'bg-muted text-muted-foreground',
               )}>
                 {isDone ? <CheckCircle className="w-3.5 h-3.5" /> : <StepIcon className="w-3.5 h-3.5" />}
               </span>
@@ -305,75 +304,43 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <span className="text-xs font-semibold truncate leading-tight mt-0.5">{step.label}</span>
               </div>
               {/* Active indicator */}
-              {isActive && <div className="ml-auto w-1 h-8 rounded-full bg-white/30" />}
+              {isActive && <div className="ml-auto w-1 h-8 rounded-full bg-card" />}
             </button>
           );
         })}
       </div>
 
-      {/* Mobile Stepper — Premium */}
-      <div className="md:hidden rounded-2xl border border-slate-200/70 bg-white/85 p-5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-900/40 space-y-4 w-full">
-        {/* Step label and percentage */}
+      {/* Phone: where you are, and a jump to any section */}
+      <div className="w-full space-y-2 md:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xs font-extrabold shadow-sm">
-              {steps.findIndex(s => s.id === currentStep) + 1}
-            </div>
-            <div>
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block leading-tight">
-                {steps.find(s => s.id === currentStep)?.label}
-              </span>
-              <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                {steps.findIndex(s => s.id === currentStep) + 1} of {steps.length}
-              </span>
-            </div>
-          </div>
-          <div className="text-right">
-            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-              {Math.round(((steps.findIndex(s => s.id === currentStep) + 1) / steps.length) * 100)}%
-            </span>
-          </div>
+          <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
+            Step {stepIndex + 1} of {steps.length}
+          </p>
+          <select
+            aria-label="Jump to a section"
+            value={currentStep}
+            onChange={e => goTo(e.target.value)}
+            className="h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground"
+          >
+            {steps.map(step => (
+              <option key={step.id} value={step.id}>
+                {step.label}
+                {isStepCompleted(step.id) ? ' ✓' : ''}
+              </option>
+            ))}
+          </select>
         </div>
-
-        {/* Premium gradient progress bar */}
-        <div className="w-full h-2 bg-slate-100 dark:bg-white/5 rounded-full overflow-hidden shadow-inner">
-          <div
-            className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-400 rounded-full transition-all duration-500 ease-out"
-            style={{ width: `${((steps.findIndex(s => s.id === currentStep) + 1) / steps.length) * 100}%` }}
-          />
-        </div>
-
-        {/* Scrollable step chips */}
-        <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth">
-          {steps.map((step) => {
-            const isActive = currentStep === step.id;
-            const isDone = isStepCompleted(step.id);
-            const StepIcon = step.icon;
-            return (
-              <button
-                key={step.id}
-                onClick={() => setCurrentStep(step.id as any)}
-                className={cn(
-                  'flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg whitespace-nowrap text-xs font-semibold border transition-all duration-200',
-                  isActive && 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20',
-                  isDone && !isActive && 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-900/20 dark:border-emerald-800/30 dark:text-emerald-300',
-                  !isActive && !isDone && 'bg-white/80 border-slate-200 text-slate-500 dark:bg-white/5 dark:border-white/10 dark:text-slate-400',
-                )}
-              >
-                {isDone ? <CheckCircle className="w-3.5 h-3.5" /> : <StepIcon className="w-3.5 h-3.5" />}
-                <span>{step.label}</span>
-              </button>
-            );
-          })}
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }} />
         </div>
       </div>
 
       {/* Form Content Area */}
       <div className="col-span-1 md:col-span-9 lg:col-span-9 space-y-6 w-full">
-        <Card className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden dark:border-white/10 dark:bg-slate-900/30">
-          <CardHeader className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-200/60 p-6 dark:from-slate-900/40 dark:to-slate-900/20 dark:border-white/5">
-            <CardTitle className="text-xl font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/10 to-blue-600/5 text-blue-700 dark:from-blue-400/10 dark:to-blue-500/5 dark:text-blue-300">
+        <Card className="border-0 bg-transparent shadow-none md:rounded-2xl md:border md:border-border md:bg-card">
+          <CardHeader className="px-0 py-0 md:border-b md:border-border md:p-6">
+            <CardTitle className="text-xl font-extrabold text-foreground flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 {(() => {
                   const SectionIcon = steps.find((s) => s.id === currentStep)?.icon || FileText;
                   return <SectionIcon className="h-4 w-4" />;
@@ -381,7 +348,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
               </div>
               {steps.find((s) => s.id === currentStep)?.label}
             </CardTitle>
-            <CardDescription className="text-slate-500 dark:text-slate-400 text-xs mt-1 ml-10">
+            <CardDescription className="text-muted-foreground text-xs mt-1 ml-10">
               {currentStep === 'header' && 'Provide your name, title, contact details, and social links.'}
               {currentStep === 'summary' && 'Write a compelling professional summary.'}
               {currentStep === 'skills' && 'Add categorized skills to make your resume keyword-rich.'}
@@ -396,40 +363,40 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
               {currentStep === 'review' && 'Verify details before loading into the live resume editor.'}
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-6 sm:p-8 space-y-8">
+          <CardContent className="space-y-6 px-0 py-4 md:p-8">
             {/* Header Step */}
             {currentStep === 'header' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-slide-up">
                   <div>
-                    <Label htmlFor="name" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Full Name *</Label>
+                    <Label htmlFor="name" className="font-semibold text-foreground text-xs">Full Name *</Label>
                     <Input
                       id="name"
                       placeholder="John Doe"
                       value={header.name}
                       onChange={(e) => setHeader({ ...header, name: e.target.value })}
-                      className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
                     />
                   </div>
                   <div>
-                    <Label htmlFor="jobTitle" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Job Title *</Label>
+                    <Label htmlFor="jobTitle" className="font-semibold text-foreground text-xs">Job Title *</Label>
                     <Input
                       id="jobTitle"
                       placeholder="Full Stack Engineer"
                       value={header.jobTitle}
                       onChange={(e) => setHeader({ ...header, jobTitle: e.target.value })}
-                      className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
                     />
                   </div>
                   <div>
-                    <Label htmlFor="email" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Email Address *</Label>
+                    <Label htmlFor="email" className="font-semibold text-foreground text-xs">Email Address *</Label>
                     <Input
                       id="email"
                       type="email"
                       placeholder="john@example.com"
                       value={header.email}
                       onChange={(e) => setHeader({ ...header, email: e.target.value })}
-                      className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
                     />
                   </div>
                   <div className="col-span-1 md:col-span-2">
@@ -449,37 +416,37 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 </div>
 
                 {/* Social links */}
-                <div className="border-t border-slate-200 dark:border-white/10 pt-5 space-y-4 animate-fade-slide-up">
-                  <Label className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-500 dark:text-slate-400">Social and Website Profiles</Label>
+                <div className="border-t border-border pt-5 space-y-4 animate-fade-slide-up">
+                  <Label className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">Social and Website Profiles</Label>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <Label htmlFor="linkedin" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">LinkedIn URL</Label>
+                      <Label htmlFor="linkedin" className="font-semibold text-foreground text-xs">LinkedIn URL</Label>
                       <Input
                         id="linkedin"
                         placeholder="linkedin.com/in/username"
                         value={header.linkedin}
                         onChange={(e) => setHeader({ ...header, linkedin: e.target.value })}
-                        className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="github" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">GitHub URL</Label>
+                      <Label htmlFor="github" className="font-semibold text-foreground text-xs">GitHub URL</Label>
                       <Input
                         id="github"
                         placeholder="github.com/username"
                         value={header.github}
                         onChange={(e) => setHeader({ ...header, github: e.target.value })}
-                        className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
                       />
                     </div>
                     <div>
-                      <Label htmlFor="portfolio" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Portfolio URL</Label>
+                      <Label htmlFor="portfolio" className="font-semibold text-foreground text-xs">Portfolio URL</Label>
                       <Input
                         id="portfolio"
                         placeholder="yourportfolio.com"
                         value={header.portfolio}
                         onChange={(e) => setHeader({ ...header, portfolio: e.target.value })}
-                        className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
                       />
                     </div>
                   </div>
@@ -490,14 +457,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {/* Summary Step */}
             {currentStep === 'summary' && (
               <div className="space-y-2 animate-fade-slide-up">
-                <Label htmlFor="summary" className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Professional Summary</Label>
+                <Label htmlFor="summary" className="font-semibold text-foreground text-xs">Professional Summary</Label>
                 <Textarea
                   id="summary"
                   placeholder="Detail your professional experience, major achievements, and core skills..."
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
                   rows={7}
-                  className="rounded-xl border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 p-3 mt-1 leading-relaxed text-sm text-slate-800 dark:text-slate-200"
+                  className="rounded-xl border-border bg-muted p-3 mt-1 leading-relaxed text-sm text-foreground"
                 />
               </div>
             )}
@@ -506,7 +473,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'skills' && (
               <div className="space-y-4 animate-fade-slide-up">
                 {skills.map((skillGroup, idx) => (
-                  <div key={idx} className="border border-slate-200 dark:border-white/10 rounded-xl p-4 bg-slate-50/50 dark:bg-white/5 space-y-3 shadow-sm">
+                  <div key={idx} className="border border-border rounded-xl p-4 bg-muted space-y-3 shadow-sm">
                     <SkillCategoryFields
                       value={skillGroup}
                       classNames={SCRATCH_FIELD_CLASSES}
@@ -516,7 +483,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                           variant="ghost"
                           size="icon"
                           onClick={() => setSkills(skills.filter((_, i) => i !== idx))}
-                          className="text-slate-500 dark:text-slate-400 hover:text-red-400 rounded-lg h-8 w-8 hover:bg-red-500/10 border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                          className="text-muted-foreground hover:text-destructive rounded-lg h-11 w-11 hover:bg-destructive/10 border border-border bg-muted"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -527,7 +494,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={() => setSkills([...skills, { category: '', skills: [] }])}
-                  className="w-full gap-2 border-2 border-dashed border-slate-300/70 rounded-xl py-5 bg-white/50 text-slate-600 font-semibold hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400 dark:hover:border-blue-500/30 dark:hover:bg-blue-950/20 dark:hover:text-blue-300 transition-all duration-200"
+                  className="w-full gap-2 border-2 border-dashed border-border rounded-xl py-5 bg-card text-foreground font-semibold hover:border-primary hover:bg-primary/5 hover:text-primary transition-all duration-200"
                 >
                   <Plus className="w-4 h-4" />
                   Add Skill Category
@@ -539,14 +506,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'experience' && (
               <div className="space-y-5 animate-fade-slide-up">
                 {experiences.map((exp, idx) => (
-                  <div key={exp.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-5 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={exp.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-600 dark:text-slate-350 text-sm">Experience #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Experience #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setExperiences(experiences.filter((e) => e.id !== exp.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg px-2.5 h-8 border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11 border border-border bg-muted"
                       >
                         <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Position
                       </Button>
@@ -561,7 +528,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddExperience}
-                  className="w-full gap-2 border-2 border-dashed border-slate-300/70 rounded-xl py-5 bg-white/50 text-slate-600 font-semibold hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400 dark:hover:border-blue-500/30 dark:hover:bg-blue-950/20 dark:hover:text-blue-300 transition-all duration-200"
+                  className="w-full gap-2 border-2 border-dashed border-border rounded-xl py-5 bg-card text-foreground font-semibold hover:border-primary hover:bg-primary/5 hover:text-primary transition-all duration-200"
                 >
                   <Plus className="w-4 h-4" />
                   Add Professional Experience
@@ -573,14 +540,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'projects' && (
               <div className="space-y-5 animate-fade-slide-up">
                 {projects.map((proj, idx) => (
-                  <div key={proj.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-5 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={proj.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Project #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Project #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setProjects(projects.filter((p) => p.id !== proj.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg px-2.5 h-8"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
                       >
                         <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Project
                       </Button>
@@ -595,7 +562,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddProject}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
                 >
                   <Plus className="w-4 h-4" />
                   Add Project Detail
@@ -607,14 +574,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'education' && (
               <div className="space-y-5 animate-fade-slide-up">
                 {educations.map((edu, idx) => (
-                  <div key={edu.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-5 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={edu.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Education #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Education #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setEducations(educations.filter((e) => e.id !== edu.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg px-2.5 h-8"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
                       >
                         <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Record
                       </Button>
@@ -629,7 +596,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddEducation}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
                 >
                   <Plus className="w-4 h-4" />
                   Add Education Background
@@ -641,14 +608,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'certifications' && (
               <div className="space-y-5 animate-fade-slide-up">
                 {certifications.map((cert, idx) => (
-                  <div key={cert.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-5 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={cert.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Certification #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Certification #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setCertifications(certifications.filter((c) => c.id !== cert.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg px-2.5 h-8"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
                       >
                         <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Certification
                       </Button>
@@ -663,7 +630,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddCertification}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
                 >
                   <Plus className="w-4 h-4" />
                   Add Certification
@@ -674,13 +641,13 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {/* Achievements Step */}
             {currentStep === 'achievements' && (
               <div className="space-y-4 animate-fade-slide-up">
-                <Label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Achievements (add major milestones and quantified successes)</Label>
+                <Label className="font-semibold text-foreground text-xs">Achievements (add major milestones and quantified successes)</Label>
                 <div className="flex gap-2 mt-1">
                   <Input
                     value={achievementInput}
                     onChange={(e) => setAchievementInput(e.target.value)}
                     placeholder="e.g., Increased system performance by 40% using memory caching."
-                    className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                    className="rounded-lg border-border bg-muted"
                   />
                   <Button
                     type="button"
@@ -690,20 +657,20 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                         setAchievementInput('');
                       }
                     }}
-                    className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 rounded-lg"
+                    className="bg-primary hover:bg-primary text-white shrink-0 rounded-lg"
                   >
                     Add
                   </Button>
                 </div>
                 <ul className="space-y-2 mt-4">
                   {achievements.map((ach, idx) => (
-                    <li key={idx} className="flex justify-between items-center bg-slate-50/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-2.5 rounded-lg text-sm text-slate-700 dark:text-slate-300 shadow-sm">
+                    <li key={idx} className="flex justify-between items-center bg-muted border border-border p-2.5 rounded-lg text-sm text-foreground shadow-sm">
                       <span>{ach}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setAchievements(achievements.filter((_, i) => i !== idx))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg px-2 h-7"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2 h-11"
                       >
                         Delete
                       </Button>
@@ -717,14 +684,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'languages' && (
               <div className="space-y-4 animate-fade-slide-up">
                 {languages.map((lang, idx) => (
-                  <div key={idx} className="border border-slate-200 dark:border-white/10 rounded-xl p-4 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={idx} className="border border-border rounded-xl p-4 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Language #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Language #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setLanguages(languages.filter((_, i) => i !== idx))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg h-8"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-11"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -739,7 +706,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddLanguage}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
                 >
                   <Plus className="w-4 h-4" />
                   Add Language
@@ -751,14 +718,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'references' && (
               <div className="space-y-4 animate-fade-slide-up">
                 {references.map((ref, idx) => (
-                  <div key={ref.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-4 bg-slate-50/50 dark:bg-white/5 space-y-4 shadow-sm">
+                  <div key={ref.id} className="border border-border rounded-xl p-4 bg-muted space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-sm">Reference #{idx + 1}</span>
+                      <span className="font-bold text-foreground text-sm">Reference #{idx + 1}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => setReferences(references.filter((r) => r.id !== ref.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg h-8"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-11"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -773,7 +740,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddReference}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
                 >
                   <Plus className="w-4 h-4" />
                   Add Reference
@@ -785,14 +752,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'custom' && (
               <div className="space-y-6 animate-fade-slide-up">
                 {customSections.map((sect, sectIdx) => (
-                  <div key={sect.id} className="border border-slate-200 dark:border-white/10 rounded-xl p-5 space-y-4 bg-slate-50/50 dark:bg-white/5 shadow-sm">
+                  <div key={sect.id} className="border border-border rounded-xl p-5 space-y-4 bg-muted shadow-sm">
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                       <div className="w-full sm:w-2/3">
-                        <Label className="font-semibold text-slate-700 dark:text-slate-300 text-xs uppercase tracking-wider">Section Title *</Label>
+                        <Label className="font-semibold text-foreground text-xs uppercase tracking-wider">Section Title *</Label>
                         <Input
                           placeholder="e.g. Volunteer Work, Publications"
                           value={sect.title}
-                          className="font-bold text-slate-900 dark:text-slate-100 rounded-lg mt-1 border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                          className="font-bold text-foreground rounded-lg mt-1 border-border bg-muted"
                           onChange={(e) => {
                             const list = [...customSections];
                             list[sectIdx].title = e.target.value;
@@ -804,18 +771,18 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                         variant="ghost"
                         size="sm"
                         onClick={() => setCustomSections(customSections.filter((s) => s.id !== sect.id))}
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg h-9 mt-4 sm:mt-6 px-3 border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-9 mt-4 sm:mt-6 px-3 border border-border bg-muted"
                       >
                         <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Section
                       </Button>
                     </div>
 
                     <div className="space-y-4 pt-2">
-                      <Label className="text-xs font-bold text-slate-500 dark:text-slate-500 dark:text-slate-400 uppercase tracking-wider">Items in Section</Label>
+                      <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Items in Section</Label>
                       {sect.items.map((item: any, itemIdx: number) => (
-                        <div key={item.id} className="border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 rounded-xl p-4 space-y-3 shadow-sm">
+                        <div key={item.id} className="border border-border bg-muted rounded-xl p-4 space-y-3 shadow-sm">
                           <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-slate-405">Item #{itemIdx + 1}</span>
+                            <span className="text-xs font-bold text-muted-foreground">Item #{itemIdx + 1}</span>
                             <Button
                               variant="ghost"
                               size="icon"
@@ -824,14 +791,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                                 list[sectIdx].items = list[sectIdx].items.filter((i: any) => i.id !== item.id);
                                 setCustomSections(list);
                               }}
-                              className="text-red-400 hover:text-red-300 h-7 w-7 rounded-lg hover:bg-red-500/10 border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5"
+                              className="text-destructive hover:text-destructive h-11 w-11 rounded-lg hover:bg-destructive/10 border border-border bg-muted"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                              <Label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Item Title *</Label>
+                              <Label className="font-semibold text-foreground text-xs">Item Title *</Label>
                               <Input
                                 placeholder="e.g. Volunteer Coordinator"
                                 value={item.title}
@@ -840,11 +807,11 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                                   list[sectIdx].items[itemIdx].title = e.target.value;
                                   setCustomSections(list);
                                 }}
-                                className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                                className="rounded-lg border-border bg-muted mt-1 text-foreground"
                               />
                             </div>
                             <div>
-                              <Label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Subtitle / Organization</Label>
+                              <Label className="font-semibold text-foreground text-xs">Subtitle / Organization</Label>
                               <Input
                                 placeholder="e.g. Red Cross"
                                 value={item.subtitle}
@@ -853,12 +820,12 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                                   list[sectIdx].items[itemIdx].subtitle = e.target.value;
                                   setCustomSections(list);
                                 }}
-                                className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 mt-1 text-slate-800 dark:text-slate-200"
+                                className="rounded-lg border-border bg-muted mt-1 text-foreground"
                               />
                             </div>
                           </div>
                           <div className="space-y-1.5">
-                            <Label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">Description</Label>
+                            <Label className="font-semibold text-foreground text-xs">Description</Label>
                             <Textarea
                               placeholder="Describe your role or achievements..."
                               value={item.description}
@@ -868,7 +835,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                                 setCustomSections(list);
                               }}
                               rows={2.5}
-                              className="rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 text-xs leading-relaxed text-slate-800 dark:text-slate-200"
+                              className="rounded-lg border-border bg-muted text-xs leading-relaxed text-foreground"
                             />
                           </div>
                         </div>
@@ -878,7 +845,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                         variant="outline"
                         size="sm"
                         onClick={() => handleAddCustomItem(sectIdx)}
-                        className="gap-1.5 rounded-lg border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200 mt-2"
+                        className="gap-1.5 rounded-lg border-border bg-muted hover:bg-muted text-foreground mt-2"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Item
                       </Button>
@@ -888,7 +855,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                 <Button
                   variant="outline"
                   onClick={handleAddCustomSection}
-                  className="w-full gap-2 border-dashed border-slate-300 dark:border-white/20 rounded-xl py-5 bg-slate-50/50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-slate-200"
+                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted text-foreground"
                 >
                   <Plus className="w-4 h-4" />
                   Add Custom Section
@@ -900,14 +867,14 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
             {currentStep === 'review' && (
               <div className="space-y-6 animate-fade-slide-up">
                 {/* Success banner */}
-                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-center gap-3 dark:bg-emerald-500/10 dark:border-emerald-500/20">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-500/20">
-                    <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                    <CheckCircle className="w-5 h-5 text-primary" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-emerald-800 dark:text-emerald-200">Ready to edit!</p>
-                    <p className="text-xs text-emerald-600 dark:text-emerald-300/70 mt-0.5">
-                      Your resume skeleton is complete with all sections filled below.
+                    <p className="text-sm font-bold text-primary">Ready to edit</p>
+                    <p className="text-xs text-primary mt-0.5">
+                      Check your details below, then continue. You can change anything in the editor.
                     </p>
                   </div>
                 </div>
@@ -922,23 +889,23 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                     { label: 'Projects', value: `${projects.length} projects`, icon: Folder },
                     { label: 'Education', value: `${educations.length} records`, icon: GraduationCap },
                   ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-slate-200/70 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900/20">
-                      <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500 mb-2">
+                    <div key={item.label} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
                         <item.icon className="h-3.5 w-3.5" />
                         {item.label}
                       </div>
-                      <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{item.value}</p>
+                      <p className="text-sm font-bold text-foreground truncate">{item.value}</p>
                     </div>
                   ))}
                 </div>
 
                 {/* Additional sections badges */}
                 <div className="flex flex-wrap gap-2">
-                  {certifications.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">{certifications.length} Certifications</span>}
-                  {achievements.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">{achievements.length} Achievements</span>}
-                  {languages.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">{languages.length} Languages</span>}
-                  {references.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">{references.length} References</span>}
-                  {customSections.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">{customSections.length} Custom</span>}
+                  {certifications.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{certifications.length} Certifications</span>}
+                  {achievements.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{achievements.length} Achievements</span>}
+                  {languages.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{languages.length} Languages</span>}
+                  {references.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{references.length} References</span>}
+                  {customSections.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{customSections.length} Custom</span>}
                 </div>
               </div>
             )}
@@ -946,12 +913,12 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
         </Card>
 
         {/* Navigation Buttons — Premium */}
-        <div className="flex gap-3 justify-between items-center pt-2">
+        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0">
           <Button
             variant="outline"
             onClick={handlePrevStep}
             disabled={currentStep === 'header'}
-            className="gap-2 rounded-xl border-slate-200 bg-white/80 px-6 py-5 font-bold text-slate-700 shadow-sm hover:bg-white hover:shadow-md disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10 transition-all duration-200"
+            className="gap-2 rounded-xl border-border bg-card px-6 py-5 font-bold text-foreground shadow-sm hover:bg-card hover:shadow-md disabled:opacity-40 transition-all duration-200"
           >
             <ChevronLeft className="w-4 h-4" />
             Back
@@ -960,7 +927,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
           {currentStep !== 'review' ? (
             <Button
               onClick={handleNextStep}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all duration-200"
+              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
             >
               Continue
               <ChevronRight className="w-4 h-4" />
@@ -968,7 +935,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
           ) : (
             <Button
               onClick={handleFinish}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg shadow-blue-500/25 hover:shadow-xl transition-all duration-200"
+              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
             >
               <CheckCircle className="w-4 h-4" />
               Continue to Live Editor

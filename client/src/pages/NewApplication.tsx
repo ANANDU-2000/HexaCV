@@ -75,7 +75,7 @@ export default function NewApplication() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-2xl">
+      <div className="max-w-2xl">
         <Link
           href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/applications"}
           className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground"

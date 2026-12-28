@@ -302,7 +302,7 @@ export default function Targeting() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[640px] flex-1 px-4 pb-40 pt-10 sm:pb-28">
+      <div className="mx-auto w-full min-h-[calc(100svh-4rem)] max-w-[640px] flex-1 px-4 pb-40 pt-10 sm:pb-28">
         <h1 className="font-display text-3xl font-semibold text-foreground">
           Who are you applying to?
         </h1>

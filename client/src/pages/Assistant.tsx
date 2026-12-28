@@ -86,13 +86,15 @@ export default function Assistant() {
         {send.isPending && <p className={`mt-3 ${hint}`} role="status">Thinking…</p>}
         <div ref={end} />
       </section>
+      {/* Stays above the phone tabs while the chat scrolls. */}
       <form
+        className="sticky bottom-16 z-10 -mx-4 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:border-0 md:px-0"
         onSubmit={e => {
           e.preventDefault();
           submit(text);
         }}
       >
-        <Textarea aria-label="Your question" rows={3} maxLength={MAX_MESSAGE} placeholder="Ask about your career" value={text} onChange={e => setText(e.target.value)} />
+        <Textarea aria-label="Your question" rows={2} maxLength={MAX_MESSAGE} placeholder="Ask about your career" value={text} onChange={e => setText(e.target.value)} />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className={hint}>
             {left ? `${left} messages left on this credit.` : `Your next message uses 1 credit, which covers ${MESSAGES_PER_CREDIT}.`}

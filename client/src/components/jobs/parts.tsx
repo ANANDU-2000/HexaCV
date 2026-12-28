@@ -2,10 +2,12 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { cn } from "@/lib/utils";
+import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import type { JobMatch, JobSummary } from "@shared/jobs";
 import { freshnessOf } from "@shared/freshness";
-import { Check, HelpCircle, X } from "lucide-react";
+import { Bookmark, Check, HelpCircle, X } from "lucide-react";
+import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 
 export const WORK_MODE_LABEL = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site", unknown: "Not stated" };
@@ -64,6 +66,34 @@ export function skillSummary(match: JobMatch): string | null {
   return total ? `You have ${match.matched.length} of ${total} skills named in this listing` : null;
 }
 
+/** Save from the list, without opening the job. Accounts only. */
+function SaveJob({ job }: { job: JobSummary }) {
+  const { user } = useAuth();
+  const utils = trpc.useUtils();
+  const saved = trpc.jobs.saved.useQuery(undefined, { enabled: !!user });
+  const options = {
+    onSuccess: () => Promise.all([utils.jobs.saved.invalidate(), utils.jobs.get.invalidate({ id: job.id })]),
+    onError: (error: { message: string }) => toast.error(error.message),
+  };
+  const save = trpc.jobs.save.useMutation(options);
+  const unsave = trpc.jobs.unsave.useMutation(options);
+  if (!user) return null;
+  const isSaved = !!saved.data?.some(item => item.jobId === job.id);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="h-11 w-11 p-0"
+      aria-pressed={isSaved}
+      aria-label={`Save ${job.title} at ${job.company}`}
+      disabled={saved.isLoading || save.isPending || unsave.isPending}
+      onClick={() => (isSaved ? unsave : save).mutate({ id: job.id })}
+    >
+      <Bookmark className={cn("h-5 w-5", isSaved && "fill-current text-primary")} aria-hidden />
+    </Button>
+  );
+}
+
 export function JobCard({
   job,
   match,
@@ -110,11 +140,14 @@ export function JobCard({
       </Link>
       <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2">
         <span className="text-xs text-muted-foreground">{job.walkIn ? "Walk-in drive" : job.applyEmail ? "Apply by email" : "Apply on the employer's site"}</span>
-        <Button asChild variant="outline" className="h-11">
-          <Link href={`/apply/new?job=${job.id}`} aria-label={`Prepare an application for ${job.title} at ${job.company}`}>
-            Prepare
-          </Link>
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <SaveJob job={job} />
+          <Button asChild variant="outline" className="h-11">
+            <Link href={`/apply/new?job=${job.id}`} aria-label={`Prepare an application for ${job.title} at ${job.company}`}>
+              Prepare
+            </Link>
+          </Button>
+        </div>
       </div>
     </div>
   );
