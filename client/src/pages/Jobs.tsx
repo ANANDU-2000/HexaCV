@@ -3,6 +3,7 @@
  * narrower ones show one at a time. Filters live in the address so Back returns
  * to the same results.
  */
+import Popup from "@/components/Popup";
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import JobDetailView from "@/components/jobs/JobDetailView";
@@ -213,6 +214,9 @@ export default function Jobs() {
           </Button>
         </div>
         <JobTabs active="all" />
+        {!user && (
+          <Popup id="jobs-snapshot" title="Not sure where to start?" body="See which roles and skills come up most in today's listings, field by field." action="See the snapshot" href="/market" />
+        )}
         <p className="mt-1 text-sm text-muted-foreground">
           Jobs in India from company careers pages{data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.         </p>
 

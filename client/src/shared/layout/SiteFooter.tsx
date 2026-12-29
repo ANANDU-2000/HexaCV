@@ -10,6 +10,7 @@ const GROUPS: { title: string; links: Item[] }[] = [
     links: [
       { label: "AI resume builder", href: "/ai-resume-builder" },
       { label: "Job discovery", href: "/jobs" },
+      { label: "Hiring snapshot", href: "/market" },
       { label: "Career assistant", href: "/assistant" },
       { label: "Interview preparation", href: "/interview" },
       { label: "Application tracker", href: "/job-application-tracker" },

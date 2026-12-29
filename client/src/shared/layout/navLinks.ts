@@ -9,6 +9,7 @@ export const NAV_LINKS = [
 ];
 
 export const RESOURCES = [
+  { label: "Hiring snapshot", href: "/market" },
   { label: "Questions and answers", href: "/#faq" },
   ...SEO_PAGES.map(page => ({ label: page.name, href: page.path })),
 ];
