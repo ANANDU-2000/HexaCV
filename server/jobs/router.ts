@@ -5,6 +5,7 @@ import { CITIES, EDUCATION_LEVELS, EMPLOYMENT_TYPES,
   STATES,
   type IndianState, JOB_SOURCE_TYPES, WORK_MODES } from "@shared/jobs";
 import { canMatch, matchJob } from "@shared/matching";
+import { hiringSnapshot } from "@shared/snapshot";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import { writeAudit } from "../admin/audit";
 import { isAiPaused } from "../apiKeyManager";
@@ -17,7 +18,7 @@ import { runIngestion } from "./ingest";
 import { readIndex } from "./jobIndex";
 import { getProfile, isSaved, listSavedJobs, saveJob, saveProfile, skillsFromLatestResume, unsaveJob } from "./profile";
 import { isJSearchConfigured } from "./providers";
-import { getJob, searchJobs } from "./search";
+import { getJob, publicSummary, searchJobs } from "./search";
 import {
   addSource,
   getJobSettings,
@@ -32,6 +33,12 @@ import { sourceHealth } from "./sourceHealth";
 const jobId = z.string().regex(/^[a-f0-9]{32}$/);
 
 export const jobsRouter = router({
+  snapshot: publicProcedure.query(async () => {
+    const index = await readIndex();
+    const open = index.entries.filter(entry => !entry.hidden).map(publicSummary);
+    return { fields: hiringSnapshot(open), updatedAt: index.builtAt };
+  }),
+
   search: publicProcedure
     .input(
       z.object({

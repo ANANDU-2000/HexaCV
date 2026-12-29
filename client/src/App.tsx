@@ -24,6 +24,7 @@ import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 const Jobs = lazy(() => import("./pages/Jobs"));
+const Market = lazy(() => import("./pages/Market"));
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const HiringPosts = lazy(() => import("./pages/HiringPosts"));
 const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
@@ -62,6 +63,7 @@ function Router() {
       {/* One route for list and job, so the two-pane view keeps its place. */}
       <Route path="/jobs/add" component={HiringPosts} />
       <Route path="/jobs/:id?" component={Jobs} />
+      <Route path="/market" component={Market} />
       <Route path="/cv" component={CvStudio} />
       <Route path="/cv/view" component={CvView} />
       <Route path="/cv/versions" component={ResumeVersions} />
