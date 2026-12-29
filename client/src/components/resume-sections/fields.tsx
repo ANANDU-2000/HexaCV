@@ -131,7 +131,7 @@ export function ExperienceFields({
       </div>
 
       {hasInvertedDateRange(exp.startDate, exp.endDate) && (
-        <p className="text-xs font-medium text-amber-600">
+        <p className="text-xs font-medium text-warning">
           End date is before the start date — check the dates above.
         </p>
       )}

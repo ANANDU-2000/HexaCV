@@ -6,7 +6,7 @@ import { Card, muted, State } from "./parts";
 
 const MARK = {
   ok: { icon: CheckCircle2, label: "OK", className: "text-primary" },
-  warn: { icon: CircleAlert, label: "Check", className: "text-accent-warm" },
+  warn: { icon: CircleAlert, label: "Check", className: "text-warning" },
   fail: { icon: CircleX, label: "Failing", className: "text-destructive" },
 };
 

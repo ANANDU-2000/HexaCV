@@ -8,15 +8,15 @@ import {
 import { toast } from "sonner";
 
 const T = {
-  surface: '#131b33',
-  elevated: '#1c2747',
-  primary: '#1e40af',
-  primaryText: '#b8c4ff',
-  accent: '#ea580c',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  outlineVariant: '#2a3a5c',
-  success: '#16a34a',
+  surface: 'var(--card)',
+  elevated: 'var(--muted)',
+  primary: 'var(--accent-warm)',
+  primaryText: 'var(--primary)',
+  accent: 'var(--warning)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  outlineVariant: 'var(--border)',
+  success: 'var(--success)',
 };
 
 type AnalysisResult = any; // JdAnalysis shape from server
@@ -70,7 +70,7 @@ export default function JDAnalyzerPanel() {
   const scoreColor = result
     ? result.qualityScore >= 80 ? T.success
       : result.qualityScore >= 50 ? T.accent
-      : '#ffb4ab'
+      : 'var(--destructive)'
     : T.muted;
 
   return (
@@ -203,8 +203,8 @@ export default function JDAnalyzerPanel() {
 
             {/* Certifications */}
             {result.certifications?.length > 0 && (
-              <ResultCard icon={Award} iconColor="#eab308" title="Certifications">
-                <ChipList items={result.certifications} color="#eab308" />
+              <ResultCard icon={Award} iconColor="var(--warning)" title="Certifications">
+                <ChipList items={result.certifications} color="var(--warning)" />
               </ResultCard>
             )}
 
@@ -224,8 +224,8 @@ export default function JDAnalyzerPanel() {
 
             {/* ATS keywords */}
             {result.atsKeywords?.length > 0 && (
-              <ResultCard icon={Target} iconColor="#eab308" title={`ATS Keywords (${result.atsKeywords.length})`}>
-                <ChipList items={result.atsKeywords} color="#eab308" />
+              <ResultCard icon={Target} iconColor="var(--warning)" title={`ATS Keywords (${result.atsKeywords.length})`}>
+                <ChipList items={result.atsKeywords} color="var(--warning)" />
               </ResultCard>
             )}
 
@@ -238,7 +238,7 @@ export default function JDAnalyzerPanel() {
 
             {/* Important qualifications */}
             {result.importantQualifications?.length > 0 && (
-              <ResultCard icon={Lightbulb} iconColor="#eab308" title="Important Qualifications">
+              <ResultCard icon={Lightbulb} iconColor="var(--warning)" title="Important Qualifications">
                 <BulletList items={result.importantQualifications} />
               </ResultCard>
             )}
@@ -300,7 +300,7 @@ function ChipList({ items, color }: { items: string[]; color: string }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item, i) => (
-        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `${color}20`, color }}>
+        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `color-mix(in srgb, ${color} 13%, transparent)`, color }}>
           {item}
         </span>
       ))}

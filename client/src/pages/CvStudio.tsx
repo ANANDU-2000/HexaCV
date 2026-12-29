@@ -153,10 +153,10 @@ function CvList() {
       {/* [guest-banner] Persistent at 2/3 of the 3-draft guest cap */}
       {showGuestBanner && (
         <div
-          className="rounded-xl border border-accent-warm bg-accent-warm/10 px-4 py-3 text-sm text-foreground"
+          className="rounded-xl border border-warning bg-warning/10 px-4 py-3 text-sm text-foreground"
           role="status"
         >
-          <p className="font-semibold text-accent-warm">
+          <p className="font-semibold text-warning">
             Guest drafts stay on this device ({guestDraftCount}/{GUEST_DRAFT_CAP})
           </p>
           <p className="mt-1 text-muted-foreground">
@@ -165,7 +165,7 @@ function CvList() {
           <button
             type="button"
             onClick={() => setLocation("/login?convert=true")}
-            className="mt-3 min-h-11 rounded-[18px] bg-accent-warm px-4 text-sm font-semibold text-white hover:bg-accent-warm/90"
+            className="mt-3 min-h-11 rounded-full bg-accent-warm px-4 text-sm font-semibold text-white hover:bg-accent-warm/90"
           >
             Sign in to keep drafts
           </button>
@@ -247,7 +247,7 @@ function CvList() {
                 type="button"
                 disabled={deleting}
                 onClick={confirmDelete}
-                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[18px] bg-accent-warm text-sm font-semibold text-white hover:bg-accent-warm/90 disabled:opacity-60"
+                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent-warm text-sm font-semibold text-white hover:bg-accent-warm/90 disabled:opacity-60"
               >
                 {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Remove
@@ -256,7 +256,7 @@ function CvList() {
                 type="button"
                 disabled={deleting}
                 onClick={() => setPendingDeleteId(null)}
-                className="min-h-11 flex-1 rounded-[18px] border border-border text-sm font-semibold text-foreground disabled:opacity-60"
+                className="min-h-11 flex-1 rounded-md border border-border text-sm font-semibold text-foreground disabled:opacity-60"
               >
                 Cancel
               </button>

@@ -487,7 +487,7 @@ export default function Targeting() {
         {/* Desktop CTA */}
         <div className="mt-10 hidden space-y-3 sm:block">
           <Button
-            className="min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
+            className="min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
             disabled={!role.trim() || paying || generate.isPending}
             onClick={() => void onCta()}
           >
@@ -497,7 +497,7 @@ export default function Targeting() {
             <Button
               type="button"
               variant="outline"
-              className="min-h-12 w-full rounded-[18px] border-border bg-card font-semibold text-foreground"
+              className="min-h-12 w-full rounded-md border-border bg-card font-semibold text-foreground"
               disabled={!role.trim() || paying || generate.isPending}
               onClick={continueAsGuest}
             >
@@ -510,7 +510,7 @@ export default function Targeting() {
       {/* Mobile sticky CTA */}
       <div className="fixed inset-x-0 bottom-0 space-y-2 border-t border-border bg-background/95 p-4 backdrop-blur sm:hidden">
         <Button
-          className="min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
+          className="min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
           disabled={!role.trim() || paying || generate.isPending}
           onClick={() => void onCta()}
         >
@@ -520,7 +520,7 @@ export default function Targeting() {
           <Button
             type="button"
             variant="outline"
-            className="min-h-12 w-full rounded-[18px] border-border bg-card font-semibold text-foreground"
+            className="min-h-12 w-full rounded-md border-border bg-card font-semibold text-foreground"
             disabled={!role.trim() || paying || generate.isPending}
             onClick={continueAsGuest}
           >
@@ -579,7 +579,7 @@ export default function Targeting() {
 
             <Button
               type="button"
-              className="mt-6 min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
+              className="mt-6 min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
               disabled={paying}
               onClick={() => {
                 setConfirmPayOpen(false);

@@ -21,13 +21,13 @@ const PLAN = [
 
 export default function CareerGrowthSection() {
   return (
-    <section id="career-growth" aria-labelledby="growth-title" className="bg-[#0F2A25] text-[#EEF4F2]">
+    <section id="career-growth" aria-labelledby="growth-title" className="bg-[#000000] text-[#F5F5F7]">
       <div className={`${block} grid items-center gap-10 lg:grid-cols-2 lg:gap-16`}>
         <div>
           <h2 id="growth-title" className={h2}>More than a resume. A complete career toolkit.</h2>
           <ul className="mt-6 grid list-none gap-x-6 gap-y-3 p-0 sm:grid-cols-2">
             {HIGHLIGHTS.map(item => (
-              <li key={item} className="border-l-2 border-[#7FBFA8] pl-3 text-sm">{item}</li>
+              <li key={item} className="border-l-2 border-[#6CB6FF] pl-3 text-sm">{item}</li>
             ))}
           </ul>
           <Button asChild variant="accent" className={`mt-8 h-12 px-6 text-base ${press}`}>
@@ -42,7 +42,7 @@ export default function CareerGrowthSection() {
                 const Icon = step.done ? CheckCircle2 : Circle;
                 return (
                   <li key={step.day} className="flex gap-3 rounded-2xl bg-white/10 p-4 text-sm">
-                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#7FBFA8]" aria-hidden />
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#6CB6FF]" aria-hidden />
                     <span>
                       <span className="block font-semibold">By day {step.day}{step.done ? " (done)" : ""}</span>
                       {step.task}
@@ -51,7 +51,7 @@ export default function CareerGrowthSection() {
                 );
               })}
             </ol>
-            <figcaption className="mt-4 text-xs text-[#B7CBC5]">Example plan. Yours is written from your own gaps.</figcaption>
+            <figcaption className="mt-4 text-xs text-[#D2D2D7]">Example plan. Yours is written from your own gaps.</figcaption>
           </figure>
         </ScrollReveal>
       </div>

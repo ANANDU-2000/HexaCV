@@ -113,7 +113,7 @@ export default function BillingPortal() {
           </span>
         </label>
         <Button
-          className="mt-3 min-h-12 w-full rounded-[18px] bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
+          className="mt-3 min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
           disabled={!agreed || busy || !usage || off || !chosen}
           onClick={() => chosen && void buy(chosen.tier)}
         >

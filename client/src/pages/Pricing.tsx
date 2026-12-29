@@ -69,7 +69,7 @@ export default function Pricing() {
             <div className="mt-auto pt-6">
               <Link
                 href="/register"
-                className="flex min-h-12 items-center justify-center rounded-[18px] border border-border font-semibold text-foreground no-underline hover:bg-muted/60"
+                className="flex min-h-12 items-center justify-center rounded-full border border-border font-semibold text-foreground no-underline hover:bg-muted/60"
               >
                 Create a free account
               </Link>
@@ -99,7 +99,7 @@ export default function Pricing() {
                 />
                 <Link
                   href={`/dashboard/billing?tier=${tier}`}
-                  className={`mb-3 mt-auto inline-flex min-h-12 items-center justify-center rounded-[18px] font-semibold no-underline ${
+                  className={`mb-3 mt-auto inline-flex min-h-12 items-center justify-center rounded-full font-semibold no-underline ${
                     tier === "pro"
                       ? "bg-accent-warm text-white hover:bg-accent-warm/90"
                       : "border border-border text-foreground hover:bg-muted/60"

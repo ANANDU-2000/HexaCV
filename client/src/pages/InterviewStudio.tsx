@@ -1,7 +1,8 @@
 /** Practice questions, written answers and feedback, with progress by topic. */
 import { useAuth } from "@/_core/hooks/useAuth";
-import Page, { hint, panel } from "@/components/career/Page";
+import Page, { bar, hint, panel } from "@/components/career/Page";
 import { selectClass } from "@/components/jobs/parts";
+import { answerShape, firstOpenQuestion } from "@/lib/careerFlow";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Textarea } from "@/shared/ui/textarea";
@@ -9,7 +10,7 @@ import { INTERVIEW_TOPICS, MAX_ANSWER, MAX_ATTEMPTS, type Interview, type Interv
 import { useState } from "react";
 import { toast } from "sonner";
 
-function Question({ set, index }: { set: Interview; index: number }) {
+function Question({ set, index, hidden }: { set: Interview; index: number; hidden: boolean }) {
   const utils = trpc.useUtils();
   const item = set.questions[index];
   const [answer, setAnswer] = useState(item.answer);
@@ -19,8 +20,15 @@ function Question({ set, index }: { set: Interview; index: number }) {
   });
   const left = MAX_ATTEMPTS - item.attempts;
   return (
-    <li className="border-t border-border pt-3">
-      <p className="text-sm font-medium">{index + 1}. {item.question}</p>
+    // Hidden rather than removed, so an answer being typed survives moving between questions.
+    <li hidden={hidden}>
+      <p className="font-medium">{item.question}</p>
+      <details className="mt-2 text-sm">
+        <summary className="min-h-11 cursor-pointer py-3 underline">How to structure your answer</summary>
+        <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
+          {answerShape(set.topic).map(line => <li key={line}>{line}</li>)}
+        </ol>
+      </details>
       <Textarea className="mt-2" rows={4} maxLength={MAX_ANSWER} aria-label={`Answer to question ${index + 1}`} value={answer} onChange={e => setAnswer(e.target.value)} />
       <Button
         variant="outline"
@@ -39,6 +47,29 @@ function Question({ set, index }: { set: Interview; index: number }) {
         </div>
       )}
     </li>
+  );
+}
+
+/** One question at a time, starting where the person left off. */
+function Practice({ set }: { set: Interview }) {
+  const [at, setAt] = useState(() => firstOpenQuestion(set));
+  const total = set.questions.length;
+  const answered = set.questions.filter(q => q.feedback).length;
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <p className="font-semibold" aria-live="polite">Question {at + 1} of {total}</p>
+        <p className="text-muted-foreground">{answered} with feedback</p>
+      </div>
+      <progress className={`mt-2 ${bar}`} max={total} value={answered} aria-label="Questions with feedback" />
+      <ul className="mt-3">
+        {set.questions.map((_, i) => <Question key={i} set={set} index={i} hidden={i !== at} />)}
+      </ul>
+      <div className="mt-4 flex justify-between gap-2">
+        <Button variant="outline" className="h-11" disabled={at === 0} onClick={() => setAt(at - 1)}>Previous</Button>
+        <Button variant="outline" className="h-11" disabled={at === total - 1} onClick={() => setAt(at + 1)}>Next question</Button>
+      </div>
+    </div>
   );
 }
 
@@ -79,12 +110,19 @@ export default function InterviewStudio() {
       {!!progress.length && (
         <section className={panel}>
           <h2 className="font-display text-xl">Progress</h2>
-          <ul className="mt-2 text-sm">
-            {progress.map(p => (
-              <li key={p.name}>
-                {p.name}: {p.ratings.length} answered, average {(p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length).toFixed(1)} of 5
-              </li>
-            ))}
+          <ul className="mt-2 space-y-3 text-sm">
+            {progress.map(p => {
+              const average = p.ratings.reduce((a, b) => a + b, 0) / p.ratings.length;
+              return (
+                <li key={p.name}>
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <span className="font-medium">{p.name}</span>
+                    <span className="text-muted-foreground">{average.toFixed(1)} of 5 over {p.ratings.length} {p.ratings.length === 1 ? "answer" : "answers"}</span>
+                  </div>
+                  <progress className={`mt-1 ${bar}`} max={5} value={average} aria-label={`${p.name} average rating`} />
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -103,11 +141,7 @@ export default function InterviewStudio() {
               </Button>
             </span>
           </div>
-          {openId === set.id && (
-            <ul className="mt-3 space-y-3">
-              {set.questions.map((_, i) => <Question key={i} set={set} index={i} />)}
-            </ul>
-          )}
+          {openId === set.id && <Practice set={set} />}
         </section>
       ))}
     </Page>

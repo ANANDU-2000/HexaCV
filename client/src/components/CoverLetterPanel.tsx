@@ -30,17 +30,17 @@ import {
 // T Palette — mirrors Tokens CSS variables exactly
 // ---------------------------------------------------------------------------
 const T = {
-  surface: "#131b33",
-  elevated: "#1c2747",
-  primary: "#1e40af",
-  primaryText: "#b8c4ff",
-  accent: "#ea580c",
-  text: "#e2e8f0",
-  muted: "#94a3b8",
-  outlineVariant: "#2a3a5c",
-  success: "#16a34a",
-  warn: "#d97706",
-  danger: "#ef4444",
+  surface: "var(--card)",
+  elevated: "var(--muted)",
+  primary: "var(--accent-warm)",
+  primaryText: "var(--primary)",
+  accent: "var(--warning)",
+  text: "var(--foreground)",
+  muted: "var(--muted-foreground)",
+  outlineVariant: "var(--border)",
+  success: "var(--success)",
+  warn: "var(--warning)",
+  danger: "var(--destructive)",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ const LENGTHS = [
 
 const QUALITY_COLORS: Record<string, string> = {
   Excellent: T.success,
-  Strong: "#22c55e",
+  Strong: "var(--success)",
   Good: T.warn,
   "Needs Work": T.danger,
   Incomplete: T.muted,
@@ -408,8 +408,8 @@ export default function CoverLetterPanel({
                 style={{
                   padding: "12px 16px",
                   borderRadius: 8,
-                  background: "rgba(217,119,6,0.08)",
-                  border: `1px solid ${T.warn}33`,
+                  background: "color-mix(in srgb, var(--warning) 8%, transparent)",
+                  border: `1px solid color-mix(in srgb, ${T.warn} 20%, transparent)`,
                 }}
               >
                 <div
@@ -439,8 +439,8 @@ export default function CoverLetterPanel({
                 style={{
                   padding: "12px 16px",
                   borderRadius: 8,
-                  background: "rgba(22,163,74,0.06)",
-                  border: `1px solid ${T.success}33`,
+                  background: "color-mix(in srgb, var(--success) 6%, transparent)",
+                  border: `1px solid color-mix(in srgb, ${T.success} 20%, transparent)`,
                 }}
               >
                 <div

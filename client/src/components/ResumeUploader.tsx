@@ -106,7 +106,7 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
 
         <Button 
           type="button" 
-          className="mt-2 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-6 rounded-lg transition-colors shadow-sm"
+          className="mt-2 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-6 rounded-full transition-colors shadow-sm"
         >
           Browse files
         </Button>
@@ -122,7 +122,7 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
           <Button
             variant="ghost"
             size="sm"
-            className="text-red-500 hover:text-red-650 hover:bg-red-500/10 rounded-lg font-semibold"
+            className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg font-semibold"
             onClick={(e) => {
               e.stopPropagation();
               setFile(null);
@@ -144,8 +144,8 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
 
       {/* Success Alert */}
       {success && (
-        <Alert className="bg-green-500/10 border-green-500/20 rounded-xl shadow-sm text-green-800 dark:text-green-200">
-          <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
+        <Alert className="bg-primary/10 border-primary/20 rounded-xl shadow-sm text-success ">
+          <CheckCircle className="h-4 w-4 text-success " />
           <AlertDescription className="font-semibold text-xs leading-relaxed">
             Resume uploaded and parsed successfully! Your information is ready to edit.
           </AlertDescription>
@@ -157,7 +157,7 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
         <Button
           onClick={handleUpload}
           disabled={uploading}
-          className="w-full bg-primary hover:bg-primary/95 text-white font-bold gap-2 py-5 rounded-lg shadow-md transition-all text-sm border-none"
+          className="w-full bg-primary hover:bg-primary/95 text-white font-bold gap-2 py-5 rounded-full shadow-md transition-all text-sm border-none"
         >
           {uploading ? (
             <>
@@ -195,7 +195,7 @@ export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeU
               <h3 className="text-sm font-bold text-foreground">Start from Scratch</h3>
               <p className="text-xs text-muted-foreground mt-0.5">Use our step-by-step builder to create a new CV.</p>
             </div>
-            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-primary transition-colors" />
+            <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
           </button>
         </>
       )}
