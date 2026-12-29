@@ -89,7 +89,7 @@ export default function ResumeExampleLanding() {
               <Link href={builderHref} className="block w-full no-underline">
                 <Button
                   size="lg"
-                  className="min-h-11 w-full rounded-[18px] bg-accent-warm font-bold text-white hover:bg-accent-warm/90"
+                  className="min-h-11 w-full rounded-full bg-accent-warm font-bold text-white hover:bg-accent-warm/90"
                 >
                   Build this resume
                   <ArrowRight className="ml-2 h-4 w-4" strokeWidth={1.75} />

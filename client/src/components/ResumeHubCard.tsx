@@ -70,7 +70,7 @@ export default function ResumeHubCard({ resume, onEdit, onDelete }: ResumeHubCar
           <button
             type="button"
             onClick={() => onEdit(resume.id)}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
             <Eye className="h-4 w-4" />
             Open

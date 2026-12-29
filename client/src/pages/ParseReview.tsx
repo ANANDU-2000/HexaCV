@@ -94,12 +94,12 @@ export default function ParseReview() {
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <Link href="/" className="no-underline sm:flex-1">
-            <Button variant="outline" className="min-h-11 w-full rounded-[18px]">
+            <Button variant="outline" className="min-h-11 w-full rounded-md">
               Go back
             </Button>
           </Link>
           <Button
-            className="min-h-11 flex-1 rounded-[18px] bg-accent-warm font-semibold text-white hover:bg-accent-warm/90"
+            className="min-h-11 flex-1 rounded-full bg-accent-warm font-semibold text-white hover:bg-accent-warm/90"
             onClick={continueToTarget}
           >
             Looks good — continue

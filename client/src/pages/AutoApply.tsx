@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions, { onError } from "@/components/automation/ItemActions";
 import Setup, { rulesOf, Stepper } from "@/components/automation/Setup";
 import { previewCvPdf } from "@/lib/pdfExport";
+import { queueGroups } from "@/lib/queue";
 import { resumeSections } from "@shared/applications";
 import Page, { hint, panel } from "@/components/career/Page";
 import { Chip, selectClass } from "@/components/jobs/parts";
@@ -93,7 +94,7 @@ function Controls() {
     return (
       <>
         <Setup data={data} />
-        <Emails items={data.items} timezone={rule.timezone} />
+        <Emails title="Emails" items={data.items} timezone={rule.timezone} />
       </>
     );
   }
@@ -117,6 +118,36 @@ function Controls() {
   };
 
   const label = "flex flex-col gap-1 text-sm font-medium";
+  const queue = queueGroups(data.items);
+
+  const gmailPanel = (
+      <section className={panel}>
+        <h2 className="font-display text-lg">Gmail</h2>
+        {connected ? (
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">Sending as {gmail.email}</p>
+            <Button variant="outline" className="h-11" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
+              Disconnect
+            </Button>
+          </div>
+        ) : (
+          <>
+            <p className={hint}>
+              {gmail.status === "expired"
+                ? "Google ended the access. Connect again to carry on."
+                : "HexaCV asks only to send email. It cannot read your inbox."}
+            </p>
+            {gmail.available ? (
+              <Button className="mt-3 h-11" disabled={connect.isPending} onClick={() => connect.mutate()}>
+                Connect Gmail
+              </Button>
+            ) : (
+              <p className="mt-2 text-sm">Gmail sending isn't set up on this server yet.</p>
+            )}
+          </>
+        )}
+      </section>
+  );
 
   return (
     <>
@@ -169,35 +200,24 @@ function Controls() {
         )}
       </section>
 
-      <section className={panel}>
-        <h2 className="font-display text-lg">Gmail</h2>
-        {connected ? (
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">Sending as {gmail.email}</p>
-            <Button variant="outline" className="h-11" disabled={disconnect.isPending} onClick={() => disconnect.mutate()}>
-              Disconnect
-            </Button>
-          </div>
-        ) : (
-          <>
-            <p className={hint}>
-              {gmail.status === "expired"
-                ? "Google ended the access. Connect again to carry on."
-                : "HexaCV asks only to send email. It cannot read your inbox."}
-            </p>
-            {gmail.available ? (
-              <Button className="mt-3 h-11" disabled={connect.isPending} onClick={() => connect.mutate()}>
-                Connect Gmail
-              </Button>
-            ) : (
-              <p className="mt-2 text-sm">Gmail sending isn't set up on this server yet.</p>
-            )}
-          </>
-        )}
-      </section>
+      {!connected && gmailPanel}
 
-      <form onSubmit={submit} className={panel}>
-        <h2 className="font-display text-lg">Your rules</h2>
+      <Emails title="Needs your approval" items={queue.needsYou} timezone={rule.timezone} />
+      <Emails title="Waiting to go" items={queue.waiting} timezone={rule.timezone} />
+      {!queue.needsYou.length && !queue.waiting.length && (
+        <p className={`${panel} ${hint}`}>Nothing needs your approval, and no email is waiting to go.</p>
+      )}
+
+      {connected && gmailPanel}
+
+      <details className={panel}>
+        <summary className="cursor-pointer">
+          <h2 className="inline font-display text-lg">Your rules</h2>
+          <span className={`block ${hint}`}>
+            Up to {rules.dailyLimit} a day, {rules.startTime} to {rules.endTime}{test ? ", test mode" : ""}{edited ? ". Not saved yet" : ""}
+          </span>
+        </summary>
+      <form onSubmit={submit} className="mt-3">
         <p className={hint}>
           Jobs come from your <Link href="/profile" className="underline">career profile</Link>: roles, cities, experience and
           companies to skip.
@@ -280,8 +300,9 @@ function Controls() {
           {save.isPending ? "Saving…" : "Save changes"}
         </Button>
       </form>
+      </details>
 
-      <Emails items={data.items} timezone={rule.timezone} />
+      <Emails title="Sent and cancelled" items={queue.history} timezone={rule.timezone} />
 
       {data.activity.length > 0 && (
         <details className={panel}>
@@ -299,12 +320,12 @@ function Controls() {
   );
 }
 
-function Emails({ items, timezone }: { items: QueueItem[]; timezone: string }) {
+function Emails({ title, items, timezone }: { title: string; items: QueueItem[]; timezone: string }) {
   if (!items.length) return null;
 
   return (
     <section className={panel}>
-      <h2 className="font-display text-lg">Emails</h2>
+      <h2 className="font-display text-lg">{title}</h2>
       <ul className="mt-1 divide-y divide-border">
         {items.map(item => (
           <li key={item.id} className="py-3">

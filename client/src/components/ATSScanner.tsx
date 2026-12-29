@@ -5,15 +5,15 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 const T = {
-  surface: '#131b33',
-  elevated: '#1c2747',
-  primary: '#1e40af',
-  primaryText: '#b8c4ff',
-  accent: '#ea580c',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  outlineVariant: '#2a3a5c',
-  success: '#16a34a',
+  surface: 'var(--card)',
+  elevated: 'var(--muted)',
+  primary: 'var(--accent-warm)',
+  primaryText: 'var(--primary)',
+  accent: 'var(--warning)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  outlineVariant: 'var(--border)',
+  success: 'var(--success)',
 };
 
 interface ATSScannerProps {
@@ -135,7 +135,7 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
             >
               <div className="flex flex-wrap gap-1.5">
                 {scanResult.matchedKeywords.map((kw, i) => (
-                  <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `${T.success}20`, color: T.success }}>{kw}</span>
+                  <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `color-mix(in srgb, ${T.success} 13%, transparent)`, color: T.success }}>{kw}</span>
                 ))}
               </div>
             </ResultCard>
@@ -145,12 +145,12 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
             >
               <div className="flex flex-wrap gap-1.5">
                 {scanResult.missingKeywords.map((kw, i) => (
-                  <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `${T.accent}20`, color: T.accent }}>{kw}</span>
+                  <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `color-mix(in srgb, ${T.accent} 13%, transparent)`, color: T.accent }}>{kw}</span>
                 ))}
               </div>
             </ResultCard>
             <ResultCard
-              icon={Lightbulb} iconColor="#eab308"
+              icon={Lightbulb} iconColor="var(--warning)"
               title="What to do"
             >
               <p className="text-xs leading-relaxed" style={{ color: T.muted }}>

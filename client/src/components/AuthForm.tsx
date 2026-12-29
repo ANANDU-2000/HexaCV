@@ -9,6 +9,7 @@ import {
   updateProfile,
   type Auth,
 } from "firebase/auth";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -40,6 +41,12 @@ const MESSAGES: Record<string, string> = {
   "auth/network-request-failed":
     "No connection. Check your internet and try again.",
 };
+
+const ACCOUNT_USES = [
+  "Build a CV and tailor it to each job",
+  "Find early-career tech jobs and see how you fit",
+  "Track every application and practise interviews",
+];
 
 function messageFor(error: unknown): string | null {
   const code = error instanceof FirebaseError ? error.code : "";
@@ -162,8 +169,22 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
       <MinimalHeader />
-      <main className="flex flex-1 items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[440px] rounded-2xl border border-border bg-card px-7 py-10 shadow-sm">
+      <div className="grid flex-1 lg:grid-cols-2">
+      {/* What the account is for, beside the form on wide screens. */}
+      <aside className="hidden flex-col justify-center bg-[#1D1D1F] px-12 py-16 text-white lg:flex xl:px-20">
+        <p className="max-w-md font-display text-4xl font-extrabold text-balance">One place for your whole job search.</p>
+        <ul className="mt-8 max-w-md space-y-4 text-lg text-white/85">
+          {ACCOUNT_USES.map(line => (
+            <li key={line} className="flex gap-3">
+              <Check aria-hidden className="mt-1 h-5 w-5 shrink-0" />
+              {line}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-10 text-sm text-white/70">Nothing is sent to an employer without you.</p>
+      </aside>
+      <main className="flex items-center justify-center px-4 py-10 sm:px-6">
+        <div className="w-full max-w-[440px] sm:rounded-lg sm:border sm:border-border sm:bg-card sm:px-7 sm:py-10">
           <h1 className="mb-3 text-center font-display text-2xl font-semibold tracking-tight text-foreground">
             {isSignUp ? "Create your account" : "Welcome back"}
           </h1>
@@ -184,7 +205,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             variant="outline"
             disabled={busy}
             onClick={withGoogle}
-            className="min-h-11 w-full rounded-[18px] border-border bg-card font-semibold text-foreground"
+            className="min-h-11 w-full rounded-md border-border bg-card font-semibold text-foreground"
           >
             Continue with Google
           </Button>
@@ -253,7 +274,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             <Button
               type="submit"
               disabled={busy}
-              className="min-h-11 w-full rounded-[18px] bg-accent-warm text-[15px] font-bold text-white hover:bg-accent-warm/90"
+              className="min-h-11 w-full rounded-full bg-accent-warm text-[15px] font-bold text-white hover:bg-accent-warm/90"
             >
               {isSignUp ? "Create account" : "Log in"}
             </Button>
@@ -262,7 +283,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           <Button
             type="button"
             variant="ghost"
-            className="mt-3 min-h-11 w-full rounded-[18px] font-semibold text-foreground"
+            className="mt-3 min-h-11 w-full rounded-md font-semibold text-foreground"
             onClick={() => setLocation(guestHref(redirect))}
           >
             Continue as guest
@@ -297,6 +318,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </p>
         </div>
       </main>
+      </div>
     </div>
   );
 }

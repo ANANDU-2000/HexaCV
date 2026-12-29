@@ -4,15 +4,20 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-display: "Bricolage Grotesque", "Public Sans", system-ui, sans-serif;
-  --shadow-card: 0 1px 2px rgb(15 37 33 / 0.05), 0 8px 24px -12px rgb(15 37 33 / 0.14);
-  --shadow-float: 0 24px 56px -20px rgb(15 37 33 / 0.28);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Flat: borders separate things. Only what floats over the page casts a shadow. */
+  --shadow-card: 0 0 #0000;
+  --shadow-float: 0 12px 32px -12px rgb(16 24 40 / 0.18);
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --radius-2xl: 18px;
+  --radius-3xl: 22px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,96 +63,96 @@
 }
 
 :root {
-  /* Ledger palette — DESIGN.md / DESIGN_DESKTOP.md §0 */
-  --ink: #14201D;
-  --paper: #F5F8F7;
+  /* Apple style: white and light grey, near-black text, one blue, rounded cards, pill actions. */
+  --ink: #1D1D1F;
+  --paper: #FFFFFF;
   --surface: #FFFFFF;
-  --background: #F5F8F7;
-  --foreground: #14201D;
+  --background: #FFFFFF;
+  --foreground: #1D1D1F;
   --card: #FFFFFF;
-  --card-foreground: #14201D;
+  --card-foreground: #1D1D1F;
   --popover: #FFFFFF;
-  --popover-foreground: #14201D;
-  --primary: #123832;
+  --popover-foreground: #1D1D1F;
+  --primary: #0066CC;
   --primary-foreground: #ffffff;
-  --primary-dark: #0D2B26;
-  --primary-hover: #0D2B26;
-  --secondary: #123832;
+  --primary-dark: #004F9F;
+  --primary-hover: #004F9F;
+  --secondary: #1D1D1F;
   --secondary-foreground: #ffffff;
-  --muted: #EAF0EE;
-  --muted-foreground: #51605B;
-  --accent: #B45621;
+  --muted: #F5F5F7;
+  --muted-foreground: #636366;
+  --accent: #0071E3;
   --accent-foreground: #ffffff;
-  --accent-warm: #B45621;
-  --verified-green: #3F7A54;
-  --success: #3F7A54;
-  --warning: #B8862E;
-  --destructive: #B3261E;
+  --accent-warm: #0071E3;
+  --verified-green: #067647;
+  --success: #067647;
+  --warning: #B54708;
+  --destructive: #C4001A;
   --destructive-foreground: #ffffff;
-  --border: #D9E2DF;
-  --input: #EAF0EE;
-  --ring: #123832;
+  --border: #E3E3E8;
+  --input: #D2D2D7;
+  --ring: #0071E3;
   --radius: 12px;
   --dur-fast: 150ms;
   --dur-base: 250ms;
   --dur-slow: 600ms;
-  --sidebar: #123832;
-  --sidebar-foreground: #F5F8F7;
-  --sidebar-primary: #7FBFA8;
-  --sidebar-primary-foreground: #123832;
-  --sidebar-accent: #0D2B26;
-  --sidebar-accent-foreground: #F5F8F7;
-  --sidebar-border: #0D2B26;
-  --sidebar-ring: #7FBFA8;
-  --chart-1: #123832;
-  --chart-2: #3F7A54;
-  --chart-3: #B45621;
-  --chart-4: #B8862E;
-  --chart-5: #7FBFA8;
+  --sidebar: #F5F5F7;
+  --sidebar-foreground: #1D1D1F;
+  --sidebar-primary: #0066CC;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E8E8ED;
+  --sidebar-accent-foreground: #0066CC;
+  --sidebar-border: #E3E3E8;
+  --sidebar-ring: #0071E3;
+  --chart-1: #0071E3;
+  --chart-2: #067647;
+  --chart-3: #8944AB;
+  --chart-4: #B54708;
+  --chart-5: #64A9F0;
 }
 
 .dark {
-  --ink: #EEF4F2;
-  --paper: #0D1513;
-  --surface: #14201D;
-  --primary: #7FBFA8;
-  --primary-foreground: #15130F;
-  --primary-dark: #5A9A84;
-  --primary-hover: #5A9A84;
-  --sidebar-primary: #7FBFA8;
-  --sidebar-primary-foreground: #15130F;
-  --background: #0D1513;
-  --foreground: #EEF4F2;
-  --card: #14201D;
-  --card-foreground: #EEF4F2;
-  --popover: #14201D;
-  --popover-foreground: #EEF4F2;
-  --secondary: #7FBFA8;
-  --secondary-foreground: #15130F;
-  --muted: #1C2B27;
-  --muted-foreground: #9FB2AC;
-  --accent: #B45621;
+  --ink: #F5F5F7;
+  --paper: #000000;
+  --surface: #1D1D1F;
+  --primary: #2997FF;
+  --primary-foreground: #000000;
+  --primary-dark: #64B0FF;
+  --primary-hover: #64B0FF;
+  --sidebar-primary: #2997FF;
+  --sidebar-primary-foreground: #000000;
+  --background: #000000;
+  --foreground: #F5F5F7;
+  --card: #1D1D1F;
+  --card-foreground: #F5F5F7;
+  --popover: #1D1D1F;
+  --popover-foreground: #F5F5F7;
+  --secondary: #F5F5F7;
+  --secondary-foreground: #1D1D1F;
+  --muted: #2C2C2E;
+  --muted-foreground: #A1A1A6;
+  --accent: #0071E3;
   --accent-foreground: #ffffff;
-  --accent-warm: #B45621;
-  --verified-green: #6FBF8B;
-  --success: #6FBF8B;
-  --warning: #B8862E;
-  --destructive: #F0776F;
-  --destructive-foreground: #14201D;
-  --border: #2B3D38;
-  --input: #1C2B27;
-  --ring: #7FBFA8;
-  --chart-1: #7FBFA8;
-  --chart-2: #3F7A54;
-  --chart-3: #C5622A;
-  --chart-4: #B8862E;
-  --chart-5: #A8A296;
-  --sidebar: #14201D;
-  --sidebar-foreground: #EEF4F2;
-  --sidebar-accent: #1C2B27;
-  --sidebar-accent-foreground: #EEF4F2;
-  --sidebar-border: #2B3D38;
-  --sidebar-ring: #7FBFA8;
+  --accent-warm: #0071E3;
+  --verified-green: #5CCB95;
+  --success: #5CCB95;
+  --warning: #F0A04B;
+  --destructive: #F97066;
+  --destructive-foreground: #000000;
+  --border: #38383A;
+  --input: #48484A;
+  --ring: #2997FF;
+  --chart-1: #2997FF;
+  --chart-2: #5CCB95;
+  --chart-3: #BF8FE0;
+  --chart-4: #F0A04B;
+  --chart-5: #0071E3;
+  --sidebar: #1D1D1F;
+  --sidebar-foreground: #F5F5F7;
+  --sidebar-accent: #2C2C2E;
+  --sidebar-accent-foreground: #F5F5F7;
+  --sidebar-border: #38383A;
+  --sidebar-ring: #2997FF;
 }
 
 @layer base {
@@ -156,6 +161,10 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  h1,
+  h2 {
+    font-weight: 700;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -216,6 +225,7 @@
 /* Fonts for headings. */
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.022em;
   font-optical-sizing: auto;
 }
 

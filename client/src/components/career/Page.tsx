@@ -27,3 +27,5 @@ export default function Page({ title, intro, tabs, children }: Props) {
 
 export const panel = "rounded-xl border border-border bg-card p-4";
 export const hint = "text-sm text-muted-foreground";
+/** A <progress> in the app's colours; the browser's own ignores them. */
+export const bar = "block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary";

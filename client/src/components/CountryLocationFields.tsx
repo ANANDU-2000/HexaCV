@@ -273,7 +273,7 @@ export default function CountryLocationFields({
 
   // ── Render Helpers ──────────────────────────────────────────────────────────
 
-  const labelCls = compact ? 'text-xs' : 'text-sm font-semibold text-slate-700';
+  const labelCls = compact ? 'text-xs' : 'text-sm font-semibold text-foreground';
   const gapCls = compact ? 'gap-3' : 'gap-4';
 
   const renderCountryItem = (country: any, isTarget: boolean) => (
@@ -283,15 +283,15 @@ export default function CountryLocationFields({
       onClick={() => isTarget ? handleTargetCountrySelect(country.code) : handleCountrySelect(country.code)}
       className={cn(
         'w-full flex items-center gap-2 px-3 py-2 text-left text-sm transition-all rounded-lg my-0.5',
-        'hover:bg-emerald-50 hover:text-emerald-950 hover:translate-x-1 duration-150',
+        'hover:bg-primary/10 hover:text-success hover:translate-x-1 duration-150',
         (isTarget ? targetCountryCode : countryCode) === country.code 
-          ? 'bg-emerald-600 text-white font-semibold' 
-          : 'text-slate-700'
+          ? 'bg-primary text-white font-semibold' 
+          : 'text-foreground'
       )}
     >
       <span className="text-base leading-none shrink-0">{country.flag}</span>
       <span className="flex-1 truncate font-medium">{country.name}</span>
-      <span className={cn('text-[10px] font-mono shrink-0', (isTarget ? targetCountryCode : countryCode) === country.code ? 'text-emerald-100' : 'text-slate-400')}>{country.dialCode}</span>
+      <span className={cn('text-[10px] font-mono shrink-0', (isTarget ? targetCountryCode : countryCode) === country.code ? 'text-primary-foreground' : 'text-muted-foreground')}>{country.dialCode}</span>
     </button>
   );
 
@@ -302,7 +302,7 @@ export default function CountryLocationFields({
         {/* 1. Current Residence Country Selector */}
         <div className="space-y-1.5">
           <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-            <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+            <MapPin className="w-3.5 h-3.5 text-success" />
             Current Country
           </Label>
           <div className="relative" ref={dropdownRef}>
@@ -311,37 +311,37 @@ export default function CountryLocationFields({
               onClick={() => setIsCountryOpen(!isCountryOpen)}
               className={cn(
                 'w-full flex items-center gap-2 h-10 px-3 rounded-lg border text-sm text-left transition-all',
-                'bg-slate-50/50 border-slate-200 hover:border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500',
-                isCountryOpen && 'border-emerald-500 ring-2 ring-emerald-500/20 bg-white shadow-sm'
+                'bg-muted/50 border-border hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
+                isCountryOpen && 'border-primary ring-2 ring-primary/20 bg-white shadow-sm'
               )}
             >
               {selectedCountry ? (
                 <>
                   <span className="text-base leading-none">{selectedCountry.flag}</span>
-                  <span className="flex-1 font-medium text-slate-800 truncate">{selectedCountry.name}</span>
-                  <span className="text-xs text-slate-400 font-mono">{selectedCountry.dialCode}</span>
+                  <span className="flex-1 font-medium text-foreground truncate">{selectedCountry.name}</span>
+                  <span className="text-xs text-muted-foreground font-mono">{selectedCountry.dialCode}</span>
                 </>
               ) : (
-                <span className="flex-1 text-slate-400">Select current residence…</span>
+                <span className="flex-1 text-muted-foreground">Select current residence…</span>
               )}
               <ChevronDown className={cn(
-                'w-4 h-4 text-slate-400 transition-transform shrink-0',
-                isCountryOpen && 'rotate-180 text-emerald-500'
+                'w-4 h-4 text-muted-foreground transition-transform shrink-0',
+                isCountryOpen && 'rotate-180 text-success'
               )} />
             </button>
 
             {isCountryOpen && (
-              <div className="absolute z-50 w-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                <div className="sticky top-0 bg-white border-b border-slate-100 p-2">
+              <div className="absolute z-50 w-full mt-1.5 bg-white border border-border rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
+                <div className="sticky top-0 bg-white border-b border-border p-2">
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                     <input
                       ref={searchRef}
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search countries…"
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 placeholder:text-slate-400"
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-muted border border-border rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-muted-foreground"
                     />
                   </div>
                 </div>
@@ -350,14 +350,14 @@ export default function CountryLocationFields({
                     filteredCountries.length > 0 ? (
                       filteredCountries.map((c) => renderCountryItem(c, false))
                     ) : (
-                      <p className="text-center text-xs text-slate-400 py-3">No matching countries</p>
+                      <p className="text-center text-xs text-muted-foreground py-3">No matching countries</p>
                     )
                   ) : (
                     <>
-                      <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-slate-400 uppercase tracking-wider">Popular Markets</p>
+                      <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Popular Markets</p>
                       {priorityCountries.map((c) => renderCountryItem(c, false))}
-                      <div className="my-1 border-t border-slate-100" />
-                      <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-slate-400 uppercase tracking-wider">All Regions</p>
+                      <div className="my-1 border-t border-border" />
+                      <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">All Regions</p>
                       {otherCountries.map((c) => renderCountryItem(c, false))}
                     </>
                   )}
@@ -371,7 +371,7 @@ export default function CountryLocationFields({
         {onTargetCountryChange && (
           <div className="space-y-1.5">
             <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-              <Target className="w-3.5 h-3.5 text-indigo-600" />
+              <Target className="w-3.5 h-3.5 text-primary" />
               Target Employment Country
             </Label>
             <div className="relative" ref={targetDropdownRef}>
@@ -380,37 +380,37 @@ export default function CountryLocationFields({
                 onClick={() => setIsTargetCountryOpen(!isTargetCountryOpen)}
                 className={cn(
                   'w-full flex items-center gap-2 h-10 px-3 rounded-lg border text-sm text-left transition-all',
-                  'bg-slate-50/50 border-slate-200 hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500',
-                  isTargetCountryOpen && 'border-indigo-500 ring-2 ring-indigo-500/20 bg-white shadow-sm'
+                  'bg-muted/50 border-border hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
+                  isTargetCountryOpen && 'border-primary ring-2 ring-primary/20 bg-white shadow-sm'
                 )}
               >
                 {selectedTargetCountry ? (
                   <>
                     <span className="text-base leading-none">{selectedTargetCountry.flag}</span>
-                    <span className="flex-1 font-medium text-slate-800 truncate">{selectedTargetCountry.name}</span>
-                    <span className="text-[10px] bg-indigo-50 border border-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full shrink-0 font-semibold">{selectedTargetCountry.nationality} CV</span>
+                    <span className="flex-1 font-medium text-foreground truncate">{selectedTargetCountry.name}</span>
+                    <span className="text-[10px] bg-primary/10 border border-primary/30 text-primary px-1.5 py-0.5 rounded-full shrink-0 font-semibold">{selectedTargetCountry.nationality} CV</span>
                   </>
                 ) : (
-                  <span className="flex-1 text-slate-450 italic">Same as current residence</span>
+                  <span className="flex-1 text-muted-foreground italic">Same as current residence</span>
                 )}
                 <ChevronDown className={cn(
-                  'w-4 h-4 text-slate-400 transition-transform shrink-0',
-                  isTargetCountryOpen && 'rotate-180 text-indigo-500'
+                  'w-4 h-4 text-muted-foreground transition-transform shrink-0',
+                  isTargetCountryOpen && 'rotate-180 text-primary'
                 )} />
               </button>
 
               {isTargetCountryOpen && (
-                <div className="absolute z-50 w-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                  <div className="sticky top-0 bg-white border-b border-slate-100 p-2">
+                <div className="absolute z-50 w-full mt-1.5 bg-white border border-border rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
+                  <div className="sticky top-0 bg-white border-b border-border p-2">
                     <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                       <input
                         ref={targetSearchRef}
                         type="text"
                         value={targetSearchQuery}
                         onChange={(e) => setTargetSearchQuery(e.target.value)}
                         placeholder="Search target countries…"
-                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 placeholder:text-slate-400"
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-muted border border-border rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-muted-foreground"
                       />
                     </div>
                   </div>
@@ -419,14 +419,14 @@ export default function CountryLocationFields({
                       filteredTargetCountries.length > 0 ? (
                         filteredTargetCountries.map((c) => renderCountryItem(c, true))
                       ) : (
-                        <p className="text-center text-xs text-slate-400 py-3">No matching countries</p>
+                        <p className="text-center text-xs text-muted-foreground py-3">No matching countries</p>
                       )
                     ) : (
                       <>
-                        <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-slate-400 uppercase tracking-wider">Popular Targets</p>
+                        <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Popular Targets</p>
                         {priorityCountries.map((c) => renderCountryItem(c, true))}
-                        <div className="my-1 border-t border-slate-100" />
-                        <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-slate-400 uppercase tracking-wider">All Targets</p>
+                        <div className="my-1 border-t border-border" />
+                        <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">All Targets</p>
                         {otherCountries.map((c) => renderCountryItem(c, true))}
                       </>
                     )}
@@ -441,13 +441,13 @@ export default function CountryLocationFields({
       {/* 3. Phone Number with automatic validation feedback */}
       <div className="space-y-1.5">
         <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-          <Phone className="w-3.5 h-3.5 text-emerald-600" />
+          <Phone className="w-3.5 h-3.5 text-success" />
           Phone Number
         </Label>
         {selectedCountry ? (
           <div className="relative">
-            <div className="absolute left-0 top-0 h-full flex items-center pl-3.5 pointer-events-none border-r border-slate-150 pr-2">
-              <span className="text-slate-500 flex items-center gap-1">
+            <div className="absolute left-0 top-0 h-full flex items-center pl-3.5 pointer-events-none border-r border-border pr-2">
+              <span className="text-muted-foreground flex items-center gap-1">
                 <span className="text-base leading-none">{selectedCountry.flag}</span>
                 <span className="font-semibold font-mono text-xs">{selectedCountry.dialCode}</span>
               </span>
@@ -460,7 +460,7 @@ export default function CountryLocationFields({
                 const val = e.target.value;
                 handlePhoneUpdate(selectedCountry.dialCode + ' ' + val);
               }}
-              className={cn("pl-20 border-slate-200 rounded-lg", phoneError && "border-amber-300 focus-visible:ring-amber-500/20 focus-visible:border-amber-400")}
+              className={cn("pl-20 border-border rounded-lg", phoneError && "border-warning/30 focus-visible:ring-warning/20 focus-visible:border-warning")}
             />
           </div>
         ) : (
@@ -470,12 +470,12 @@ export default function CountryLocationFields({
             aria-label="Phone number"
             placeholder="e.g. +1 (555) 019-2834"
             onChange={(e) => handlePhoneUpdate(e.target.value)}
-            className="border-slate-200 rounded-lg"
+            className="border-border rounded-lg"
           />
         )}
         {selectedCountry && phoneError && (
-          <div className="flex items-center gap-1.5 text-[10px] text-amber-600 font-medium">
-            <AlertTriangle className="w-3 h-3 text-amber-500" />
+          <div className="flex items-center gap-1.5 text-[10px] text-warning font-medium">
+            <AlertTriangle className="w-3 h-3 text-warning" />
             <span>{phoneError}</span>
           </div>
         )}
@@ -483,11 +483,11 @@ export default function CountryLocationFields({
 
       {/* 4. Subdivisions Location Details */}
       {selectedCountry && (
-        <div className="space-y-2 border-t border-slate-100 pt-3">
-          <Label className={cn(labelCls, 'flex items-center gap-1.5 text-slate-650')}>
-            <MapPin className="w-3 h-3 text-slate-400" />
+        <div className="space-y-2 border-t border-border pt-3">
+          <Label className={cn(labelCls, 'flex items-center gap-1.5 text-foreground')}>
+            <MapPin className="w-3 h-3 text-muted-foreground" />
             <span>Address Details</span>
-            <span className="text-[10px] text-slate-450 font-normal ml-1">
+            <span className="text-[10px] text-muted-foreground font-normal ml-1">
               (Formats as: {selectedCountry.name} region)
             </span>
           </Label>
@@ -497,15 +497,15 @@ export default function CountryLocationFields({
             {/* Conditional State Dropdown or input */}
             {statesList.length > 0 ? (
               <div className="space-y-1">
-                <Label className="text-xs text-slate-500 font-medium">
+                <Label className="text-xs text-muted-foreground font-medium">
                   {countryCode === 'AE' ? 'Emirate' : countryCode === 'CA' ? 'Province / Territory' : countryCode === 'GB' ? 'Country / Nation' : 'State'}
-                  <span className="text-red-400 ml-0.5">*</span>
+                  <span className="text-destructive ml-0.5">*</span>
                 </Label>
                 <Select
                   value={locationFields.state || ''}
                   onValueChange={(val) => handleLocationFieldUpdate('state', val)}
                 >
-                  <SelectTrigger className="h-9 border-slate-200 rounded-lg text-xs bg-slate-50/30">
+                  <SelectTrigger className="h-9 border-border rounded-lg text-xs bg-muted/30">
                     <SelectValue placeholder="Select state..." />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
@@ -519,11 +519,11 @@ export default function CountryLocationFields({
               </div>
             ) : (
               <div className="space-y-1">
-                <Label className="text-xs text-slate-500 font-medium">State / Province</Label>
+                <Label className="text-xs text-muted-foreground font-medium">State / Province</Label>
                 <Input
                   value={locationFields.state || ''}
                   placeholder="e.g. State name"
-                  className="h-9 border-slate-200 rounded-lg text-xs"
+                  className="h-9 border-border rounded-lg text-xs"
                   onChange={(e) => handleLocationFieldUpdate('state', e.target.value)}
                 />
               </div>
@@ -532,12 +532,12 @@ export default function CountryLocationFields({
             {/* India District Selector */}
             {countryCode === 'IN' && districtsList.length > 0 && (
               <div className="space-y-1">
-                <Label className="text-xs text-slate-500 font-medium">District</Label>
+                <Label className="text-xs text-muted-foreground font-medium">District</Label>
                 <Select
                   value={locationFields.district || ''}
                   onValueChange={(val) => handleLocationFieldUpdate('district', val)}
                 >
-                  <SelectTrigger className="h-9 border-slate-200 rounded-lg text-xs bg-slate-50/30">
+                  <SelectTrigger className="h-9 border-border rounded-lg text-xs bg-muted/30">
                     <SelectValue placeholder="Select district..." />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
@@ -553,13 +553,13 @@ export default function CountryLocationFields({
 
             {/* City input */}
             <div className="space-y-1">
-              <Label className="text-xs text-slate-500 font-medium">
-                City <span className="text-red-400 ml-0.5">*</span>
+              <Label className="text-xs text-muted-foreground font-medium">
+                City <span className="text-destructive ml-0.5">*</span>
               </Label>
               <Input
                 value={locationFields.city || ''}
                 placeholder="e.g. Kochi or Chicago"
-                className="h-9 border-slate-200 rounded-lg text-xs"
+                className="h-9 border-border rounded-lg text-xs"
                 onChange={(e) => handleLocationFieldUpdate('city', e.target.value)}
               />
             </div>
@@ -567,14 +567,14 @@ export default function CountryLocationFields({
             {/* Postal Code input (uses localized labels) */}
             {selectedCountry.postalCodeLabel !== 'N/A' && (
               <div className="space-y-1">
-                <Label className="text-xs text-slate-500 font-medium">
+                <Label className="text-xs text-muted-foreground font-medium">
                   {selectedCountry.postalCodeLabel}
-                  <span className="text-red-400 ml-0.5">*</span>
+                  <span className="text-destructive ml-0.5">*</span>
                 </Label>
                 <Input
                   value={locationFields.postalCode || ''}
                   placeholder={selectedCountry.postalCodeFormat || 'e.g. 10001'}
-                  className="h-9 border-slate-200 rounded-lg text-xs"
+                  className="h-9 border-border rounded-lg text-xs"
                   onChange={(e) => handleLocationFieldUpdate('postalCode', e.target.value)}
                 />
               </div>
@@ -584,12 +584,12 @@ export default function CountryLocationFields({
 
           {/* Formatted Resume Address Preview Card */}
           {Object.values(locationFields).some(Boolean) && (
-            <Card className="bg-emerald-50/30 border border-emerald-100 rounded-xl overflow-hidden mt-3 shadow-none">
+            <Card className="bg-primary/10 border border-primary/30 rounded-xl overflow-hidden mt-3 shadow-none">
               <CardContent className="p-3 flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                <MapPin className="w-4 h-4 text-success mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-[10px] font-extrabold text-emerald-700 uppercase tracking-wider mb-0.5">Resume Address Composition</p>
-                  <p className="text-xs text-emerald-900 font-semibold leading-relaxed">
+                  <p className="text-[10px] font-extrabold text-success uppercase tracking-wider mb-0.5">Resume Address Composition</p>
+                  <p className="text-xs text-success font-semibold leading-relaxed">
                     {composeAddress(selectedCountry, locationFields) || '—'}
                   </p>
                 </div>
@@ -604,7 +604,7 @@ export default function CountryLocationFields({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-              <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+              <MapPin className="w-3.5 h-3.5 text-success" />
               Location (City, State, Country)
             </Label>
             <Input
@@ -613,12 +613,12 @@ export default function CountryLocationFields({
               aria-label="Location"
               placeholder="e.g. San Francisco, CA"
               onChange={(e) => onLocationStringChange(e.target.value)}
-              className="border-slate-200 rounded-lg text-sm bg-slate-50/50 dark:bg-white/5"
+              className="border-border rounded-lg text-sm bg-muted/50 dark:bg-white/5"
             />
           </div>
-          <div className="flex items-center gap-2 p-3 bg-slate-50/60 border border-dashed border-slate-200 rounded-xl dark:bg-white/5 dark:border-white/10">
-            <MapPin className="w-4 h-4 text-slate-400" />
-            <p className="text-xs text-slate-500 dark:text-slate-400">Choose your Current Country to view state/region mapping and automatic code helpers.</p>
+          <div className="flex items-center gap-2 p-3 bg-muted/60 border border-dashed border-border rounded-xl dark:bg-white/5 dark:border-white/10">
+            <MapPin className="w-4 h-4 text-muted-foreground" />
+            <p className="text-xs text-muted-foreground ">Choose your Current Country to view state/region mapping and automatic code helpers.</p>
           </div>
         </div>
       )}

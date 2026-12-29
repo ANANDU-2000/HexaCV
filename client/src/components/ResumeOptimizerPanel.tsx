@@ -9,17 +9,17 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 const T = {
-  surface: '#131b33',
-  elevated: '#1c2747',
-  primary: '#1e40af',
-  primaryText: '#b8c4ff',
-  accent: '#ea580c',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  outlineVariant: '#2a3a5c',
-  success: '#16a34a',
-  warn: '#d97706',
-  danger: '#ef4444',
+  surface: 'var(--card)',
+  elevated: 'var(--muted)',
+  primary: 'var(--accent-warm)',
+  primaryText: 'var(--primary)',
+  accent: 'var(--warning)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  outlineVariant: 'var(--border)',
+  success: 'var(--success)',
+  warn: 'var(--warning)',
+  danger: 'var(--destructive)',
 };
 
 const SECTION_CHIPS: { value: OptimizerSection; label: string }[] = [
@@ -218,7 +218,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
                       className="rounded-full px-3 py-1.5 text-xs font-semibold transition"
                       style={{
                         border: `1px solid ${active ? T.accent : T.outlineVariant}`,
-                        backgroundColor: active ? `${T.accent}20` : T.elevated,
+                        backgroundColor: active ? `color-mix(in srgb, ${T.accent} 13%, transparent)` : T.elevated,
                         color: active ? T.accent : T.muted,
                       }}
                     >
@@ -319,7 +319,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
                     <div key={i} className="flex items-start gap-2 text-xs">
                       <span
                         className="rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 mt-0.5"
-                        style={{ backgroundColor: k.required ? `${T.danger}20` : `${T.warn}20`, color: k.required ? T.danger : T.warn }}
+                        style={{ backgroundColor: k.required ? `color-mix(in srgb, ${T.danger} 13%, transparent)` : `color-mix(in srgb, ${T.warn} 13%, transparent)`, color: k.required ? T.danger : T.warn }}
                       >
                         {k.required ? "Required" : "Preferred"}
                       </span>
@@ -396,16 +396,16 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="font-bold text-xs" style={{ color: T.text }}>{rw.issue}</span>
                           {rw.section && (
-                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ backgroundColor: `${T.accent}20`, color: T.accent }}>
+                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ backgroundColor: `color-mix(in srgb, ${T.accent} 13%, transparent)`, color: T.accent }}>
                               {rw.section}
                             </span>
                           )}
                           {rw.safeToApply ? (
-                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold flex items-center gap-1" style={{ backgroundColor: `${T.success}20`, color: T.success }}>
+                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold flex items-center gap-1" style={{ backgroundColor: `color-mix(in srgb, ${T.success} 13%, transparent)`, color: T.success }}>
                               <CheckCircle2 className="h-3 w-3" /> Safe
                             </span>
                           ) : (
-                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold flex items-center gap-1" style={{ backgroundColor: `${T.warn}20`, color: T.warn }}>
+                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold flex items-center gap-1" style={{ backgroundColor: `color-mix(in srgb, ${T.warn} 13%, transparent)`, color: T.warn }}>
                               <AlertCircle className="h-3 w-3" /> Needs your input
                             </span>
                           )}
@@ -421,7 +421,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
                         {rw.suggestedText && (
                           <div>
                             <p className="text-[10px] font-bold mb-1" style={{ color: T.muted }}>Suggested</p>
-                            <p className="text-xs rounded-lg border p-2" style={{ borderColor: `${T.success}40`, backgroundColor: `${T.success}0d`, color: T.text }}>
+                            <p className="text-xs rounded-lg border p-2" style={{ borderColor: `color-mix(in srgb, ${T.success} 25%, transparent)`, backgroundColor: `color-mix(in srgb, ${T.success} 5%, transparent)`, color: T.text }}>
                               {rw.suggestedText}
                             </p>
                           </div>
@@ -442,7 +442,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
                           type="button"
                           onClick={() => copyToClipboard(rw.suggestedText || rw.currentText)}
                           className="flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition hover:opacity-90"
-                          style={{ borderColor: `${T.accent}50`, color: T.accent }}
+                          style={{ borderColor: `color-mix(in srgb, ${T.accent} 31%, transparent)`, color: T.accent }}
                         >
                           <Clipboard className="h-3.5 w-3.5" /> Copy suggested text
                         </button>
@@ -501,7 +501,7 @@ function ChipList({ items, color }: { items: string[]; color: string }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item, i) => (
-        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `${color}20`, color }}>
+        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `color-mix(in srgb, ${color} 13%, transparent)`, color }}>
           {item}
         </span>
       ))}

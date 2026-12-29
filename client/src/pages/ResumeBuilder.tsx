@@ -611,7 +611,7 @@ function GuestBanner({ onSignIn }: { onSignIn: () => void }) {
     <div className="relative z-40 flex items-center justify-center gap-2 border-b border-[color:var(--warning)]/20 bg-[color:var(--warning)]/10 px-3 py-2 text-center text-xs font-bold text-foreground">
       <AlertTriangle className="h-4 w-4 shrink-0 text-[color:var(--warning)]" />
       <span className="min-w-0">Guest drafts are saved on this device.</span>
-      <Button size="sm" onClick={onSignIn} className="h-7 rounded-lg bg-accent-warm px-2 text-[11px] text-white hover:bg-accent-warm/90">
+      <Button size="sm" onClick={onSignIn} className="h-7 rounded-full bg-accent-warm px-2 text-[11px] text-white hover:bg-accent-warm/90">
         <Lock className="mr-1 h-3 w-3" />
         Sign in
       </Button>
@@ -910,7 +910,7 @@ function TargetPanel({
           <Button variant="outline" onClick={onCancel} className="h-11 rounded-xl bg-card px-6 font-bold">
             {isPending ? 'Skip for now' : 'Cancel'}
           </Button>
-          <Button onClick={onSave} className="h-11 rounded-xl bg-primary px-6 font-bold text-primary-foreground">
+          <Button onClick={onSave} className="h-11 rounded-full bg-primary px-6 font-bold text-primary-foreground">
             <CheckCircle2 className="mr-2 h-4 w-4" />
             {isPending ? 'Save & Continue' : 'Save target'}
           </Button>
@@ -1025,7 +1025,7 @@ function DraftsList({
                 Start by uploading a resume, building from scratch, or generating one with AI.
               </p>
             </div>
-            <Button onClick={onCreate} className="mt-2 rounded-xl bg-primary font-bold text-primary-foreground">
+            <Button onClick={onCreate} className="mt-2 rounded-full bg-primary font-bold text-primary-foreground">
               <Plus className="mr-1.5 h-4 w-4" />
               Create your first resume
             </Button>

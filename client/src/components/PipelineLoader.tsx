@@ -149,7 +149,7 @@ export default function PipelineLoader({
             </p>
             {onRetry && (
               <Button
-                className="mt-4 min-h-11 rounded-[18px] bg-primary text-primary-foreground"
+                className="mt-4 min-h-11 rounded-full bg-primary text-primary-foreground"
                 onClick={onRetry}
               >
                 Try again

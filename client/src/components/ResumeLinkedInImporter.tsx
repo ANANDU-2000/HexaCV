@@ -59,9 +59,9 @@ export default function ResumeLinkedInImporter({ onImported }: ResumeLinkedInImp
   };
 
   return (
-    <Card className="border-slate-200">
+    <Card className="border-border">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-blue-600">
+        <CardTitle className="flex items-center gap-2 text-primary">
           <Linkedin className="w-5 h-5 fill-current" />
           Import from LinkedIn
         </CardTitle>
@@ -90,7 +90,7 @@ export default function ResumeLinkedInImporter({ onImported }: ResumeLinkedInImp
           <Button
             onClick={handleTextImport}
             disabled={loading || !pastedText.trim()}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white gap-2"
+            className="w-full bg-primary hover:bg-primary/90 text-white gap-2"
           >
             {loading ? (
               <>
@@ -107,16 +107,16 @@ export default function ResumeLinkedInImporter({ onImported }: ResumeLinkedInImp
         </div>
 
         <div className="relative flex py-2 items-center">
-          <div className="flex-grow border-t border-slate-200"></div>
-          <span className="flex-shrink mx-4 text-slate-400 text-xs font-semibold uppercase">Or</span>
-          <div className="flex-grow border-t border-slate-200"></div>
+          <div className="flex-grow border-t border-border"></div>
+          <span className="flex-shrink mx-4 text-muted-foreground text-xs font-semibold uppercase">Or</span>
+          <div className="flex-grow border-t border-border"></div>
         </div>
 
         <div className="space-y-4">
           <Label>Upload LinkedIn PDF or text export</Label>
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-blue-400 hover:bg-blue-50 transition cursor-pointer"
+            className="border-2 border-dashed border-border rounded-lg p-6 text-center hover:border-primary hover:bg-primary/10 transition cursor-pointer"
           >
             <input
               ref={fileInputRef}
@@ -126,11 +126,11 @@ export default function ResumeLinkedInImporter({ onImported }: ResumeLinkedInImp
               onChange={handleFileSelect}
             />
             <div className="flex flex-col items-center gap-2">
-              <Upload className="w-8 h-8 text-slate-400" />
-              <p className="text-sm font-semibold text-slate-700">
+              <Upload className="w-8 h-8 text-muted-foreground" />
+              <p className="text-sm font-semibold text-foreground">
                 {file ? file.name : 'Select PDF or .txt export'}
               </p>
-              <p className="text-xs text-slate-500">Supports PDF or plain text — not a live LinkedIn login</p>
+              <p className="text-xs text-muted-foreground">Supports PDF or plain text — not a live LinkedIn login</p>
             </div>
           </div>
 
@@ -138,7 +138,7 @@ export default function ResumeLinkedInImporter({ onImported }: ResumeLinkedInImp
             <Button
               onClick={handleFileImport}
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white gap-2"
+              className="w-full bg-primary hover:bg-primary/90 text-white gap-2"
             >
               {loading ? (
                 <>

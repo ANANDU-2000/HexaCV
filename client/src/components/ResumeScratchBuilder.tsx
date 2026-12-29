@@ -657,7 +657,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
                         setAchievementInput('');
                       }
                     }}
-                    className="bg-primary hover:bg-primary text-white shrink-0 rounded-lg"
+                    className="bg-primary hover:bg-primary text-white shrink-0 rounded-full"
                   >
                     Add
                   </Button>
@@ -927,7 +927,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
           {currentStep !== 'review' ? (
             <Button
               onClick={handleNextStep}
-              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
+              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200"
             >
               Continue
               <ChevronRight className="w-4 h-4" />
@@ -935,7 +935,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
           ) : (
             <Button
               onClick={handleFinish}
-              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200"
+              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200"
             >
               <CheckCircle className="w-4 h-4" />
               Continue to Live Editor

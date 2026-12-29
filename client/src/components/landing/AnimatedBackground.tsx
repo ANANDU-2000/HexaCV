@@ -1,6 +1,6 @@
 /** Two soft washes that drift slowly behind a section. Decoration only. */
 export default function AnimatedBackground({ onDark = false }: { onDark?: boolean }) {
-  const tint = onDark ? ["#7FBFA8", "#E0875A"] : ["var(--chart-2)", "var(--accent)"];
+  const tint = onDark ? ["#6CB6FF", "#2997FF"] : ["#2997FF", "var(--accent)"];
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <div

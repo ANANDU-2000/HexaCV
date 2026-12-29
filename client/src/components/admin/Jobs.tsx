@@ -10,7 +10,7 @@ import { Card, muted, State, when } from "./parts";
 
 const STATE = {
   failing: { label: "Failing", className: "text-destructive" },
-  check: { label: "Check", className: "text-accent-warm" },
+  check: { label: "Check", className: "text-warning" },
   ok: { label: "OK", className: "text-primary" },
   off: { label: "Off", className: "text-muted-foreground" },
 };

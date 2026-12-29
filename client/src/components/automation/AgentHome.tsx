@@ -18,7 +18,7 @@ type Overview = RouterOutputs["automation"]["overview"];
 const DOT = {
   done: "border-success bg-success",
   next: "border-primary bg-background",
-  you: "border-accent-warm bg-accent-warm",
+  you: "border-warning bg-warning",
   out: "border-border bg-border",
 };
 
@@ -39,7 +39,7 @@ function Event({ when, tone, tag, title, detail, open, children }: {
       <details open={open} className={`rounded-xl border border-border ${tone === "out" ? "border-dashed" : "bg-card"}`}>
         <summary className="min-h-14 cursor-pointer list-none px-3 py-3 [&::-webkit-details-marker]:hidden">
           {tag && (
-            <span className={`float-right ml-2 text-xs font-semibold ${tone === "you" ? "text-accent-warm" : tone === "done" ? "text-success" : "text-primary"}`}>
+            <span className={`float-right ml-2 text-xs font-semibold ${tone === "you" ? "text-warning" : tone === "done" ? "text-success" : "text-primary"}`}>
               {tag}
             </span>
           )}
@@ -170,7 +170,7 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
           </span>
         </div>
         <h1 className="mt-3 font-display text-[1.7rem] leading-tight">
-          {paused ? "Paused. Nothing goes until you resume." : top.lead} {!paused && top.next && <em className="not-italic text-[#F2B48C]">{top.next}</em>}
+          {paused ? "Paused. Nothing goes until you resume." : top.lead} {!paused && top.next && <em className="not-italic opacity-80">{top.next}</em>}
         </h1>
         <dl className="mt-4 flex gap-5 text-xs opacity-90">
           {([
@@ -188,7 +188,7 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
       </header>
 
       {rule.note && (
-        <p role="alert" className="rounded-xl border border-accent-warm bg-card px-3 py-2 text-sm">
+        <p role="alert" className="rounded-xl border border-warning bg-card px-3 py-2 text-sm">
           {rule.note}{" "}
           <Link href="/auto-apply" className="font-medium underline">Open settings</Link>
         </p>

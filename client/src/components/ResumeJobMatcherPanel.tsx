@@ -9,17 +9,17 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 const T = {
-  surface: '#131b33',
-  elevated: '#1c2747',
-  primary: '#1e40af',
-  primaryText: '#b8c4ff',
-  accent: '#ea580c',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  outlineVariant: '#2a3a5c',
-  success: '#16a34a',
-  warn: '#d97706',
-  danger: '#ef4444',
+  surface: 'var(--card)',
+  elevated: 'var(--muted)',
+  primary: 'var(--accent-warm)',
+  primaryText: 'var(--primary)',
+  accent: 'var(--warning)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  outlineVariant: 'var(--border)',
+  success: 'var(--success)',
+  warn: 'var(--warning)',
+  danger: 'var(--destructive)',
 };
 
 const STATUS_STYLE: Record<string, { label: string; color: string }> = {
@@ -323,7 +323,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
 
             {/* ATS coverage */}
             {result.atsKeywords && (
-              <ResultCard icon={Target} iconColor="#eab308" title={`ATS Keywords (${result.atsKeywords.percent}% covered)`}>
+              <ResultCard icon={Target} iconColor="var(--warning)" title={`ATS Keywords (${result.atsKeywords.percent}% covered)`}>
                 <div className="space-y-3">
                   <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: T.outlineVariant }}>
                     <div className="h-full rounded-full" style={{ width: `${result.atsKeywords.percent}%`, backgroundColor: result.atsKeywords.percent >= 75 ? T.success : result.atsKeywords.percent >= 50 ? T.warn : T.danger }} />
@@ -365,7 +365,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
 
             {/* Certifications */}
             {result.certificationMatch && (
-              <ResultCard icon={Award} iconColor="#eab308" title="Certifications">
+              <ResultCard icon={Award} iconColor="var(--warning)" title="Certifications">
                 <SimpleMatch m={result.certificationMatch} />
               </ResultCard>
             )}
@@ -550,7 +550,7 @@ function ChipList({ items, color }: { items: string[]; color: string }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item, i) => (
-        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `${color}20`, color }}>
+        <span key={i} className="rounded-full px-2.5 py-1 text-xs font-medium" style={{ backgroundColor: `color-mix(in srgb, ${color} 13%, transparent)`, color }}>
           {item}
         </span>
       ))}

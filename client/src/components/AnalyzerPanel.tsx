@@ -8,15 +8,15 @@ import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 
 const T = {
-  surface: '#131b33',
-  elevated: '#1c2747',
-  primary: '#1e40af',
-  primaryText: '#b8c4ff',
-  accent: '#ea580c',
-  text: '#e2e8f0',
-  muted: '#94a3b8',
-  outlineVariant: '#2a3a5c',
-  success: '#16a34a',
+  surface: 'var(--card)',
+  elevated: 'var(--muted)',
+  primary: 'var(--accent-warm)',
+  primaryText: 'var(--primary)',
+  accent: 'var(--warning)',
+  text: 'var(--foreground)',
+  muted: 'var(--muted-foreground)',
+  outlineVariant: 'var(--border)',
+  success: 'var(--success)',
 };
 
 interface AnalyzerPanelProps {
@@ -71,7 +71,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
   const scoreColor = result
     ? result.overallScore >= 80 ? T.success
       : result.overallScore >= 50 ? T.accent
-      : '#ffb4ab'
+      : 'var(--destructive)'
     : T.muted;
 
   return (
@@ -150,7 +150,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
                         className="h-full rounded-full transition-all"
                         style={{
                           width: `${cat.score}%`,
-                          backgroundColor: cat.score >= 70 ? T.success : cat.score >= 40 ? T.accent : '#ffb4ab',
+                          backgroundColor: cat.score >= 70 ? T.success : cat.score >= 40 ? T.accent : 'var(--destructive)',
                         }}
                       />
                     </div>
@@ -166,7 +166,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
                 <ul className="space-y-1.5">
                   {result.strengths.map((s: string, i: number) => (
                     <li key={i} className="text-xs flex items-start gap-2" style={{ color: T.muted }}>
-                      <span className="mt-0.5 text-green-400">✓</span> {s}
+                      <span className="mt-0.5 text-success">✓</span> {s}
                     </li>
                   ))}
                 </ul>
@@ -179,7 +179,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
                 <ul className="space-y-1.5">
                   {result.issues.map((issue: string, i: number) => (
                     <li key={i} className="text-xs flex items-start gap-2" style={{ color: T.muted }}>
-                      <span className="mt-0.5 text-orange-400">!</span> {issue}
+                      <span className="mt-0.5 text-warning">!</span> {issue}
                     </li>
                   ))}
                 </ul>
@@ -188,11 +188,11 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
 
             {/* Recommendations */}
             {result.recommendations?.length > 0 && (
-              <ResultCard icon={Lightbulb} iconColor="#eab308" title={`Recommendations (${result.recommendations.length})`}>
+              <ResultCard icon={Lightbulb} iconColor="var(--warning)" title={`Recommendations (${result.recommendations.length})`}>
                 <ol className="space-y-1.5">
                   {result.recommendations.map((rec: any, i: number) => (
                     <li key={i} className="text-xs flex items-start gap-2" style={{ color: T.muted }}>
-                      <span className="flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold shrink-0 mt-0.5" style={{ backgroundColor: `${T.primary}30`, color: T.primaryText }}>{i + 1}</span>
+                      <span className="flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold shrink-0 mt-0.5" style={{ backgroundColor: `color-mix(in srgb, ${T.primary} 19%, transparent)`, color: T.primaryText }}>{i + 1}</span>
                       <span>
                         {rec.text}
                         {rec.source === "ai" && <span className="ml-1 text-[10px] opacity-60">(AI)</span>}

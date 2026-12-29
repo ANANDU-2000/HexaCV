@@ -93,7 +93,7 @@ function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
       <h2 className="mt-2 font-display text-[1.6rem] leading-tight">
         Set it up once. It finds, writes and sends while you do something else.
       </h2>
-      <Button asChild variant="accent" className="mt-4 h-12 w-full sm:w-auto">
+      <Button asChild className="mt-4 h-12 w-full bg-card text-foreground hover:bg-card/90 sm:w-auto">
         <Link href="/auto-apply">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
       </Button>
     </section>

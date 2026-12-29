@@ -37,7 +37,7 @@ export default function NotFound() {
           >
             <Button
               onClick={handleGoHome}
-              className="min-h-11 rounded-[18px] bg-primary px-6 py-2.5 text-primary-foreground hover:bg-primary/90"
+              className="min-h-11 rounded-full bg-primary px-6 py-2.5 text-primary-foreground hover:bg-primary/90"
             >
               <Home className="mr-2 h-4 w-4" />
               Go Home
