@@ -51,8 +51,7 @@ export default function CoverLetterPanel({
   activeResumeId,
   onSelectResume,
 }: CvToolProps) {
-  const [chosen, setChosen] = useState(activeResumeId);
-  const cvId = pickCv(chosen, resumes);
+  const cvId = pickCv(activeResumeId, resumes);
   const [form, setForm] = useState(EMPTY);
   const set = (key: keyof typeof EMPTY) => (value: string) =>
     setForm(now => ({ ...now, [key]: value }));
@@ -129,7 +128,7 @@ export default function CoverLetterPanel({
             resumes={resumes}
             value={cvId}
             onChange={id => {
-              setChosen(id);
+              setResult(null); // it was about the other CV
               onSelectResume(id);
             }}
           />

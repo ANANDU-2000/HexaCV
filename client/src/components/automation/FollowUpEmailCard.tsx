@@ -48,7 +48,7 @@ export default function FollowUpEmailCard({ applicationId }: { applicationId: st
           <Mail className="h-4 w-4 text-primary" aria-hidden /> Follow-up email
         </h2>
         {data.followUpSentAt ? (
-          <span className="inline-flex items-center gap-1 rounded-md bg-[#ECFDF3] px-2 py-0.5 text-xs font-medium text-[color:var(--success)]">
+          <span className="inline-flex items-center gap-1 rounded-md bg-success-soft px-2 py-0.5 text-xs font-medium text-[color:var(--success)]">
             <Check className="h-3.5 w-3.5" aria-hidden />
             Sent {new Date(data.followUpSentAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
           </span>

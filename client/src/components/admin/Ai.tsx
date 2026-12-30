@@ -234,13 +234,13 @@ export default function Ai() {
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/admin?tab=config"
-                  className="apple-pill inline-flex h-9 items-center border border-border bg-card px-3.5 text-[13px] font-medium text-foreground no-underline hover:bg-muted"
+                  className="rounded-lg inline-flex h-9 pointer-coarse:h-11 items-center border border-border bg-card px-3.5 text-[13px] font-medium text-foreground no-underline hover:bg-muted"
                 >
                   Keys &amp; quotas
                 </Link>
                 <Button
                   variant={data.aiPaused ? "default" : "destructive"}
-                  className="apple-pill h-9 px-4 text-[13px]"
+                  className="rounded-lg h-9 pointer-coarse:h-11 px-4 text-[13px]"
                   disabled={pause.isPending}
                   onClick={() => pause.mutate({ paused: !data.aiPaused })}
                 >

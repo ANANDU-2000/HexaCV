@@ -2,6 +2,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import Page, { bar, hint } from "@/components/career/Page";
 import { Chip } from "@/components/jobs/parts";
+import { GrowthArt } from "@/shared/ui/Illustrations";
 import { currentPhase } from "@/lib/careerFlow";
 import { trpc } from "@/lib/trpc";
 import { WithAside } from "@/shared/layout/AppPage";
@@ -122,7 +123,7 @@ export default function CareerGaps() {
                     type="button"
                     aria-pressed={chosen}
                     onClick={() => setTarget({ jobId: j.jobId })}
-                    className={`min-h-14 w-full border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chosen ? "border-primary bg-accent-soft" : "border-transparent hover:bg-muted"}`}
+                    className={`min-h-14 w-full border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chosen ? "border-primary bg-primary-soft" : "border-transparent hover:bg-muted"}`}
                   >
                     <span className="block font-medium">{j.title}</span>
                     <span className="block text-muted-foreground">
@@ -165,7 +166,7 @@ export default function CareerGaps() {
     >
       <WithAside aside={aside}>
         <form
-          className="flex flex-col gap-3 sm:flex-row sm:items-end"
+          className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-end"
           onSubmit={e => {
             e.preventDefault();
             if (role.trim().length >= 2) setTarget({ role: role.trim() });
@@ -190,6 +191,15 @@ export default function CareerGaps() {
           </Button>
         </form>
 
+        {!target && roadmaps.data?.length === 0 && (
+          <div className="mt-6 flex flex-col items-center rounded-2xl bg-highlight-wash px-6 py-12 text-center">
+            <GrowthArt />
+            <h2 className="type-title mt-4">Pick a role to start</h2>
+            <p className="mt-1 max-w-[46ch] text-muted-foreground">
+              You'll see the skills its listings name, which you already have, and why each missing one matters. A 30, 60 and 90-day plan can follow.
+            </p>
+          </div>
+        )}
         {!!target && gaps.isLoading && <Skeleton className="mt-8 h-56" />}
         {gaps.isError && (
           <p role="alert" className="mt-8">
@@ -198,7 +208,7 @@ export default function CareerGaps() {
         )}
         {gaps.data && (
           <section
-            className="mt-8 border-t border-border pt-8"
+            className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7"
             aria-live="polite"
           >
             <h2 className="type-title">
@@ -297,7 +307,7 @@ export default function CareerGaps() {
           const all = plan.phases.flatMap(p => p.activities);
           const done = all.filter(a => a.done).length;
           return (
-            <section key={plan.id} className="mt-8 border-t border-border pt-8">
+            <section key={plan.id} className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="type-title">Plan: {plan.target}</h2>

@@ -10,7 +10,7 @@ function Actions({ children }: { children: ReactNode }) {
 }
 
 const primary =
-  "inline-flex min-h-12 items-center rounded-full bg-accent-warm px-6 font-semibold text-white no-underline hover:bg-accent-warm/90";
+  "inline-flex min-h-12 items-center rounded-lg bg-primary px-6 font-semibold text-primary-foreground no-underline hover:bg-[var(--primary-hover)]";
 const secondary =
   "inline-flex min-h-12 items-center rounded-md border border-border px-6 font-semibold text-foreground no-underline hover:bg-muted/60";
 

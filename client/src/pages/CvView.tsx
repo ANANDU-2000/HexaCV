@@ -317,15 +317,20 @@ function CvScreen() {
                     <p className="text-sm font-medium">{change.label}</p>
                     {change.after.map((line, i) =>
                       line === change.before[i] ? null : (
-                        <div key={i} className="mt-2 text-sm">
-                          <p className={change.accepted ? "" : "text-muted-foreground line-through"}>{line}</p>
+                        <dl key={i} className="mt-2 overflow-hidden rounded-lg border border-border text-sm">
                           {change.before[i] && (
-                            <p className={change.accepted ? "mt-1 text-muted-foreground" : "mt-1"}>
-                              <span className="font-medium">You wrote: </span>
-                              {change.before[i]}
-                            </p>
+                            <div className="px-3 py-2.5">
+                              <dt className="text-muted-foreground">You wrote{change.accepted ? "" : ", used in this CV"}</dt>
+                              <dd className="mt-1 break-words">{change.before[i]}</dd>
+                            </div>
                           )}
-                        </div>
+                          <div className={change.accepted ? "bg-primary-soft px-3 py-2.5" : "bg-muted px-3 py-2.5"}>
+                            <dt className={change.accepted ? "font-medium text-primary-dark" : "text-muted-foreground"}>
+                              New wording{change.accepted ? ", used in this CV" : ", not used"}
+                            </dt>
+                            <dd className="mt-1 break-words">{line}</dd>
+                          </div>
+                        </dl>
                       )
                     )}
                     <Button

@@ -1,8 +1,8 @@
-/** Unified applications workspace: Dock/Linear ruled lifecycle table + inspector + Auto Apply queue. */
+/** Every application: where it stands, its dates, what to do next, and the emails waiting to go. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import DashboardLayout from "@/components/DashboardLayout";
-import { SignInPrompt, ago } from "@/components/jobs/parts";
+import { CompanyTile, SignInPrompt, ago } from "@/components/jobs/parts";
 import { track } from "@/lib/analytics";
 import { queueGroups } from "@/lib/queue";
 import { APPLICATION_VIEWS, inView, localToday, nextStep, type ApplicationView } from "@/lib/today";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { EmptyArt, ProgressArt } from "@/shared/ui/Illustrations";
 import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus, type ApplicationSummary } from "@shared/applications";
 import { QUEUE_LABEL, type QueueItem } from "@shared/automation";
 import { ExternalLink, Plus, Search, Settings2, X } from "lucide-react";
@@ -44,17 +45,22 @@ const deliverySummary = ({ delivery }: ApplicationSummary): string | null => {
   return "Needs attention";
 };
 
+const day = (iso: string) =>
+  new Date(iso.length === 10 ? `${iso}T00:00` : iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+const interviewLabel = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
 const statusTone = (status: ApplicationStatus): string => {
-  if (status === "interview" || status === "offer") return "border-[color:var(--success)]/30 bg-[#ECFDF3] text-[color:var(--success)]";
+  if (status === "interview" || status === "offer") return "border-[color:var(--success)]/30 bg-success-soft text-[color:var(--success)]";
   if (status === "applied" || status === "replied") return "border-primary/25 bg-[color:var(--primary-soft)] text-[color:var(--primary-dark)]";
   if (status === "rejected" || status === "withdrawn") return "border-border bg-muted text-muted-foreground";
   return "border-input bg-card text-foreground";
 };
 
 function queueTone(item: QueueItem): string {
-  if (item.bouncedAt || item.status === "failed") return "border-destructive/30 bg-[#FEF3F2] text-destructive";
-  if (item.status === "confirm") return "border-warning/30 bg-[#FEF6EE] text-warning";
-  if (item.status === "sent") return "border-[color:var(--success)]/30 bg-[#ECFDF3] text-[color:var(--success)]";
+  if (item.bouncedAt || item.status === "failed") return "border-destructive/30 bg-destructive-soft text-destructive";
+  if (item.status === "confirm") return "border-warning/30 bg-warning-soft text-warning";
+  if (item.status === "sent") return "border-[color:var(--success)]/30 bg-success-soft text-[color:var(--success)]";
   if (item.status === "cancelled") return "border-border bg-muted text-muted-foreground";
   return "border-primary/25 bg-[color:var(--primary-soft)] text-[color:var(--primary-dark)]";
 }
@@ -76,7 +82,7 @@ function QueueSection({ title, items, timezone }: { title: string; items: QueueI
                   {item.company} · {item.test ? "test email to you" : item.to}
                 </span>
               </Link>
-              <span className={cn("inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[11px] font-medium", queueTone(item))}>
+              <span className={cn("inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-medium", queueTone(item))}>
                 {item.bouncedAt ? "Bounced" : QUEUE_LABEL[item.status]}
               </span>
             </div>
@@ -118,7 +124,7 @@ function StatusSelect({ app }: { app: ApplicationSummary }) {
       onClick={e => e.stopPropagation()}
       onChange={e => save.mutate({ id: app.id, status: e.target.value as ApplicationStatus })}
       className={cn(
-        "h-7 shrink-0 rounded-md border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-[132px]",
+        "h-8 shrink-0 rounded-lg border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 md:w-[136px]",
         statusTone(app.status)
       )}
     >
@@ -142,7 +148,7 @@ function FollowUpControl({ app }: { app: ApplicationSummary }) {
   });
 
   const next = nextStep(app);
-  if (!next && !app.followUpDate) return <span className="text-xs text-muted-foreground">Closed</span>;
+  if (!next && !app.followUpDate) return <span className="text-sm text-muted-foreground">Closed</span>;
 
   return (
     <label
@@ -156,7 +162,7 @@ function FollowUpControl({ app }: { app: ApplicationSummary }) {
         disabled={save.isPending}
         onChange={e => save.mutate({ id: app.id, followUpDate: e.target.value || null })}
         className={cn(
-          "h-7 rounded-md border border-transparent bg-transparent px-1.5 text-xs tabular-nums transition-colors hover:border-border hover:bg-muted focus-visible:border-input focus-visible:bg-card focus-visible:outline-none",
+          "h-8 rounded-lg border border-input bg-card px-2 text-sm tabular-nums text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
           next?.due && "font-medium text-warning"
         )}
       />
@@ -179,7 +185,7 @@ function Inspector({ app, onClose }: { app: ApplicationSummary; onClose: () => v
           type="button"
           onClick={onClose}
           aria-label="Close details"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -187,27 +193,35 @@ function Inspector({ app, onClose }: { app: ApplicationSummary; onClose: () => v
 
       <dl className="divide-y divide-[color:var(--border-subtle)] text-sm">
         <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="text-xs font-medium text-muted-foreground">Status</dt>
+          <dt className="text-sm text-muted-foreground">Status</dt>
           <dd><StatusSelect app={app} /></dd>
         </div>
         <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="text-xs font-medium text-muted-foreground">Channel</dt>
-          <dd className="text-xs font-medium text-foreground">{channelLabel(app)}</dd>
+          <dt className="text-sm text-muted-foreground">Channel</dt>
+          <dd className="text-sm">{channelLabel(app)}</dd>
+        </div>
+        {delivery && (
+          <div className="flex items-center justify-between gap-3 py-3">
+            <dt className="text-sm text-muted-foreground">Email</dt>
+            <dd className="text-sm">{delivery}</dd>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3 py-3">
+          <dt className="text-sm text-muted-foreground">Applied</dt>
+          <dd className="text-sm tabular-nums">{app.appliedAt ? day(app.appliedAt) : "Not yet"}</dd>
         </div>
         <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="text-xs font-medium text-muted-foreground">Timeline</dt>
-          <dd className="text-xs text-muted-foreground tabular-nums">
-            {delivery ?? (app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`)}
-          </dd>
+          <dt className="text-sm text-muted-foreground">Interview</dt>
+          <dd className="text-sm tabular-nums">{app.interviewAt ? interviewLabel(app.interviewAt) : "None set"}</dd>
         </div>
         <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="text-xs font-medium text-muted-foreground">Follow-up</dt>
+          <dt className="text-sm text-muted-foreground">Follow-up</dt>
           <dd><FollowUpControl app={app} /></dd>
         </div>
         {next && (
           <div className="py-3">
-            <dt className="text-xs font-medium text-muted-foreground">Next step</dt>
-            <dd className={cn("mt-1 text-xs", next.due ? "font-medium text-warning" : "text-foreground")}>{next.text}</dd>
+            <dt className="text-sm text-muted-foreground">Next step</dt>
+            <dd className={cn("mt-1 text-sm", next.due ? "font-medium text-warning" : "text-foreground")}>{next.text}</dd>
           </div>
         )}
       </dl>
@@ -220,6 +234,18 @@ function Inspector({ app, onClose }: { app: ApplicationSummary; onClose: () => v
     </aside>
   );
 }
+
+/** A date in the row; on a phone only when there is one. */
+function Dated({ label, value }: { label: string; value: string | null }) {
+  return (
+    <p className={cn("items-center justify-between gap-3 text-sm tabular-nums md:hidden lg:block", value ? "flex" : "hidden")}>
+      <span className="text-muted-foreground md:hidden">{label}</span>
+      <span className={value ? "" : "text-muted-foreground"}>{value || "Not set"}</span>
+    </p>
+  );
+}
+
+const columns = "md:grid-cols-[minmax(0,1fr)_136px_150px] lg:grid-cols-[minmax(0,1fr)_136px_72px_116px_150px]";
 
 export default function Applications() {
   const { user } = useAuth();
@@ -260,7 +286,7 @@ export default function Applications() {
       ? "bg-[color:var(--success)]"
       : agentStatus === "paused"
         ? "bg-warning"
-        : "bg-[#98A2B3]";
+        : "bg-muted-foreground";
 
   return (
     <DashboardLayout>
@@ -268,9 +294,9 @@ export default function Applications() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground">Applications</h1>
+            <h1 className="type-page">Applications</h1>
             {user && stats.sent > 0 && (
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              <p className="mt-1 text-sm text-muted-foreground tabular-nums">
                 {stats.sent} sent · {stats.interviews} interviews ({stats.interviewRate}%) · {stats.offers} offers · {stats.rejected} closed
               </p>
             )}
@@ -294,7 +320,6 @@ export default function Applications() {
         {!user && <SignInPrompt title="Keep track of what you sent" body="Log in to prepare, queue and track applications." />}
         {query.isError && <p className="text-sm text-destructive">{query.error.message}</p>}
 
-        {/* Clean underline tabs — kills loud blue boxed counter grid */}
         {user && (
           <nav aria-label="Application views" className="flex gap-5 overflow-x-auto border-b border-border">
             {tabs.map(({ id, label, count }) => {
@@ -306,14 +331,14 @@ export default function Applications() {
                   aria-pressed={active}
                   onClick={() => setView(id)}
                   className={cn(
-                    "relative inline-flex shrink-0 items-center gap-1.5 pb-2.5 text-sm font-medium transition-colors",
+                    "relative inline-flex h-11 shrink-0 items-center gap-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <span>{label}</span>
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[11px] tabular-nums",
+                      "rounded-md px-1.5 py-0.5 text-xs tabular-nums",
                       active ? "bg-[color:var(--primary-soft)] text-[color:var(--primary-dark)]" : "bg-muted text-muted-foreground"
                     )}
                   >
@@ -326,13 +351,12 @@ export default function Applications() {
           </nav>
         )}
 
-        {/* Quiet 1-line Auto Apply status strip */}
         {user && (view === "queue" || agentStatus !== "off") && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/50 px-3.5 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl border border-border bg-card px-4 py-1 text-sm">
             <div className="flex flex-wrap items-center gap-2 text-foreground">
               <span className={cn("h-2 w-2 rounded-full", statusDot)} aria-hidden />
               <span className="font-medium">
-                Auto Apply is {agentStatus === "active" ? "on" : agentStatus === "paused" ? "paused" : "off"}
+                Auto Apply by email is {agentStatus === "active" ? "on" : agentStatus === "paused" ? "paused" : "off"}
               </span>
               {automation.data && (
                 <span className="text-muted-foreground tabular-nums">
@@ -343,16 +367,16 @@ export default function Applications() {
             </div>
             <Link
               href={agentStatus === "off" ? "/onboarding" : "/auto-apply"}
-              className="font-medium text-primary hover:underline"
+              className="inline-flex h-11 items-center font-medium text-primary hover:underline"
             >
-              {agentStatus === "off" ? "Set up →" : "Configure →"}
+              {agentStatus === "off" ? "Set it up" : "Change settings"}
             </Link>
           </div>
         )}
 
         {/* Upcoming interviews notice */}
         {user && view !== "queue" && stats.upcoming.length > 0 && (
-          <div className="rounded-lg border border-[color:var(--success)]/30 bg-[#ECFDF3] px-4 py-2.5 text-sm text-foreground">
+          <div className="rounded-lg border border-[color:var(--success)]/30 bg-success-soft px-4 py-2.5 text-sm text-foreground">
             <span className="font-medium text-[color:var(--success)]">Upcoming interviews: </span>
             {stats.upcoming.map((a, i) => (
               <span key={a.id}>
@@ -368,11 +392,15 @@ export default function Applications() {
         {/* QUEUE TAB */}
         {view === "queue" && user && (
           <div className="space-y-5">
+            <p className="max-w-[70ch] text-sm text-muted-foreground">
+              Auto Apply sends an email from your own Gmail to a listed address. It never fills in or submits a form on an employer's website.
+            </p>
             {automation.isLoading && <Skeleton className="h-28 rounded-xl" />}
             {automation.isError && <p className="text-sm text-destructive">{automation.error.message}</p>}
             {!automation.isLoading && !queueItems.length && (
-              <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
-                <h2 className="text-base font-semibold text-foreground">Email queue is empty</h2>
+              <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+                <EmptyArt className="mx-auto" />
+                <h2 className="type-title mt-4">Email queue is empty</h2>
                 <p className="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground">
                   Emails prepared by Auto Apply or scheduled from an application page appear here before they go out.
                 </p>
@@ -394,7 +422,7 @@ export default function Applications() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input
                   type="search"
-                  className="h-9 pl-9"
+                  className="h-11 pl-9"
                   aria-label="Search applications"
                   placeholder="Search role or company…"
                   value={search}
@@ -404,8 +432,9 @@ export default function Applications() {
             )}
 
             {query.data?.length === 0 && (
-              <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
-                <h2 className="text-base font-semibold text-foreground">No applications yet</h2>
+              <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+                <ProgressArt className="mx-auto" />
+                <h2 className="type-title mt-4">No applications yet</h2>
                 <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
                   Open any job listing and choose &ldquo;Prepare and apply&rdquo;, or log one manually.
                 </p>
@@ -452,75 +481,52 @@ export default function Applications() {
 
             {shown.length > 0 && (
               <div className={cn("grid items-start gap-5", selectedApp ? "xl:grid-cols-[minmax(0,1fr)_320px]" : "")}>
-                {/* Full-width ruled desktop table / compact mobile rows */}
-                <div className="overflow-hidden rounded-xl border border-border bg-card">
-                  <div className="hidden grid-cols-[minmax(0,1.6fr)_96px_138px_156px_44px] items-center gap-3 border-b border-border bg-muted/50 px-4 py-2 text-[11px] font-medium text-muted-foreground md:grid">
-                    <span>Role &amp; company</span>
-                    <span>Channel</span>
-                    <span>Status</span>
+                <div className="overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className={cn("hidden items-center gap-4 border-b border-border bg-muted px-5 py-2.5 text-sm text-muted-foreground md:grid", columns)}>
+                    <span>Role and company</span>
+                    <span>Stage</span>
+                    <span className="hidden lg:block">Applied</span>
+                    <span className="hidden lg:block">Interview</span>
                     <span>Follow-up</span>
-                    <span className="sr-only">Open</span>
                   </div>
 
-                  <ul className="divide-y divide-[color:var(--border-subtle)]">
+                  <ul className="divide-y divide-border">
                     {shown.map(app => {
                       const active = app.id === selectedApp?.id;
                       const delivery = deliverySummary(app);
+                      const next = nextStep(app);
                       return (
                         <li
                           key={app.id}
                           onClick={() => setSelectedId(active ? null : app.id)}
-                          className={cn(
-                            "cursor-pointer px-4 py-3 transition-colors",
-                            active ? "bg-[color:var(--highlight-wash)]" : "hover:bg-muted/40"
-                          )}
+                          className={cn("px-4 py-4 transition-colors md:px-5 xl:cursor-pointer", active ? "bg-highlight-wash" : "hover:bg-muted/50")}
                         >
-                          {/* Desktop ruled row */}
-                          <div className="hidden grid-cols-[minmax(0,1.6fr)_96px_138px_156px_44px] items-center gap-3 md:grid">
-                            <div className="min-w-0">
-                              <Link
-                                href={`/applications/${app.id}`}
-                                onClick={e => e.stopPropagation()}
-                                className="block truncate text-sm font-semibold text-foreground no-underline hover:text-primary hover:underline"
-                              >
-                                {app.title}
-                              </Link>
-                              <p className="truncate text-xs text-muted-foreground">
-                                {app.company} · {delivery ?? (app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`)}
-                              </p>
+                          <div className={cn("grid items-center gap-x-4 gap-y-3", columns)}>
+                            <div className="flex min-w-0 items-start gap-3">
+                              <CompanyTile name={app.company} />
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/applications/${app.id}`}
+                                  onClick={e => e.stopPropagation()}
+                                  className="block truncate font-semibold text-foreground no-underline hover:text-primary hover:underline"
+                                >
+                                  {app.title}
+                                </Link>
+                                <p className="truncate text-sm text-muted-foreground">
+                                  {app.company}
+                                  {delivery && `, ${delivery.charAt(0).toLowerCase()}${delivery.slice(1)}`}
+                                </p>
+                                {next && <p className={cn("mt-1 text-sm", next.due ? "font-medium text-warning" : "text-primary")}>{next.text}</p>}
+                              </div>
                             </div>
-                            <span className="text-xs text-muted-foreground">{channelLabel(app)}</span>
-                            <div><StatusSelect app={app} /></div>
-                            <div><FollowUpControl app={app} /></div>
-                            <Link
-                              href={`/applications/${app.id}`}
-                              onClick={e => e.stopPropagation()}
-                              aria-label={`Open ${app.title} at ${app.company}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                            </Link>
-                          </div>
-
-                          {/* Mobile compact 2-line row */}
-                          <div className="space-y-2 md:hidden">
-                            <div className="flex items-start justify-between gap-2">
-                              <Link
-                                href={`/applications/${app.id}`}
-                                onClick={e => e.stopPropagation()}
-                                className="min-w-0 text-foreground no-underline"
-                              >
-                                <span className="block truncate text-sm font-semibold">{app.title}</span>
-                                <span className="block truncate text-xs text-muted-foreground">
-                                  {app.company} · {channelLabel(app)}
-                                </span>
-                              </Link>
+                            <div className="flex items-center justify-between gap-3 md:block">
+                              <span className="text-sm text-muted-foreground md:hidden">Stage</span>
                               <StatusSelect app={app} />
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] text-muted-foreground">
-                                {delivery ?? (app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`)}
-                              </span>
+                            <Dated label="Applied" value={app.appliedAt && day(app.appliedAt)} />
+                            <Dated label="Interview" value={app.interviewAt && interviewLabel(app.interviewAt)} />
+                            <div className="flex items-center justify-between gap-3 md:block">
+                              <span className="text-sm text-muted-foreground md:hidden">Follow-up</span>
                               <FollowUpControl app={app} />
                             </div>
                           </div>

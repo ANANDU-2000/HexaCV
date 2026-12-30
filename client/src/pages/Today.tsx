@@ -6,7 +6,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import AgentHome from "@/components/automation/AgentHome";
 import { setupSteps } from "@/lib/setup";
 import { CAREER_TOOLS } from "@/lib/careerTools";
-import { SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
+import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -26,14 +26,14 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
   return (
     <section>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-xl">{title}</h2>
+        <h2 className="type-title">{title}</h2>
         {more && (
           <Link href={more.href} className="inline-flex min-h-11 items-center text-sm font-medium text-primary">
             {more.label}
           </Link>
         )}
       </div>
-      <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
+      <div className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{children}</div>
     </section>
   );
 }
@@ -43,8 +43,8 @@ function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
   return (
     <aside aria-label="Shortcuts" className="space-y-6">
       <section>
-        <h2 className="font-display text-xl">Your CV</h2>
-        <div className="mt-2 rounded-xl border border-border bg-card p-4">
+        <h2 className="type-title">Your CV</h2>
+        <div className="mt-2 rounded-2xl border border-border bg-card p-4">
           <p className="truncate font-medium">{resume?.title ?? "No CV yet"}</p>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {resume ? "Applications are tailored from it." : "Upload one or write it here."}
@@ -62,13 +62,13 @@ function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
         </div>
       </section>
       <section>
-        <h2 className="font-display text-xl">Career tools</h2>
+        <h2 className="type-title">Career tools</h2>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {CAREER_TOOLS.map(tool => (
             <Link
               key={tool.href}
               href={tool.href}
-              className="flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3 text-sm font-medium text-foreground no-underline hover:border-primary/40"
+              className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-3 text-sm font-medium text-foreground no-underline transition-colors hover:border-primary"
             >
               <tool.icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden />
               {tool.label}
@@ -86,28 +86,35 @@ function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
   if (!next) return null;
   const done = steps.filter(step => step.done).length;
   return (
-    <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
-      <p className="text-sm opacity-90">
-        Auto Apply is off · {done} of {steps.length} steps done
-      </p>
-      <h2 className="mt-2 font-display text-[1.6rem] leading-tight">
-        Set it up once. It finds, writes and sends while you do something else.
-      </h2>
-      <Button asChild className="mt-4 h-12 w-full bg-card text-foreground hover:bg-card/90 sm:w-auto">
-        <Link href="/onboarding">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
-      </Button>
+    <section className="relative overflow-hidden rounded-2xl bg-[#14201B] p-6 text-white sm:p-8">
+      <svg viewBox="0 0 320 180" className="pointer-events-none absolute bottom-0 right-0 hidden h-full sm:block" fill="none" aria-hidden>
+        <path d="M0 176 110 132l70-6 140-74" stroke="#4FE0A0" strokeWidth="6" pathLength={1} className="hx-draw" />
+      </svg>
+      <div className="relative max-w-[30rem]">
+        <p className="text-sm text-white/80">
+          Auto Apply is off. {done} of {steps.length} steps done.
+        </p>
+        <h2 className="mt-2 text-balance text-2xl font-semibold leading-tight tracking-tight">
+          Set it up once. It finds, writes and emails suitable jobs from your Gmail.
+        </h2>
+        <Button asChild size="lg" className="mt-5 w-full bg-white text-[#14201B] hover:bg-white/90 sm:w-auto">
+          <Link href="/onboarding">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
+        </Button>
+      </div>
     </section>
   );
 }
 
-function Row({ href, title, detail, note }: { href: string; title: string; detail: string; note?: string }) {
+function Row({ href, title, detail, note, company, badge }: { href: string; title: string; detail: string; note?: string; company?: string; badge?: React.ReactNode }) {
   return (
     <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
+      {company && <CompanyTile name={company} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title}</span>
         <span className="block truncate text-sm text-muted-foreground">{detail}</span>
         {note && <span className="mt-0.5 block text-sm font-medium text-primary">{note}</span>}
       </span>
+      {badge && <span className="hidden shrink-0 sm:block">{badge}</span>}
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   );
@@ -163,7 +170,7 @@ export default function Today() {
   );
 
   const shortcuts = <Shortcuts resume={resumes.data?.[0]} />;
-  const columns = "grid gap-6 pb-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
+  const columns = "grid grid-cols-1 gap-6 pb-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
 
   if (agent.isLoading) {
     return (
@@ -192,7 +199,7 @@ export default function Today() {
         <p className="text-sm text-muted-foreground">
           {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         </p>
-        <h1 className="font-display text-3xl">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
+        <h1 className="type-page">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
       </div>
 
       {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
@@ -203,16 +210,16 @@ export default function Today() {
 
       {apps.length > 0 && (
         <section>
-          <h2 className="font-display text-xl">Where things stand</h2>
-          <div className="mt-2 grid grid-cols-4 gap-2">
+          <h2 className="type-title">Where things stand</h2>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {APPLICATION_VIEWS.slice(1).map(({ id, label }) => (
               <Link
                 key={id}
                 href={`/applications?view=${id}`}
-                className="rounded-xl border border-border bg-card p-3 text-foreground no-underline hover:border-primary/40"
+                className="rounded-2xl border border-border bg-card p-3 text-foreground no-underline transition-colors hover:border-primary"
               >
-                <span className="block font-display text-2xl">{apps.filter(a => inView(a, id)).length}</span>
-                <span className="block text-xs text-muted-foreground">{label}</span>
+                <span className="block text-2xl font-semibold tabular-nums">{apps.filter(a => inView(a, id)).length}</span>
+                <span className="block text-sm text-muted-foreground">{label}</span>
               </Link>
             ))}
           </div>
@@ -224,6 +231,8 @@ export default function Today() {
           {jobs.data.items.slice(0, 5).map(({ job, match }) => (
             <Row
               key={job.id}
+              company={job.company}
+              badge={match && <FitBadge match={match} />}
               href={`/jobs/${job.id}`}
               title={job.title}
               detail={`${job.company} · ${job.location} · ${listedWhen(job)}`}

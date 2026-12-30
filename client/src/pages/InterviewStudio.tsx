@@ -1,7 +1,8 @@
 /** Practice questions, written answers and feedback, with progress by topic. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import Page, { bar, hint } from "@/components/career/Page";
-import { selectClass } from "@/components/jobs/parts";
+import { InterviewArt } from "@/shared/ui/Illustrations";
+import { cn } from "@/lib/utils";
 import { answerShape, firstOpenQuestion } from "@/lib/careerFlow";
 import { trpc } from "@/lib/trpc";
 import { WithAside } from "@/shared/layout/AppPage";
@@ -16,10 +17,17 @@ import {
   type InterviewTopic,
 } from "@shared/career";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lightbulb, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
+
+/** The same topics the server writes for, grouped so they can be scanned. */
+const GROUPS: { name: string; topics: InterviewTopic[] }[] = [
+  { name: "Web and data", topics: ["Python", "Django", "React", "JavaScript", "SQL"] },
+  { name: "AI", topics: ["Machine learning", "AI engineering"] },
+  { name: "About you", topics: ["HR", "Behavioural"] },
+];
 
 function Question({
   set,
@@ -41,12 +49,12 @@ function Question({
   return (
     // Hidden rather than removed, so an answer being typed survives moving between questions.
     <li hidden={hidden}>
-      <p className="max-w-[40ch] text-2xl font-semibold leading-snug tracking-tight">
+      <p className="max-w-[40ch] text-balance text-2xl font-semibold leading-snug tracking-tight">
         {item.question}
       </p>
       <details className="mt-2 text-sm">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
-          How to structure your answer
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-primary [&::-webkit-details-marker]:hidden">
+          <Lightbulb className="size-4" aria-hidden /> How to structure your answer
         </summary>
         <ol className="list-decimal space-y-1 pb-2 pl-5 text-muted-foreground">
           {answerShape(set.topic).map(line => (
@@ -79,10 +87,18 @@ function Question({
         </Button>
       </div>
       {item.feedback && (
-        <div className="mt-6 rounded-xl bg-muted p-5" role="status">
-          <h3 className="font-semibold">
-            Practice rating: {item.feedback.rating} of 5
-          </h3>
+        <div className="hx-panel-in mt-6 rounded-2xl border border-border bg-highlight-wash p-5" role="status">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h3 className="font-semibold">Feedback on this answer</h3>
+            <p className="flex items-center gap-2 text-sm">
+              <span className="flex gap-1" aria-hidden>
+                {[1, 2, 3, 4, 5].map(n => (
+                  <span key={n} className={cn("size-2.5 rounded-full", n <= item.feedback!.rating ? "bg-primary" : "bg-border")} />
+                ))}
+              </span>
+              Practice rating: {item.feedback.rating} of 5
+            </p>
+          </div>
           <dl className="mt-3 max-w-[70ch] space-y-3">
             {!!item.feedback.strengths.length && (
               <div>
@@ -121,19 +137,31 @@ function Practice({ set }: { set: Interview }) {
   const total = set.questions.length;
   const answered = set.questions.filter(q => q.feedback).length;
   return (
-    <section aria-label={`${set.topic} practice`}>
+    <section aria-label={`${set.topic} practice`} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <h2 className="font-medium" aria-live="polite">
+        <h2 className="font-semibold" aria-live="polite">
           {set.topic}: question {at + 1} of {total}
         </h2>
         <p className="text-muted-foreground">{answered} with feedback</p>
       </div>
-      <progress
-        className={`mt-2 ${bar}`}
-        max={total}
-        value={answered}
-        aria-label="Questions with feedback"
-      />
+      <ol className="mt-3 flex gap-2">
+        {set.questions.map((q, i) => (
+          <li key={i} className="flex-1">
+            <button
+              type="button"
+              aria-current={i === at ? "step" : undefined}
+              aria-label={`Question ${i + 1}${q.feedback ? ", has feedback" : ""}`}
+              onClick={() => setAt(i)}
+              className={cn(
+                "grid h-11 w-full place-items-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                i === at ? "border-primary bg-primary text-primary-foreground" : q.feedback ? "border-transparent bg-primary-soft text-primary-dark" : "border-border bg-card hover:border-input"
+              )}
+            >
+              {q.feedback && i !== at ? <Check className="size-4" aria-hidden /> : i + 1}
+            </button>
+          </li>
+        ))}
+      </ol>
       <ul className="mt-6">
         {set.questions.map((_, i) => (
           <Question key={i} set={set} index={i} hidden={i !== at} />
@@ -146,7 +174,7 @@ function Practice({ set }: { set: Interview }) {
           disabled={at === 0}
           onClick={() => setAt(at - 1)}
         >
-          Previous
+          <ArrowLeft aria-hidden /> Previous
         </Button>
         <Button
           variant="outline"
@@ -154,7 +182,7 @@ function Practice({ set }: { set: Interview }) {
           disabled={at === total - 1}
           onClick={() => setAt(at + 1)}
         >
-          Next question
+          Next question <ArrowRight aria-hidden />
         </Button>
       </div>
     </section>
@@ -170,12 +198,15 @@ export default function InterviewStudio() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
   const [topic, setTopic] = useState<InterviewTopic>("Python");
+  const [picking, setPicking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user }).data;
   const list = trpc.interview.list.useQuery(undefined, { enabled: !!user });
   const onError = (error: { message: string }) => toast.error(error.message);
   const start = trpc.interview.start.useMutation({
     onSuccess: set => {
       setOpenId(set.id);
+      setPicking(false);
       void utils.credits.invalidate();
       return utils.interview.list.invalidate();
     },
@@ -194,11 +225,74 @@ export default function InterviewStudio() {
   // The one chosen, or the newest.
   const current = sets.find(s => s.id === openId) ?? sets[0];
 
+  const years = profile?.yearsExperience;
+  const level = years == null ? null : years === 0 ? "no full-time experience yet" : `${years} ${years === 1 ? "year" : "years"} of experience`;
+  const writtenFor = [profile?.targetRoles[0], level].filter(Boolean).join(", ");
+
+  const picker = (
+    <section aria-labelledby="pick-title" className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-6">
+        <div>
+          <h2 id="pick-title" className="text-2xl font-semibold tracking-tight">
+            Choose a topic
+          </h2>
+          <p className="mt-1 max-w-[48ch] text-muted-foreground">
+            You get five questions, from easier to harder, one at a time. Leave and come back whenever you like.
+          </p>
+        </div>
+        <InterviewArt className="hidden sm:block" />
+      </div>
+      <fieldset className="mt-5 space-y-5">
+        <legend className="sr-only">Topic</legend>
+        {GROUPS.map(group => (
+          <div key={group.name}>
+            <h3 className="text-sm text-muted-foreground">{group.name}</h3>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {group.topics.map(name => (
+                <label
+                  key={name}
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-4 text-sm font-medium transition-colors hover:border-input has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary-dark has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                >
+                  <input type="radio" name="topic" className="sr-only" checked={topic === name} onChange={() => setTopic(name)} />
+                  {name}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </fieldset>
+      <p className="mt-5 text-sm">
+        <span className="text-muted-foreground">Written for: </span>
+        {writtenFor || "no target role yet"}.{" "}
+        <Link href="/profile" className="font-medium text-primary underline">
+          Change it in your profile
+        </Link>
+      </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button size="lg" className="w-full sm:w-auto" loading={start.isPending} onClick={() => start.mutate({ topic })}>
+          {start.isPending ? "Writing questions…" : `Start ${topic} practice (1 credit)`}
+        </Button>
+        {current && (
+          <Button size="lg" variant="ghost" onClick={() => setPicking(false)}>
+            Back to my set
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+
   const aside = (
     <>
       {sets.length > 0 && (
         <section>
-          <h2 className="type-title">Your sets</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="type-title">Your sets</h2>
+            {!picking && (
+              <Button variant="outline" size="sm" onClick={() => setPicking(true)}>
+                <Plus aria-hidden /> New set
+              </Button>
+            )}
+          </div>
           <ul className="mt-3 divide-y divide-border border-y border-border">
             {sets.map(set => {
               const done = set.questions.filter(q => q.feedback).length;
@@ -208,8 +302,11 @@ export default function InterviewStudio() {
                   <button
                     type="button"
                     aria-current={open ? "true" : undefined}
-                    onClick={() => setOpenId(set.id)}
-                    className={`min-h-14 min-w-0 flex-1 border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${open ? "border-primary bg-accent-soft" : "border-transparent hover:bg-muted"}`}
+                    onClick={() => {
+                      setOpenId(set.id);
+                      setPicking(false);
+                    }}
+                    className={`min-h-14 min-w-0 flex-1 border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${open ? "border-primary bg-primary-soft" : "border-transparent hover:bg-muted"}`}
                   >
                     <span className="block font-medium">{set.topic}</span>
                     <span className="block text-muted-foreground">
@@ -298,28 +395,6 @@ export default function InterviewStudio() {
       title="Interview practice"
       intro="Answer in your own words and get written feedback. It's for practice: it can't predict how a real interview will go."
     >
-      <div className="mb-8 flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end">
-        <label className="flex flex-col gap-1.5 text-sm font-medium sm:w-64">
-          Topic
-          <select
-            className={selectClass}
-            value={topic}
-            onChange={e => setTopic(e.target.value as InterviewTopic)}
-          >
-            {INTERVIEW_TOPICS.map(t => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <Button
-          variant={current ? "outline" : "default"}
-          className="h-11"
-          loading={start.isPending}
-          onClick={() => start.mutate({ topic })}
-        >
-          {start.isPending ? "Writing questions…" : "New set of 5 (1 credit)"}
-        </Button>
-      </div>
       <WithAside aside={aside}>
         {list.isLoading && <Skeleton className="h-72" />}
         {list.isError && (
@@ -334,16 +409,8 @@ export default function InterviewStudio() {
             </Button>
           </div>
         )}
-        {list.data && !current && (
-          <div>
-            <h2 className="type-title">No practice yet</h2>
-            <p className="mt-1 max-w-[52ch] text-muted-foreground">
-              Choose a topic to start. You get five questions, one at a time,
-              and can leave and come back to them.
-            </p>
-          </div>
-        )}
-        {current && <Practice key={current.id} set={current} />}
+        {list.data && (picking || !current) && picker}
+        {current && !picking && <Practice key={current.id} set={current} />}
       </WithAside>
     </Page>
   );

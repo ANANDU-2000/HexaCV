@@ -1,3 +1,4 @@
+import Brand, { BrandMark } from "@/shared/ui/Brand";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import {
@@ -22,7 +23,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Layers, Zap
+  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Zap
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -183,27 +184,23 @@ function DashboardLayoutContent({
           <SidebarHeader className="h-14 justify-center border-b border-sidebar-border/70 px-3">
             <div className="flex w-full items-center justify-between gap-2 transition-all">
               {!isCollapsed ? (
-                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="apple-press flex min-w-0 items-center gap-2.5 py-1 no-underline">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-foreground text-background" aria-hidden>
-                    <Layers className="h-3.5 w-3.5" strokeWidth={2} />
-                  </span>
-                  <span className="truncate font-display text-[15px] font-semibold tracking-[-0.02em] text-sidebar-foreground">
-                    {isAdminRoute ? "Admin" : "HexaCV"}
-                  </span>
+                <Link href={isAdminRoute ? "/admin" : "/dashboard"} aria-label={isAdminRoute ? "HexaCV admin" : "HexaCV home"} className="hx-press flex min-h-11 min-w-0 items-center gap-2.5 no-underline">
+                  <Brand />
+                  {isAdminRoute && <span className="rounded-md bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">Admin</span>}
                 </Link>
               ) : (
                 <button
                   onClick={toggleSidebar}
-                  className="apple-press mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="hx-press mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-sidebar-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Expand navigation"
                 >
-                  <Layers className="h-4 w-4" strokeWidth={2} />
+                  <BrandMark />
                 </button>
               )}
               {!isCollapsed && (
                 <button
                   onClick={toggleSidebar}
-                  className="apple-press flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="hx-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Collapse navigation"
                 >
                   <PanelLeft className="h-4 w-4" />
@@ -222,7 +219,7 @@ function DashboardLayoutContent({
                   return (
                     <div key={group}>
                       {!isCollapsed && (
-                        <p className="mb-1 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                        <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
                           {group}
                         </p>
                       )}
@@ -235,10 +232,10 @@ function DashboardLayoutContent({
                                 isActive={isActive}
                                 onClick={() => setLocation(item.path)}
                                 tooltip={item.label}
-                                className={`apple-press h-9 rounded-xl px-2.5 text-[13.5px] ${
+                                className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${
                                   isActive
-                                    ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.06)] hover:bg-card"
-                                    : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-foreground"
+                                    ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark"
+                                    : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
                                 }`}
                               >
                                 <item.icon
@@ -267,7 +264,7 @@ function DashboardLayoutContent({
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}
                       tooltip={item.label}
-                      className={`apple-press h-9 rounded-xl px-2.5 text-[13.5px] ${isActive ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.06)] hover:bg-card" : "font-medium text-sidebar-foreground/80"}`}
+                      className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${isActive ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark" : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"}`}
                     >
                       <item.icon
                         className={`h-4 w-4 ${isActive ? "text-primary" : "text-sidebar-foreground/55"}`}
@@ -282,7 +279,7 @@ function DashboardLayoutContent({
             )}
             {!isAdminRoute && (
               <>
-                <SidebarGroupLabel className="mt-5 px-4 text-[11px] font-medium text-muted-foreground">Career growth</SidebarGroupLabel>
+                <SidebarGroupLabel className="mt-5 px-4 text-xs font-medium text-muted-foreground">Career growth</SidebarGroupLabel>
                 <SidebarMenu className="space-y-0.5 px-2">
                   {CAREER_TOOLS.map(tool => {
                     const active = tool.section === section;
@@ -292,7 +289,7 @@ function DashboardLayoutContent({
                           isActive={active}
                           onClick={() => setLocation(tool.href)}
                           tooltip={tool.label}
-                          className={`h-9 rounded-lg px-2.5 text-[13.5px] transition-colors ${active ? "bg-[color:var(--primary-soft)] font-medium text-[color:var(--primary-dark)] hover:bg-[color:var(--primary-soft)] hover:text-[color:var(--primary-dark)]" : "font-normal text-sidebar-foreground/85"}`}
+                          className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${active ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark" : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"}`}
                         >
                           <tool.icon className={`h-4 w-4 ${active ? "text-primary" : "text-sidebar-foreground/60"}`} strokeWidth={active ? 2 : 1.75} />
                           <span>{tool.label}</span>
@@ -309,10 +306,10 @@ function DashboardLayoutContent({
             {creditPillLabel && !isAdminRoute && (
               <Link
                 href="/dashboard/billing"
-                className="group-data-[collapsible=icon]:hidden flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted"
+                className="group-data-[collapsible=icon]:hidden flex items-center min-h-10 justify-between rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground no-underline transition-colors hover:bg-muted"
               >
                 <span className="tabular-nums">{creditPillLabel}</span>
-                <span className="text-[11px] text-primary">Plan</span>
+                <span className="font-semibold text-primary">Plan</span>
               </Link>
             )}
             {user || isAdminRoute ? (
@@ -380,19 +377,16 @@ function DashboardLayoutContent({
             {/* The page's own heading names it, so the bar carries the brand. */}
             {isAdminRoute ? (
               <div className="flex items-center gap-2 pl-2">
-                <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
+                <SidebarTrigger className="h-11 w-11 rounded-lg bg-background" />
                 <span className="font-display tracking-tight text-foreground">{title ?? "Admin"}</span>
               </div>
             ) : (
-              <Link href="/dashboard" className="flex min-h-11 items-center gap-2 pl-2 no-underline">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary" aria-hidden>
-                  <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
-                </span>
-                <span className="font-display text-base text-foreground">HexaCV</span>
+              <Link href="/dashboard" aria-label="HexaCV home" className="flex min-h-11 items-center gap-2 pl-2 no-underline">
+                <Brand />
               </Link>
             )}
             {creditPillLabel && (
-              <Link href="/dashboard/billing" className="mr-2 rounded-md border border-border bg-muted px-2.5 py-1 text-[11px] font-medium tabular-nums text-foreground no-underline">
+              <Link href="/dashboard/billing" className="mr-1 inline-flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold tabular-nums text-primary no-underline">
                 {creditPillLabel}
               </Link>
             )}

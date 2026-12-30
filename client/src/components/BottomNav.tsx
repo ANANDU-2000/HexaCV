@@ -10,7 +10,7 @@ import { Link, useLocation } from "wouter";
 const tabs: { icon: LucideIcon; label: string; path: string; menu: MenuEntry }[] = [
   { icon: House, label: "Home", path: "/dashboard", menu: "home" },
   { icon: Briefcase, label: "Jobs", path: "/jobs", menu: "jobs" },
-  { icon: Send, label: "Apps", path: "/applications", menu: "applications" },
+  { icon: Send, label: "Tracker", path: "/applications", menu: "applications" },
   { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
 ];
 
@@ -43,7 +43,7 @@ export function BottomNav() {
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 no-underline"
             >
               <tab.icon strokeWidth={active ? 2 : 1.65} className={cn("h-5 w-5", active ? "text-primary" : "text-muted-foreground")} />
-              <span className={cn("text-[11px] leading-tight", active ? "font-semibold text-primary" : "text-muted-foreground")}>
+              <span className={cn("text-xs leading-tight", active ? "font-semibold text-primary" : "text-muted-foreground")}>
                 {tab.label}
               </span>
             </Link>
@@ -57,7 +57,7 @@ export function BottomNav() {
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5"
             >
               <MoreHorizontal strokeWidth={onMore ? 2 : 1.65} className={cn("h-5 w-5", onMore ? "text-primary" : "text-muted-foreground")} />
-              <span className={cn("text-[11px] leading-tight", onMore ? "font-semibold text-primary" : "text-muted-foreground")}>
+              <span className={cn("text-xs leading-tight", onMore ? "font-semibold text-primary" : "text-muted-foreground")}>
                 More
               </span>
             </button>

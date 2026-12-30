@@ -6,11 +6,12 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import Page, { hint } from "@/components/career/Page";
 import JobTabs from "@/components/jobs/JobTabs";
-import { Chip } from "@/components/jobs/parts";
+import { Chip, CompanyTile } from "@/components/jobs/parts";
 import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Section } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
+import { EmptyArt } from "@/shared/ui/Illustrations";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { LEFT_LABEL, QUEUE_LABEL, type LeftReason } from "@shared/automation";
 import { Check } from "lucide-react";
@@ -45,7 +46,7 @@ export default function Recommended() {
             aria-current={v.id === view ? "page" : undefined}
             className={cn(
               "flex min-h-11 items-center justify-center rounded-full border px-4 text-sm no-underline",
-              v.id === view ? "border-primary bg-accent-soft font-medium text-accent-ink" : "border-input bg-card text-foreground hover:bg-muted"
+              v.id === view ? "border-primary bg-accent-soft font-medium text-primary-dark" : "border-input bg-card text-foreground hover:bg-muted"
             )}
           >
             {v.label}
@@ -72,7 +73,8 @@ export default function Recommended() {
 function Empty({ title, body }: { title: string; body: string }) {
   return (
     <div className="mt-6 border-t border-border py-8">
-      <h2 className="type-title">{title}</h2>
+      <EmptyArt className="-ml-3 mb-3" />
+      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
       <p className="mt-1 text-muted-foreground">{body}</p>
       <Button asChild variant="outline" className="mt-5 h-11">
         <Link href="/profile">Check your profile</Link>
@@ -84,16 +86,19 @@ function Empty({ title, body }: { title: string; body: string }) {
 function Matched({ jobs }: { jobs: Jobs["matched"] }) {
   if (!jobs.length) return <Empty title="Nothing matches right now" body="Check the roles and places on your profile, or look at what was left out." />;
   return (
-    <ul className="mt-6 divide-y divide-border border-y border-border">
+    <ul className="mt-6 space-y-3">
       {jobs.map(job => (
-        <li key={job.jobId ?? job.postId} className="grid gap-x-8 gap-y-2 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem]">
-          <div className="min-w-0">
+        <li key={job.jobId ?? job.postId} className="grid gap-x-8 gap-y-3 rounded-2xl border border-border bg-card p-4 hover:border-input lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem]">
+          <div className="flex min-w-0 gap-3">
+            <CompanyTile name={job.company} />
+            <div className="min-w-0">
             <h2 className="text-base font-semibold">
               <Link href={linkTo(job)} className="inline-flex min-h-11 items-center text-foreground no-underline hover:underline lg:min-h-0">
                 {job.title}
               </Link>
             </h2>
             <p className={hint}>{job.company}</p>
+            </div>
           </div>
           <ul className="space-y-1 text-sm">
             {job.reasons.slice(0, 3).map(reason => (

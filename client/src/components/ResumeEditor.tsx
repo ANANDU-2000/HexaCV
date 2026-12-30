@@ -4,7 +4,7 @@
  */
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Eye, EyeOff, Redo, Undo } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, CheckCircle2, ArrowUp, ChevronDown, Eye, EyeOff, Redo, Undo } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -409,6 +409,10 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     const expanded = open === type;
     const name = SECTION_NAME[type];
     const movable = type !== "header";
+    const steps: ResumeSectionType[] = ["header", ...order.filter(t => byType.has(t))];
+    const at = steps.indexOf(type);
+    const before = steps[at - 1];
+    const after = steps[at + 1];
     return (
       <li key={type} data-section={type} className="scroll-mt-4 border-b border-border">
         <div className="flex items-center">
@@ -421,7 +425,11 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
           >
             <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !expanded && "-rotate-90")} aria-hidden />
             <span className={cn("truncate font-semibold", !section.visible && "text-muted-foreground line-through")}>{name}</span>
-            {isEmpty(type) && <span className="text-sm text-muted-foreground">Empty</span>}
+            {isEmpty(type) ? (
+              <span className="text-sm text-muted-foreground">Empty</span>
+            ) : (
+              <CheckCircle2 className="size-4 shrink-0 text-primary" aria-label="Filled in" />
+            )}
           </button>
           </h2>
           {movable && (
@@ -441,6 +449,22 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         {expanded && (
           <div className="pb-6 pt-2">
             <Tabs value={type}>{fields(type)}</Tabs>
+            {(before || after) && (
+              <div className="mt-6 flex justify-between gap-2">
+                {before ? (
+                  <Button variant="outline" onClick={() => openSection(before)}>
+                    <ArrowLeft aria-hidden /> {SECTION_NAME[before]}
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                {after && (
+                  <Button onClick={() => openSection(after)}>
+                    Continue to {SECTION_NAME[after]} <ArrowRight aria-hidden />
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </li>

@@ -7,8 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume }: CvToolProps) {
-  const [chosen, setChosen] = useState(activeResumeId);
-  const cvId = pickCv(chosen, resumes);
+  const cvId = pickCv(activeResumeId, resumes);
   const [role, setRole] = useState("");
   const [result, setResult] = useState<any>(null);
   const analyze = trpc.ai.analyzeResume.useMutation();
@@ -34,7 +33,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
             resumes={resumes}
             value={cvId}
             onChange={id => {
-              setChosen(id);
+              setResult(null); // it was about the other CV
               onSelectResume(id);
             }}
           />

@@ -17,6 +17,7 @@ import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { FindArt } from "@/shared/ui/Illustrations";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { CITIES, WORK_MODES } from "@shared/jobs";
 import { keepPreviousData } from "@tanstack/react-query";
@@ -35,6 +36,8 @@ export default function Jobs() {
   const searchString = useSearch();
   const params = new URLSearchParams(searchString);
   const wide = useMediaQuery("(min-width: 1024px)");
+  /** Room for the filters in a column of their own. */
+  const roomy = useMediaQuery("(min-width: 1360px)");
 
   const q = params.get("q") ?? "";
   const city = CITIES.find(c => c === params.get("city"));
@@ -165,10 +168,10 @@ export default function Jobs() {
         )}
       </div>
 
-      <div className="mt-2 divide-y divide-border border-y border-border">
+      <div className="mt-3 space-y-3">
         {search.isLoading &&
           [0, 1, 2, 3].map(i => (
-            <div key={i} className="space-y-2 px-3 py-4">
+            <div key={i} className="space-y-2 rounded-2xl border border-border p-4">
               <Skeleton className="h-5 w-2/3" />
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-4 w-1/3" />
@@ -187,7 +190,8 @@ export default function Jobs() {
           <div className="py-8">
             {data.updatedAt ? (
               <>
-                <p className="font-medium">No jobs match</p>
+                <FindArt className="-ml-2 mb-3" />
+                <p className="text-lg font-bold">No jobs match</p>
                 {inTheWay.length > 0 && (
                   <>
                     <p className="mt-1 text-sm text-muted-foreground">Now showing only: {inTheWay.join("; ")}.</p>
@@ -206,7 +210,8 @@ export default function Jobs() {
               </>
             ) : (
               <>
-                <p className="font-medium">No listings have been loaded yet</p>
+                <FindArt className="-ml-2 mb-3" />
+                <p className="text-lg font-bold">No listings have been loaded yet</p>
                 <p className="mt-1 text-sm text-muted-foreground">You can still add a hiring post you found elsewhere.</p>
               </>
             )}
@@ -233,6 +238,22 @@ export default function Jobs() {
         </nav>
       )}
     </div>
+  );
+
+  const reset = () => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null });
+  /** The filters on a wide screen: always in view, each with its name. */
+  const column = (
+    <section aria-label="Filters" className="sticky top-4 flex flex-col gap-4 rounded-2xl border border-border p-4">
+      <div className="flex min-h-8 items-center justify-between">
+        <h2 className="type-title">Filters</h2>
+        {changed > 0 && (
+          <button type="button" onClick={reset} className="min-h-8 text-sm font-semibold text-primary hover:underline">
+            Clear
+          </button>
+        )}
+      </div>
+      {filters(true)}
+    </section>
   );
 
   if (!wide && id) {
@@ -265,7 +286,7 @@ export default function Jobs() {
       )}
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 md:basis-full lg:basis-64">
+        <div className={`relative min-w-0 flex-1 md:basis-full ${roomy ? "" : "lg:basis-64"}`}>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             type="search"
@@ -290,7 +311,7 @@ export default function Jobs() {
                 variant="outline"
                 className="h-11"
                 disabled={!changed}
-                onClick={() => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null })}
+                onClick={reset}
               >
                 Reset
               </Button>
@@ -300,7 +321,7 @@ export default function Jobs() {
             </div>
           </SheetContent>
         </Sheet>
-        <div className="hidden flex-wrap gap-2 md:flex">{filters(false)}</div>
+        {!roomy && <div className="hidden flex-wrap gap-2 md:flex">{filters(false)}</div>}
       </div>
 
       {!user && (
@@ -321,15 +342,19 @@ export default function Jobs() {
       )}
 
       {wide && (shownId || search.isLoading) ? (
-        <div className="mt-6 grid grid-cols-[20rem_minmax(0,1fr)] items-start gap-8 xl:grid-cols-[25rem_minmax(0,1fr)]">
+        <div className="mt-6 grid grid-cols-[20rem_minmax(0,1fr)] items-start gap-6 min-[1360px]:grid-cols-[13rem_21rem_minmax(0,1fr)]">
+          {roomy && column}
           {list}
           {/* The one inner scroll area in the app: the job stays in view while the list moves. */}
-          <div ref={pane} tabIndex={0} role="region" aria-label="The chosen job" className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <div ref={pane} tabIndex={0} role="region" aria-label="The chosen job" className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {shownId && <JobDetailView key={shownId} id={shownId} heading="h2" />}
           </div>
         </div>
       ) : (
-        <div className="mt-6">{list}</div>
+        <div className={roomy ? "mt-6 grid grid-cols-[13rem_minmax(0,1fr)] items-start gap-6" : "mt-6"}>
+          {roomy && column}
+          {list}
+        </div>
       )}
     </DashboardLayout>
   );

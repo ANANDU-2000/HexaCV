@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
-import { ExternalLink, FilePlus2, Loader2, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, CircleDashed, FilePlus2, Pencil, Printer, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
 import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
@@ -16,8 +16,12 @@ import ParseLoader from "@/components/ParseLoader";
 import ResumeJobMatcherPanel from "@/components/ResumeJobMatcherPanel";
 import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
 import { createDraftId, saveEntryDraft } from "@/lib/entryDraft";
+import { cvParts } from "@/lib/cvParts";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { Confirm } from "@/shared/ui/confirm";
+import { TailorArt } from "@/shared/ui/Illustrations";
+import { checkLayout } from "@shared/cvCheck";
 import { layoutCv } from "@shared/cvPdf";
 import type { Resume } from "@shared/types";
 
@@ -27,59 +31,128 @@ const GUEST_BANNER_AT = 2;
 const CV_TOOL_IDS = ["matcher", "ats", "analyzer", "jd-analyzer", "optimizer", "cover-letter"] as const;
 type CvToolId = (typeof CV_TOOL_IDS)[number];
 
-const CV_TOOLS: { id: CvToolId; label: string; title: string; detail: string }[] = [
-  { id: "matcher", label: "Match CV", title: "Match a CV to a job", detail: "Compare your active CV against a job description." },
-  { id: "ats", label: "ATS check", title: "ATS keyword check", detail: "See which keywords from a listing your CV covers." },
-  { id: "analyzer", label: "CV review", title: "CV review", detail: "Strengths, gaps and what to fix first." },
-  { id: "jd-analyzer", label: "Read JD", title: "Read a job description", detail: "Extract the skills and requirements a role asks for." },
-  { id: "optimizer", label: "Optimize", title: "Optimize wording", detail: "Grounded bullet and summary improvements for a role." },
-  { id: "cover-letter", label: "Cover letter", title: "Cover letter", detail: "Draft a role-specific cover letter from your CV." },
+/** The order the work goes in: write it, fit it to a job, then check it before it is sent. */
+const STAGES: { id: "edit" | "tailor" | "review"; label: string; note: string; tools: CvToolId[] }[] = [
+  { id: "edit", label: "Edit", note: "Write and keep your CVs", tools: [] },
+  { id: "tailor", label: "Tailor", note: "Fit one to a job", tools: ["matcher", "jd-analyzer", "optimizer", "cover-letter"] },
+  { id: "review", label: "Review", note: "Check it before you send", tools: ["analyzer", "ats"] },
 ];
 
-const WORKSPACE_LINKS = [
-  { href: "/cv/versions", label: "Versions & comparison" },
-  { href: "/gaps", label: "Skill gaps" },
-  { href: "/interview", label: "Interview practice" },
-  { href: "/assistant", label: "Assistant" },
-];
+const CV_TOOLS: Record<CvToolId, { label: string; title: string; detail: string }> = {
+  matcher: { label: "Match to a job", title: "Match a CV to a job", detail: "What the job asks for, and what your CV shows." },
+  "jd-analyzer": { label: "Read a job", title: "Read a job description", detail: "The skills and duties a listing really asks for." },
+  optimizer: { label: "Improve wording", title: "Improve a CV for a job", detail: "Suggested lines beside your own. You choose." },
+  "cover-letter": { label: "Cover letter", title: "Cover letter", detail: "A draft from your CV for one job." },
+  analyzer: { label: "CV review", title: "CV review", detail: "Named checks on each part, and what to fix first." },
+  ats: { label: "Keyword check", title: "ATS keyword check", detail: "A job's keywords, found or missing in your CV." },
+};
+
+const tabClass = (active: boolean) =>
+  cn(
+    "relative inline-flex h-11 shrink-0 items-center text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    active ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary" : "text-muted-foreground hover:text-foreground"
+  );
 
 const formatDate = (value?: string | Date | null) =>
   value
     ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
     : "Recently";
 
+/** The CV as it prints, what is filled in, and whether it fits the page. */
 function LivePreview({ resume, onOpen }: { resume: Resume; onOpen: (id: string) => void }) {
-  const layout = useMemo(() => {
+  const { layout, check } = useMemo(() => {
     try {
-      return layoutCv(resume.sections);
+      const layout = layoutCv(resume.sections);
+      return { layout, check: checkLayout(resume.sections, layout) };
     } catch {
-      return null;
+      return { layout: null, check: null };
     }
   }, [resume]);
+  const parts = useMemo(() => cvParts(resume.sections ?? []), [resume]);
+  const filled = parts.filter(part => part.filled).length;
 
   return (
-    <aside aria-label="Selected CV preview" className="rounded-xl border border-border bg-muted p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <aside aria-label="Selected CV" className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">{resume.title || "Untitled resume"}</p>
-          <p className="text-xs text-muted-foreground">Updated {formatDate(resume.updatedAt)}</p>
+          <h2 className="truncate font-semibold">{resume.title || "Untitled CV"}</h2>
+          <p className="text-sm text-muted-foreground">Updated {formatDate(resume.updatedAt)}</p>
         </div>
-        <Button size="sm" onClick={() => onOpen(resume.id)} className="shrink-0">
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Edit CV
+        <Button onClick={() => onOpen(resume.id)} className="shrink-0">
+          <Pencil aria-hidden /> Edit CV
         </Button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-[var(--shadow-float)]">
-        {layout ? (
-          <div className="mx-auto max-h-[540px] max-w-[380px] overflow-hidden p-3">
-            <CvPages layout={layout} only={1} />
+      <div className="grid gap-px bg-border sm:grid-cols-[minmax(0,1fr)_13rem]">
+        <div className="bg-muted p-5">
+          <div className="overflow-hidden rounded-md bg-white shadow-[var(--shadow-float)]">
+            {layout ? (
+              <div className="mx-auto max-h-[480px] max-w-[380px] overflow-hidden p-3">
+                <CvPages layout={layout} only={1} />
+              </div>
+            ) : (
+              <p className="p-8 text-center text-sm text-neutral-600">Open this CV to finish filling in its sections.</p>
+            )}
           </div>
-        ) : (
-          <div className="p-8 text-center text-sm text-muted-foreground">
-            Open this CV to finish filling in its sections.
-          </div>
-        )}
+        </div>
+        <div className="space-y-5 bg-card p-5 text-sm">
+          <section>
+            <h3 className="font-semibold">
+              {filled} of {parts.length} parts filled in
+            </h3>
+            <ul className="mt-2 space-y-1.5">
+              {parts.map(part => {
+                const Icon = part.filled ? CheckCircle2 : CircleDashed;
+                return (
+                  <li key={part.name} className={cn("flex items-center gap-2", !part.filled && "text-muted-foreground")}>
+                    <Icon className={cn("size-4 shrink-0", part.filled && "text-primary")} aria-hidden />
+                    {part.name}
+                    {!part.filled && <span className="ml-auto">Missing</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          {check && (
+            <section className="border-t border-border pt-4">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Printer className="size-4" aria-hidden /> {check.pages} {check.pages === 1 ? "page" : "pages"}
+              </h3>
+              {check.problems.length ? (
+                <ul className="mt-1.5 space-y-1 text-warning">
+                  {check.problems.map(problem => (
+                    <li key={problem} className="break-words">{problem}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-muted-foreground">Everything fits, and nothing you wrote is left out of the PDF.</p>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </aside>
+  );
+}
+
+function StepList({ title, tools, onOpen }: { title: string; tools: CvToolId[]; onOpen: (tool: CvToolId) => void }) {
+  return (
+    <div>
+      <h3 className="text-sm text-muted-foreground">{title}</h3>
+      <ul className="mt-1">
+        {tools.map(id => (
+          <li key={id}>
+            <button
+              type="button"
+              onClick={() => onOpen(id)}
+              className="group -mx-3 block w-[calc(100%+1.5rem)] rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="block text-sm font-semibold group-hover:text-primary">{CV_TOOLS[id].label}</span>
+              <span className="block text-sm text-muted-foreground">{CV_TOOLS[id].detail}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -105,8 +178,6 @@ function CvList() {
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -123,7 +194,7 @@ function CvList() {
 
   useEffect(() => {
     document.title = activeTool
-      ? `${CV_TOOLS.find(t => t.id === activeTool)?.title ?? "My CV"} | HexaCV`
+      ? `${CV_TOOLS[activeTool].title} | HexaCV`
       : "My CV | HexaCV";
   }, [activeTool]);
 
@@ -148,14 +219,10 @@ function CvList() {
     setLocation("/onboarding");
   };
 
-  const confirmDelete = async () => {
-    if (!pendingDeleteId) return;
-    const id = pendingDeleteId;
-    const title = resumes.find(r => r.id === id)?.title || "Resume";
-    setDeleting(true);
+  const removeCv = async (id: string) => {
+    const title = resumes.find(r => r.id === id)?.title || "Your CV";
     try {
       await storage.deleteResume(id);
-      setPendingDeleteId(null);
       await refresh();
       toast.success(`“${title}” removed`, {
         action: {
@@ -174,33 +241,17 @@ function CvList() {
       });
     } catch {
       toast.error("Could not delete. Try again.");
-    } finally {
-      setDeleting(false);
     }
   };
 
-  const activeMeta = activeTool ? CV_TOOLS.find(t => t.id === activeTool)! : null;
+  const activeMeta = activeTool ? CV_TOOLS[activeTool] : null;
+  const stage = STAGES.find(s => activeTool && s.tools.includes(activeTool)) ?? STAGES[0];
 
   return (
     <div className="flex w-full flex-col gap-5 pb-6 font-sans">
-      {/* Unified header with active CV switcher + crisp 8px actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground">My CV</h1>
-          {resumes.length > 0 && (
-            <select
-              aria-label="Active resume"
-              value={activeResume?.id ?? ""}
-              onChange={e => setSelectedResumeId(e.target.value)}
-              className="h-9 max-w-[260px] rounded-lg border border-input bg-card px-2.5 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {resumes.map(r => (
-                <option key={r.id} value={r.id}>
-                  {r.title || "Untitled resume"}
-                </option>
-              ))}
-            </select>
-          )}
+          <h1 className="type-page">My CV</h1>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => fileInput.current?.click()} disabled={parsing}>
@@ -223,38 +274,57 @@ function CvList() {
         </div>
       </div>
 
-      {/* Single clean underline tab bar — zero pill soup, zero duplicate bottom cards */}
-      <nav aria-label="CV workspace tabs" className="flex gap-5 overflow-x-auto border-b border-border">
-        <button
-          type="button"
-          aria-pressed={!activeTool}
-          onClick={() => setTool(null)}
-          className={cn(
-            "relative shrink-0 pb-2.5 text-sm font-medium transition-colors",
-            !activeTool ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-          )}
-        >
-          Overview
-          {!activeTool && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" aria-hidden />}
-        </button>
-        {CV_TOOLS.map(tool => {
-          const active = activeTool === tool.id;
-          return (
-            <button
-              key={tool.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setTool(tool.id)}
-              className={cn(
-                "relative shrink-0 pb-2.5 text-sm font-medium transition-colors",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {tool.label}
-              {active && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" aria-hidden />}
-            </button>
-          );
-        })}
+      <nav aria-label="CV steps">
+        <ol className="grid grid-cols-3 overflow-hidden rounded-xl border border-border bg-card">
+          {STAGES.map((item, i) => {
+            const active = item.id === stage.id;
+            return (
+              <li key={item.id} className="border-l border-border first:border-l-0">
+                <button
+                  type="button"
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => setTool(item.tools[0] ?? null)}
+                  className={cn(
+                    "flex min-h-14 w-full items-center justify-center gap-3 px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:justify-start sm:px-5",
+                    active ? "bg-primary-soft text-primary-dark" : "hover:bg-muted"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "hidden size-7 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums sm:grid",
+                      active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                    )}
+                    aria-hidden
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="text-left">
+                    <span className="block font-semibold">{item.label}</span>
+                    <span className={cn("hidden text-sm md:block", !active && "text-muted-foreground")}>{item.note}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {stage.tools.length > 0 && (
+          <ul aria-label={`${stage.label} tools`} className="mt-2 flex gap-6 overflow-x-auto border-b border-border">
+            {stage.tools.map(id => (
+              <li key={id} className="shrink-0">
+                <button type="button" aria-current={id === activeTool ? "page" : undefined} onClick={() => setTool(id)} className={tabClass(id === activeTool)}>
+                  {CV_TOOLS[id].label}
+                </button>
+              </li>
+            ))}
+            {stage.id === "review" && (
+              <li className="shrink-0">
+                <Link href="/cv/versions" className={cn(tabClass(false), "no-underline")}>
+                  Compare versions
+                </Link>
+              </li>
+            )}
+          </ul>
+        )}
       </nav>
 
       {uploadError && (
@@ -266,7 +336,7 @@ function CvList() {
 
       {showGuestBanner && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-[#FEF6EE] px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/35 bg-warning-soft px-4 py-3 text-sm"
           role="status"
         >
           <p className="text-foreground">
@@ -282,24 +352,23 @@ function CvList() {
       {/* Tool tab view — active CV stays auto-bound */}
       {activeMeta ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{activeMeta.detail}</p>
           {!user ? (
             <SignInPrompt
               title={`Sign in to use ${activeMeta.title}`}
               body="Use your saved CV with HexaCV's grounded checking and writing tools."
             />
           ) : activeTool === "matcher" ? (
-            <ResumeJobMatcherPanel key={activeResume?.id ?? "none"} resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
+            <ResumeJobMatcherPanel resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
           ) : activeTool === "ats" ? (
-            <ATSScanner key={activeResume?.id ?? "none"} resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
+            <ATSScanner resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
           ) : activeTool === "analyzer" ? (
-            <AnalyzerPanel key={activeResume?.id ?? "none"} resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
+            <AnalyzerPanel resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
           ) : activeTool === "jd-analyzer" ? (
             <JDAnalyzerPanel />
           ) : activeTool === "optimizer" ? (
-            <ResumeOptimizerPanel key={activeResume?.id ?? "none"} resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
+            <ResumeOptimizerPanel resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
           ) : (
-            <CoverLetterPanel key={activeResume?.id ?? "none"} resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
+            <CoverLetterPanel resumes={resumes} activeResumeId={activeResume?.id ?? null} onSelectResume={setSelectedResumeId} />
           )}
         </div>
       ) : loading ? (
@@ -308,8 +377,9 @@ function CvList() {
           <div className="h-[460px] animate-pulse rounded-xl bg-muted" />
         </div>
       ) : resumes.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
-          <h2 className="text-base font-semibold text-foreground">No CV yet</h2>
+        <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
+          <TailorArt className="mx-auto" />
+          <h2 className="type-title mt-4">No CV yet</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
             Upload your PDF, Word or text resume, or write one here. Every tailored application starts from it.
           </p>
@@ -323,123 +393,69 @@ function CvList() {
           </div>
         </div>
       ) : (
-        /* Resume-first two-pane workspace (Teal + Linear discipline) */
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+          <div className="space-y-8">
             <section aria-labelledby="cv-library-heading">
-              <div className="flex items-baseline justify-between gap-2 pb-2">
-                <h2 id="cv-library-heading" className="text-sm font-semibold text-foreground">
-                  Saved CVs <span className="font-normal text-muted-foreground tabular-nums">({resumes.length})</span>
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="cv-library-heading" className="type-title">
+                  Saved CVs
                 </h2>
-                <Link href="/cv/versions" className="text-xs font-medium text-primary hover:underline">
-                  Versions &amp; compare →
+                <Link href="/cv/versions" className="inline-flex h-11 items-center text-sm font-medium text-primary hover:underline">
+                  Compare versions
                 </Link>
               </div>
-              <ul className="divide-y divide-[color:var(--border-subtle)] overflow-hidden rounded-xl border border-border bg-card">
+              <ul className="mt-1 space-y-2">
                 {resumes.map(resume => {
                   const selected = resume.id === activeResume?.id;
+                  const name = resume.title || "Untitled CV";
                   return (
                     <li
                       key={resume.id}
                       className={cn(
-                        "flex items-center justify-between gap-3 px-4 py-3 transition-colors",
-                        selected ? "bg-[color:var(--highlight-wash)]" : "hover:bg-muted/60"
+                        "flex items-center gap-1 rounded-xl border pr-1.5 transition-colors",
+                        selected ? "border-primary bg-highlight-wash" : "border-border bg-card hover:border-input"
                       )}
                     >
                       <button
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setSelectedResumeId(resume.id)}
-                        className="min-w-0 flex-1 text-left"
+                        className="min-h-14 min-w-0 flex-1 rounded-xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <span className="block truncate text-sm font-medium text-foreground">
-                          {resume.title || "Untitled resume"}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          Updated {formatDate(resume.updatedAt)}
-                        </span>
+                        <span className="block truncate font-medium">{name}</span>
+                        <span className="block text-sm text-muted-foreground">Updated {formatDate(resume.updatedAt)}</span>
                       </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Button variant="outline" size="sm" onClick={() => handleOpen(resume.id)}>
-                          Edit
+                      <Button variant="ghost" size="icon-lg" onClick={() => handleOpen(resume.id)} aria-label={`Edit ${name}`}>
+                        <Pencil aria-hidden />
+                      </Button>
+                      <Confirm
+                        title="Remove this CV?"
+                        text={<>“{name}” will leave your list. You can undo it from the message that follows.</>}
+                        action="Remove"
+                        onConfirm={() => void removeCv(resume.id)}
+                      >
+                        <Button variant="ghost" size="icon-lg" aria-label={`Delete ${name}`} className="text-muted-foreground hover:text-destructive">
+                          <Trash2 aria-hidden />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setPendingDeleteId(resume.id)}
-                          aria-label={`Delete ${resume.title || "resume"}`}
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden />
-                        </Button>
-                      </div>
+                      </Confirm>
                     </li>
                   );
                 })}
               </ul>
             </section>
 
-            {/* Quiet ruled tool index — replaces redundant 6-card bottom grid */}
-            <section aria-labelledby="cv-quick-heading">
-              <h2 id="cv-quick-heading" className="pb-2 text-sm font-semibold text-foreground">
-                Next steps with this CV
+            <section aria-labelledby="cv-next-heading">
+              <h2 id="cv-next-heading" className="type-title">
+                Next for this CV
               </h2>
-              <ul className="divide-y divide-[color:var(--border-subtle)] border-y border-border">
-                {CV_TOOLS.map(tool => (
-                  <li key={tool.id}>
-                    <button
-                      type="button"
-                      onClick={() => setTool(tool.id)}
-                      className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm transition-colors hover:text-primary"
-                    >
-                      <span className="min-w-0">
-                        <span className="font-medium text-foreground">{tool.label}</span>
-                        <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">{tool.detail}</span>
-                      </span>
-                      <span className="shrink-0 text-xs font-medium text-primary">Open →</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
-                {WORKSPACE_LINKS.map(item => (
-                  <Link key={item.href} href={item.href} className="font-medium text-muted-foreground hover:text-foreground hover:underline">
-                    {item.label}
-                  </Link>
-                ))}
+              <div className="mt-3 space-y-5">
+                <StepList title="Tailor it to a job" tools={STAGES[1].tools} onOpen={setTool} />
+                <StepList title="Review before you send" tools={STAGES[2].tools} onOpen={setTool} />
               </div>
             </section>
           </div>
 
           {activeResume && <LivePreview resume={activeResume} onOpen={handleOpen} />}
-        </div>
-      )}
-
-      {/* Delete confirmation modal */}
-      {pendingDeleteId && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[color:var(--ink)]/45 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-resume-title"
-          onClick={() => !deleting && setPendingDeleteId(null)}
-        >
-          <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-float)]" onClick={e => e.stopPropagation()}>
-            <h2 id="delete-resume-title" className="text-base font-semibold text-foreground">
-              Remove this resume?
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              It will leave your list. You can undo from the confirmation message right after removing it.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" disabled={deleting} onClick={() => setPendingDeleteId(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" disabled={deleting} onClick={confirmDelete}>
-                {deleting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                Remove
-              </Button>
-            </div>
-          </div>
         </div>
       )}
     </div>

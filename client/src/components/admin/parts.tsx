@@ -22,7 +22,7 @@ export function Block({
   children: ReactNode;
 }) {
   return (
-    <section className="apple-card border border-border-subtle bg-card p-5 sm:p-6">
+    <section className="hx-card border border-border-subtle bg-card p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
         {action}
@@ -49,10 +49,10 @@ export function Table({
   rows: TableRow[];
 }) {
   return (
-    <table role="table" className="block w-full text-[13.5px] lg:table">
+    <table role="table" className="block w-full text-sm lg:table">
       <caption className="sr-only">{caption}</caption>
       <thead role="rowgroup" className="hidden lg:table-header-group">
-        <tr role="row" className="border-b border-border-subtle text-left text-[12px] font-medium text-muted-foreground">
+        <tr role="row" className="border-b border-border-subtle text-left text-xs font-medium text-muted-foreground">
           {head.map((name, i) => (
             <th key={i} role="columnheader" scope="col" className="px-3 py-2.5 font-medium">
               {name || <span className="sr-only">Actions</span>}
@@ -107,7 +107,7 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="apple-card border border-border-subtle bg-card p-5 sm:p-6">
+    <section className="hx-card border border-border-subtle bg-card p-5 sm:p-6">
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -146,12 +146,12 @@ export function Stat({
           ? "text-[color:var(--warning)]"
           : "text-foreground";
   return (
-    <div className="apple-card apple-card-hover border border-border-subtle bg-card p-5">
-      <p className="text-[12px] font-medium tracking-[-0.01em] text-muted-foreground">{label}</p>
+    <div className="hx-card hx-card-hover border border-border-subtle bg-card p-5">
+      <p className="text-xs font-medium tracking-[-0.01em] text-muted-foreground">{label}</p>
       <p className={`mt-1.5 font-display text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${valueTone}`}>
         {value}
       </p>
-      {note && <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{note}</p>}
+      {note && <p className="mt-2 text-xs leading-snug text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -179,7 +179,7 @@ export function State({
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-[13.5px] text-destructive"
+        className="rounded-2xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive"
       >
         {query.error.message}
       </div>
@@ -187,7 +187,7 @@ export function State({
   }
   if (empty) {
     return (
-      <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-[13.5px] text-muted-foreground">
+      <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
         {empty}
       </p>
     );
@@ -215,7 +215,7 @@ export function ReasonAction({
         type="button"
         variant="outline"
         size="sm"
-        className="apple-pill h-9 px-3.5 text-[13px]"
+        className="rounded-lg h-9 pointer-coarse:h-11 px-3.5 text-[13px]"
         onClick={() => setOpen(true)}
       >
         {label}
@@ -224,7 +224,7 @@ export function ReasonAction({
   }
   return (
     <form
-      className="apple-panel-in flex w-full flex-wrap items-end gap-2 rounded-2xl border border-border-subtle bg-muted/50 p-3"
+      className="hx-panel-in flex w-full flex-wrap items-end gap-2 rounded-2xl border border-border-subtle bg-muted/50 p-3"
       onSubmit={e => {
         e.preventDefault();
         onConfirm(reason.trim());
@@ -232,7 +232,7 @@ export function ReasonAction({
         setReason("");
       }}
     >
-      <label className="min-w-0 flex-1 basis-56 text-[12px] font-medium text-muted-foreground">
+      <label className="min-w-0 flex-1 basis-56 text-xs font-medium text-muted-foreground">
         {label} — reason (saved to audit log)
         <Input
           value={reason}
@@ -249,7 +249,7 @@ export function ReasonAction({
         type="submit"
         size="sm"
         variant={destructive ? "destructive" : "default"}
-        className="apple-pill h-9 px-4"
+        className="rounded-lg h-9 pointer-coarse:h-11 px-4"
         disabled={pending || reason.trim().length < 3}
       >
         Confirm
@@ -258,7 +258,7 @@ export function ReasonAction({
         type="button"
         size="sm"
         variant="ghost"
-        className="apple-pill h-9 px-3"
+        className="rounded-lg h-9 pointer-coarse:h-11 px-3"
         onClick={() => setOpen(false)}
       >
         Cancel
