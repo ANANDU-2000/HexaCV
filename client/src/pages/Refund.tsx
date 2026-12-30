@@ -22,17 +22,17 @@ const SECTIONS = [
 
 export default function Refund() {
   return (
-    <LegalPageShell title="Refund Policy">
+    <LegalPageShell title="Refund Policy" contents>
       <div className="mt-8 flex flex-col gap-8 text-foreground">
         {SECTIONS.map(section => (
           <section key={section.title}>
-            <h2 className="font-display text-lg font-semibold">{section.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{section.body}</p>
+            <h2 className="type-title outline-none">{section.title}</h2>
+            <p className="mt-2 text-base leading-relaxed text-muted-foreground">{section.body}</p>
           </section>
         ))}
         <section>
-          <h2 className="font-display text-lg font-semibold">5. How to ask</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <h2 className="type-title outline-none">5. How to ask</h2>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             Write to <SupportEmail /> from the email on your account, with the payment ID shown
             under Plan and billing. Refunds go back to the way you paid, through Razorpay; your
             bank decides how long that takes.

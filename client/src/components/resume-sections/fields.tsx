@@ -6,7 +6,7 @@
  * re-implementing the same inputs. Wizard/editor chrome (entry cards, step
  * navigation, AI actions) stays at the call site.
  */
-import { type ReactNode } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
@@ -25,114 +25,93 @@ import type {
   Reference,
   SkillCategory,
 } from "@shared/types";
-import {
-  EDITOR_CONTROL_CLASS,
-  EDITOR_INPUT_CLASS,
-  EDITOR_LABEL_CLASS,
-} from "@/components/resume-editor/shared";
 
-export type SectionFieldClassNames = {
-  input?: string;
-  label?: string;
-  checkbox?: string;
-};
+const CHECKBOX = "size-5 shrink-0 accent-primary";
 
-const defaults = (
-  classNames?: SectionFieldClassNames
-): Required<SectionFieldClassNames> => ({
-  input: classNames?.input || EDITOR_INPUT_CLASS,
-  label: classNames?.label || EDITOR_LABEL_CLASS,
-  checkbox:
-    classNames?.checkbox ||
-    "w-4 h-4 rounded text-primary focus:ring-ring border-border bg-muted",
-});
-
-function Field({
-  label,
-  htmlFor,
-  labelClassName,
-  className,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  labelClassName: string;
-  className?: string;
-  children: ReactNode;
-}) {
+/** The label wraps its control, so a click on it or a screen reader finds the right one. */
+function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div className={cn("space-y-1", className)}>
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} className={labelClassName}>
-          {label}
-        </Label>
-      ) : (
-        <Label className={labelClassName}>{label}</Label>
-      )}
+    <label className={cn("block space-y-1.5", className)}>
+      <span className="block text-sm font-medium">{label}</span>
       {children}
-    </div>
+    </label>
   );
+}
+
+/**
+ * Text for a list, such as skills split by commas. What was typed stays as typed
+ * (a trailing comma or a new line included) until the list changes elsewhere.
+ */
+function useListText(items: string[], separator: string, onItems: (items: string[]) => void) {
+  const split = (text: string) => text.split(separator.trim() || separator).map(part => part.trim()).filter(Boolean);
+  const [text, setText] = useState(items.join(separator));
+  const inStep = split(text).join("\n") === items.join("\n");
+  return {
+    value: inStep ? text : items.join(separator),
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setText(event.target.value);
+      onItems(split(event.target.value));
+    },
+  };
 }
 
 export function ExperienceFields({
   value: exp,
   onChange,
-  classNames,
-  descriptionLabelAction,
   trackBulletEdits = false,
 }: {
   value: Experience;
   onChange: (patch: Partial<Experience>) => void;
-  classNames?: SectionFieldClassNames;
-  /** Rendered beside the description label (e.g. editor's "Rewrite Bullets"). */
-  descriptionLabelAction?: ReactNode;
   /** Editor tracks per-bullet manual-edit flags; the wizard does not. */
   trackBulletEdits?: boolean;
 }) {
-  const cls = defaults(classNames);
+  const bullets = useListText(exp.description, "\n", description =>
+    onChange({
+      description,
+      ...(trackBulletEdits
+        ? { descriptionEdited: markBulletEdits(exp.description || [], description, exp.descriptionEdited) }
+        : {}),
+    })
+  );
   const currentId = exp.id ? `current-${exp.id}` : undefined;
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Company Name" labelClassName={cls.label}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Company name">
           <Input
             placeholder="Company"
             value={exp.company}
-            className={cls.input}
             onChange={e => onChange({ company: e.target.value })}
           />
         </Field>
-        <Field label="Job Title" labelClassName={cls.label}>
+        <Field label="Job title">
           <Input
             placeholder="e.g. Software Engineer"
             value={exp.role}
-            className={cls.input}
             onChange={e => onChange({ role: e.target.value })}
           />
         </Field>
-        <Field label="Start Date" labelClassName={cls.label}>
+        <Field label="Start date">
           <Input
             placeholder="Jan 2022"
             value={exp.startDate}
-            className={cls.input}
             onChange={e => onChange({ startDate: e.target.value })}
           />
         </Field>
-        <Field label="End Date" htmlFor={currentId} labelClassName={cls.label}>
+        <Field label="End date">
           <Input
             placeholder="Present"
             value={exp.endDate}
             disabled={exp.current}
-            className={cls.input}
             onChange={e => onChange({ endDate: e.target.value })}
           />
         </Field>
       </div>
 
       {hasInvertedDateRange(exp.startDate, exp.endDate) && (
-        <p className="text-xs font-medium text-warning">
-          End date is before the start date — check the dates above.
+        <p className="text-sm font-medium text-warning">
+          The end date is before the start date.
         </p>
       )}
 
@@ -144,45 +123,23 @@ export function ExperienceFields({
           onChange={e =>
             onChange(resolveCurrentToggle(e.target.checked, exp.endDate))
           }
-          className={cls.checkbox}
+          className={CHECKBOX}
         />
         <label
           htmlFor={currentId}
-          className={cn("text-xs font-semibold cursor-pointer", cls.label)}
+          className="flex min-h-11 cursor-pointer items-center text-sm"
         >
-          Currently Work Here
+          I work here now
         </label>
       </div>
 
-      <div className="space-y-1">
-        <div className="flex justify-between items-center">
-          <Label className="text-xs">Description Bullets (one per line)</Label>
-          {descriptionLabelAction}
-        </div>
+      <Field label="What you did, one point per line">
         <Textarea
-          placeholder={
-            "Designed and developed key SaaS dashboard modules\nIntegrated third-party APIs using Express"
-          }
-          value={exp.description.join("\n")}
-          onChange={e => {
-            const nextDesc = e.target.value.split("\n").filter(Boolean);
-            onChange({
-              description: nextDesc,
-              ...(trackBulletEdits
-                ? {
-                    descriptionEdited: markBulletEdits(
-                      exp.description || [],
-                      nextDesc,
-                      exp.descriptionEdited
-                    ),
-                  }
-                : {}),
-            });
-          }}
-          rows={3}
-          className={EDITOR_CONTROL_CLASS}
+          placeholder={"Built the billing dashboard in React\nCut page load from 4s to 1.5s"}
+          rows={5}
+          {...bullets}
         />
-      </div>
+      </Field>
     </>
   );
 }
@@ -190,79 +147,63 @@ export function ExperienceFields({
 export function ProjectFields({
   value: proj,
   onChange,
-  classNames,
   isValidUrl,
 }: {
   value: Project;
   onChange: (patch: Partial<Project>) => void;
-  classNames?: SectionFieldClassNames;
   isValidUrl?: (url: string) => boolean;
 }) {
-  const cls = defaults(classNames);
+  const technologies = useListText(proj.technologies || [], ", ", technologies => onChange({ technologies }));
   const linkInvalid = isValidUrl ? !isValidUrl(proj.link || "") : false;
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Field label="Project Name" labelClassName={cls.label}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Field label="Project name">
           <Input
             placeholder="My Project"
             value={proj.name}
-            className={cls.input}
             onChange={e => onChange({ name: e.target.value })}
           />
         </Field>
-        <Field label="Date" labelClassName={cls.label}>
+        <Field label="Date">
           <Input
             placeholder="e.g. March 2025"
             value={proj.date}
-            className={cls.input}
             onChange={e => onChange({ date: e.target.value })}
           />
         </Field>
-        <Field label="Technologies (comma-separated)" labelClassName={cls.label}>
+        <Field label="Technologies, separated by commas">
           <Input
             placeholder="React, Tailwind, Node.js"
-            value={(proj.technologies || []).join(", ")}
-            className={cls.input}
-            onChange={e =>
-              onChange({
-                technologies: e.target.value
-                  .split(",")
-                  .map(t => t.trim())
-                  .filter(Boolean),
-              })
-            }
+            {...technologies}
           />
         </Field>
-        <Field label="Link URL" labelClassName={cls.label}>
+        <Field label="Link">
           <Input
             placeholder="https://github.com/..."
             value={proj.link}
             className={cn(
-              cls.input,
               linkInvalid && "border-destructive focus-visible:ring-destructive"
             )}
             onChange={e => onChange({ link: e.target.value })}
           />
           {linkInvalid && (
-            <span className="text-[10px] text-destructive font-medium block">
+            <span className="block text-sm text-destructive">
               Please enter a valid URL.
             </span>
           )}
         </Field>
       </div>
 
-      <div className="space-y-1">
-        <Label className="text-xs">Description</Label>
+      <Field label="Description">
         <Textarea
           placeholder="Detail what you built, technical challenges, and outcomes..."
           value={proj.description}
           onChange={e => onChange({ description: e.target.value })}
           rows={2}
-          className={EDITOR_CONTROL_CLASS}
         />
-      </div>
+      </Field>
     </>
   );
 }
@@ -270,53 +211,45 @@ export function ProjectFields({
 export function EducationFields({
   value: edu,
   onChange,
-  classNames,
 }: {
   value: Education;
   onChange: (patch: Partial<Education>) => void;
-  classNames?: SectionFieldClassNames;
 }) {
-  const cls = defaults(classNames);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Field label="Institution" labelClassName={cls.label}>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Field label="Institution">
         <Input
           placeholder="State University"
           value={edu.institution}
-          className={cls.input}
           onChange={e => onChange({ institution: e.target.value })}
         />
       </Field>
-      <Field label="Degree" labelClassName={cls.label}>
+      <Field label="Degree">
         <Input
           placeholder="Bachelor of Science"
           value={edu.degree}
-          className={cls.input}
           onChange={e => onChange({ degree: e.target.value })}
         />
       </Field>
-      <Field label="Field of Study" labelClassName={cls.label}>
+      <Field label="Field of study">
         <Input
           placeholder="Computer Science"
           value={edu.field}
-          className={cls.input}
           onChange={e => onChange({ field: e.target.value })}
         />
       </Field>
-      <Field label="Graduation Date" labelClassName={cls.label}>
+      <Field label="Graduation date">
         <Input
           placeholder="e.g. May 2023"
           value={edu.graduationDate}
-          className={cls.input}
           onChange={e => onChange({ graduationDate: e.target.value })}
         />
       </Field>
-      <Field label="GPA" labelClassName={cls.label}>
+      <Field label="GPA">
         <Input
           placeholder="e.g. 3.8/4.0"
           value={edu.gpa}
-          className={cls.input}
           onChange={e => onChange({ gpa: e.target.value })}
         />
       </Field>
@@ -327,55 +260,48 @@ export function EducationFields({
 export function CertificationFields({
   value: cert,
   onChange,
-  classNames,
   isValidUrl,
 }: {
   value: Certification;
   onChange: (patch: Partial<Certification>) => void;
-  classNames?: SectionFieldClassNames;
   isValidUrl?: (url: string) => boolean;
 }) {
-  const cls = defaults(classNames);
   const linkInvalid = isValidUrl ? !isValidUrl(cert.link || "") : false;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Field label="Certification Name" labelClassName={cls.label}>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Field label="Certification name">
         <Input
           placeholder="AWS Solutions Architect"
           value={cert.name}
-          className={cls.input}
           onChange={e => onChange({ name: e.target.value })}
         />
       </Field>
-      <Field label="Issuer" labelClassName={cls.label}>
+      <Field label="Issuer">
         <Input
           placeholder="Amazon Web Services"
           value={cert.issuer}
-          className={cls.input}
           onChange={e => onChange({ issuer: e.target.value })}
         />
       </Field>
-      <Field label="Issue Date" labelClassName={cls.label}>
+      <Field label="Issue date">
         <Input
           placeholder="e.g. Aug 2024"
           value={cert.date}
-          className={cls.input}
           onChange={e => onChange({ date: e.target.value })}
         />
       </Field>
-      <Field label="Credential Link" labelClassName={cls.label}>
+      <Field label="Credential link">
         <Input
           placeholder="https://..."
           value={cert.link}
           className={cn(
-            cls.input,
             linkInvalid && "border-destructive focus-visible:ring-destructive"
           )}
           onChange={e => onChange({ link: e.target.value })}
         />
         {linkInvalid && (
-          <span className="text-[10px] text-destructive font-medium block">
+          <span className="block text-sm text-destructive">
             Please enter a valid URL.
           </span>
         )}
@@ -387,29 +313,24 @@ export function CertificationFields({
 export function LanguageFields({
   value: lang,
   onChange,
-  classNames,
 }: {
   value: Language;
   onChange: (patch: Partial<Language>) => void;
-  classNames?: SectionFieldClassNames;
 }) {
-  const cls = defaults(classNames);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <Field label="Language *" labelClassName={cls.label}>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Field label="Language">
         <Input
           placeholder="e.g. French"
           value={lang.language}
-          className={cls.input}
           onChange={e => onChange({ language: e.target.value })}
         />
       </Field>
-      <Field label="Proficiency" labelClassName={cls.label}>
+      <Field label="Proficiency">
         <Input
           placeholder="e.g. Professional Working, Native"
           value={lang.proficiency}
-          className={cls.input}
           onChange={e => onChange({ proficiency: e.target.value })}
         />
       </Field>
@@ -420,17 +341,14 @@ export function LanguageFields({
 export function ReferenceFields({
   value: ref,
   onChange,
-  classNames,
   isValidEmail,
   isValidPhone,
 }: {
   value: Reference;
   onChange: (patch: Partial<Reference>) => void;
-  classNames?: SectionFieldClassNames;
   isValidEmail?: (email: string) => boolean;
   isValidPhone?: (phone: string) => boolean;
 }) {
-  const cls = defaults(classNames);
   const availableId = ref.id ? `ref-available-${ref.id}` : undefined;
   const emailInvalid = isValidEmail ? !isValidEmail(ref.email || "") : false;
   const phoneInvalid = isValidPhone ? !isValidPhone(ref.phone || "") : false;
@@ -443,74 +361,69 @@ export function ReferenceFields({
           id={availableId}
           checked={ref.availableOnRequest}
           onChange={e => onChange({ availableOnRequest: e.target.checked })}
-          className={cls.checkbox}
+          className={CHECKBOX}
         />
         <Label
           htmlFor={availableId}
-          className="text-xs font-semibold text-muted-foreground cursor-pointer"
+          className="flex min-h-11 cursor-pointer items-center text-sm font-normal"
         >
           Leave off the CV (give it on request)
         </Label>
       </div>
 
       {!ref.availableOnRequest && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Name *" labelClassName={cls.label}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Name">
             <Input
               placeholder="e.g. Jane Doe"
               value={ref.name}
-              className={cls.input}
               onChange={e => onChange({ name: e.target.value })}
             />
           </Field>
-          <Field label="Company" labelClassName={cls.label}>
+          <Field label="Company">
             <Input
               placeholder="e.g. Google"
               value={ref.company}
-              className={cls.input}
               onChange={e => onChange({ company: e.target.value })}
             />
           </Field>
-          <Field label="Title" labelClassName={cls.label}>
+          <Field label="Title">
             <Input
               placeholder="e.g. Director of Engineering"
               value={ref.title}
-              className={cls.input}
               onChange={e => onChange({ title: e.target.value })}
             />
           </Field>
-          <Field label="Email" labelClassName={cls.label}>
+          <Field label="Email">
             <Input
               type="email"
               placeholder="jane.doe@example.com"
               value={ref.email}
               className={cn(
-                cls.input,
                 emailInvalid &&
                   "border-destructive focus-visible:ring-destructive"
               )}
               onChange={e => onChange({ email: e.target.value })}
             />
             {emailInvalid && (
-              <span className="text-[9px] text-destructive font-semibold block">
+              <span className="block text-sm text-destructive">
                 Invalid email format.
               </span>
             )}
           </Field>
-          <Field label="Phone" labelClassName={cls.label} className="col-span-full">
+          <Field label="Phone" className="col-span-full">
             <Input
               aria-label="Phone"
               placeholder="e.g. +1 (555) 019-2834"
               value={ref.phone}
               className={cn(
-                cls.input,
                 phoneInvalid &&
                   "border-destructive focus-visible:ring-destructive"
               )}
               onChange={e => onChange({ phone: e.target.value })}
             />
             {phoneInvalid && (
-              <span className="text-[9px] text-destructive font-semibold block">
+              <span className="block text-sm text-destructive">
                 Invalid phone number.
               </span>
             )}
@@ -524,41 +437,25 @@ export function ReferenceFields({
 export function SkillCategoryFields({
   value: group,
   onChange,
-  classNames,
   action,
 }: {
   value: SkillCategory;
   onChange: (patch: Partial<SkillCategory>) => void;
-  classNames?: SectionFieldClassNames;
   /** Rendered beside the category input (e.g. editor's "Remove" button). */
   action?: ReactNode;
 }) {
-  const cls = defaults(classNames);
-
+  const skills = useListText(group.skills || [], ", ", skills => onChange({ skills }));
   return (
     <>
-      <div className="flex justify-between items-center gap-2">
-        <Input
-          placeholder="e.g. Languages"
-          value={group.category}
-          className={cn(cls.input, "max-w-xs font-semibold")}
-          onChange={e => onChange({ category: e.target.value })}
-        />
+      <div className="flex items-end justify-between gap-2">
+        <Field label="Kind of skill" className="max-w-xs flex-1">
+          <Input placeholder="Languages" value={group.category} onChange={e => onChange({ category: e.target.value })} />
+        </Field>
         {action}
       </div>
-      <Input
-        placeholder="Skills comma separated: React, Vue"
-        value={(group.skills || []).join(", ")}
-        className={cls.input}
-        onChange={e =>
-          onChange({
-            skills: e.target.value
-              .split(",")
-              .map(s => s.trim())
-              .filter(Boolean),
-          })
-        }
-      />
+      <Field label="Skills, separated by commas">
+        <Input placeholder="JavaScript, Python" {...skills} />
+      </Field>
     </>
   );
 }

@@ -1,45 +1,72 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
-import { CheckCircle2, Lock } from "lucide-react";
-import { DEFAULT_PLANS, offersFrom, rupees, type PaidTier } from "@shared/plans";
-import { trpc } from "@/lib/trpc";
+import LandingFaq from "@/components/landing/LandingFaq";
+import PlanTable, { usePlanOffers } from "@/components/landing/PlanTable";
+import { HOME_FAQ } from "@/lib/marketing";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
+import { rupees } from "@shared/plans";
 
-const INCLUDED = [
-  "Search jobs in India and see which of your skills match",
-  "Save jobs and track every application",
-  "Resume builder with PDF and Word export",
-];
+const MONEY_QUESTIONS = ["Can I cancel a paid plan?", "How are AI credits used?", "Is HexaCV free to use?"];
 
-function Features({ items }: { items: string[] }) {
+/** The same limits as the plan columns, lined up for comparing. */
+function Comparison() {
+  const { free, offers } = usePlanOffers();
+  if (!offers.length) return null;
+  const sends = offers.some(offer => offer.hasSends);
+  const rows: [string, ...string[]][] = [
+    ["Price", "₹0", ...offers.map(o => rupees(o.pricePaise))],
+    ["Lasts", "No time limit", ...offers.map(o => `${o.days} days`)],
+    ["Credits", `${free.creditsPerMonth} a month`, ...offers.map(o => `${o.credits} in all`)],
+  ];
+  if (sends) {
+    rows.push(
+      ["Auto Apply emails", "None", ...offers.map(o => (o.hasSends ? `Up to ${o.sends}` : "None"))],
+      ["Most in one day", "None", ...offers.map(o => (o.hasSends ? `${o.sendsPerDay}` : "None"))]
+    );
+  }
   return (
-    <ul className="mt-5 space-y-2.5">
-      {items.map(item => (
-        <li key={item} className="flex items-start gap-2.5 text-sm text-foreground">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--success)]" strokeWidth={1.75} />
-          {item}
-        </li>
-      ))}
-    </ul>
+    <section aria-labelledby="compare-title" className="mt-16 md:mt-24">
+      <h2 id="compare-title" className="text-2xl font-medium tracking-tight md:text-3xl">Compare the plans</h2>
+      {/* A table from 640px. On a phone the columns above already read one after another. */}
+      <table className="mt-6 hidden w-full border-collapse text-left text-sm sm:table">
+        <thead>
+          <tr className="border-b border-border">
+            <th scope="col" className="py-3 pr-4 font-normal text-muted-foreground">Plan</th>
+            {["Free", ...offers.map(o => o.name)].map(name => (
+              <th key={name} scope="col" className="py-3 pr-4 font-semibold">{name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, ...values]) => (
+            <tr key={label} className="border-b border-border">
+              <th scope="row" className="py-3 pr-4 font-normal text-muted-foreground">{label}</th>
+              {values.map((value, i) => <td key={i} className="py-3 pr-4 tabular-nums">{value}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="mt-4 divide-y divide-border border-y border-border text-sm sm:hidden">
+        {rows.slice(2).map(([label, ...values]) => (
+          <div key={label} className="py-3">
+            <dt className="font-semibold">{label}</dt>
+            {["Free", ...offers.map(o => o.name)].map((name, i) => (
+              <dd key={name} className="mt-1 flex justify-between gap-4 text-muted-foreground">
+                <span>{name}</span>
+                <span className="tabular-nums text-foreground">{values[i]}</span>
+              </dd>
+            ))}
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
-const PAID: Array<{ tier: PaidTier; note: string }> = [
-  { tier: "starter", note: "Try Auto Apply for a week" },
-  { tier: "pro", note: "For an active month of applying" },
-  { tier: "proPlus", note: "More sends a day for a wider search" },
-];
-
 export default function Pricing() {
-  const plans = trpc.billing.plans.useQuery(undefined, { placeholderData: DEFAULT_PLANS });
-  const free = plans.data?.free ?? DEFAULT_PLANS.free;
-  // Until the server answers (and in the prerendered page), offer nothing it may not sell.
-  const offers = plans.isPlaceholderData ? [] : offersFrom(plans.data);
-  const paid = PAID.flatMap(({ tier, note }) => {
-    const plan = offers.find(offer => offer.tier === tier);
-    return plan ? [{ tier, note, plan }] : [];
-  });
+  const { offers } = usePlanOffers();
+  const sends = offers.some(offer => offer.hasSends);
   useEffect(() => {
     document.title = "Pricing | HexaCV";
   }, []);
@@ -47,84 +74,31 @@ export default function Pricing() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
-
-      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 1120 }}>
-        <div className="text-center">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            Free to start. Pay once when you want HexaCV to apply for you.
-          </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
-            A pass is paid once and never renews by itself.
-            {offers.some(offer => offer.hasSends)
-              ? " Auto Apply sends from your own Gmail, and a send is used only when Gmail accepts the email: tests, failures and duplicates use none. Sends you don't use, because no suitable jobs turned up, carry over to your next pass."
-              : " One credit tailors one application, builds one resume or runs one AI check."}
-          </p>
-        </div>
-
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <section aria-label="Free plan" className="flex flex-col rounded-2xl border border-border bg-card p-6">
-            <h2 className="font-display text-xl font-semibold">Free</h2>
-            <p className="mt-2 font-display text-4xl font-semibold">₹0</p>
-            <Features items={[`${free.creditsPerMonth} credits every month`, ...INCLUDED]} />
-            <div className="mt-auto pt-6">
-              <Link
-                href="/register"
-                className="flex min-h-12 items-center justify-center rounded-full border border-border font-semibold text-foreground no-underline hover:bg-muted/60"
-              >
-                Create a free account
-              </Link>
-            </div>
-          </section>
-
-          {paid.map(({ tier, note, plan }) => {
-            return (
-              <section
-                key={tier}
-                aria-label={`${plan.name} pass`}
-                className={`flex flex-col rounded-2xl border bg-card p-6 ${tier === "pro" ? "border-accent-warm" : "border-border"}`}
-              >
-                <h2 className="font-display text-xl font-semibold">{plan.name}</h2>
-                <p className="mt-2">
-                  <span className="font-display text-4xl font-semibold">{rupees(plan.pricePaise)}</span>
-                  <span className="ml-1.5 text-sm text-muted-foreground">for {plan.days} days</span>
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">{note}</p>
-                <Features
-                  items={[
-                    ...(plan.hasSends ? [`Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day at most`] : []),
-                    "A tailored CV and email for each job",
-                    `${plan.credits} credits for tailoring by hand`,
-                    "Everything in Free",
-                  ]}
-                />
-                <Link
-                  href={`/dashboard/billing?tier=${tier}`}
-                  className={`mb-3 mt-auto inline-flex min-h-12 items-center justify-center rounded-full font-semibold no-underline ${
-                    tier === "pro"
-                      ? "bg-accent-warm text-white hover:bg-accent-warm/90"
-                      : "border border-border text-foreground hover:bg-muted/60"
-                  }`}
-                >
-                  Get {plan.name}
-                </Link>
-              </section>
-            );
-          })}
-        </div>
-
-        <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-          <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-          UPI, cards and net banking through Razorpay.
+      <main id="main" className="mx-auto w-full max-w-[1264px] flex-1 px-4 pb-20 pt-12 sm:px-8 md:pt-20">
+        <h1 className="type-section max-w-[22ch]">Free to start. Pay once when you want HexaCV to apply for you.</h1>
+        <p className="type-lead mt-5 max-w-[42rem]">
+          A pass is paid once and never renews by itself.
+          {sends
+            ? " Auto Apply sends from your own Gmail, and a send is used only when Gmail accepts the email: tests, failures and duplicates use none."
+            : " One credit tailors one application, builds one CV or runs one AI check."}
         </p>
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          {offers.some(offer => offer.hasSends)
-            ? "Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for applications by email. "
-            : ""}
-          A pass does not guarantee interviews or a job. By buying you agree to our{" "}
-          <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
-          <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
-          <Link href="/refund" className="text-primary underline">Refund Policy</Link>.
-        </p>
+        <h2 className="sr-only">Plans</h2>
+        <div className="mt-10 md:mt-14"><PlanTable /></div>
+        <Comparison />
+        <section aria-labelledby="money-title" className="mt-16 grid gap-x-16 gap-y-6 md:mt-24 lg:grid-cols-[1fr_2fr]">
+          <h2 id="money-title" className="text-2xl font-medium tracking-tight md:text-3xl">Paying and refunds</h2>
+          <div>
+            <LandingFaq items={HOME_FAQ.filter(item => MONEY_QUESTIONS.includes(item.q))} />
+            <p className="mt-6 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
+              {sends &&
+                "Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for applications by email. Sends you don't use, because no suitable jobs turned up, carry over to your next pass. "}
+              A pass does not guarantee interviews or a job. By buying you agree to our{" "}
+              <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
+              <Link href="/privacy" className="text-primary underline">Privacy Policy</Link> and{" "}
+              <Link href="/refund" className="text-primary underline">Refund Policy</Link>.
+            </p>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>

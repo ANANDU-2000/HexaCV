@@ -1,42 +1,35 @@
 import { Link } from "wouter";
-import { ArrowRight } from "lucide-react";
 import { Button } from "@/shared/ui/button";
-import AnimatedBackground from "./AnimatedBackground";
-import HeroVisual from "./HeroVisual";
-import { press, textLink, wrap } from "./styles";
+import ProductView from "./ProductView";
+import { textLink, wrap } from "./styles";
 
 export default function HeroSection() {
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden">
-      <AnimatedBackground />
-      <div className={`${wrap} grid items-center gap-12 pb-16 pt-10 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-24`}>
-        <div>
-          <h1
-            id="hero-title"
-            className="settle-in font-display text-[2.5rem] font-bold leading-[1.04] tracking-tight text-balance sm:text-6xl lg:text-[4rem]"
-          >
-            Build your future. One smart career move at a time.
-          </h1>
-          <p className="settle-in mt-5 max-w-xl text-lg text-muted-foreground" style={{ animationDelay: "90ms" }}>
-            Create professional resumes, discover opportunities, prepare for interviews and grow your career with AI tools
-            that work from your own experience.
-          </p>
-          <div className="rise-in mt-8 flex flex-col gap-3 sm:flex-row" style={{ animationDelay: "180ms" }}>
-            <Button asChild variant="accent" className={`h-12 px-6 text-base ${press}`}>
-              <Link href="/builder/target">Build my resume free</Link>
-            </Button>
-            <Button asChild variant="outline" className={`h-12 px-6 text-base ${press}`}>
-              <a href="#features">Explore features</a>
-            </Button>
-          </div>
-          <p className="mt-4 text-sm text-muted-foreground">
-            Your career journey, powered by intelligent tools. Nothing is sent to an employer without you.
-          </p>
-          <Link href="/jobs" className={textLink}>
-            Or browse jobs without an account <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+    <section aria-labelledby="hero-title" className="relative isolate">
+      <div className={`${wrap} pt-12 text-center md:pt-20`}>
+        <h1 id="hero-title" className="type-display">
+          <span className="block">Every Career Move.</span> <span className="block">One Intelligent Workspace.</span>
+        </h1>
+        <p className="type-lead mx-auto mt-6 max-w-[40rem] text-balance">
+          Build a stronger resume, discover relevant opportunities, prepare for interviews and organise your career
+          journey with HexaCV.
+        </p>
+        <div className="mx-auto mt-8 flex max-w-sm flex-col justify-center gap-3 sm:max-w-none sm:flex-row">
+          <Button asChild className="h-12 px-6 text-base md:h-12 md:text-base">
+            <Link href="/register">Get Started Free</Link>
+          </Button>
+          <Button asChild variant="secondary" className="h-12 px-6 text-base md:h-12 md:text-base">
+            <a href="#product">Explore HexaCV</a>
+          </Button>
         </div>
-        <HeroVisual />
+        <Link href="/jobs" className={`mt-2 ${textLink}`}>Browse jobs without an account</Link>
+      </div>
+      {/* The pale band starts halfway down the product view, so the frame joins the two. */}
+      <div id="product" className="relative scroll-mt-20 pb-14 pt-8 md:pb-20 md:pt-12">
+        <div aria-hidden className="absolute inset-x-0 bottom-0 top-1/2 -z-10 border-b border-border bg-muted" />
+        <div className={`${wrap} rise-in`}>
+          <ProductView />
+        </div>
       </div>
     </section>
   );

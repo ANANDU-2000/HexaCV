@@ -10,9 +10,9 @@ import * as React from "react";
  */
 
 const floatingFieldClasses = cn(
-  "block w-full rounded-xl border border-border bg-card px-3.5 pb-2 pt-6",
+  "block w-full rounded-lg border border-input bg-card px-3.5 pb-2 pt-6",
   "text-base text-foreground outline-none transition",
-  "focus:ring-2 focus:ring-primary/30 placeholder:text-muted-foreground/60",
+  "focus:border-ring focus:ring-[3px] focus:ring-ring/30 placeholder:text-muted-foreground",
   "peer"
 );
 

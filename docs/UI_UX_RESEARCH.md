@@ -1,5 +1,7 @@
 # HexaCV UI/UX research (29 December 2026)
 
+> Newer research, covering every page including admin: [REFERO_RESEARCH_LEDGER.md](design/REFERO_RESEARCH_LEDGER.md) (30 December 2026).
+
 What the best comparable products do on each HexaCV screen, what HexaCV does today, and what to change. Companion to [UI_UX_DECISIONS.md](UI_UX_DECISIONS.md), which records what was already applied.
 
 ## Verdict

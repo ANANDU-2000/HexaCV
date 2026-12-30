@@ -10,15 +10,15 @@ const TABS = [
 /** The three views of Find Jobs. */
 export default function JobTabs({ active }: { active: (typeof TABS)[number]["id"] }) {
   return (
-    <nav aria-label="Find jobs" className="mb-3 flex gap-1 border-b border-border">
+    <nav aria-label="Find jobs" className="mt-5 flex gap-6 border-b border-border">
       {TABS.map(tab => (
         <Link
           key={tab.id}
           href={tab.href}
           aria-current={tab.id === active ? "page" : undefined}
           className={cn(
-            "flex min-h-11 items-center border-b-2 px-4 text-sm font-medium no-underline",
-            tab.id === active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+            "-mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 text-sm font-medium no-underline",
+            tab.id === active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
           )}
         >
           {tab.label}

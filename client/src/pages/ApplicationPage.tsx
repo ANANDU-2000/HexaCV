@@ -20,6 +20,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/shared/ui/alert-dialog";
+import { PageHead, WithAside } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -37,7 +38,7 @@ import {
 } from "@shared/applications";
 import { layoutCv, PdfError, UnprintableError } from "@shared/cvPdf";
 import type { Resume } from "@shared/types";
-import { ArrowLeft, Check, Copy, Download, ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Download, ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useParams, useSearch } from "wouter";
@@ -55,10 +56,11 @@ type Form = {
   status: ApplicationStatus;
 };
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+/** One stretch of the work, with a hairline above. */
+function Part({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="mt-4 rounded-xl border border-border bg-card p-4">
-      <h2 className="font-display text-xl">{title}</h2>
+    <section id={id} className="scroll-mt-4 border-t border-border py-8">
+      <h2 className="type-title">{title}</h2>
       {children}
     </section>
   );
@@ -69,13 +71,13 @@ function PostAsks({ text }: { text: string }) {
   const { instructions, requirements } = useMemo(() => applyAsks(text), [text]);
   if (!instructions.length && !requirements.length) return null;
   return (
-    <Card title="What the post asks for">
+    <Part title="What the post asks for">
       {instructions.length > 0 && (
         <ul className="mt-2 space-y-2 text-sm">
           {instructions.map(item => (
             <li key={item.text} className="break-words">
               “{item.text}”
-              {item.yours && <span className="mt-0.5 block text-xs font-medium text-primary">Add this to the email in your own words.</span>}
+              {item.yours && <span className="mt-0.5 block text-sm font-medium text-warning">Add this to the email in your own words.</span>}
             </li>
           ))}
         </ul>
@@ -90,16 +92,19 @@ function PostAsks({ text }: { text: string }) {
           </ul>
         </>
       )}
-    </Card>
+    </Part>
   );
 }
 
 /** A part most people don't need every time. */
 function More({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="mt-4 rounded-xl border border-border bg-card px-4">
-      <summary className="flex min-h-12 cursor-pointer items-center font-display text-lg">{title}</summary>
-      <div className="pb-4">{children}</div>
+    <details className="group border-t border-border">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+        <h2 className="type-title">{title}</h2>
+        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+      </summary>
+      <div className="pb-8">{children}</div>
     </details>
   );
 }
@@ -117,6 +122,18 @@ const inDays = (days: number) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toLocaleDateString("en-CA");
+};
+
+/** What to do at each stage, when there is nothing left to prepare. */
+const NEXT: Record<ApplicationStatus, (byEmail: boolean) => string> = {
+  draft: byEmail => (byEmail ? "Read the CV and the email below, then send it." : "Check the CV below, then apply on the employer's site."),
+  ready: byEmail => (byEmail ? "Read the CV and the email below, then send it." : "Check the CV below, then apply on the employer's site."),
+  applied: () => "Wait for a reply. Set a day to follow up if you haven't.",
+  replied: () => "Answer them, and add the interview date if there is one.",
+  interview: () => "Add the interview date and practise the questions.",
+  offer: () => "Note the offer details so you can compare them later.",
+  rejected: () => "This one is closed. Note why, if they told you.",
+  withdrawn: () => "You withdrew this one. Nothing left to do.",
 };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -352,6 +369,7 @@ export default function ApplicationPage() {
   const open = !!app && (app.status === "draft" || app.status === "ready");
   const canFit = !!data && !data.application.draftedAt && data.canDraft && data.draftsLeft > 0;
   const busy = step !== null || save.isPending || send.isPending || schedule.isPending;
+  const toPrepare = open && (!app?.email || canFit);
   const unconfirmed = !!mail?.workRule && !mayWork;
   const canSend = !!mail?.to && mail.allowed && mail.gmail.status === "connected" && !!app?.email;
 
@@ -384,55 +402,118 @@ export default function ApplicationPage() {
   );
   const markApplied = (label: string) => (
     <Button variant="outline" className="h-11" disabled={busy} onClick={() => persist({ status: "applied" })}>
-      <Check className="mr-2 h-4 w-4" /> {label}
+      <Check className="size-4" aria-hidden /> {label}
     </Button>
+  );
+
+  const history = app
+    ? [
+        { at: app.createdAt, text: "Started" },
+        ...(app.draftedAt ? [{ at: app.draftedAt, text: "CV fitted to this job" }] : []),
+        ...items.flatMap(i => (i.sentAt ? [{ at: i.sentAt, text: i.test ? "Test email sent to you" : `Email sent to ${i.to}` }] : [])),
+        ...(app.appliedAt ? [{ at: app.appliedAt, text: "Marked as applied" }] : []),
+        ...(app.repliedAt ? [{ at: app.repliedAt, text: "They replied" }] : []),
+      ].sort((a, b) => a.at.localeCompare(b.at))
+    : [];
+  const facts: Array<[string, ReactNode]> = app
+    ? [
+        ["Place", app.job.location || "Not stated"],
+        ["Contact", mail?.to ? <span className="break-all">{mail.to}</span> : "No email given"],
+        ["Listing", app.jobId ? <Link href={`/jobs/${app.jobId}`} className="text-primary underline">View listing</Link> : app.job.applyUrl ? <a href={app.job.applyUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open the link</a> : "Not from the job list"],
+      ]
+    : [];
+  const aside = form && app && (
+    <>
+      <section>
+        <h2 className="type-title">Facts</h2>
+        <dl className="mt-3 border-t border-border text-sm">
+          {facts.map(([term, value]) => (
+            <div key={term} className="flex gap-4 border-b border-border py-2.5">
+              <dt className="w-20 shrink-0 text-muted-foreground">{term}</dt>
+              <dd className="min-w-0 break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section>
+        <h2 className="type-title">Dates</h2>
+        <label className="mt-3 flex flex-col gap-1.5 text-sm font-medium">
+          Follow up on
+          <Input type="date" className="h-11" value={form.followUpDate ?? ""} onChange={e => edit({ followUpDate: e.target.value || null })} />
+        </label>
+        <Button type="button" variant="ghost" className="-ml-3 mt-1 h-11 text-primary" onClick={() => edit({ followUpDate: inDays(7) })}>
+          In 7 days
+        </Button>
+        <label className="mt-2 flex flex-col gap-1.5 text-sm font-medium">
+          Interview date and time
+          <Input type="datetime-local" className="h-11" value={form.interviewAt ?? ""} onChange={e => edit({ interviewAt: e.target.value || null })} />
+        </label>
+      </section>
+      <nav aria-label="Get ready">
+        <h2 className="type-title">Get ready</h2>
+        <ul className="mt-2 text-sm">
+          <li>
+            <Link href="/interview" className="inline-flex h-11 items-center font-medium text-primary hover:underline">
+              Practise the interview
+            </Link>
+          </li>
+          {app.jobId && (
+            <li>
+              <Link href={`/gaps?job=${app.jobId}`} className="inline-flex h-11 items-center font-medium text-primary hover:underline">
+                Skills to build for this job
+              </Link>
+            </li>
+          )}
+        </ul>
+      </nav>
+    </>
   );
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl">
-        <Link href="/applications" className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> All applications
+      <div>
+        <Link href="/applications" className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> All applications
         </Link>
 
         {!user && <SignInPrompt title="Your applications" body="Log in to see this application." />}
-        {query.isLoading && user && <Skeleton className="h-64 rounded-xl" />}
-        {query.isError && <p className="rounded-xl border border-border p-6 text-center text-sm">{query.error.message}</p>}
+        {query.isLoading && user && <Skeleton className="mt-4 h-64" />}
+        {query.isError && <p role="alert" className="mt-4">{query.error.message}</p>}
 
         {data && app && form && resume && (
           <>
-            <h1 className="break-words font-display text-3xl leading-tight">{app.job.title}</h1>
-            <p className="mt-1 text-muted-foreground">
-              {[app.job.company, app.job.location].filter(Boolean).join(" · ")}
-              {app.jobId && (
-                <>
-                  {" · "}
-                  <Link href={`/jobs/${app.jobId}`} className="underline">
-                    View listing
-                  </Link>
-                </>
-              )}
-            </p>
+            <div className="mt-2">
+              <PageHead
+                title={app.job.title}
+                intro={app.job.company}
+                actions={
+                  <label className="flex w-full items-center gap-3 text-sm font-medium sm:w-auto">
+                    Stage
+                    <select
+                      className={`${selectClass} min-w-0 flex-1 sm:w-44`}
+                      disabled={save.isPending}
+                      value={form.status}
+                      onChange={e => persist({ status: e.target.value as ApplicationStatus })}
+                    >
+                      {APPLICATION_STATUSES.map(status => (
+                        <option key={status} value={status}>
+                          {STATUS_LABEL[status]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                }
+              />
+            </div>
 
-            <label className="mt-3 flex items-center gap-3 text-sm font-medium">
-              Status
-              <select
-                className={selectClass}
-                value={form.status}
-                onChange={e => persist({ status: e.target.value as ApplicationStatus })}
-              >
-                {APPLICATION_STATUSES.map(status => (
-                  <option key={status} value={status}>
-                    {STATUS_LABEL[status]}
-                  </option>
-                ))}
-              </select>
-            </label>
-
+            <div className="mt-8">
+            <WithAside aside={aside}>
+            <section aria-label="Next step" className="mb-8 rounded-xl bg-muted p-5 sm:p-6">
+              <h2 className="type-title">Next step</h2>
             {step && (
-              <div className="mt-4 flex items-center gap-3 rounded-xl border border-border bg-card p-4" role="status">
+              <div className="mt-3 flex items-center gap-3" role="status">
                 <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
-                <p className="text-sm">
+                <p>
                   {step === "cv"
                     ? "Fitting your CV to this job and checking every change. This can take a minute."
                     : "Writing the email."}
@@ -440,7 +521,7 @@ export default function ApplicationPage() {
               </div>
             )}
             {problem && (
-              <div className="mt-4 rounded-xl border border-border bg-card p-4 text-sm" role="alert">
+              <div className="mt-3 rounded-lg bg-destructive-soft p-3 text-sm text-destructive" role="alert">
                 {problem}
                 {/credit/i.test(problem) && (
                   <Link href="/dashboard/billing" className="ml-2 underline">
@@ -449,22 +530,36 @@ export default function ApplicationPage() {
                 )}
               </div>
             )}
-            {!step && open && (!app.email || canFit) && (
-              <div className="mt-4 rounded-xl border border-border bg-card p-4">
-                <Button variant="accent" className="h-12 w-full sm:w-auto" onClick={prepare}>
-                  <Sparkles className="mr-2 h-4 w-4" /> {app.email ? "Fit my CV to this job" : "Prepare my CV and email"}
-                </Button>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {!data.canDraft
-                    ? "This job has too little description to tailor to, so your CV stays as it is."
-                    : canFit
-                      ? "Uses 1 credit."
-                      : ""}
-                </p>
-              </div>
-            )}
+            {!step &&
+              (toPrepare ? (
+                <>
+                  <p className="mt-2">
+                    {!data.canDraft
+                      ? "This job has too little description to tailor to, so your CV stays as it is."
+                      : app.email
+                        ? "Fit your CV to what this job asks for. Your original stays as it is."
+                        : "HexaCV fits your CV to this job and writes the email. You check both."}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <Button className="h-11 w-full sm:w-auto" onClick={prepare}>
+                      {app.email ? "Fit my CV to this job" : "Prepare my CV and email"}
+                    </Button>
+                    {canFit && <span className="text-sm text-muted-foreground">Uses 1 credit</span>}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <p>{waiting.length ? "The email is waiting to go. Read it once more before it does." : NEXT[app.status](!!mail?.to)}</p>
+                  {open && (
+                    <Button asChild variant="outline" className="h-11 w-full bg-card sm:w-auto">
+                      <a href="#apply">{mail?.to ? "Go to the email" : "Go to Apply"}</a>
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
 
-            <Card title="Your CV for this job">
+            <Part title="Your CV for this job">
               {app.unchecked && (
                 <p role="status" className="mt-2 rounded-lg bg-muted p-3 text-sm">
                   The second check didn't run this time, so the rewording is switched off. Read it, and the cover letter, before using
@@ -480,7 +575,7 @@ export default function ApplicationPage() {
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="outline" className="h-11" onClick={download} disabled={!!page.blocked}>
-                  <Download className="mr-2 h-4 w-4" /> Download PDF
+                  <Download className="size-4" aria-hidden /> Download PDF
                 </Button>
                 {page.layout && page.layout.doc.getNumberOfPages() > 1 && (
                   <Button variant="outline" className="h-11" aria-expanded={allPages} onClick={() => setAllPages(!allPages)}>
@@ -488,13 +583,13 @@ export default function ApplicationPage() {
                   </Button>
                 )}
               </div>
-              <div className="mt-3">
+              <div className="mt-5 rounded-xl bg-muted p-3 sm:p-8">
                 {page.layout ? (
                   <CvPages layout={page.layout} only={allPages ? undefined : 1} />
                 ) : page.blocked ? (
                   <p className="text-sm">{page.blocked}</p>
                 ) : (
-                  <div className="overflow-x-auto border border-border">
+                  <div className="overflow-x-auto">
                     <ResumePreview resume={resume} contentId="application-preview" placeholders={false} />
                   </div>
                 )}
@@ -526,8 +621,8 @@ export default function ApplicationPage() {
                             ["New", change.after, on],
                           ] as const
                         ).map(([name, lines, used]) => (
-                          <div key={name} className={`mt-2 rounded-lg border p-3 text-sm ${used ? "border-primary/40" : "border-border text-muted-foreground"}`}>
-                            <p className="text-xs font-semibold">{name}</p>
+                          <div key={name} className={`mt-2 border-l-2 py-1 pl-3 text-sm ${used ? "border-success" : "border-border text-muted-foreground"}`}>
+                            <p className="text-xs font-semibold">{used ? `${name}, in the CV` : name}</p>
                             {lines.map((line, i) => (
                               <p key={i} className="mt-1 break-words">{line}</p>
                             ))}
@@ -548,17 +643,15 @@ export default function ApplicationPage() {
                   </div>
                 </div>
               )}
-            </Card>
+            </Part>
 
             <PostAsks text={app.job.description} />
 
-            <Card title={mail?.to ? "Email your application" : "Apply"}>
+            <Part id="apply" title={mail?.to ? "Email your application" : "Apply"}>
               {sending.isLoading && <Skeleton className="mt-3 h-24 rounded-lg" />}
-              {app.appliedAt && <p className="mt-2 text-sm font-medium">Applied on {when(app.appliedAt)}.</p>}
-              {app.repliedAt && <p className="mt-1 text-sm font-medium">Reply marked on {when(app.repliedAt)}.</p>}
 
               {waiting.map(item => (
-                <div key={item.id} className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 p-3">
+                <div key={item.id} className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-info-soft p-3 text-info">
                   <p className="min-w-0 flex-1 text-sm">
                     {item.status === "sending" ? "Sending now" : `Scheduled for ${when(item.scheduledAt)}`}
                     {item.test ? ", as a test to you." : `, to ${item.to}.`}
@@ -579,7 +672,7 @@ export default function ApplicationPage() {
                 <p className="mt-2 text-sm text-destructive" role="alert">Not sent: {failed.error}</p>
               )}
               {real?.status === "check" && (
-                <div className="mt-3 rounded-lg border border-border p-3 text-sm">
+                <div className="mt-3 rounded-lg bg-warning-soft p-3 text-sm">
                   <p>Gmail didn't confirm this one. Is it in your Sent folder?</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button variant="outline" className="h-11" onClick={() => resolve.mutate({ id: real.id, sent: true })}>
@@ -605,8 +698,8 @@ export default function ApplicationPage() {
                   </p>
                   {emailFields}
                   {open && mail.workRule && (
-                    <label className="mt-3 flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
-                      <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={mayWork} onChange={e => setMayWork(e.target.checked)} />
+                    <label className="mt-3 flex min-h-11 items-start gap-3 rounded-lg bg-muted p-3 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={mayWork} onChange={e => setMayWork(e.target.checked)} />
                       <span>The listing says: "{mail.workRule}" I am allowed to work there.</span>
                     </label>
                   )}
@@ -616,8 +709,8 @@ export default function ApplicationPage() {
                         <>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button variant="accent" className="h-12 w-full sm:w-auto sm:self-start" disabled={busy || mail.testOnly || unconfirmed}>
-                                <Send className="mr-2 h-4 w-4" /> {send.isPending ? "Sending…" : "Send now"}
+                              <Button variant={toPrepare ? "outline" : "default"} className="h-11 w-full sm:w-auto sm:self-start" disabled={busy || mail.testOnly || unconfirmed}>
+                                <Send className="size-4" aria-hidden /> {send.isPending ? "Sending…" : "Send now"}
                               </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
@@ -650,8 +743,8 @@ export default function ApplicationPage() {
                       ) : mail.allowed ? (
                         mail.gmail.available ? (
                           <Button
-                            variant="accent"
-                            className="h-12 w-full sm:w-auto sm:self-start"
+                            variant={toPrepare ? "outline" : "default"}
+                            className="h-11 w-full sm:w-auto sm:self-start"
                             disabled={connect.isPending}
                             onClick={async () => (await saved()) && connect.mutate({ returnTo: `/applications/${id}` })}
                           >
@@ -676,7 +769,7 @@ export default function ApplicationPage() {
                             className="h-11"
                             onClick={() => copy(`To: ${mail.to}\nSubject: ${form.subject}\n\n${form.body}`)}
                           >
-                            <Copy className="mr-2 h-4 w-4" /> Copy email
+                            <Copy className="size-4" aria-hidden /> Copy email
                           </Button>
                           {markApplied("I sent it")}
                         </div>
@@ -703,9 +796,9 @@ export default function ApplicationPage() {
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {app.job.applyUrl && (
-                        <Button asChild variant="accent" className="h-11">
+                        <Button asChild variant={open && !toPrepare ? "default" : "outline"} className="h-11">
                           <a href={app.job.applyUrl} target="_blank" rel="noopener noreferrer" onClick={() => dirty && persist()}>
-                            Open employer's site <ExternalLink className="ml-2 h-4 w-4" />
+                            Open employer's site <ExternalLink className="size-4" aria-hidden />
                           </a>
                         </Button>
                       )}
@@ -718,14 +811,14 @@ export default function ApplicationPage() {
                         </summary>
                         {emailFields}
                         <Button variant="outline" className="mt-2 h-11" onClick={() => copy(`${form.subject}\n\n${form.body}`)}>
-                          <Copy className="mr-2 h-4 w-4" /> Copy email
+                          <Copy className="size-4" aria-hidden /> Copy email
                         </Button>
                       </details>
                     )}
                   </>
                 )
               )}
-            </Card>
+            </Part>
 
             {app.draftedAt && (
               <More title="Cover letter and form answers">
@@ -738,7 +831,7 @@ export default function ApplicationPage() {
                   onChange={e => edit({ coverLetter: e.target.value })}
                 />
                 <Button variant="outline" className="mt-2 h-11" disabled={!form.coverLetter} onClick={() => copy(form.coverLetter)}>
-                  <Copy className="mr-2 h-4 w-4" /> Copy letter
+                  <Copy className="size-4" aria-hidden /> Copy letter
                 </Button>
                 {form.answers.map((item, i) => (
                   <div key={i} className="mt-3">
@@ -756,7 +849,7 @@ export default function ApplicationPage() {
                       />
                     </label>
                     <Button variant="ghost" className="mt-1 h-11" disabled={!item.answer} onClick={() => copy(item.answer)}>
-                      <Copy className="mr-2 h-4 w-4" /> Copy answer
+                      <Copy className="size-4" aria-hidden /> Copy answer
                     </Button>
                   </div>
                 ))}
@@ -769,7 +862,7 @@ export default function ApplicationPage() {
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="outline" className="mt-2 h-11" disabled={busy}>
-                          <Sparkles className="mr-2 h-4 w-4" /> Write again ({data.draftsLeft} left)
+                          <Sparkles className="size-4" aria-hidden /> Write again ({data.draftsLeft} left)
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
@@ -790,47 +883,35 @@ export default function ApplicationPage() {
               </More>
             )}
 
-            <More title="Follow up and notes">
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Follow up on
-                <span className="flex flex-wrap gap-2">
-                  <Input
-                    type="date"
-                    className="h-11 w-auto"
-                    value={form.followUpDate ?? ""}
-                    onChange={e => edit({ followUpDate: e.target.value || null })}
-                  />
-                  <Button type="button" variant="outline" className="h-11" onClick={() => edit({ followUpDate: inDays(7) })}>
-                    In 7 days
-                  </Button>
-                </span>
+            <Part title="Notes">
+              <label className="mt-3 flex flex-col gap-1.5 text-sm font-medium">
+                Notes to yourself
+                <Textarea rows={4} maxLength={4000} className="font-normal" value={form.notes} onChange={e => edit({ notes: e.target.value })} />
               </label>
-              <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
-                Interview date and time
-                <Input type="datetime-local" className="h-11 w-auto" value={form.interviewAt ?? ""} onChange={e => edit({ interviewAt: e.target.value || null })} />
-              </label>
-              <p className="flex flex-wrap gap-x-5">
-                <Link href="/interview" className="inline-flex h-11 items-center text-sm underline">
-                  Practise the interview
-                </Link>
-                {app.jobId && (
-                  <Link href={`/gaps?job=${app.jobId}`} className="inline-flex h-11 items-center text-sm underline">
-                    Skills to build for this job
-                  </Link>
-                )}
-              </p>
-              <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
+              <label className="mt-4 flex flex-col gap-1.5 text-sm font-medium">
                 How it ended
                 <Textarea rows={2} maxLength={1000} className="font-normal" placeholder="Offer details, or why it didn't go ahead" value={form.outcomeNote} onChange={e => edit({ outcomeNote: e.target.value })} />
               </label>
-              <label className="mt-3 flex flex-col gap-1 text-sm font-medium">
-                Notes
-                <Textarea rows={4} maxLength={4000} className="font-normal" value={form.notes} onChange={e => edit({ notes: e.target.value })} />
-              </label>
+            </Part>
+
+            <Part title="History">
+              <ol className="mt-3 text-sm">
+                {history.map(({ at, text }) => (
+                  <li key={at + text} className="flex flex-wrap gap-x-4 border-b border-border py-2.5 last:border-b-0">
+                    <time dateTime={at} className="w-44 shrink-0 text-muted-foreground">
+                      {when(at)}
+                    </time>
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ol>
+            </Part>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-6">
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 h-11"
+                className="h-11"
                 disabled={keepResume.isPending}
                 onClick={async () => (await saved()) && keepResume.mutate({ id })}
               >
@@ -838,7 +919,7 @@ export default function ApplicationPage() {
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="ghost" className="mt-3 block h-11 text-destructive">
+                  <Button variant="ghost" className="h-11 text-destructive">
                     Delete application
                   </Button>
                 </AlertDialogTrigger>
@@ -855,16 +936,18 @@ export default function ApplicationPage() {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </More>
+            </div>
 
             {dirty && (
-              <div className="sticky bottom-20 z-10 mt-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-lg md:bottom-4">
+              <div className="sticky bottom-20 z-10 mt-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-float md:bottom-4">
                 <span className="text-sm">Unsaved changes</span>
                 <Button className="h-11" disabled={busy} onClick={() => persist()}>
                   {save.isPending ? "Saving…" : "Save"}
                 </Button>
               </div>
             )}
+            </WithAside>
+            </div>
           </>
         )}
       </div>

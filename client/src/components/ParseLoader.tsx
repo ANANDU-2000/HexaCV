@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
-import {
-  FileText,
-  User,
-  Briefcase,
-  LayoutList,
-  LayoutTemplate,
-  Check,
-  Loader2,
-} from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 
 const STEPS = [
-  { key: "read", label: "Reading your file…", Icon: FileText },
-  { key: "contact", label: "Extracting contact details…", Icon: User },
-  { key: "sections", label: "Finding experience, education & skills…", Icon: Briefcase },
-  { key: "ats", label: "Mapping ATS sections…", Icon: LayoutList },
-  { key: "structure", label: "Structuring your resume…", Icon: LayoutTemplate },
+  "Reading your file",
+  "Finding your contact details",
+  "Finding experience, education and skills",
+  "Sorting them into sections",
+  "Building your CV",
 ] as const;
 
 /** Real work phases from Landing.handleFile — drives the loader floor. */
@@ -82,61 +74,21 @@ export default function ParseLoader({
   const displayIdx = Math.max(stepIdx, phaseFloor);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background px-4"
-      style={{ fontFamily: "var(--font-sans)" }}
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background px-4" role="status" aria-live="polite" aria-busy="true">
       <div className="w-full max-w-md">
-        <h1 className="font-display text-center text-2xl font-semibold text-foreground">
-          Extracting your resume
-        </h1>
-        <p className="mt-2 text-center text-sm text-muted-foreground">
-          Reading your file and structuring it for your target role.
-        </p>
-
-        <ol className="mt-10 space-y-4">
+        <h1 className="type-page">Reading your CV</h1>
+        <p className="mt-2 text-muted-foreground">This usually takes under a minute. Keep this page open.</p>
+        <ol className="mt-8 border-t border-border">
           {STEPS.map((step, idx) => {
             const done = idx < displayIdx || phase === "done";
             const active = idx === displayIdx && phase !== "done";
-            const Icon = step.Icon;
             return (
-              <li
-                key={step.key}
-                className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${
-                  active
-                    ? "border-primary bg-card"
-                    : done
-                      ? "border-border bg-card/60"
-                      : "border-border bg-card/60 opacity-60"
-                }`}
-              >
-                <div
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    done
-                      ? "bg-[color:var(--success)] text-white"
-                      : active
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {done ? (
-                    <Check className="h-4 w-4" strokeWidth={1.75} />
-                  ) : active ? (
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                  ) : (
-                    <Icon className="h-4 w-4" strokeWidth={1.75} />
-                  )}
-                </div>
-                <p
-                  className={`text-sm leading-snug ${
-                    active || done ? "font-medium text-foreground" : "text-muted-foreground"
-                  }`}
-                >
-                  {step.label}
-                </p>
+              <li key={step} className={`flex min-h-12 items-center gap-3 border-b border-border ${active ? "font-medium" : "text-muted-foreground"}`}>
+                <span className="flex size-5 shrink-0 items-center justify-center" aria-hidden>
+                  {done ? <Check className="size-4 text-success" /> : active ? <Loader2 className="size-4 animate-spin text-primary" /> : <span className="size-1.5 rounded-full bg-border" />}
+                </span>
+                {step}
+                {done && <span className="sr-only">, done</span>}
               </li>
             );
           })}

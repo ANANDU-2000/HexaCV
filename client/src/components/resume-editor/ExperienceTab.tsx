@@ -8,7 +8,6 @@ import { nanoid } from "nanoid";
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { ExperienceFields } from "@/components/resume-sections/fields";
 
@@ -26,14 +25,10 @@ export default function ExperienceTab({
   return (
     <TabsContent value="experience" className="space-y-5">
       <WizardTabIntro
-        icon={Briefcase}
-        title="Work Experience"
-        description="List your roles in reverse chronological order. Include measurable achievements."
+        description="Newest job first. Say what you did and what changed."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("experience").experiences || [];
@@ -53,8 +48,8 @@ export default function ExperienceTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Position
+            <Plus />
+            Add position
           </Button>
         }
       />
@@ -62,7 +57,7 @@ export default function ExperienceTab({
       <div className="space-y-4">
         {(getSectionContent("experience").experiences || []).length ===
           0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No positions yet. Add your first role to start your work
             history.
           </p>
@@ -71,7 +66,6 @@ export default function ExperienceTab({
           (exp: any, idx: number, experiences: any[]) => (
             <EditableEntryCard
               key={exp.id || idx}
-              icon={Briefcase}
               title={`Position ${idx + 1}`}
               index={idx}
               count={experiences.length}

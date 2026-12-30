@@ -1,7 +1,7 @@
 /** Start from a CV file, pasted text or LinkedIn. No account needed to begin. */
 import { useCallback, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { ArrowRight, FileText, Linkedin, Pencil, Upload } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, Linkedin, Pencil, Upload } from "lucide-react";
 import { useResumeUpload } from "@/_core/hooks/useResumeUpload";
 import ParseLoader from "@/components/ParseLoader";
 import { track } from "@/lib/analytics";
@@ -10,18 +10,16 @@ import { prefillTargetRoleFromParsed } from "@/lib/targetDraft";
 import { Button } from "@/shared/ui/button";
 import { FloatingLabelTextarea } from "@/shared/ui/floating-field";
 
-const card = "rounded-2xl border border-border bg-card p-5";
-const cardButton = "flex w-full items-start gap-4 text-left";
+/** Another way in: a row that opens, or goes to, its own step. */
+const row = "flex min-h-16 w-full items-center gap-4 py-3 text-left hover:text-primary";
 
-function CardText({ icon: Icon, title, text }: { icon: typeof Upload; title: string; text: string }) {
+function RowText({ icon: Icon, title, text }: { icon: typeof Upload; title: string; text: string }) {
   return (
     <>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <Icon className="h-5 w-5" strokeWidth={1.75} />
-      </span>
-      <span>
-        <span className="block font-display text-lg font-semibold text-foreground">{title}</span>
-        <span className="mt-1 block text-sm text-muted-foreground">{text}</span>
+      <Icon className="size-5 shrink-0 text-primary" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted-foreground">{text}</span>
       </span>
     </>
   );
@@ -68,9 +66,9 @@ export default function ResumeStart() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div>
       <div
-        className={`${card} transition-colors ${dragging ? "border-primary" : ""}`}
+        className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${dragging ? "border-primary bg-accent-soft" : "border-input bg-card"}`}
         onDragOver={event => {
           event.preventDefault();
           setDragging(true);
@@ -83,14 +81,19 @@ export default function ResumeStart() {
           if (file) void handleFile(file);
         }}
       >
-        <button type="button" className={cardButton} onClick={() => fileInput.current?.click()}>
-          <CardText icon={Upload} title="Upload your CV" text="PDF or Word. Drop it here or click to browse." />
-        </button>
+        <p className="text-lg font-semibold tracking-tight">
+          Drop your CV here<span className="sr-only"> or choose a file</span>
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">PDF or Word</p>
+        <Button type="button" variant="secondary" size="lg" className="mt-5" onClick={() => fileInput.current?.click()}>
+          <Upload aria-hidden /> Upload your CV
+        </Button>
         <input
           ref={fileInput}
           type="file"
           accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="hidden"
+          aria-label="Your CV file"
           onChange={event => {
             const file = event.target.files?.[0];
             if (file) void handleFile(file);
@@ -103,35 +106,36 @@ export default function ResumeStart() {
         )}
       </div>
 
-      <div className={card}>
-        <button type="button" className={cardButton} aria-expanded={pasting} onClick={() => setPasting(open => !open)}>
-          <CardText icon={Pencil} title="Paste your experience" text="We arrange it into CV sections." />
+      <div className="mt-6 divide-y divide-border border-y border-border">
+      <div>
+        <button type="button" className={row} aria-expanded={pasting} onClick={() => setPasting(open => !open)}>
+          <RowText icon={Pencil} title="Paste your experience" text="We arrange it into CV sections" />
+          <ChevronDown className={`size-5 shrink-0 text-muted-foreground transition-transform ${pasting ? "rotate-180" : ""}`} aria-hidden />
         </button>
         {pasting && (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3 pb-5 pt-2">
             <FloatingLabelTextarea
               value={pasteText}
               onChange={event => setPasteText(event.target.value)}
               label="Paste your experience, education and skills"
               wrapClassName="w-full"
-              className="min-h-[160px] bg-background text-sm"
-              style={{ fontFamily: "var(--font-sans)" }}
+              className="min-h-[160px]"
             />
-            <Button type="button" className="min-h-11 w-full" disabled={!pasteText.trim()} onClick={usePasted}>
+            <Button type="button" className="w-full" disabled={!pasteText.trim()} onClick={usePasted}>
               Use this text
             </Button>
           </div>
         )}
       </div>
 
-      <div className={card}>
-        <button type="button" className={cardButton} onClick={() => setLocation("/builder/linkedin")}>
-          <CardText icon={Linkedin} title="Import from LinkedIn" text="Paste your profile text." />
-        </button>
+      <button type="button" className={row} onClick={() => setLocation("/builder/linkedin")}>
+        <RowText icon={Linkedin} title="Use your LinkedIn profile" text="Paste the text from it" />
+        <ArrowRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
       </div>
 
       {draft && (
-        <div className={`${card} flex items-start gap-3`}>
+        <div role="status" className="mt-4 flex items-start gap-3 rounded-lg bg-accent-soft p-4">
           <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <div>
             <p className="text-sm font-semibold text-foreground">
@@ -142,8 +146,7 @@ export default function ResumeStart() {
             )}
             <Button
               type="button"
-              variant="accent"
-              className="mt-3 min-h-11"
+              className="mt-3"
               onClick={() => setLocation("/cv/view?from=draft")}
             >
               Continue <ArrowRight className="h-4 w-4" />
@@ -152,7 +155,7 @@ export default function ResumeStart() {
         </div>
       )}
 
-      <p className="text-sm text-muted-foreground">
+      <p className="mt-4 text-sm text-muted-foreground">
         No account needed to upload or paste. A guest draft stays in this browser.
       </p>
       <ParseLoader open={parsing} phase={phase} />

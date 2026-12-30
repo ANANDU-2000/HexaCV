@@ -1,204 +1,97 @@
-import { useState, useRef } from 'react';
-import { Button } from '@/shared/ui/button';
-import { Alert, AlertDescription } from '@/shared/ui/alert';
-import { Loader2, Upload, CheckCircle, AlertCircle, ChevronRight, FileText } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { ParsedResume } from '@shared/types';
-import {
-  validateResumeFile,
-  useResumeUpload,
-} from '@/_core/hooks/useResumeUpload';
+import { useResumeUpload, validateResumeFile } from '@/_core/hooks/useResumeUpload';
 import { prefillTargetRoleFromParsed } from '@/lib/targetDraft';
+import { cn } from '@/lib/utils';
+import { Button } from '@/shared/ui/button';
 
 interface ResumeUploaderProps {
   onParsed: (data: ParsedResume) => void;
-  onStartFromScratch?: () => void;
 }
 
-export default function ResumeUploader({ onParsed, onStartFromScratch }: ResumeUploaderProps) {
+export default function ResumeUploader({ onParsed }: ResumeUploaderProps) {
   const [file, setFile] = useState<File | null>(null);
   const [success, setSuccess] = useState(false);
-  const [isDragActive, setIsDragActive] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const { parseFile, parsing, error, setError } = useResumeUpload();
 
-  const { parseFile, parsing: uploading, error, setError } = useResumeUpload();
-
-  const handleFileSelect = (selectedFile: File) => {
-    setError(null);
+  const choose = (picked?: File) => {
+    if (!picked) return;
     setSuccess(false);
-
-    const validationError = validateResumeFile(selectedFile);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    setFile(selectedFile);
+    const problem = validateResumeFile(picked);
+    setError(problem);
+    if (!problem) setFile(picked);
   };
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragActive(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragActive(false);
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragActive(false);
-
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile) {
-      handleFileSelect(droppedFile);
-    }
-  };
-
-  const handleUpload = async () => {
+  const upload = async () => {
     if (!file) return;
-
     const parsed = await parseFile(file);
     if (!parsed) return;
-
     prefillTargetRoleFromParsed(parsed);
     setSuccess(true);
-    setTimeout(() => {
-      onParsed(parsed);
-    }, 1000);
+    setTimeout(() => onParsed(parsed), 1000);
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      {/* Drag-and-Drop Zone */}
+    <div>
       <div
-        onDrop={handleDrop}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-xl p-6 sm:p-10 flex flex-col items-center justify-center text-center gap-4 cursor-pointer group relative overflow-hidden transition-all duration-300 ${
-          isDragActive ? 'border-primary bg-primary/10' : 'border-primary/30 bg-primary/5 hover:border-primary/60'
-        }`}
+        onDrop={event => {
+          event.preventDefault();
+          setDragging(false);
+          choose(event.dataTransfer.files[0]);
+        }}
+        onDragOver={event => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        className={cn(
+          'flex min-h-72 flex-col items-center justify-center rounded-xl px-5 py-10 text-center transition-colors',
+          dragging ? 'bg-accent-soft' : 'bg-muted'
+        )}
       >
         <input
-          ref={fileInputRef}
+          ref={input}
           type="file"
           hidden
           accept=".pdf,.doc,.docx,.txt"
-          onChange={(e) => {
-            if (e.target.files?.[0]) {
-              handleFileSelect(e.target.files[0]);
-            }
+          onChange={event => {
+            choose(event.target.files?.[0]);
+            event.target.value = '';
           }}
         />
-
-        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-          <Upload className="w-6 h-6 text-primary" />
-        </div>
-        
-        <div>
-          <p className="text-base font-bold text-foreground">Drag and drop your file here</p>
-          <p className="text-xs text-muted-foreground mt-1">Supports PDF, DOCX, or TXT</p>
-        </div>
-
-        <Button 
-          type="button" 
-          className="mt-2 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-6 rounded-full transition-colors shadow-sm"
-        >
-          Browse files
-        </Button>
+        {file ? (
+          <>
+            <p className="max-w-full break-words text-lg font-semibold">{file.name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{Math.max(1, Math.round(file.size / 1024))} KB</p>
+            <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button size="lg" onClick={upload} loading={parsing} disabled={success}>
+                {parsing ? 'Reading your CV' : 'Upload and Parse'}
+              </Button>
+              <Button size="lg" variant="outline" disabled={parsing || success} onClick={() => input.current?.click()}>
+                Choose another file
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-lg font-semibold">
+              <span className="hidden md:inline">Drop your CV here</span>
+              <span className="md:hidden">Choose your CV</span>
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">PDF, Word or text, up to 10 MB</p>
+            <Button size="lg" className="mt-6 w-full sm:w-auto" onClick={() => input.current?.click()}>
+              Browse files
+            </Button>
+          </>
+        )}
       </div>
 
-      {/* File Info */}
-      {file && (
-        <div className="border border-border rounded-xl p-4 bg-muted shadow-sm flex items-center justify-between animate-fade-slide-up">
-          <div>
-            <p className="font-bold text-foreground text-sm">{file.name}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{(file.size / 1024).toFixed(2)} KB</p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg font-semibold"
-            onClick={(e) => {
-              e.stopPropagation();
-              setFile(null);
-              setSuccess(false);
-            }}
-          >
-            Remove File
-          </Button>
-        </div>
-      )}
-
-      {/* Error Alert */}
-      {error && (
-        <Alert variant="destructive" className="rounded-xl shadow-sm">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="font-medium text-xs">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Success Alert */}
-      {success && (
-        <Alert className="bg-primary/10 border-primary/20 rounded-xl shadow-sm text-success ">
-          <CheckCircle className="h-4 w-4 text-success " />
-          <AlertDescription className="font-semibold text-xs leading-relaxed">
-            Resume uploaded and parsed successfully! Your information is ready to edit.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Upload Button */}
-      {file && !success && (
-        <Button
-          onClick={handleUpload}
-          disabled={uploading}
-          className="w-full bg-primary hover:bg-primary/95 text-white font-bold gap-2 py-5 rounded-full shadow-md transition-all text-sm border-none"
-        >
-          {uploading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Processing Resume...
-            </>
-          ) : (
-            <>
-              <Upload className="w-4 h-4" />
-              Upload and Parse
-            </>
-          )}
-        </Button>
-      )}
-
-      {/* OR Divider */}
-      {onStartFromScratch && !file && (
-        <>
-          <div className="relative flex items-center py-2">
-            <div className="flex-grow border-t border-border"></div>
-            <span className="flex-shrink-0 mx-4 text-xs font-bold text-muted-foreground tracking-widest">OR</span>
-            <div className="flex-grow border-t border-border"></div>
-          </div>
-
-          {/* Secondary Option Card */}
-          <button 
-            type="button"
-            onClick={onStartFromScratch}
-            className="w-full rounded-lg p-4 flex items-center gap-4 text-left border border-border bg-card transition-colors hover:border-primary/40 group"
-          >
-            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center">
-              <FileText className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-sm font-bold text-foreground">Start from Scratch</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">Use our step-by-step builder to create a new CV.</p>
-            </div>
-            <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-          </button>
-        </>
-      )}
+      <div aria-live="polite">
+        {error && <p role="alert" className="mt-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive">{error}</p>}
+        {success && <p className="mt-4 rounded-lg bg-success-soft px-4 py-3 text-sm">Your CV was read. Opening it to edit.</p>}
+      </div>
     </div>
   );
 }

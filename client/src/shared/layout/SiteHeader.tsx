@@ -9,10 +9,10 @@ import { NAV_LINKS, RESOURCES } from "./navLinks";
 export function SiteBrand({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" className="flex min-h-11 items-center gap-2.5 no-underline" onClick={onClick}>
-      <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-primary" aria-hidden="true">
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary" aria-hidden="true">
         <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
       </div>
-      <span className="font-display text-lg font-semibold tracking-tight text-primary">HexaCV</span>
+      <span className="font-display text-lg font-semibold tracking-tight text-foreground">HexaCV</span>
     </Link>
   );
 }
@@ -58,7 +58,7 @@ function Resources() {
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open && (
-        <ul id="resources-menu" className="rise-in absolute right-0 top-full w-64 list-none rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-float)]">
+        <ul id="resources-menu" className="rise-in absolute right-0 top-full w-64 list-none rounded-xl border border-border bg-popover p-2 shadow-[var(--shadow-float)]">
           {RESOURCES.map(link => (
             <li key={link.href}>
               <a href={link.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground no-underline hover:bg-muted">
@@ -125,7 +125,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
           clear ? "border-transparent bg-transparent" : "border-border bg-background/95 backdrop-blur-md"
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-[1264px] items-center justify-between gap-4 px-4 sm:px-8">
           <SiteBrand onClick={() => setMenuOpen(false)} />
 
           <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
@@ -134,7 +134,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
                 key={link.label}
                 href={link.href}
                 aria-current={current(link.href)}
-                className="relative inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground no-underline transition-colors after:absolute after:inset-x-0 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-accent after:transition-transform hover:text-foreground hover:after:scale-x-100 aria-[current]:text-foreground aria-[current]:after:scale-x-100"
+                className="relative inline-flex min-h-11 items-center text-sm font-medium text-foreground/80 no-underline transition-colors after:absolute after:inset-x-0 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-accent after:transition-transform hover:text-foreground hover:after:scale-x-100 aria-[current]:text-foreground aria-[current]:after:scale-x-100"
               >
                 {link.label}
               </a>
@@ -155,7 +155,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
                 </Button>
                 <Button asChild variant="accent" className="min-h-11 px-3 sm:px-4">
                   <Link href="/register">
-                    <span className="hidden min-[420px]:inline">Get started free</span>
+                    <span className="hidden min-[420px]:inline">Get Started Free</span>
                     <span className="min-[420px]:hidden">Start free</span>
                   </Link>
                 </Button>

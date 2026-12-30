@@ -25,25 +25,25 @@ export default function SeoPage({ page }: { page: Page }) {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-6 sm:px-8">
+      <main id="main" className="mx-auto w-full max-w-[50rem] flex-1 px-4 pb-20 pt-6 sm:px-8 md:pt-10">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-          <Link href="/" className="inline-flex min-h-11 items-center text-muted-foreground no-underline hover:text-foreground">
+          <Link href="/" className="-ml-2 inline-flex min-h-11 min-w-11 items-center px-2 text-muted-foreground no-underline hover:text-foreground">
             Home
           </Link>
           <span aria-hidden="true" className="px-2">/</span>
           <span aria-current="page">{page.name}</span>
         </nav>
 
-        <h1 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{page.heading}</h1>
-        <p className="mt-4 text-lg text-muted-foreground">{page.intro}</p>
-        <Button asChild variant="accent" className="mt-6 h-12 w-full px-6 text-base sm:w-auto">
+        <h1 className="mt-4 type-section">{page.heading}</h1>
+        <p className="type-lead mt-5">{page.intro}</p>
+        <Button asChild variant="accent" className="mt-7 h-12 w-full px-6 text-base sm:w-auto md:h-12 md:text-base">
           {signInFirst ? <a href={getLoginUrl(cta.href)}>{cta.label}</a> : <Link href={cta.href}>{cta.label}</Link>}
         </Button>
         {signInFirst && <p className="mt-2 text-sm text-muted-foreground">Needs a free account.</p>}
 
         {page.sections.map(block => (
-          <section key={block.heading} className="mt-10">
-            <h2 className="font-display text-2xl">{block.heading}</h2>
+          <section key={block.heading} className="mt-14">
+            <h2 className="text-2xl font-semibold tracking-tight">{block.heading}</h2>
             {block.text?.map(paragraph => (
               <p key={paragraph} className="mt-3 leading-relaxed">
                 {paragraph}
@@ -60,29 +60,29 @@ export default function SeoPage({ page }: { page: Page }) {
         ))}
 
         {page.extra && (
-          <section className="mt-10">
-            <h2 className="mb-4 font-display text-2xl">Start with your own CV</h2>
+          <section className="mt-14">
+            <h2 className="mb-4 text-2xl font-semibold tracking-tight">Start with your own CV</h2>
             <ResumeStart />
           </section>
         )}
         {page.extra === "start-and-samples" && (
-          <div className="mt-10">
+          <div className="mt-14">
             <GroundingProof />
             <OutputPreviewRow />
           </div>
         )}
 
-        <section className="mt-10">
-          <h2 className="mb-4 font-display text-2xl">Questions</h2>
+        <section className="mt-14">
+          <h2 className="mb-4 text-2xl font-semibold tracking-tight">Questions</h2>
           <LandingFaq items={page.faq} />
         </section>
 
-        <nav aria-label="Related pages" className="mt-10">
-          <h2 className="font-display text-2xl">Read next</h2>
-          <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+        <nav aria-label="Related pages" className="mt-14">
+          <h2 className="text-2xl font-semibold tracking-tight">Read next</h2>
+          <ul className="mt-3 list-none divide-y divide-border border-y border-border">
             {page.related.map(path => (
               <li key={path}>
-                <Link href={path} className="flex min-h-12 items-center px-4 font-medium text-foreground no-underline hover:underline">
+                <Link href={path} className="flex min-h-12 items-center font-medium text-foreground no-underline hover:underline">
                   {seoPage(path)?.name}
                 </Link>
               </li>

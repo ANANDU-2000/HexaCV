@@ -3,8 +3,10 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt, ago } from "@/components/jobs/parts";
 import JobTabs from "@/components/jobs/JobTabs";
 import { trpc } from "@/lib/trpc";
+import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
@@ -19,60 +21,74 @@ export default function SavedJobs() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-3xl">
-        <h1 className="font-display text-3xl">Find Jobs</h1>
-        <JobTabs active="saved" />
-        <div className="mt-5 space-y-3">
-          {!user && <SignInPrompt title="Keep the jobs you like" body="Log in to save jobs and come back to them." />}
-          {saved.isLoading && user && <Skeleton className="h-28 rounded-xl" />}
-          {saved.isError && <p className="text-sm">{saved.error.message}</p>}
-          {saved.data?.length === 0 && (
-            <div className="rounded-xl border border-border p-6 text-center">
-              <p className="font-display text-lg">Nothing saved yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Tap Save on a job to keep it here.</p>
-              <Button asChild className="mt-4 h-11">
-                <Link href="/jobs">Browse jobs</Link>
-              </Button>
-            </div>
-          )}
-          {!!saved.data?.length && (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-              {saved.data.map(job => (
-                <li key={job.jobId} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/jobs/${job.jobId}`} className="font-medium text-foreground no-underline hover:underline">
+      <PageHead title="Find Jobs" intro="Jobs you kept, newest first." />
+      <JobTabs active="saved" />
+      <div className="mt-6">
+        {!user && <SignInPrompt title="Keep the jobs you like" body="Log in to save jobs and come back to them." />}
+        {saved.isLoading && user && <Skeleton className="h-40" />}
+        {saved.isError && (
+          <div role="alert">
+            <p>{saved.error.message}</p>
+            <Button variant="outline" className="mt-3 h-11" onClick={() => saved.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {saved.data?.length === 0 && (
+          <div className="border-t border-border py-8">
+            <h2 className="type-title">Nothing saved yet</h2>
+            <p className="mt-1 text-muted-foreground">Use the bookmark on a job to keep it here.</p>
+            <Button asChild className="mt-5 h-11">
+              <Link href="/jobs">Browse jobs</Link>
+            </Button>
+          </div>
+        )}
+        {!!saved.data?.length && (
+          <ul className="divide-y divide-border border-y border-border">
+            {saved.data.map(job => (
+              <li key={job.jobId} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold">
+                    <Link href={`/jobs/${job.jobId}`} className="inline-flex min-h-11 items-center text-foreground no-underline hover:underline md:min-h-0">
                       {job.title}
                     </Link>
-                    <p className="text-sm text-muted-foreground">
-                      {job.company} · {job.location}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Saved {ago(job.savedAt)}
-                      {!job.open && " · No longer listed"}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    {job.open && (
-                      <Button asChild className="h-11 flex-1">
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {job.company}, {job.location}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Saved {ago(job.savedAt)}
+                    {!job.open && <span className="font-medium text-warning">. No longer listed</span>}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  {job.open && (
+                    <>
+                      <Button asChild variant="outline" className="h-11 flex-1 md:flex-none">
                         <Link href={`/apply/new?job=${job.jobId}`}>Prepare</Link>
                       </Button>
-                    )}
-                    {job.open && (
-                      <Button asChild variant="outline" className="h-11 flex-1">
+                      <Button asChild variant="ghost" className="h-11">
                         <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">
-                          Apply
+                          Company site <ExternalLink className="size-4" aria-hidden />
                         </a>
                       </Button>
-                    )}
-                    <Button variant="ghost" className="h-11 text-muted-foreground" disabled={remove.isPending} onClick={() => remove.mutate({ id: job.jobId })}>
-                      Remove
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                    </>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 text-muted-foreground"
+                    aria-label={`Remove ${job.title} at ${job.company}`}
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate({ id: job.jobId })}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </DashboardLayout>
   );

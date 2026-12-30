@@ -1,680 +1,268 @@
 /**
- * PHASE 10 — AI Cover Letter Generator panel.
- *
- * Mirrors ResumeOptimizerPanel.tsx structure (Phase 9). Session-based only:
- * NO auto-modify of the stored resume, NO new DB table. The generated letter is
- * ephemeral and kept in component state.
+ * A cover letter from one CV and one job. It lives on this page only: nothing
+ * is saved, and the stored CV is never changed.
  */
-import NamedCheckList from "./NamedCheckList";
-import { useState, useCallback } from "react";
-import { trpc } from "../lib/trpc";
-import { toast } from "sonner";
+import NamedCheckList from "@/components/NamedCheckList";
+import { selectClass } from "@/components/jobs/parts";
 import {
-  Mail,
-  FileText,
-  Copy,
-  RotateCcw,
-  Pencil,
-  ArrowLeft,
-  Loader2,
-  AlertTriangle,
-  CheckCircle,
-  Building2,
-  User,
-  Globe,
-  Palette,
-  AlignLeft,
-  Info,
-} from "lucide-react";
+  Block,
+  CvField,
+  JobField,
+  Points,
+  TextField,
+  ToolDesk,
+  missing,
+  pickCv,
+  toolError,
+  type CvToolProps,
+} from "@/components/tools/parts";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/shared/ui/button";
+import { Textarea } from "@/shared/ui/textarea";
+import { Copy, Pencil, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 
-// ---------------------------------------------------------------------------
-// T Palette — mirrors Tokens CSS variables exactly
-// ---------------------------------------------------------------------------
-const T = {
-  surface: "var(--card)",
-  elevated: "var(--muted)",
-  primary: "var(--accent-warm)",
-  primaryText: "var(--primary)",
-  accent: "var(--warning)",
-  text: "var(--foreground)",
-  muted: "var(--muted-foreground)",
-  outlineVariant: "var(--border)",
-  success: "var(--success)",
-  warn: "var(--warning)",
-  danger: "var(--destructive)",
-} as const;
-
-// ---------------------------------------------------------------------------
-// Tone / Length helpers
-// ---------------------------------------------------------------------------
 const TONES = [
-  { value: "professional", label: "Professional", desc: "Formal, polished tone" },
-  { value: "confident", label: "Confident", desc: "Self-assured without arrogance" },
-  { value: "concise", label: "Concise", desc: "Direct and to the point" },
-  { value: "warm", label: "Warm", desc: "Friendly, personable tone" },
+  ["professional", "Professional"],
+  ["confident", "Confident"],
+  ["concise", "Concise"],
+  ["warm", "Warm"],
 ] as const;
 
 const LENGTHS = [
-  { value: "short", label: "Short (150–220 words)" },
-  { value: "standard", label: "Standard (250–400 words)" },
-  { value: "detailed", label: "Detailed (400–550 words)" },
+  ["short", "Short, 150 to 220 words"],
+  ["standard", "Standard, 250 to 400 words"],
+  ["detailed", "Detailed, 400 to 550 words"],
 ] as const;
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-type CoverLetterPanelProps = {
-  resumes: any[];
-  activeResumeId: string | null;
-  onSelectResume: (id: string) => void;
+const EMPTY = {
+  job: "",
+  company: "",
+  manager: "",
+  country: "",
+  tone: "professional",
+  length: "standard",
+  context: "",
 };
 
 export default function CoverLetterPanel({
   resumes,
   activeResumeId,
   onSelectResume,
-}: CoverLetterPanelProps) {
-  // --- Resume selector — initialized from the dashboard-shared selection ---
-  const [resumeId, setResumeId] = useState<string | null>(activeResumeId || null);
-
-  // --- Inputs ---
-  const [jobDescription, setJobDescription] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [hiringManagerName, setHiringManagerName] = useState("");
-  const [targetCountryCode, setTargetCountryCode] = useState("");
-  const [tone, setTone] = useState<string>("professional");
-  const [length, setLength] = useState<string>("standard");
-  const [additionalContext, setAdditionalContext] = useState("");
-
-  // --- Result ---
+}: CvToolProps) {
+  const [chosen, setChosen] = useState(activeResumeId);
+  const cvId = pickCv(chosen, resumes);
+  const [form, setForm] = useState(EMPTY);
+  const set = (key: keyof typeof EMPTY) => (value: string) =>
+    setForm(now => ({ ...now, [key]: value }));
   const [result, setResult] = useState<any>(null);
-  const [editMode, setEditMode] = useState(false);
-  const [editableText, setEditableText] = useState("");
+  const [editing, setEditing] = useState(false);
+  /** The letter as it stands, with the person's own edits. */
+  const [letter, setLetter] = useState("");
 
-  // --- Mutation ---
-  const generateMutation = trpc.ai.generateCoverLetter.useMutation({
+  const write = trpc.ai.generateCoverLetter.useMutation({
     onSuccess: (data: any) => {
       setResult(data.result);
-      setEditableText(data.result.fullText || "");
-      setEditMode(false);
+      setLetter(data.result.fullText || "");
+      setEditing(false);
     },
-    onError: (err: any) => {
-      toast.error(err.message || "Failed to generate cover letter.");
-    },
+    onError: (err: any) =>
+      toast.error(
+        toolError(err, "The letter wasn't written. Please try again.")
+      ),
   });
 
-  const canGenerate =
-    resumeId && jobDescription.trim().length > 0 && !generateMutation.isPending;
-
-  const handleGenerate = useCallback(() => {
-    if (!resumeId || !jobDescription.trim()) {
-      toast.error("Please select a resume and enter a job description.");
-      return;
-    }
-    generateMutation.mutate({
-      resumeId,
-      jobDescription: jobDescription.trim(),
-      companyName: companyName.trim() || undefined,
-      hiringManagerName: hiringManagerName.trim() || undefined,
-      targetCountryCode: targetCountryCode.trim() || undefined,
-      tone: tone as any,
-      length: length as any,
-      additionalContext: additionalContext.trim() || undefined,
+  const run = () => {
+    const problem = missing({ cv: cvId, job: form.job });
+    if (problem) return void toast.error(problem);
+    write.mutate({
+      resumeId: cvId,
+      jobDescription: form.job.trim(),
+      companyName: form.company.trim() || undefined,
+      hiringManagerName: form.manager.trim() || undefined,
+      targetCountryCode: form.country.trim() || undefined,
+      tone: form.tone as any,
+      length: form.length as any,
+      additionalContext: form.context.trim() || undefined,
     });
-  }, [
-    resumeId,
-    jobDescription,
-    companyName,
-    hiringManagerName,
-    targetCountryCode,
-    tone,
-    length,
-    additionalContext,
-    generateMutation,
-  ]);
+  };
 
-  const handleCopy = useCallback(() => {
-    const text = editMode ? editableText : result?.fullText || "";
-    if (text) {
-      navigator.clipboard.writeText(text);
-      toast.success("Cover letter copied to clipboard.");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(letter);
+      toast.success("Letter copied");
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it.");
     }
-  }, [result, editableText, editMode]);
+  };
 
-  const handleReset = useCallback(() => {
-    setResult(null);
-    setEditMode(false);
-    setEditableText("");
-    setJobDescription("");
-    setCompanyName("");
-    setHiringManagerName("");
-    setTargetCountryCode("");
-    setTone("professional");
-    setLength("standard");
-    setAdditionalContext("");
-  }, []);
+  const choice = (
+    name: string,
+    key: "tone" | "length",
+    options: ReadonlyArray<readonly [string, string]>
+  ) => (
+    <label className="flex flex-col gap-1.5 text-sm font-medium">
+      {name}
+      <select
+        className={selectClass}
+        value={form[key]}
+        onChange={e => set(key)(e.target.value)}
+      >
+        {options.map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
-  const handleRegenerate = useCallback(() => {
-    // Re-run the mutation with the current (unchanged) inputs — do not reset.
-    setResult(null);
-    setEditMode(false);
-    generateMutation.mutate({
-      resumeId: resumeId as string,
-      jobDescription: jobDescription.trim(),
-      companyName: companyName.trim() || undefined,
-      hiringManagerName: hiringManagerName.trim() || undefined,
-      targetCountryCode: targetCountryCode.trim() || undefined,
-      tone: tone as any,
-      length: length as any,
-      additionalContext: additionalContext.trim() || undefined,
-    });
-  }, [
-    resumeId,
-    jobDescription,
-    companyName,
-    hiringManagerName,
-    targetCountryCode,
-    tone,
-    length,
-    additionalContext,
-    generateMutation,
-  ]);
-
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
+  const words = letter.trim() ? letter.trim().split(/\s+/).length : 0;
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 20,
-        fontFamily:
-          'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        color: T.text,
-        padding: 16,
-      }}
-    >
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 10,
-              background: `linear-gradient(135deg, ${T.primary}, ${T.accent})`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 20,
+    <ToolDesk
+      title="Cover letter"
+      intro="A letter for one job, written from your CV. It never adds an employer, a number or a qualification you don't have."
+      fields={
+        <>
+          <CvField
+            resumes={resumes}
+            value={cvId}
+            onChange={id => {
+              setChosen(id);
+              onSelectResume(id);
             }}
-          >
-            <Mail size={22} color="#fff" />
-          </div>
-          <div>
-            <h1 style={{ fontSize: 20, fontWeight: 700, color: T.text, margin: 0 }}>
-              AI Cover Letter Generator
-            </h1>
-            <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>
-              Factual, grounded, professional letters from your resume and a target job description
+          />
+          <JobField value={form.job} onChange={set("job")} rows={7} />
+          <TextField
+            name="Company (optional)"
+            value={form.company}
+            onChange={set("company")}
+            maxLength={300}
+          />
+          <TextField
+            name="Hiring manager (optional)"
+            value={form.manager}
+            onChange={set("manager")}
+            maxLength={300}
+          />
+          {choice("Tone", "tone", TONES)}
+          {choice("Length", "length", LENGTHS)}
+          <TextField
+            name="Country code (optional)"
+            value={form.country}
+            onChange={set("country")}
+            placeholder="IN"
+            maxLength={10}
+          />
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            True facts your CV leaves out (optional)
+            <Textarea
+              rows={3}
+              maxLength={5000}
+              className="font-normal"
+              value={form.context}
+              onChange={e => set("context")(e.target.value)}
+            />
+          </label>
+        </>
+      }
+      action={result ? "Write it again" : "Write the letter"}
+      pending={write.isPending}
+      pendingText="Writing the letter from your CV"
+      onRun={run}
+      note={
+        result
+          ? "Uses 1 credit and replaces the letter on the right."
+          : "Uses 1 credit."
+      }
+      empty="The letter will show here. Read it, change what you like, then copy it."
+      result={
+        result &&
+        (!result.fullText ? (
+          <div role="alert" className="rounded-xl bg-muted p-6 lg:p-10">
+            <h2 className="type-title">No letter was written</h2>
+            <p className="mt-1 max-w-[52ch] text-muted-foreground">
+              The AI that writes letters didn't answer. No credit was used. Try
+              again in a few minutes.
             </p>
           </div>
-        </div>
-        {result && (
-          <button
-            onClick={handleReset}
-            style={{
-              padding: "6px 14px",
-              borderRadius: 8,
-              border: `1px solid ${T.outlineVariant}`,
-              background: "transparent",
-              color: T.muted,
-              fontSize: 13,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            <ArrowLeft size={14} /> Start Over
-          </button>
-        )}
-      </div>
-
-      {/* Main grid */}
-      <div className={`grid gap-5 grid-cols-1${result ? " lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
-        {/* Left: Result */}
-        {result && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-            <NamedCheckList title="What was checked in this letter" checks={result.checks ?? []} />
-
-            {/* Draft actions */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "12px 16px",
-                background: T.elevated,
-                borderRadius: 10,
-                border: `1px solid ${T.outlineVariant}`,
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="type-title">Your letter</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-2 text-sm tabular-nums text-muted-foreground">
+                  {words} words
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  onClick={() => setEditing(!editing)}
+                >
+                  <Pencil className="size-4" aria-hidden />{" "}
+                  {editing ? "Done editing" : "Edit"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  disabled={!letter}
+                  onClick={copy}
+                >
+                  <Copy className="size-4" aria-hidden /> Copy
+                </Button>
+              </div>
+            </div>
+            {/* A sheet of paper on the wash, as it would be sent. */}
+            <div className="rounded-xl bg-muted p-3 sm:p-8">
+              {editing ? (
+                <Textarea
+                  aria-label="Cover letter text"
+                  rows={20}
+                  className="bg-card p-5 text-base leading-relaxed sm:p-8"
+                  value={letter}
+                  onChange={e => setLetter(e.target.value)}
+                />
+              ) : (
+                <div className="min-h-80 whitespace-pre-wrap break-words bg-card p-5 text-base leading-relaxed shadow-paper sm:p-10">
+                  {letter}
+                </div>
+              )}
+            </div>
+            <div className="mt-8">
+              <NamedCheckList
+                title="What was checked in this letter"
+                checks={result.checks ?? []}
+              />
+            </div>
+            {result.warnings?.length > 0 && (
+              <Block title="Read these before you send it">
+                <Points items={result.warnings} />
+              </Block>
+            )}
+            {result.evidenceUsed?.length > 0 && (
+              <Block title="What it used from your CV">
+                <Points items={result.evidenceUsed} />
+              </Block>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 text-muted-foreground"
+              onClick={() => {
+                setResult(null);
+                setLetter("");
+                setEditing(false);
+                setForm(EMPTY);
               }}
             >
-              <div style={{ fontSize: 13, color: T.muted }}>{result.wordCount} words</div>
-              <div style={{ flex: 1 }} />
-              <div style={{ display: "flex", gap: 6 }}>
-                <button
-                  onClick={handleCopy}
-                  style={{
-                    padding: "5px 12px",
-                    borderRadius: 7,
-                    border: `1px solid ${T.outlineVariant}`,
-                    background: T.elevated,
-                    color: T.primaryText,
-                    fontSize: 12,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <Copy size={13} /> Copy
-                </button>
-                <button
-                  onClick={() => {
-                    if (editMode) {
-                      setEditableText(result.fullText || "");
-                      setEditMode(false);
-                    } else {
-                      setEditableText(result.fullText || "");
-                      setEditMode(true);
-                    }
-                  }}
-                  style={{
-                    padding: "5px 12px",
-                    borderRadius: 7,
-                    border: `1px solid ${T.outlineVariant}`,
-                    background: editMode ? T.primary : T.elevated,
-                    color: editMode ? "#fff" : T.primaryText,
-                    fontSize: 12,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <Pencil size={13} /> {editMode ? "Done Editing" : "Edit"}
-                </button>
-                <button
-                  onClick={handleRegenerate}
-                  style={{
-                    padding: "5px 12px",
-                    borderRadius: 7,
-                    border: `1px solid ${T.outlineVariant}`,
-                    background: T.elevated,
-                    color: T.primaryText,
-                    fontSize: 12,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <RotateCcw size={13} /> Regenerate
-                </button>
-              </div>
-            </div>
-
-            {/* Letter text */}
-            {editMode ? (
-              <textarea
-                aria-label="Cover letter text"
-                value={editableText}
-                onChange={(e) => setEditableText(e.target.value)}
-                style={{
-                  minHeight: 480,
-                  padding: 20,
-                  borderRadius: 10,
-                  border: `1px solid ${T.outlineVariant}`,
-                  background: T.surface,
-                  color: T.text,
-                  fontSize: 14,
-                  lineHeight: 1.75,
-                  resize: "vertical",
-                  fontFamily: "Georgia, 'Times New Roman', serif",
-                }}
-              />
-            ) : (
-              <div
-                style={{
-                  padding: 24,
-                  borderRadius: 10,
-                  border: `1px solid ${T.outlineVariant}`,
-                  background: T.surface,
-                  fontSize: 14,
-                  lineHeight: 1.85,
-                  whiteSpace: "pre-wrap",
-                  fontFamily: "Georgia, 'Times New Roman', serif",
-                  color: T.text,
-                  minHeight: 480,
-                }}
-              >
-                {result.fullText || (
-                  <span style={{ color: T.muted, fontStyle: "italic" }}>
-                    No letter content available (quality: {result.quality}).
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Warnings */}
-            {result.warnings.length > 0 && (
-              <div
-                style={{
-                  padding: "12px 16px",
-                  borderRadius: 8,
-                  background: "color-mix(in srgb, var(--warning) 8%, transparent)",
-                  border: `1px solid color-mix(in srgb, ${T.warn} 20%, transparent)`,
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: T.warn,
-                    marginBottom: 6,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <AlertTriangle size={13} /> Generation Warnings
-                </div>
-                {result.warnings.map((w: string, i: number) => (
-                  <div key={i} style={{ fontSize: 12, color: T.muted, marginBottom: 3 }}>
-                    &bull; {w}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Evidence used */}
-            {result.evidenceUsed.length > 0 && (
-              <div
-                style={{
-                  padding: "12px 16px",
-                  borderRadius: 8,
-                  background: "color-mix(in srgb, var(--success) 6%, transparent)",
-                  border: `1px solid color-mix(in srgb, ${T.success} 20%, transparent)`,
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: T.success,
-                    marginBottom: 6,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <CheckCircle size={13} /> Evidence Referenced
-                </div>
-                {result.evidenceUsed.map((e: string, i: number) => (
-                  <div key={i} style={{ fontSize: 12, color: T.muted, marginBottom: 3 }}>
-                    &bull; {e}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Right sidebar: inputs */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {/* Resume selector */}
-          <Section>
-            <Label icon={<FileText size={14} />}>Resume</Label>
-            {resumes.length === 0 ? (
-              <Muted>No resumes found. Create one first.</Muted>
-            ) : (
-              <select
-                aria-label="Resume"
-                value={resumeId || ""}
-                onChange={(e) => {
-                  const id = e.target.value || "";
-                  setResumeId(id || null);
-                  onSelectResume(id);
-                }}
-                style={selectStyle}
-              >
-                <option value="">Select a resume…</option>
-                {resumes.map((r: any) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title || r.id}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Section>
-
-          {/* Job Description */}
-          <Section>
-            <Label icon={<AlignLeft size={14} />}>Job Description *</Label>
-            <textarea
-              aria-label="Job description"
-              value={jobDescription}
-              onChange={(e) => setJobDescription(e.target.value)}
-              placeholder="Paste the job description here (up to 100k characters)…"
-              rows={8}
-              style={{ ...inputStyle, resize: "vertical", minHeight: 100 }}
-            />
-            <div style={{ fontSize: 11, color: T.muted, textAlign: "right" }}>
-              {jobDescription.length.toLocaleString()} / 100,000
-            </div>
-          </Section>
-
-          {/* Company & Hiring Manager */}
-          <Section>
-            <Label icon={<Building2 size={14} />}>Company Name</Label>
-            <input
-              aria-label="Company name"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="e.g. Acme Corp"
-              style={inputStyle}
-              maxLength={300}
-            />
-          </Section>
-          <Section>
-            <Label icon={<User size={14} />}>Hiring Manager</Label>
-            <input
-              aria-label="Hiring manager"
-              value={hiringManagerName}
-              onChange={(e) => setHiringManagerName(e.target.value)}
-              placeholder="e.g. Jane Smith"
-              style={inputStyle}
-              maxLength={300}
-            />
-          </Section>
-
-          {/* Country */}
-          <Section>
-            <Label icon={<Globe size={14} />}>Target Country</Label>
-            <input
-              aria-label="Target country"
-              value={targetCountryCode}
-              onChange={(e) => setTargetCountryCode(e.target.value)}
-              placeholder="e.g. US, IN, GB"
-              style={inputStyle}
-              maxLength={10}
-            />
-          </Section>
-
-          {/* Tone & Length */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <Section>
-              <Label icon={<Palette size={14} />}>Tone</Label>
-              <select
-                aria-label="Tone"
-                value={tone}
-                onChange={(e) => setTone(e.target.value)}
-                style={selectStyle}
-              >
-                {TONES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </Section>
-            <Section>
-              <Label icon={<AlignLeft size={14} />}>Length</Label>
-              <select
-                aria-label="Length"
-                value={length}
-                onChange={(e) => setLength(e.target.value)}
-                style={selectStyle}
-              >
-                {LENGTHS.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            </Section>
-          </div>
-
-          {/* Additional Context */}
-          <Section>
-            <Label icon={<Info size={14} />}>Additional Context</Label>
-            <textarea
-              aria-label="Additional context"
-              value={additionalContext}
-              onChange={(e) => setAdditionalContext(e.target.value)}
-              placeholder="Optional: verifiable facts about your experience not captured in your resume…"
-              rows={3}
-              style={{ ...inputStyle, resize: "vertical", minHeight: 72 }}
-              maxLength={5000}
-            />
-            <div style={{ fontSize: 11, color: T.muted, textAlign: "right" }}>
-              {additionalContext.length.toLocaleString()} / 5,000
-            </div>
-          </Section>
-
-          {/* Generate button */}
-          <button
-            onClick={handleGenerate}
-            disabled={!canGenerate}
-            style={{
-              padding: "12px 20px",
-              borderRadius: 10,
-              border: "none",
-              background: canGenerate
-                ? `linear-gradient(135deg, ${T.primary}, ${T.accent})`
-                : T.outlineVariant,
-              color: canGenerate ? "#fff" : T.muted,
-              fontSize: 15,
-              fontWeight: 600,
-              cursor: canGenerate ? "pointer" : "not-allowed",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              transition: "opacity 0.2s",
-              opacity: canGenerate ? 1 : 0.6,
-            }}
-          >
-            {generateMutation.isPending ? (
-              <>
-                <Loader2 size={18} className="animate-spin" /> Generating…
-              </>
-            ) : (
-              <>
-                <Mail size={18} /> Generate Cover Letter
-              </>
-            )}
-          </button>
-
-          {/* Info blurb */}
-          <div
-            style={{
-              fontSize: 12,
-              color: T.muted,
-              lineHeight: 1.6,
-              padding: "10px 14px",
-              borderRadius: 8,
-              background: T.surface,
-              border: `1px solid ${T.outlineVariant}`,
-            }}
-          >
-            This generator makes exactly <strong>one</strong> AI call per generation and
-            reuses your existing resume data deterministically. Every fact in the letter
-            is grounded in your resume or additional context — the AI never invents
-            metrics, employers, or credentials. Each generation uses one credit.
-          </div>
-        </div>
-      </div>
-    </div>
+              <RotateCcw className="size-4" aria-hidden /> Start over
+            </Button>
+          </>
+        ))
+      }
+    />
   );
 }
-
-// ---------------------------------------------------------------------------
-// Tiny helpers for consistent section styling
-// ---------------------------------------------------------------------------
-function Section({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {children}
-    </div>
-  );
-}
-
-function Label({
-  icon,
-  children,
-}: {
-  icon?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        fontSize: 13,
-        fontWeight: 600,
-        color: T.primaryText,
-      }}
-    >
-      {icon} {children}
-    </div>
-  );
-}
-
-function Muted({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: 13, color: T.muted }}>{children}</div>;
-}
-
-// ---------------------------------------------------------------------------
-// Shared input/select styles
-// ---------------------------------------------------------------------------
-const inputStyle: React.CSSProperties = {
-  padding: "9px 12px",
-  borderRadius: 8,
-  border: `1px solid ${T.outlineVariant}`,
-  background: T.surface,
-  color: T.text,
-  fontSize: 14,
-  outline: "none",
-  width: "100%",
-  boxSizing: "border-box",
-};
-
-const selectStyle: React.CSSProperties = {
-  ...inputStyle,
-  appearance: "auto" as const,
-};

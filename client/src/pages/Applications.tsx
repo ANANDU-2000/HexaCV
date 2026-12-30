@@ -1,13 +1,14 @@
 /** The tracker: every application and where it stands. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
-import { Chip, SignInPrompt, ago } from "@/components/jobs/parts";
+import { SignInPrompt, ago } from "@/components/jobs/parts";
 import { track } from "@/lib/analytics";
 import { selectClass } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, inView, localToday, nextStep, type ApplicationView } from "@/lib/today";
 import { applicationStats } from "@shared/applicationStats";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
+import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -28,7 +29,8 @@ function deliveryLine({ delivery }: ApplicationSummary): string | null {
 /** Past this many, scanning the list is slower than typing a name. */
 const SEARCH_FROM = 8;
 
-function Card({ app }: { app: ApplicationSummary }) {
+/** A table row from 768px; below that, the same cells with their names beside them. */
+function Row({ app }: { app: ApplicationSummary }) {
   const utils = trpc.useUtils();
   const save = trpc.applications.save.useMutation({
     onSuccess: (_, { status }) => {
@@ -40,37 +42,38 @@ function Card({ app }: { app: ApplicationSummary }) {
   });
   const next = nextStep(app);
   return (
-    <article className="relative rounded-xl border border-border bg-card p-4 hover:border-primary/40">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-display text-lg">
-            {/* The link covers the whole card; the status list sits above it. */}
-            <Link href={`/applications/${app.id}`} className="text-foreground no-underline after:absolute after:inset-0 after:rounded-xl">
-              {app.title}
-            </Link>
-          </h2>
-          <p className="text-sm text-muted-foreground">{app.company}</p>
-        </div>
-        <Chip tone={app.status === "draft" ? "missing" : "have"}>{STATUS_LABEL[app.status]}</Chip>
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
+    <tr className="block border-b border-border py-4 align-middle md:table-row md:py-0 md:hover:bg-muted">
+      <th scope="row" className="block text-left font-normal md:table-cell md:py-3 md:pl-3 md:pr-4">
+        <Link href={`/applications/${app.id}`} className="flex min-h-11 flex-col justify-center text-foreground no-underline hover:underline">
+          <span className="font-semibold">{app.title}</span>
+          <span className="text-sm text-muted-foreground">{app.company}</span>
+        </Link>
+      </th>
+      <td className="mt-1 flex gap-3 text-sm md:mt-0 md:table-cell md:px-4">
+        <span className="w-16 shrink-0 text-muted-foreground md:hidden">Next</span>
+        <span className={cn(next?.due && "font-semibold text-warning", !next && "text-muted-foreground")}>{next?.text ?? "Closed"}</span>
+      </td>
+      <td className="mt-1.5 flex gap-3 text-sm text-muted-foreground md:mt-0 md:table-cell md:px-4">
+        <span className="w-16 shrink-0 md:hidden">Latest</span>
         {deliveryLine(app) ?? (app.appliedAt ? `Applied ${ago(app.appliedAt)}` : `Updated ${ago(app.updatedAt)}`)}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <p className={cn("text-sm", next?.due && "font-semibold")}>{next ? `Next: ${next.text}` : "Closed"}</p>
+      </td>
+      <td className="mt-2 flex items-center gap-3 md:mt-0 md:table-cell md:py-3 md:pl-4 md:pr-3">
+        <span className="w-16 shrink-0 text-sm text-muted-foreground md:hidden">Stage</span>
         <select
-          className={cn(selectClass, "relative z-10")}
+          className={cn(selectClass, "w-full md:w-44")}
           aria-label={`Status of ${app.title} at ${app.company}`}
           value={app.status}
           disabled={save.isPending}
           onChange={e => save.mutate({ id: app.id, status: e.target.value as ApplicationStatus })}
         >
           {APPLICATION_STATUSES.map(status => (
-            <option key={status} value={status}>{STATUS_LABEL[status]}</option>
+            <option key={status} value={status}>
+              {STATUS_LABEL[status]}
+            </option>
           ))}
         </select>
-      </div>
-    </article>
+      </td>
+    </tr>
   );
 }
 
@@ -94,62 +97,76 @@ export default function Applications() {
   const shown = words ? inChosen.filter(a => `${a.title} ${a.company}`.toLowerCase().includes(words)) : inChosen;
   const stats = applicationStats(all, localToday());
 
+  const empty =
+    words && inChosen.length
+      ? { text: `No applications here match “${search.trim()}”.`, action: <Button variant="outline" className="h-11" onClick={() => setSearch("")}>Clear search</Button> }
+      : view === "submit"
+        ? { text: "Nothing is waiting to be submitted.", action: <Button asChild variant="outline" className="h-11"><Link href="/jobs">Browse jobs</Link></Button> }
+        : view === "scheduled"
+          ? { text: "No emails are waiting to go.", action: <Button asChild variant="outline" className="h-11"><Link href="/auto-apply">Open Auto Apply</Link></Button> }
+          : {
+              text: view === "sent" ? "Nothing is marked as applied." : "No replies recorded yet. When an employer writes back, change that application's status.",
+              action: <Button variant="outline" className="h-11" onClick={() => setView("all")}>Show all applications</Button>,
+            };
+
   return (
     <DashboardLayout>
-      <div className="max-w-3xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-3xl">Applications</h1>
-          {user && (
+      <PageHead
+        title="Applications"
+        intro={
+          stats.sent > 0
+            ? `${stats.sent} sent. ${stats.interviews} reached an interview (${stats.interviewRate}%). ${stats.offers} ${stats.offers === 1 ? "offer" : "offers"}, ${stats.rejected} not selected.`
+            : "What you're preparing, what you've sent, and what to do next on each."
+        }
+        actions={
+          user && (
             <Button asChild variant="outline" className="h-11">
               <Link href="/apply/new">
-                <Plus className="mr-2 h-4 w-4" /> Add a job from elsewhere
+                <Plus className="size-4" aria-hidden /> Add a job from elsewhere
               </Link>
             </Button>
-          )}
+          )
+        }
+      />
+
+      {!user && (
+        <div className="mt-8">
+          <SignInPrompt title="Keep track of what you sent" body="Log in to prepare and track applications." />
         </div>
+      )}
+      {query.isLoading && user && <Skeleton className="mt-8 h-64" />}
+      {query.isError && (
+        <div role="alert" className="mt-8">
+          <p>{query.error.message}</p>
+          <Button variant="outline" className="mt-3 h-11" onClick={() => query.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
 
-        <div className="mt-5 space-y-3">
-          {!user && <SignInPrompt title="Keep track of what you sent" body="Log in to prepare and track applications." />}
-          {query.isLoading && user && <Skeleton className="h-28 rounded-xl" />}
-          {query.isError && <p className="text-sm">{query.error.message}</p>}
+      {query.data?.length === 0 && (
+        <div className="mt-8 border-t border-border py-8">
+          <h2 className="type-title">No applications yet</h2>
+          <p className="mt-1 text-muted-foreground">Open a job and choose “Prepare and apply”.</p>
+          <Button asChild className="mt-5 h-11">
+            <Link href="/jobs">Browse jobs</Link>
+          </Button>
+        </div>
+      )}
 
-          {all.length > 0 && (
-            <div className="grid grid-cols-5 gap-px overflow-hidden rounded-xl border border-border bg-border" role="group" aria-label="Which applications">
-              {APPLICATION_VIEWS.map(({ id, label }) => {
-                const total = all.filter(a => inView(a, id)).length;
-                const active = view === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setView(id)}
-                    className={cn(
-                      "flex min-h-16 flex-col items-center justify-center px-1 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                      active ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted"
-                    )}
-                  >
-                    <span className={cn("font-display text-xl", !active && !total && "text-muted-foreground")}>{total}</span>
-                    <span className={cn("text-[11px] leading-tight", !active && "text-muted-foreground")}>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {stats.sent > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {stats.sent} sent · {stats.interviews} reached an interview ({stats.interviewRate}%) · {stats.offers} offers · {stats.rejected} not selected
-            </p>
-          )}
+      {all.length > 0 && (
+        <>
           {stats.upcoming.length > 0 && (
-            <section className="rounded-xl border border-primary/40 p-4">
-              <h2 className="font-display text-lg">Coming interviews</h2>
-              <ul className="mt-1 text-sm">
+            <section className="mt-8 rounded-xl bg-muted p-5">
+              <h2 className="type-title">Coming interviews</h2>
+              <ul className="mt-2 divide-y divide-border">
                 {stats.upcoming.map(a => (
                   <li key={a.id}>
-                    <Link href={`/applications/${a.id}`} className="underline">
-                      {new Date(a.interviewAt!).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}: {a.title}, {a.company}
+                    <Link href={`/applications/${a.id}`} className="flex min-h-11 flex-wrap items-center gap-x-4 py-2 text-foreground no-underline hover:underline">
+                      <span className="font-medium">{new Date(a.interviewAt!).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+                      <span>
+                        {a.title}, {a.company}
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -157,55 +174,54 @@ export default function Applications() {
             </section>
           )}
 
-          {searching && (
-            <Input type="search" className="h-11" aria-label="Search applications" placeholder="Search by job or company" value={search} onChange={e => setSearch(e.target.value)} />
-          )}
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:border-b md:border-border">
+            <div className="-mx-1 flex flex-wrap gap-x-5" role="group" aria-label="Which applications">
+              {APPLICATION_VIEWS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={view === id}
+                  onClick={() => setView(id)}
+                  className={cn(
+                    "-mb-px flex min-h-11 min-w-11 items-center gap-1.5 border-b-2 px-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    view === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                  <span className="tabular-nums">{all.filter(a => inView(a, id)).length}</span>
+                </button>
+              ))}
+            </div>
+            {searching && (
+              <Input type="search" className="mb-2 h-11 w-full md:w-72" aria-label="Search applications" placeholder="Search by job or company" value={search} onChange={e => setSearch(e.target.value)} />
+            )}
+          </div>
 
-          {all.length > 0 && !shown.length && (
-            <div className="rounded-xl border border-border p-6 text-center text-sm">
-              {words && inChosen.length ? (
-                <>
-                  <p className="text-muted-foreground">No applications here match “{search.trim()}”.</p>
-                  <Button variant="outline" className="mt-3 h-11" onClick={() => setSearch("")}>Clear search</Button>
-                </>
-              ) : view === "submit" ? (
-                <>
-                  <p className="text-muted-foreground">Nothing is waiting to be submitted.</p>
-                  <Button asChild variant="outline" className="mt-3 h-11"><Link href="/jobs">Browse jobs</Link></Button>
-                </>
-              ) : view === "scheduled" ? (
-                <>
-                  <p className="text-muted-foreground">No emails are waiting to go.</p>
-                  <Button asChild variant="outline" className="mt-3 h-11"><Link href="/auto-apply">Open Auto Apply</Link></Button>
-                </>
-              ) : (
-                <>
-                  <p className="text-muted-foreground">
-                    {view === "sent"
-                      ? "Nothing is marked as applied."
-                      : "No replies recorded yet. When an employer writes back, change that application's status."}
-                  </p>
-                  <Button variant="outline" className="mt-3 h-11" onClick={() => setView("all")}>Show all applications</Button>
-                </>
-              )}
+          {shown.length ? (
+            <table className="block w-full border-t border-border md:mt-4 md:table md:border-t-0">
+              <caption className="sr-only">Your applications</caption>
+              <thead className="hidden md:table-header-group">
+                <tr className="bg-muted text-left text-sm text-muted-foreground">
+                  <th scope="col" className="rounded-l-lg py-2.5 pl-3 pr-4 font-medium">Job</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Next</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Latest</th>
+                  <th scope="col" className="rounded-r-lg py-2.5 pl-4 pr-3 font-medium">Stage</th>
+                </tr>
+              </thead>
+              <tbody className="block md:table-row-group">
+                {shown.map(app => (
+                  <Row key={app.id} app={app} />
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="py-8">
+              <p>{empty.text}</p>
+              <div className="mt-4">{empty.action}</div>
             </div>
           )}
-
-          {query.data?.length === 0 && (
-            <div className="rounded-xl border border-border p-6 text-center">
-              <p className="font-display text-lg">No applications yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Open a job and choose “Prepare and apply”.
-              </p>
-              <Button asChild className="mt-4 h-11">
-                <Link href="/jobs">Browse jobs</Link>
-              </Button>
-            </div>
-          )}
-
-          {shown.map(app => <Card key={app.id} app={app} />)}
-        </div>
-      </div>
+        </>
+      )}
     </DashboardLayout>
   );
 }

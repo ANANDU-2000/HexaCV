@@ -31,22 +31,22 @@ const GROUPS: { title: string; links: Item[] }[] = [
   },
 ];
 
-const linkClass = "flex min-h-11 items-center text-sm text-white/75 no-underline hover:text-white hover:underline";
+const linkClass = "flex min-h-11 items-center text-sm text-white/70 no-underline hover:text-white hover:underline";
 
 export default function SiteFooter() {
   return (
-    <footer aria-label="Site footer" className="bg-[#1D1D1F] text-white">
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-8">
-        <div className="grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
+    <footer aria-label="Site footer" className="bg-black text-white">
+      <div className="mx-auto max-w-[1264px] px-4 py-14 sm:px-8">
+        <div className="grid gap-10 border-b border-white/20 pb-10 grid-cols-2 gap-x-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div className="col-span-2 lg:col-span-1">
             <p className="font-display text-2xl font-semibold">HexaCV</p>
-            <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-white/75">
-              Your AI-powered career growth platform, for early-career tech roles in India.
+            <p className="mt-2 max-w-[260px] text-sm leading-relaxed text-white/70">
+              Your AI-powered career operating system, for early-career tech roles in India.
             </p>
           </div>
           {GROUPS.map(group => (
             <nav key={group.title} aria-label={group.title}>
-              <h2 className="mb-2 text-sm font-semibold text-[#6CB6FF]">{group.title}</h2>
+              <h2 className="mb-2 text-sm font-semibold text-white">{group.title}</h2>
               {group.links.map(link =>
                 link.external ? (
                   <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className={linkClass}>

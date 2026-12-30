@@ -174,6 +174,9 @@ function DashboardLayoutContent({
 
   return (
     <>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground">
+        Skip to content
+      </a>
       <div className="relative" ref={sidebarRef}>
         <Sidebar
           collapsible="icon"
@@ -181,16 +184,16 @@ function DashboardLayoutContent({
           disableTransition={isResizing}
         >
           <SidebarHeader className="h-16 justify-center">
-            <div className="flex items-center gap-3 px-2 transition-all w-full">
+            <div className="flex w-full items-center gap-1 px-1.5 group-data-[collapsible=icon]:px-0">
               <button
                 onClick={toggleSidebar}
-                className="h-9 w-9 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+                className="h-11 w-11 -ml-1.5 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
                 aria-label="Toggle navigation"
               >
                 <PanelLeft className="h-4 w-4 text-sidebar-foreground/70" />
               </button>
               {!isCollapsed ? (
-                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="truncate py-1.5 font-display text-lg text-sidebar-foreground no-underline">
+                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="flex min-h-11 items-center truncate font-display text-lg font-semibold text-sidebar-foreground no-underline">
                   {isAdminRoute ? "Admin" : "HexaCV"}
                 </Link>
               ) : null}
@@ -211,10 +214,10 @@ function DashboardLayoutContent({
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}
                       tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
+                      className={`h-10 font-normal`}
                     >
                       <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-sidebar-primary" : ""}`}
+                        className={`h-4 w-4 ${isActive ? "text-sidebar-primary" : "text-muted-foreground"}`}
                       />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
@@ -224,7 +227,7 @@ function DashboardLayoutContent({
             </SidebarMenu>
             {!isAdminRoute && (
               <>
-                <SidebarGroupLabel className="mt-4 px-4 text-sidebar-foreground/60">Career tools</SidebarGroupLabel>
+                <SidebarGroupLabel className="mt-4 px-4 text-muted-foreground">Career tools</SidebarGroupLabel>
                 <SidebarMenu className="px-2 py-1">
                   {CAREER_TOOLS.map(tool => (
                     <SidebarMenuItem key={tool.href}>
@@ -234,7 +237,7 @@ function DashboardLayoutContent({
                         tooltip={tool.label}
                         className="h-10 font-normal"
                       >
-                        <tool.icon className={`h-4 w-4 ${tool.section === section ? "text-sidebar-primary" : ""}`} />
+                        <tool.icon className={`h-4 w-4 ${tool.section === section ? "text-sidebar-primary" : "text-muted-foreground"}`} />
                         <span>{tool.label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -246,16 +249,19 @@ function DashboardLayoutContent({
 
           <SidebarFooter className="p-3 space-y-2">
             {creditPillLabel && !isAdminRoute && (
-              <div className="group-data-[collapsible=icon]:hidden rounded-full border border-border bg-muted px-3 py-2 text-center text-xs font-semibold text-foreground">
-                {creditPillLabel}
+              <div className="group-data-[collapsible=icon]:hidden px-1">
+                <Link href="/dashboard/billing" className="flex min-h-10 items-center justify-between rounded-lg px-2 text-sm text-muted-foreground no-underline hover:bg-sidebar-accent hover:text-foreground">
+                  <span className="tabular-nums">{creditPillLabel}</span>
+                  <span className="font-medium text-primary">Plan</span>
+                </Link>
               </div>
             )}
             {user || isAdminRoute ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-sidebar-accent transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-sidebar-accent transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Avatar className="h-9 w-9 shrink-0">
-                      <AvatarFallback className="bg-sidebar-primary text-xs font-bold text-sidebar-primary-foreground">
+                      <AvatarFallback className="bg-foreground text-xs font-semibold text-background">
                         {user?.name?.charAt(0).toUpperCase() || "A"}
                       </AvatarFallback>
                     </Avatar>
@@ -276,7 +282,7 @@ function DashboardLayoutContent({
                       className="cursor-pointer"
                     >
                       <Settings className="mr-2 h-4 w-4" />
-                      <span>Account Settings</span>
+                      <span>Settings</span>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem
@@ -315,7 +321,7 @@ function DashboardLayoutContent({
             {/* The page's own heading names it, so the bar carries the brand. */}
             {isAdminRoute ? (
               <div className="flex items-center gap-2 pl-2">
-                <SidebarTrigger className="h-9 w-9 rounded-lg bg-background" />
+                <SidebarTrigger className="h-11 w-11 rounded-lg bg-background" />
                 <span className="font-display tracking-tight text-foreground">{title ?? "Admin"}</span>
               </div>
             ) : (
@@ -327,15 +333,15 @@ function DashboardLayoutContent({
               </Link>
             )}
             {creditPillLabel && (
-              <span className="mr-2 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground">
+              <span className="mr-2 rounded-full bg-muted px-2.5 py-1 text-xs font-medium tabular-nums text-foreground">
                 {creditPillLabel}
               </span>
             )}
           </div>
         )}
-        <main className={`flex-1 p-4 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
+        <main id="main" tabIndex={-1} className={`flex-1 px-4 pt-5 outline-none lg:px-8 lg:pt-8 ${isMobile && !isAdminRoute ? "pb-24" : "pb-16"}`}>
           {/* One column for every page, so headings start at the same place. */}
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+          <div className="mx-auto w-full max-w-[1120px]">{children}</div>
         </main>
       </SidebarInset>
 

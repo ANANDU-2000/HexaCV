@@ -39,7 +39,7 @@ export default function MobileNavigation({
           ) : (
             <>
               <Button asChild variant="accent" className="h-12">
-                <Link href="/register" onClick={onNavigate}>Get started free</Link>
+                <Link href="/register" onClick={onNavigate}>Get Started Free</Link>
               </Button>
               <Button asChild variant="outline" className="h-12">
                 <Link href="/login" onClick={onNavigate}>Sign in</Link>
