@@ -1,9 +1,10 @@
-const CACHE_NAME = 'hexacv-v6';
+const CACHE_NAME = 'hexacv-v7';
 const ASSETS_TO_CACHE = [
   '/',
   '/app.html',
   '/manifest.json',
   '/favicon.ico',
+  '/favicon.svg',
   '/icon-192.png',
   '/icon-512.png',
 ];
