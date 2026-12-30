@@ -1,3 +1,5 @@
+import NamedCheckList from "./NamedCheckList";
+import { sectionChecks } from "@/lib/namedChecks";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
@@ -117,20 +119,6 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
     }
   };
 
-  const score = result?.optimizationScore ?? 0;
-  const band = result?.scoreBand;
-  const scoreColor = !result
-    ? T.muted
-    : score >= 90 ? T.success
-      : score >= 75 ? T.primaryText
-        : score >= 60 ? T.warn
-          : T.danger;
-  const bandLabel = band?.label || (score >= 90 ? "Highly Aligned" : score >= 75 ? "Strong" : score >= 60 ? "Moderate" : score >= 40 ? "Significant" : "Major");
-
-  const ringStyle = {
-    background: `conic-gradient(${scoreColor} ${Math.min(100, Math.max(0, score)) * 3.6}deg, ${T.outlineVariant} 0deg)`,
-  };
-
   return (
     <div className="flex flex-col xl:flex-row gap-6">
       {/* Left: input */}
@@ -245,35 +233,20 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
       <div className="flex-1 min-w-0">
         {!result ? null : (
           <div className="space-y-4">
-            {/* Score */}
-            <div className="rounded-xl border p-6 flex flex-col items-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
-              <div
-                className="flex items-center justify-center w-28 h-28 rounded-full p-1 mb-3"
-                style={ringStyle}
-              >
-                <div
-                  className="flex items-center justify-center w-full h-full rounded-full"
-                  style={{ backgroundColor: T.surface }}
-                >
-                  <span className="text-3xl font-extrabold" style={{ color: T.text }}>{score}%</span>
-                </div>
+            {(result.countryContext || result.quality === "degraded") && (
+              <div className="rounded-xl border p-4 space-y-2" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
+                {result.countryContext && (
+                  <p className="text-xs flex items-start gap-1.5" style={{ color: T.muted }}>
+                    <Globe className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    {result.countryContext.atsNote ||
+                      `${result.countryContext.sourceCountryName || result.countryContext.sourceCountryCode || "?"} → ${result.countryContext.targetCountryName || result.countryContext.targetCountryCode || "unspecified"}`}
+                  </p>
+                )}
+                {result.quality === "degraded" && (
+                  <p className="text-xs" style={{ color: T.muted }}>AI suggestions are unavailable. The checks do not need them.</p>
+                )}
               </div>
-              <p className="text-xs font-bold" style={{ color: scoreColor }}>{bandLabel}</p>
-              {band && <p className="text-[10px] mt-0.5" style={{ color: T.muted }}>Range {band.min}–{band.max}</p>}
-              {result.scoreExplanation && (
-                <p className="text-[10px] mt-2 text-center" style={{ color: T.muted }}>{result.scoreExplanation}</p>
-              )}
-              {result.countryContext && (
-                <p className="text-[10px] mt-2 flex items-center gap-1" style={{ color: T.muted }}>
-                  <Globe className="h-3 w-3" />
-                  {result.countryContext.atsNote ||
-                    `${result.countryContext.sourceCountryName || result.countryContext.sourceCountryCode || "?"} → ${result.countryContext.targetCountryName || result.countryContext.targetCountryCode || "unspecified"}`}
-                </p>
-              )}
-              {result.quality === "degraded" && (
-                <p className="text-[10px] mt-1" style={{ color: T.muted }}>Deterministic optimization only (AI insights unavailable)</p>
-              )}
-            </div>
+            )}
 
             {/* Summary */}
             {result.summary && (
@@ -282,27 +255,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
               </ResultCard>
             )}
 
-            {/* Section findings */}
-            {result.sectionFindings?.length > 0 && (
-              <ResultCard icon={Target} iconColor={T.accent} title="Section Findings">
-                <div className="space-y-3">
-                  {result.sectionFindings.map((f: any, i: number) => (
-                    <div key={i}>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-semibold" style={{ color: T.text }}>{f.label}</span>
-                        <span className="font-bold" style={{ color: f.score >= 75 ? T.success : f.score >= 50 ? T.warn : T.danger }}>
-                          {f.score}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: T.outlineVariant }}>
-                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, f.score)}%`, backgroundColor: f.score >= 75 ? T.success : f.score >= 50 ? T.warn : T.danger }} />
-                      </div>
-                      {f.summary && <p className="text-[10px] mt-1" style={{ color: T.muted }}>{f.summary}</p>}
-                    </div>
-                  ))}
-                </div>
-              </ResultCard>
-            )}
+            <NamedCheckList title="Section by section" checks={sectionChecks(result.sectionFindings ?? [])} />
 
             {/* Requirements / missing */}
             {result.missingRequirements?.length > 0 && (

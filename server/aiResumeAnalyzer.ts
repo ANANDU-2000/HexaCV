@@ -67,6 +67,8 @@ export interface AnalyzerCheck {
   id: string;
   severity: AnalystSeverity;
   message: string;
+  /** The part of the CV the check looked at. */
+  category?: AnalyzerCategoryId;
 }
 
 export interface AnalyzerRecommendation {
@@ -338,10 +340,10 @@ function scoreSummary(content: any): CategoryResult {
     notes.push(`Summary length is reasonable (${len} characters)`);
   } else if ((len >= 10 && len < 40) || (len > 800 && len <= 1500)) {
     score += 15;
-    notes.push(len < 40 ? "Summary is quite short." : "Summary is long — consider tightening it.");
+    checks.push({ id: "summary_length", severity: "low", message: len < 40 ? "Summary is quite short." : "Summary is long — consider tightening it." });
   } else {
     score += 5;
-    notes.push(len < 10 ? "Summary is too short to convey a profile." : "Summary is very long.");
+    checks.push({ id: "summary_length", severity: "low", message: len < 10 ? "Summary is too short to convey a profile." : "Summary is very long." });
   }
   if (isAiGeneratedPhrase(summary)) {
     score -= 20;
@@ -452,7 +454,7 @@ function scoreProjects(content: any): { applied: boolean } & CategoryResult {
   for (const proj of projs) {
     const desc = toStr(proj.description);
     if (desc.length >= 20) withDesc += 1;
-    else if (desc.length > 0) notes.push(`Project "${proj.name}" has a thin description.`);
+    else if (desc.length > 0) checks.push({ id: "project_thin_desc", severity: "low", message: `Project "${proj.name}" has a thin description.` });
     else checks.push({ id: "project_no_desc", severity: "low", message: `Project "${proj.name}" has no description.` });
     if (asArray(proj.technologies).filter(Boolean).length > 0) withTech += 1;
     const link = toStr(proj.link);
@@ -528,7 +530,7 @@ function scoreStructure(content: any): CategoryResult {
   }
 
   // Detect duplicate-looking header/output is out of scope; keep notes lean.
-  if (score >= 100) notes.push("No obvious ATS structural issues (URLs, dates) detected");
+  if (score >= 100) notes.push("No invalid links found.");
   return { score: clamp(score), notes, checks };
 }
 
@@ -592,7 +594,7 @@ export function scoreResumeDeterministic(
       applied,
       notes: result.notes,
     });
-    checks.push(...result.checks);
+    checks.push(...result.checks.map((c) => ({ ...c, category: label })));
   };
 
   push("contact", contact, true, CATEGORY_WEIGHTS.contact);

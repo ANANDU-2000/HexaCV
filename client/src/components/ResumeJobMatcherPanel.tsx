@@ -1,3 +1,5 @@
+import NamedCheckList from "./NamedCheckList";
+import { matchChecks } from "@/lib/namedChecks";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
@@ -86,20 +88,6 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
     }
   };
 
-  // Clamp a score to a valid 0–100 bandwidth for the colored ring.
-  const score = result?.overallScore ?? 0;
-  const band = result?.scoreBand;
-  const scoreColor = !result
-    ? T.muted
-    : score >= 90 ? T.success
-      : score >= 75 ? T.primaryText
-        : score >= 60 ? T.warn
-          : T.danger;
-
-  const ringStyle = {
-    background: `conic-gradient(${scoreColor} ${Math.min(100, Math.max(0, score)) * 3.6}deg, ${T.outlineVariant} 0deg)`,
-  };
-
   return (
     <div className="flex flex-col xl:flex-row gap-6">
       {/* Left: input */}
@@ -109,7 +97,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
             <div>
               <h1 className="text-lg font-bold" style={{ color: T.text }}>Resume ↔ Job Description Matcher</h1>
               <p className="text-xs mt-1" style={{ color: T.muted }}>
-                Compare a resume against a job description for an evidence-based compatibility score.
+                Compare a resume against a job description to see which requirements your CV shows and which it does not.
               </p>
             </div>
 
@@ -183,31 +171,17 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
           </div>
         </div>
 
-        {result && (
-          <div className="rounded-xl border p-6 flex flex-col items-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
-            <div
-              className="flex items-center justify-center w-28 h-28 rounded-full p-1 mb-3"
-              style={ringStyle}
-            >
-              <div
-                className="flex items-center justify-center w-full h-full rounded-full"
-                style={{ backgroundColor: T.surface }}
-              >
-                <span className="text-3xl font-extrabold" style={{ color: T.text }}>{score}%</span>
-              </div>
-            </div>
-            <p className="text-xs font-bold" style={{ color: scoreColor }}>{band?.label}</p>
-            {band && <p className="text-[10px] mt-0.5" style={{ color: T.muted }}>Range {band.min}–{band.max}</p>}
-            <p className="text-[10px] mt-2 text-center" style={{ color: T.muted }}>{result.scoreExplanation}</p>
+        {result && (result.countryContext || result.quality === "degraded") && (
+          <div className="rounded-xl border p-4 space-y-2" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
             {result.countryContext && (
-              <p className="text-[10px] mt-2 flex items-center gap-1" style={{ color: T.muted }}>
-                <Globe className="h-3 w-3" />
+              <p className="text-xs flex items-start gap-1.5" style={{ color: T.muted }}>
+                <Globe className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 {result.countryContext.atsNote ||
                   `${result.countryContext.sourceCountryName || result.countryContext.sourceCountryCode || "?"} → ${result.countryContext.targetCountryName || result.countryContext.targetCountryCode || "unspecified"}`}
               </p>
             )}
             {result.quality === "degraded" && (
-              <p className="text-[10px] mt-1" style={{ color: T.muted }}>Deterministic matching only (AI insights unavailable)</p>
+              <p className="text-xs" style={{ color: T.muted }}>AI notes are unavailable. The checks do not need them.</p>
             )}
           </div>
         )}
@@ -217,30 +191,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
       <div className="flex-1 min-w-0">
         {!result ? null : (
           <div className="space-y-4">
-            {/* Category bars */}
-            <ResultCard icon={Target} iconColor={T.primaryText} title="Score Breakdown by Category">
-              <div className="space-y-3">
-                {result.categories.map((c: any) => (
-                  <div key={c.id}>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-semibold" style={{ color: T.text }}>{c.label}</span>
-                      <span className="flex items-center gap-2">
-                        <span className="font-bold" style={{ color: c.applied ? T.primaryText : T.muted }}>
-                          {c.applied ? `${c.score}%` : "N/A"}
-                        </span>
-                        <span className="text-[10px]" style={{ color: T.muted }}>wt {c.weight}%</span>
-                      </span>
-                    </div>
-                    {c.applied && (
-                      <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: T.outlineVariant }}>
-                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, c.score)}%`, backgroundColor: c.score >= 75 ? T.success : c.score >= 50 ? T.warn : T.danger }} />
-                      </div>
-                    )}
-                    {c.summary && <p className="text-[10px] mt-1" style={{ color: T.muted }}>{c.summary}</p>}
-                  </div>
-                ))}
-              </div>
-            </ResultCard>
+            <NamedCheckList title="What was compared" checks={matchChecks(result)} />
 
             {/* Requirement statuses */}
             {result.requirementMatches?.length > 0 && (
@@ -323,11 +274,8 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
 
             {/* ATS coverage */}
             {result.atsKeywords && (
-              <ResultCard icon={Target} iconColor="var(--warning)" title={`ATS Keywords (${result.atsKeywords.percent}% covered)`}>
+              <ResultCard icon={Target} iconColor="var(--warning)" title="Job keywords">
                 <div className="space-y-3">
-                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: T.outlineVariant }}>
-                    <div className="h-full rounded-full" style={{ width: `${result.atsKeywords.percent}%`, backgroundColor: result.atsKeywords.percent >= 75 ? T.success : result.atsKeywords.percent >= 50 ? T.warn : T.danger }} />
-                  </div>
                   {result.atsKeywords.matched?.length > 0 && (
                     <div>
                       <p className="text-xs font-bold mb-1.5" style={{ color: T.success }}>Present in resume ({result.atsKeywords.matched.length})</p>
@@ -483,7 +431,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
 
             {/* Notes & explanation */}
             {result.explanation && (
-              <ResultCard icon={FileText} iconColor={T.primaryText} title="Why This Score">
+              <ResultCard icon={FileText} iconColor={T.primaryText} title="Summary of the comparison">
                 <p className="text-xs leading-relaxed" style={{ color: T.text }}>{result.explanation}</p>
               </ResultCard>
             )}

@@ -15,6 +15,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import type { NamedCheck } from "@shared/namedChecks";
 import {
   AI_GROUNDING_RULES,
   COUNTRY_GROUNDING_RULES,
@@ -61,6 +62,8 @@ export interface JdAnalysis {
   /** Deterministic JD quality score 0–100. */
   qualityScore: number;
   qualityScoreExplanation: string;
+  /** What the job description was checked for, one entry each. */
+  qualityChecks: NamedCheck[];
   /** Deterministic extraction results. */
   extraction: JdExtraction;
 
@@ -239,7 +242,22 @@ export function extractFromJd(text: string): JdExtraction {
  * Scores the JD on completeness / clarity from 0–100. Each dimension contributes
  * proportionally. This is entirely deterministic — no AI involved.
  */
-export function scoreJdQuality(text: string, extraction: JdExtraction): { score: number; explanation: string } {
+const JD_CHECK_WORDS: Record<string, [name: string, looked: string]> = {
+  "role clarity": ["Job title", "A recognisable job title"],
+  responsibilities: ["Responsibilities", "A list of what you would do"],
+  "skills/requirements": ["Requirements", "A list of skills or qualifications"],
+  "experience clarity": ["Experience", "How much experience is wanted"],
+  "education clarity": ["Education", "A degree or certificate requirement"],
+  "location clarity": ["Location", "A place, or remote, hybrid or on-site"],
+  "required vs preferred": ["Must-have and nice-to-have", "Whether the two are told apart"],
+  completeness: ["Detail", "Whether there is enough text to work from"],
+  "benefits info": ["Pay and benefits", "Any mention of salary or benefits"],
+};
+
+export function scoreJdQuality(
+  text: string,
+  extraction: JdExtraction,
+): { score: number; explanation: string; checks: NamedCheck[] } {
   const lower = text.toLowerCase();
   const len = text.length;
   const dimensions: Array<{ label: string; max: number; met: boolean }> = [];
@@ -290,7 +308,18 @@ export function scoreJdQuality(text: string, extraction: JdExtraction): { score:
     ? `Missing or unclear: ${missing.join(", ")}.`
     : "The job description covers all evaluated dimensions.";
 
-  return { score, explanation };
+  const checks: NamedCheck[] = dimensions.map((d) => {
+    const [name, looked] = JD_CHECK_WORDS[d.label];
+    return {
+      id: d.label,
+      name,
+      looked,
+      state: d.met ? "found" : "attention",
+      details: [d.met ? "Stated in the description." : "Not found in the description."],
+    };
+  });
+
+  return { score, explanation, checks };
 }
 
 // ---------------------------------------------------------------------------
@@ -602,7 +631,7 @@ export async function analyzeJobDescription(
   // 4. Deterministic extraction & quality score
   // ------------------------------------------------------------------
   const extraction = extractFromJd(text);
-  const { score: qualityScore, explanation: qualityScoreExplanation } = scoreJdQuality(text, extraction);
+  const { score: qualityScore, explanation: qualityScoreExplanation, checks: qualityChecks } = scoreJdQuality(text, extraction);
 
   // ------------------------------------------------------------------
   // 5. Country context
@@ -675,6 +704,7 @@ export async function analyzeJobDescription(
     aiAvailable,
     qualityScore,
     qualityScoreExplanation,
+    qualityChecks,
     extraction,
     jobTitle: ai.jobTitle,
     seniority: ai.seniority,
