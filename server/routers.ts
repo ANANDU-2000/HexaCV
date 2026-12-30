@@ -1,9 +1,9 @@
 import { isValidCountryCode, getCountryContext } from "@shared/countriesData";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, protectedProcedure, router, SUSPENDED_MSG } from "./_core/trpc";
+import { publicProcedure, protectedProcedure, router, singleFlight, SUSPENDED_MSG } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
-import { generateResumeSuggestions, improveBulletPoints, calculateKeywordAlignment, improveSummary, improveProjectBullets, generateLinkedInAbout, atsAudit, generateInterviewQuestions, generateRecruiterOutreach } from "./aiSuggestions";
+import { calculateKeywordAlignment } from "./aiSuggestions";
 import { generateCoverLetter, COVER_LETTER_TONES, COVER_LETTER_LENGTHS } from "./coverLetterGenerator";
 import { analyzeResume } from "./aiResumeAnalyzer";
 import { analyzeJobDescription } from "./jdAnalyzer";
@@ -507,10 +507,10 @@ export const appRouter = router({
         }
         return next();
       }
-    );
+    ).use(singleFlight);
 
     return router({
-    generateFullResume: aiProcedure
+    generateFullResume: aiProcedure.use(singleFlight)
       .input(z.object({
         jobTitle: z.string().max(200),
         experienceDetails: z.string().max(JD_MAX_TEXT),
@@ -596,103 +596,6 @@ export const appRouter = router({
             message: `We hit a snag on the AI pipeline — no credit used. ${reason}`,
           });
         }
-      }),
-
-    generateSuggestions: aiCreditProtectedProcedure
-      .input(z.object({
-        resumeId: z.string().max(64).optional(),
-        resumeContent: aiText().optional(), // Fallback raw JSON string
-        jobDescription: aiRequiredText(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        let resumeObj: any = null;
-        if (input.resumeId) {
-          const res = await db.getResume(input.resumeId);
-          // Never fall through to client content when an owned resume is named
-          // — an unowned id is an ownership failure, not a fallback trigger.
-          if (!res || res.userId !== ctx.user!.id) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: "Resume not found or access denied",
-            });
-          }
-          resumeObj = JSON.parse(res.content);
-        }
-        if (!resumeObj && input.resumeContent) {
-          resumeObj = JSON.parse(input.resumeContent);
-        }
-        if (!resumeObj) {
-          throw new Error("Valid resume data is required");
-        }
-        return generateResumeSuggestions(resumeObj, input.jobDescription, await resolveTrackedAiOpts(ctx));
-      }),
-
-    improveBullets: aiCreditProtectedProcedure
-      .input(z.object({
-        role: aiRequiredText(),
-        company: aiRequiredText(),
-        currentBullets: z.array(aiText()).max(200),
-        jobDescription: aiRequiredText(),
-        countryCode: optionalCountryCode,
-        targetCountryCode: optionalCountryCode,
-        jobTitle: aiText().optional(),
-        targetRole: aiText().optional(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        const opts = await resolveTrackedAiOpts(ctx);
-        return improveBulletPoints(
-          input.role,
-          input.company,
-          input.currentBullets,
-          input.jobDescription,
-          input.countryCode,
-          input.targetCountryCode,
-          input.jobTitle,
-          input.targetRole,
-          opts
-        );
-      }),
-
-    improveSummary: aiCreditProtectedProcedure
-      .input(z.object({
-        currentSummary: aiText(),
-        jobDescription: aiRequiredText(),
-        jobTitle: aiText().optional(),
-        targetRole: aiText().optional(),
-        countryCode: optionalCountryCode,
-        targetCountryCode: optionalCountryCode,
-      }))
-      .mutation(async ({ input, ctx }) => {
-        const opts = await resolveTrackedAiOpts(ctx);
-        return improveSummary(
-          input.currentSummary,
-          input.jobDescription,
-          input.jobTitle,
-          input.countryCode,
-          input.targetCountryCode,
-          input.targetRole,
-          opts
-        );
-      }),
-
-    improveProjectBullets: aiCreditProtectedProcedure
-      .input(z.object({
-        projectName: aiRequiredText(),
-        stack: z.array(aiText()).max(200),
-        currentBullets: z.array(aiText()).max(200),
-        jobDescription: aiRequiredText(),
-        targetRole: aiText().optional(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        const opts = await resolveTrackedAiOpts(ctx);
-        return improveProjectBullets(
-          input.projectName,
-          input.stack,
-          input.currentBullets,
-          input.jobDescription,
-          input.targetRole,
-          opts
-        );
       }),
 
     /**
@@ -807,17 +710,6 @@ export const appRouter = router({
         }
       }),
 
-    generateLinkedInAbout: aiCreditProtectedProcedure
-      .input(z.object({
-        summary: aiText(),
-        jobTitle: aiRequiredText(),
-        skills: aiText(),
-        experienceHighlights: aiText(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        return generateLinkedInAbout(input, await resolveTrackedAiOpts(ctx));
-      }),
-
     calculateScore: aiCreditProtectedProcedure
       .input(z.object({
         resumeContent: aiRequiredText(),
@@ -827,15 +719,6 @@ export const appRouter = router({
         const parsed = JSON.parse(input.resumeContent);
         const resumeObj = Array.isArray(parsed) ? { sections: parsed } : parsed;
         return calculateKeywordAlignment(resumeObj, input.jobDescription, await resolveTrackedAiOpts(ctx));
-      }),
-
-    atsAudit: aiCreditProtectedProcedure
-      .input(z.object({
-        resumeText: aiRequiredText(),
-        jobDescription: aiRequiredText(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        return atsAudit(input.resumeText, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
     // Phase 6 — AI Resume Analyzer. A paid, metered AI operation: auth +
@@ -1071,15 +954,6 @@ export const appRouter = router({
         }
       }),
 
-    generateInterviewQuestions: aiCreditProtectedProcedure
-      .input(z.object({
-        resumeText: aiRequiredText(),
-        jobDescription: aiRequiredText(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        return generateInterviewQuestions(input.resumeText, input.jobDescription, await resolveTrackedAiOpts(ctx));
-      }),
-
     /**
      * PHASE 9 — AI Resume Optimizer.
      *
@@ -1180,18 +1054,6 @@ export const appRouter = router({
               publicReason(error),
           });
         }
-      }),
-
-    generateRecruiterOutreach: aiCreditProtectedProcedure
-      .input(z.object({
-        topSkills: aiRequiredText(),
-        mostRecentRole: aiRequiredText(),
-        jobTitle: aiRequiredText(),
-        companyName: aiRequiredText(),
-        roleSummary: aiRequiredText(),
-      }))
-      .mutation(async ({ input, ctx }) => {
-        return generateRecruiterOutreach(input, await resolveTrackedAiOpts(ctx));
       }),
 
     /** C5 — thumbs up/down on AI rewrite quality */

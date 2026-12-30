@@ -36,7 +36,6 @@ beforeAll(async () => {
 beforeEach(() => {
   store.resetStoreForTests();
   usage.resetCircuitsForTests();
-  usage.resetQuotaCountersForTests();
   usage.resetUsageCountersForTests();
 });
 
@@ -53,12 +52,12 @@ const usageRows = () => store.getStore().list<{ userId: string | null; status: s
 
 describe("who an AI call is counted against", () => {
   it("charges the signed-in person's own daily quota, not a shared guest one", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => reply({ about: "Hello" })));
-    const input = { summary: "s", jobTitle: "Developer", skills: "React", experienceHighlights: "x" };
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ alignment_score: 50, matched_keywords: [], missing_keywords: [] })));
+    const input = { resumeContent: "[]", jobDescription: "React developer" };
 
     // The guest quota is 3 a day; a signed-in person gets their own, larger one.
     for (let i = 0; i < 5; i++) {
-      await expect(caller("u1").ai.generateLinkedInAbout(input)).resolves.toBe("Hello");
+      await expect(caller("u1").ai.calculateScore(input)).resolves.toBeTruthy();
     }
     expect((await usageRows()).map(r => r.userId)).toEqual(Array(5).fill("u1"));
   });
@@ -150,11 +149,11 @@ describe("a provider that misbehaves", () => {
     const { port } = server.address() as AddressInfo;
     const realFetch = (await vi.importActual<{ default?: unknown }>("node:http")) as typeof import("node:http");
     const body = JSON.stringify({
-      json: { summary: "s", jobTitle: "Developer", skills: "React", experienceHighlights: "x" },
+      json: { resumeContent: "[]", jobDescription: "React developer" },
     });
     const text = await new Promise<string>((resolve, reject) => {
       const request = realFetch.request(
-        { host: "127.0.0.1", port, method: "POST", path: "/api/trpc/ai.generateLinkedInAbout", headers: { "content-type": "application/json" } },
+        { host: "127.0.0.1", port, method: "POST", path: "/api/trpc/ai.calculateScore", headers: { "content-type": "application/json" } },
         response => {
           let data = "";
           response.on("data", chunk => (data += chunk));

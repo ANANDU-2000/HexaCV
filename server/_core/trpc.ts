@@ -2,6 +2,7 @@ import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
+import { onceAtATime } from "./singleFlight";
 
 /** Limits are worth telling the user; anything else unexpected is not. */
 const LIMIT_MESSAGE = /quota|capacity|budget/i;
@@ -21,6 +22,14 @@ const t = initTRPC.context<TrpcContext>().create({
 
 export const router = t.router;
 export const publicProcedure = t.procedure;
+
+/** For paid work: the same person can't run the same request twice at once. */
+export const singleFlight = t.middleware(async ({ ctx, path, getRawInput, next }) => {
+  if (!ctx.user) return next();
+  // A new build id on a second click doesn't make it a different request.
+  const { buildId: _, ...input } = ((await getRawInput()) ?? {}) as Record<string, unknown>;
+  return onceAtATime([ctx.user.id, path, input], () => next());
+});
 
 export const SUSPENDED_MSG = "This account is suspended. Write to support to sort it out.";
 

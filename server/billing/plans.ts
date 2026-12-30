@@ -19,6 +19,8 @@ export type Pass = {
   /** Auto Apply emails bought, and how many Gmail has accepted. Older passes have neither. */
   sends?: number;
   sent?: number;
+  /** Of `sends`, how many were left unused on an earlier pass. */
+  carried?: number;
   /** Most Auto Apply emails on one day, from the tier bought last. */
   sendsPerDay?: number;
 };
@@ -116,6 +118,7 @@ export function extendPass(
     credits: add.credits,
     used: 0,
     sends: addSends + leftOver,
+    carried: leftOver,
     sent: 0,
     sendsPerDay: add.sendsPerDay ?? 0,
   };
@@ -128,6 +131,19 @@ export function shrinkPass(current: Pass, remove: PassGrant): Pass {
     endDate: new Date(current.endDate.getTime() - remove.days * DAY),
     credits: Math.max(current.used, current.credits - remove.credits),
     sends: Math.max(current.sent ?? 0, (current.sends ?? 0) - (remove.sends ?? 0)),
+  };
+}
+
+/**
+ * A refund of an order whose own pass has ended. The running pass is left alone,
+ * apart from unused sends that order carried into it.
+ */
+export function dropCarried(current: Pass, remove: PassGrant): Pass {
+  const back = Math.min(current.carried ?? 0, remove.sends ?? 0);
+  return {
+    ...current,
+    carried: (current.carried ?? 0) - back,
+    sends: Math.max(current.sent ?? 0, (current.sends ?? 0) - back),
   };
 }
 

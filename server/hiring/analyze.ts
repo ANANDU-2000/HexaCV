@@ -5,6 +5,7 @@
 import type { PostAnalysis, PostDetails } from "@shared/hiring";
 import { extractSkills } from "@shared/skills";
 import { isAiPaused } from "../apiKeyManager";
+import { getConfigValue } from "../config/runtimeConfig";
 import { findCities, minYearsOf, safeApplyUrl } from "../jobs/normalize";
 import { findEmails, routeOf } from "../recipients";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
@@ -93,7 +94,7 @@ export function readPost(text: string, sourceUrl = ""): PostAnalysis {
 
 export async function analyzePost(text: string, sourceUrl: string, opts: TrackedInvokeOptions): Promise<PostAnalysis> {
   const analysis = readPost(text, sourceUrl);
-  if (isAiPaused() || !process.env.OPENROUTER_API_KEY) return analysis;
+  if (isAiPaused() || !getConfigValue("OPENROUTER_API_KEY")) return analysis;
   try {
     return { ...analysis, ...(await byModel(text, opts)) };
   } catch (error) {

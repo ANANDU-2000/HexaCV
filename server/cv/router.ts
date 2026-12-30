@@ -8,7 +8,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { applyChanges, mergeContent, resumeSections, type ResumeChange } from "@shared/applications";
 import type { ResumeSection } from "@shared/types";
-import { protectedProcedure, router } from "../_core/trpc";
+import { protectedProcedure, router, singleFlight } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
 import { isEffectivelyPaid } from "../billing/plans";
 import * as db from "../db";
@@ -114,7 +114,7 @@ export const cvRouter = router({
     return found ? view(found) : null;
   }),
 
-  write: protectedProcedure.input(z.object({ resumeId: id })).mutation(async ({ input, ctx }) => {
+  write: protectedProcedure.use(singleFlight).input(z.object({ resumeId: id })).mutation(async ({ input, ctx }) => {
     const source = await ownResume(ctx.user.id, input.resumeId);
     const sections = resumeSections(source.content);
     if (!mergeContent(sections).header?.name?.trim()) {
