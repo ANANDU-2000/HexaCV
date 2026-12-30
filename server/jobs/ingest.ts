@@ -3,6 +3,7 @@
  * closes jobs; only a good answer does.
  */
 import type { JobDetail } from "@shared/jobs";
+import { loadRuntimeConfig } from "../config/runtimeConfig";
 import { getStore } from "../store";
 import type { FetchDeps } from "./http";
 import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIndex";
@@ -255,6 +256,8 @@ async function run(options: IngestOptions): Promise<IngestResult> {
 
 /** Returns null when a refresh is already running. */
 export async function runIngestion(options: IngestOptions = {}): Promise<IngestResult | null> {
+  // The scheduled refresh doesn't pass through the web app, which is what loads keys saved in Admin.
+  await loadRuntimeConfig();
   if (!(await takeLock(options.now ?? new Date()))) return null;
   try {
     return await run(options);

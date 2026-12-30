@@ -67,11 +67,8 @@ afterAll(() => {
   delete process.env.AI_PAUSED;
 });
 
-/** A small, realistic AI call shape that passes schema checks. */
+/** A valid AI call, so only the gate under test can refuse it. */
 const VALID_AI_INPUT = {
-  role: "Software Engineer",
-  company: "Acme Inc",
-  currentBullets: ["Built the checkout flow"],
   jobDescription: "Looking for a React engineer with payment experience.",
 };
 
@@ -79,7 +76,7 @@ describe("Phase 3 — AI endpoints require authentication", () => {
   it("rejects anonymous callers on generation procedures", async () => {
     const caller = appRouter.createCaller(ctxWith(null));
     await expect(
-      caller.ai.improveBullets(VALID_AI_INPUT)
+      caller.ai.analyzeJobDescription(VALID_AI_INPUT)
     ).rejects.toMatchObject({
       code: "UNAUTHORIZED",
       message: "Please sign in to use this AI feature.",
@@ -107,9 +104,8 @@ describe("Phase 3 — AI input validation bounds payloads before the LLM", () =>
   it("rejects oversized input fields", async () => {
     const caller = await creditedCaller();
     await expect(
-      caller.ai.improveBullets({
-        ...VALID_AI_INPUT,
-        jobDescription: "x".repeat(60_000),
+      caller.ai.analyzeJobDescription({
+        jobDescription: "x".repeat(100_001),
       })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
@@ -117,7 +113,7 @@ describe("Phase 3 — AI input validation bounds payloads before the LLM", () =>
   it("rejects empty required fields", async () => {
     const caller = await creditedCaller();
     await expect(
-      caller.ai.improveBullets({ ...VALID_AI_INPUT, role: "   " })
+      caller.ai.analyzeJobDescription({ jobDescription: "   " })
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
@@ -128,7 +124,7 @@ describe("Phase 3 — AI_PAUSED kill switch", () => {
     process.env.AI_PAUSED = "true";
     try {
       await expect(
-        caller.ai.improveBullets(VALID_AI_INPUT)
+        caller.ai.analyzeJobDescription(VALID_AI_INPUT)
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
       await expect(
         caller.resume.parse({
@@ -275,7 +271,7 @@ describe("Phase 3 — credit enforcement on AI generation", () => {
     // user-98 is never credited anywhere in this suite, so its balance stays 0.
     const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-98" })));
     await expect(
-      caller.ai.improveBullets(VALID_AI_INPUT)
+      caller.ai.analyzeJobDescription(VALID_AI_INPUT)
     ).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
   });
 
@@ -287,9 +283,8 @@ describe("Phase 3 — credit enforcement on AI generation", () => {
     // the resolver, where the unowned-resume ownership check rejects it. This
     // proves the credit gate opened without ever touching the LLM.
     await expect(
-      caller.ai.generateSuggestions({
+      caller.ai.analyzeResume({
         resumeId: "res-owned-by-user-2",
-        jobDescription: "Senior engineer role with 10+ years of React",
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
@@ -334,7 +329,7 @@ describe("Phase 3 — credit consume / release / retry semantics", () => {
 });
 
 describe("Phase 3 — ownership enforcement on resume-backed AI", () => {
-  it("generateSuggestions refuses a resume owned by another user", async () => {
+  it("analyzeResume refuses a resume owned by another user", async () => {
     await db.createResume({
       id: "res-owned-by-user-2",
       userId: "user-2",
@@ -351,9 +346,8 @@ describe("Phase 3 — ownership enforcement on resume-backed AI", () => {
     await grantSignupFreeCredit("user-99");
     const caller = appRouter.createCaller(ctxWith(userRow({ id: "user-99" })));
     await expect(
-      caller.ai.generateSuggestions({
+      caller.ai.analyzeResume({
         resumeId: "res-owned-by-user-2",
-        jobDescription: "Senior engineer role with 10+ years of React",
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });

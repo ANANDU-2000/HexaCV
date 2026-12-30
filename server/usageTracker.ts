@@ -1,4 +1,5 @@
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import { hideContacts } from "./ai/privacy";
 import { ENV } from "./_core/env";
 import { getConfigNumber, getConfigValue } from "./config/runtimeConfig";
 import { invokeLLM, type InvokeParams, type InvokeResult } from "./_core/llm";
@@ -158,9 +159,6 @@ export function getRpdLimit(): number {
 // B3 — spend ceiling + plan quotas
 // ==========================================
 
-/** In-memory guest call timestamps (UTC day). */
-const guestCallTimestamps = new Map<string, number[]>();
-
 export function getAiQuotaConfig(): AiQuotaConfig {
   return {
     guestDailyCalls: getConfigNumber("AI_QUOTA_GUEST", 3, 0),
@@ -230,12 +228,32 @@ async function countUserCallsToday(userId: string): Promise<number> {
   ]);
 }
 
-function countGuestCallsToday(guestKey: string): number {
-  const startMs = utcStartOfDay().getTime();
-  const list = guestCallTimestamps.get(guestKey) ?? [];
-  const kept = list.filter((t) => t >= startMs);
-  guestCallTimestamps.set(guestKey, kept);
-  return kept.length;
+/** Guests are counted in the database, so a restart or a second server keeps the count. The address is hashed. */
+const GUESTS = "aiGuests";
+const guestDoc = (guestKey: string) =>
+  createHash("sha256").update(`${guestKey}|${dayKey()}`).digest("hex");
+
+async function countGuestCallsToday(guestKey: string): Promise<number> {
+  return (await getStore().get<{ calls: number }>(GUESTS, guestDoc(guestKey)))?.calls ?? 0;
+}
+
+/** Takes one of today's calls before the model runs, so parallel requests can't pass the limit. */
+async function takeGuestCall(guestKey: string, limit: number): Promise<boolean> {
+  const id = guestDoc(guestKey);
+  return getStore().transaction(async tx => {
+    const calls = (await tx.get<{ calls: number }>(GUESTS, id))?.calls ?? 0;
+    if (calls >= limit) return false;
+    tx.set(GUESTS, id, { calls: calls + 1 });
+    return true;
+  });
+}
+
+async function returnGuestCall(guestKey: string): Promise<void> {
+  const id = guestDoc(guestKey);
+  await getStore().transaction(async tx => {
+    const calls = (await tx.get<{ calls: number }>(GUESTS, id))?.calls ?? 0;
+    tx.set(GUESTS, id, { calls: Math.max(0, calls - 1) });
+  });
 }
 
 /** Each person's spend by day, so a 30-day total is one read. */
@@ -262,13 +280,6 @@ export async function aiBudgetSpent(userId: string, paid: boolean): Promise<bool
   return (await userSpendUsd(userId)) >= budget;
 }
 
-export function recordGuestCall(guestKey: string): void {
-  const key = guestKey || "anonymous";
-  const list = guestCallTimestamps.get(key) ?? [];
-  list.push(Date.now());
-  guestCallTimestamps.set(key, list);
-}
-
 export async function getAiQuotaStatus(
   opts?: TrackedInvokeOptions
 ): Promise<AiQuotaStatus> {
@@ -277,7 +288,7 @@ export async function getAiQuotaStatus(
   const limit = quotaLimitForTier(planTier, config);
   let usedToday = 0;
   if (planTier === "guest") {
-    usedToday = countGuestCallsToday(opts?.guestKey || "anonymous");
+    usedToday = await countGuestCallsToday(opts?.guestKey || "anonymous");
   } else if (opts?.userId != null) {
     usedToday = await countUserCallsToday(opts.userId);
   }
@@ -293,23 +304,19 @@ export async function getAiQuotaStatus(
   };
 }
 
+const QUOTA_MESSAGE = "AI daily quota exceeded for your plan. Try again tomorrow or upgrade.";
+
 export async function assertQuotaAllowed(
   opts?: TrackedInvokeOptions
 ): Promise<AiQuotaStatus> {
   const status = await getAiQuotaStatus(opts);
   if (status.usedToday >= status.limit) {
-    throw new Error(
-      "AI daily quota exceeded for your plan. Try again tomorrow or upgrade."
-    );
+    throw new Error(QUOTA_MESSAGE);
   }
   if (opts?.userId != null && status.planTier !== "guest" && (await aiBudgetSpent(opts.userId, status.planTier === "paid"))) {
     throw new Error(AI_BUDGET_MESSAGE);
   }
   return status;
-}
-
-export function resetQuotaCountersForTests(): void {
-  guestCallTimestamps.clear();
 }
 
 /** Ordered fallback models: B1 model_routing cache, else ENV / AI_FALLBACK_MODELS. */
@@ -599,8 +606,13 @@ export async function trackedInvokeLLM(
     );
   }
 
+  const guest = resolvePlanTier(opts) === "guest" ? opts?.guestKey || "anonymous" : null;
+  if (guest && !(await takeGuestCall(guest, quotaStatus.limit))) throw new Error(QUOTA_MESSAGE);
+
+  const contacts = hideContacts(params.messages);
   const invokeParams: InvokeParams = {
     ...params,
+    messages: contacts.messages,
     model: selectedModel,
     reasoning: params.reasoning ?? defaultReasoning(selectedModel),
   };
@@ -625,9 +637,6 @@ export async function trackedInvokeLLM(
     if (model !== selectedModel) {
       resetModelCircuit(model);
     }
-    if (resolvePlanTier(opts) === "guest") {
-      recordGuestCall(opts?.guestKey || "anonymous");
-    }
     await logUsage({
       stage,
       provider: inferProvider(model),
@@ -641,8 +650,10 @@ export async function trackedInvokeLLM(
       status: "success",
       applicationId: opts?.applicationId,
     });
-    return result;
+    return contacts.restore(result);
   } catch (error) {
+    // A call that failed doesn't use up a guest's allowance.
+    if (guest) await returnGuestCall(guest);
     if (isCircuitTrippingError(error)) {
       recordModelRealError(selectedModel);
     }

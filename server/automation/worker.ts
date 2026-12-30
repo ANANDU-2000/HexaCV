@@ -2,6 +2,7 @@
  * One run of the scheduler. It is safe to run late, twice or alongside another:
  * everything it needs is in the database, and each email is claimed before it goes.
  */
+import { loadRuntimeConfig } from "../config/runtimeConfig";
 import type { GmailDeps } from "../gmail/client";
 import { getStore } from "../store";
 import { activeRules } from "./access";
@@ -25,6 +26,8 @@ async function takeLock(now: Date): Promise<boolean> {
 }
 
 export async function runAutomation({ now = new Date(), prepare = livePrepare, gmail }: WorkerDeps = {}) {
+  // Scheduled runs don't pass through the web app, which is what loads keys saved in Admin.
+  await loadRuntimeConfig();
   if (!(await takeLock(now))) return null;
   try {
     await recoverStale(now);

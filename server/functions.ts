@@ -41,7 +41,7 @@ export const ingestJobs = onSchedule(
     memory: "512MiB",
     timeoutSeconds: 540,
     maxInstances: 1,
-    secrets: [rapidApiKey],
+    secrets: [rapidApiKey, tokenEncryptionKey],
   },
   async () => {
     // Only sources that are due are fetched, so most runs do little.

@@ -516,8 +516,10 @@ export async function setConfigValue(
       } catch {
         throw new Error(`${field.label} must be a valid URL.`);
       }
-      if (!["http:", "https:"].includes(parsed.protocol)) {
-        throw new Error(`${field.label} must use http or https.`);
+      // Keys and sign-in codes travel to these addresses, so only this machine may be plain http.
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+      if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && local)) {
+        throw new Error(`${field.label} must use https. Of http or https, plain http works only for this computer.`);
       }
     }
     const existing = (await store.get<RuntimeDoc>("config", "runtime"))?.entries ?? {};

@@ -3,7 +3,7 @@
  * granted until a signature made with a server-only secret checks out.
  */
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
-import { extendPass, getPlans, shrinkPass, type Pass } from "../billing/plans";
+import { dropCarried, extendPass, getPlans, shrinkPass, type Pass } from "../billing/plans";
 import { type PaidTier } from "../../shared/plans";
 import { ENV } from "../_core/env";
 import { getConfigBoolean, getConfigValue } from "../config/runtimeConfig";
@@ -26,6 +26,8 @@ export type PaymentOrder = {
   razorpayOrderId: string;
   razorpayPaymentId: string | null;
   status: PaymentOrderStatus;
+  /** Start of the pass this order was added to. */
+  passStartedAt?: Date;
   /** Prevents concurrent admin refunds from hitting Razorpay twice. */
   refundLockUntil?: Date | null;
   createdAt: Date;
@@ -207,13 +209,15 @@ export async function fulfillVerifiedPayment(params: {
     }
     const pass = await tx.get<Pass>("subscriptions", order.userId);
 
+    const granted = extendPass(pass, order.userId, order, "razorpay", order.tier || "pro");
     const updated: PaymentOrder = {
       ...order,
       status: "verified",
       razorpayPaymentId: params.razorpayPaymentId || order.razorpayPaymentId,
+      passStartedAt: granted.startDate,
       updatedAt: new Date(),
     };
-    tx.set("subscriptions", order.userId, extendPass(pass, order.userId, order, "razorpay", order.tier || "pro"));
+    tx.set("subscriptions", order.userId, granted);
     tx.set(ORDERS, razorpayOrderId, updated);
 
     return { duplicate: false, order: updated };
@@ -236,7 +240,8 @@ export async function revokeRefundedOrder(
     const updated: PaymentOrder = { ...order, status: "refunded", refundLockUntil: null, updatedAt: new Date() };
     // Only an order that was paid ever added anything.
     if (order.status === "verified" && pass) {
-      tx.set("subscriptions", order.userId, shrinkPass(pass, order));
+      const earlier = order.passStartedAt && pass.startDate.getTime() > order.passStartedAt.getTime();
+      tx.set("subscriptions", order.userId, earlier ? dropCarried(pass, order) : shrinkPass(pass, order));
     }
     tx.set(ORDERS, razorpayOrderId, updated);
     return { duplicate: false, order: updated };

@@ -5,11 +5,13 @@
 import { ApplicationError, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { GmailError, type GmailDeps } from "../gmail/client";
 import { connectionStatus, openSender } from "../gmail/connection";
+import { planAllows } from "./access";
 import { logActivity } from "./queue";
 import { getSettings } from "./settings";
 
 const LOCK_MS = 2 * 60_000;
 const DAY_MS = 86_400_000;
+const UNCONFIRMED = "We couldn't confirm your last follow-up. Check your Sent folder in Gmail before writing again.";
 const RECOMMENDED_DAYS = 5;
 const CLOSED_STATUSES = new Set(["replied", "interview", "offer", "rejected", "withdrawn"]);
 
@@ -24,6 +26,8 @@ export type FollowUpEligibility = {
 
 type ApplicationWithFollowUpLock = ApplicationRecord & {
   followUpSendingUntil?: number | null;
+  /** Set just before a real send; stays if Gmail's answer never came. */
+  followUpAttemptedAt?: string | null;
 };
 
 export function evaluateFollowUp(app: ApplicationRecord, now = new Date()): FollowUpEligibility {
@@ -36,6 +40,9 @@ export function evaluateFollowUp(app: ApplicationRecord, now = new Date()): Foll
 
   if (app.followUpSentAt) {
     return { ...base, eligible: false, reason: "Follow-up already sent." };
+  }
+  if ((app as ApplicationWithFollowUpLock).followUpAttemptedAt) {
+    return { ...base, eligible: false, reason: UNCONFIRMED };
   }
   if (CLOSED_STATUSES.has(app.status)) {
     return { ...base, eligible: false, reason: "No follow-up needed once an employer has responded or the application is closed." };
@@ -126,48 +133,65 @@ export async function sendFollowUpEmail(
     throw new ApplicationError("PRECONDITION_FAILED", "Add both a subject and message before sending.");
   }
 
+  // The same gates as sending the application itself.
+  if (!settings.enabled) throw new ApplicationError("PRECONDITION_FAILED", "Sending is switched off right now.");
+  if (!(await planAllows(userId, settings))) {
+    throw new ApplicationError("PRECONDITION_FAILED", "Sending from HexaCV needs a Pro pass.");
+  }
+
   // Acquire transactional lock so double-clicks cannot send two follow-ups.
   const locked = await patchApplication(userId, applicationId, current => {
-    const check = evaluateFollowUp(current, now);
-    if (!isTest && !check.eligible) {
-      throw new ApplicationError("PRECONDITION_FAILED", check.reason ?? "This application is not eligible for a follow-up.");
-    }
     const lockUntil = (current as ApplicationWithFollowUpLock).followUpSendingUntil ?? 0;
     if (lockUntil > now.getTime()) {
       throw new ApplicationError("PRECONDITION_FAILED", "A follow-up email is already being sent.");
     }
-    return { followUpSendingUntil: now.getTime() + LOCK_MS } as Partial<ApplicationRecord>;
+    const check = evaluateFollowUp(current, now);
+    if (!isTest && !check.eligible) {
+      throw new ApplicationError("PRECONDITION_FAILED", check.reason ?? "This application is not eligible for a follow-up.");
+    }
+    return {
+      followUpSendingUntil: now.getTime() + LOCK_MS,
+      ...(!isTest && { followUpAttemptedAt: now.toISOString() }),
+    } as Partial<ApplicationRecord>;
   });
 
-  const unlock = () =>
-    patchApplication(userId, applicationId, () => ({ followUpSendingUntil: null } as Partial<ApplicationRecord>)).catch(() => {});
+  const release = (more: Partial<ApplicationWithFollowUpLock> = {}) =>
+    patchApplication(userId, applicationId, () => ({ followUpSendingUntil: null, ...more }) as Partial<ApplicationRecord>);
 
+  let to: string;
+  let messageId: string;
   try {
     const sender = await openSender(userId, gmailDeps);
-    const to = isTest ? sender.email : locked.delivery?.to;
-    if (!to) throw new ApplicationError("PRECONDITION_FAILED", "No recipient email found for this application.");
-
-    const { messageId } = await sender.send({ to, subject, body });
-    const sentAt = now.toISOString();
-
-    await patchApplication(userId, applicationId, () => ({
-      followUpSendingUntil: null,
-      ...(!isTest && { followUpSentAt: sentAt }),
-    } as Partial<ApplicationRecord>));
-
-    await logActivity(
-      userId,
-      isTest ? "follow_up_test" : "follow_up_sent",
-      `${locked.job.title} at ${locked.job.company}, to ${to}`
-    );
-
-    return { sentAt, to, test: isTest, messageId };
+    const recipient = isTest ? sender.email : locked.delivery?.to;
+    if (!recipient) throw new ApplicationError("PRECONDITION_FAILED", "No recipient email found for this application.");
+    to = recipient;
+    ({ messageId } = await sender.send({ to, subject, body }));
   } catch (error) {
-    await unlock();
-    if (error instanceof ApplicationError) throw error;
+    // Unclear: it may have gone, so the attempt stays on record and nothing is sent again.
+    const unclear = error instanceof GmailError && error.kind === "unknown";
+    await release(unclear || isTest ? {} : { followUpAttemptedAt: null }).catch(() => {});
     if (error instanceof GmailError) {
-      throw new ApplicationError(error.kind === "auth" ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR", error.message);
+      throw new ApplicationError(
+        error.kind === "auth" ? "PRECONDITION_FAILED" : "INTERNAL_SERVER_ERROR",
+        unclear ? UNCONFIRMED : error.message
+      );
     }
     throw error;
   }
+
+  // Gmail has the email. Whatever breaks from here, this is not reported as a failure.
+  const sentAt = now.toISOString();
+  try {
+    await release(isTest ? {} : { followUpSentAt: sentAt, followUpAttemptedAt: null });
+  } catch (error) {
+    console.error("[follow-up] sent, but not recorded:", (error as Error).message);
+    await release().catch(() => {});
+  }
+  await logActivity(
+    userId,
+    isTest ? "follow_up_test" : "follow_up_sent",
+    `${locked.job.title} at ${locked.job.company}, to ${to}`
+  ).catch(error => console.error("[follow-up] not logged:", (error as Error).message));
+
+  return { sentAt, to, test: isTest, messageId };
 }

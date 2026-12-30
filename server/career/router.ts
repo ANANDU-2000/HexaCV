@@ -1,7 +1,7 @@
 /** tRPC routes for recommendations, roadmaps, interview practice and the assistant. All need a signed-in user. */
 import { z } from "zod";
 import { INTERVIEW_TOPICS, MAX_ANSWER, MAX_MESSAGE, QUESTIONS_PER_SET } from "@shared/career";
-import { protectedProcedure, router } from "../_core/trpc";
+import { protectedProcedure, router, singleFlight } from "../_core/trpc";
 import {
   deleteConversation,
   getConversation,
@@ -21,7 +21,7 @@ export const careerRouter = router({
   recommendations: protectedProcedure.query(({ ctx }) => recommendations(ctx.user.id)),
   gaps: protectedProcedure.input(target).query(({ input, ctx }) => gapsFor(ctx.user.id, input)),
   roadmaps: protectedProcedure.query(({ ctx }) => listRoadmaps(ctx.user.id)),
-  createRoadmap: protectedProcedure.input(target).mutation(({ input, ctx }) => createRoadmap(ctx.user.id, input)),
+  createRoadmap: protectedProcedure.use(singleFlight).input(target).mutation(({ input, ctx }) => createRoadmap(ctx.user.id, input)),
   setActivityDone: protectedProcedure
     .input(z.object({ id, activityId: z.string().max(12), done: z.boolean() }))
     .mutation(({ input, ctx }) => setActivityDone(ctx.user.id, input.id, input.activityId, input.done)),
@@ -34,6 +34,7 @@ export const careerRouter = router({
 export const interviewRouter = router({
   list: protectedProcedure.query(({ ctx }) => listInterviews(ctx.user.id)),
   start: protectedProcedure
+    .use(singleFlight)
     .input(z.object({ topic: z.enum(INTERVIEW_TOPICS) }))
     .mutation(({ input, ctx }) => startInterview(ctx.user.id, input.topic)),
   answer: protectedProcedure
