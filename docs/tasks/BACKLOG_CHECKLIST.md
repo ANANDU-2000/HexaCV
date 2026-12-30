@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV — Living backlog checklist
 
 Prepared for: Anandu / HexaStack Solutions  

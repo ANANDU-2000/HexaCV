@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV v6 — Payments, Free/Paid Gating, Legal, Referral Program
 Prepared for: Anandu / HexaStack Solutions
 Reads with: V2 (pipeline), V3 (usage/budget), V4 (build phases A–E),

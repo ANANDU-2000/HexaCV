@@ -230,6 +230,30 @@ describe("automatic sending", () => {
     expect((await getApplication(USER, item.applicationId)).status).toBe("ready");
   });
 
+  it("does not call an accepted email failed when recording it breaks", async () => {
+    await post("Acme");
+    await run(MORNING);
+    const store = getStore();
+    const real = store.transaction.bind(store);
+    // The database fails once, right after Gmail has taken the email.
+    sendAnswer = () => {
+      vi.spyOn(store, "transaction").mockRejectedValueOnce(new Error("database away")).mockImplementation(real);
+      return new Response(JSON.stringify({ id: "msg-1" }), { status: 200 });
+    };
+    expect(await run(later(31))).toEqual({ sent: 1, prepared: 0 });
+    vi.restoreAllMocks();
+
+    const [item] = await items();
+    expect(item.status).not.toBe("failed");
+    const app = await getApplication(USER, item.applicationId);
+    expect(app.delivery).toMatchObject({ status: "sent", messageId: "msg-1" });
+    expect(app.status).toBe("applied");
+
+    await run(later(60));
+    expect((await items())[0].status).toBe("check");
+    expect(sent).toHaveLength(1);
+  });
+
   it("never resends when it is unclear whether the email went", async () => {
     sendAnswer = () => new Response("{}", { status: 500 });
     await post("Acme");

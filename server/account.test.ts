@@ -52,6 +52,63 @@ describe("account export", () => {
   });
 });
 
+describe("everything held about a person", () => {
+  async function seedAgent(userId: string) {
+    const store = getStore();
+    await store.set("automationRules", userId, { userId, status: "active" });
+    await store.set("chatCounters", userId, { userId, sent: 3 });
+    await store.set("aiUserSpend", userId, { userId, days: {} });
+    await store.set("gmailConnections", userId, { userId, email: `${userId}@gmail.test`, token: "sealed-secret", status: "connected" });
+    await store.set("gmailPending", `${userId}-ticket`, { userId, email: `${userId}@gmail.test`, token: "sealed-secret", id: `${userId}-ticket` });
+    await store.set("gmailStates", `${userId}-state`, { id: `${userId}-state`, userId });
+  }
+
+  it("is in the export, without the Gmail token", async () => {
+    const asha = await signUp("asha");
+    await seedAgent("asha");
+
+    const data = (await callerFor(asha).account.export()) as Record<string, unknown>;
+    expect(data.autoApplyRules).toMatchObject({ status: "active" });
+    expect(data.assistantUsage).toMatchObject({ sent: 3 });
+    expect(data.aiSpend).toBeTruthy();
+    expect(data.gmail).toMatchObject({ email: "asha@gmail.test", status: "connected" });
+    expect(JSON.stringify(data)).not.toContain("sealed-secret");
+  });
+
+  it("is gone after deletion, including an unfinished Gmail sign-in", async () => {
+    const asha = await signUp("asha");
+    await seedAgent("asha");
+    await seedAgent("ravi");
+
+    await callerFor(asha).account.delete({ confirm: "DELETE" });
+
+    for (const collection of ["gmailPending", "gmailStates"]) {
+      const left = await getStore().list<{ userId: string }>(collection);
+      expect(left.map(row => row.userId)).toEqual(["ravi"]);
+    }
+    expect(await getStore().get("automationRules", "asha")).toBeFalsy();
+  });
+});
+
+describe("another person's records", () => {
+  it("answer as not found", async () => {
+    const asha = await signUp("asha");
+    await signUp("ravi");
+    await seed("ravi");
+    const caller = callerFor(asha);
+    const id = "ravi-cv";
+    for (const call of [
+      () => caller.resume.get({ id }),
+      () => caller.resume.update({ id, title: "x" }),
+      () => caller.resume.delete({ id }),
+      () => caller.resume.restore({ id }),
+      () => caller.jobDescription.delete({ id: "missing" }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
+  });
+});
+
 describe("account deletion", () => {
   it("removes the person's records and keeps the payment record", async () => {
     const asha = await signUp("asha");

@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCv Security Hardening — Phase 3 (implemented) & Production Follow-ups
 
 Implementation status for the three critical findings from the technical audit,

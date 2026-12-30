@@ -70,14 +70,15 @@ function pageOrder(sections: ResumeSection[]): ResumeSectionType[] {
 
 interface ResumeEditorProps {
   resume: Resume;
-  onUpdate: (resume: Resume) => void | Promise<void>;
+  /** Resolves to false when the change could not be saved. */
+  onUpdate: (resume: Resume) => void | boolean | Promise<void | boolean>;
 }
 
 export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
   const [localResume, setLocalResume] = useState<Resume>(resume);
   const [open, setOpen] = useState<ResumeSectionType | null>("header");
   const [view, setView] = useState<"edit" | "preview">("edit");
-  const [autoSaveStatus, setAutoSaveStatus] = useState<"saved" | "saving">("saved");
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"saved" | "saving" | "failed">("saved");
   const exportPreviewRef = useRef<HTMLDivElement>(null);
   const wide = useMediaQuery("(min-width: 1024px)");
   const { isAuthenticated } = useAuth();
@@ -127,6 +128,8 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
   const historyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  /** The last save failed, so what is on screen is not stored yet. */
+  const unsavedRef = useRef(false);
 
   // Latest-value refs so the unmount cleanup can flush a pending save with the
   // most recent state instead of a stale closure snapshot.
@@ -154,15 +157,15 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
       if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
-        onUpdateRef.current(localResumeRef.current);
       }
+      if (saveTimeoutRef.current || unsavedRef.current) onUpdateRef.current(localResumeRef.current);
     };
   }, []);
 
   // Warn before closing/refreshing the tab while a save is still pending.
   useEffect(() => {
     const warnLeaving = (event: BeforeUnloadEvent) => {
-      if (saveTimeoutRef.current) {
+      if (saveTimeoutRef.current || unsavedRef.current) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -194,6 +197,15 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     }, 800);
   };
 
+  const saveNow = async (next: Resume) => {
+    setAutoSaveStatus("saving");
+    const saved = (await onUpdateRef.current(next)) !== false;
+    // A newer edit is already waiting, and its own save will report.
+    if (saveTimeoutRef.current) return;
+    unsavedRef.current = !saved;
+    setAutoSaveStatus(saved ? "saved" : "failed");
+  };
+
   // Update local resume data immediately and parent data after 1.5s debounce
   const updateResumeData = (updated: Resume) => {
     setLocalResume(updated);
@@ -205,9 +217,8 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
 
     saveTimeoutRef.current = setTimeout(() => {
       saveTimeoutRef.current = null;
-      onUpdate(updated);
       pushToHistory(updated);
-      setAutoSaveStatus("saved");
+      void saveNow(updated);
     }, 1500);
   };
 
@@ -221,8 +232,8 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
       setHistoryIndex(nextIndex);
       const prev = history[nextIndex];
       setLocalResume(prev);
-      onUpdate(prev);
-      setAutoSaveStatus("saved");
+      saveTimeoutRef.current = null;
+      void saveNow(prev);
     }
   };
 
@@ -234,8 +245,8 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
       setHistoryIndex(nextIndex);
       const next = history[nextIndex];
       setLocalResume(next);
-      onUpdate(next);
-      setAutoSaveStatus("saved");
+      saveTimeoutRef.current = null;
+      void saveNow(next);
     }
   };
 
@@ -465,7 +476,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         />
         <div className="ml-auto flex items-center gap-2">
           <span role="status" className="text-xs text-muted-foreground">
-            {autoSaveStatus === "saving" ? "Saving…" : "Saved"}
+            {autoSaveStatus === "saving" ? "Saving…" : autoSaveStatus === "failed" ? "Not saved" : "Saved"}
           </span>
           <Button variant="outline" size="icon" className="h-11 w-11" onClick={handleUndo} disabled={historyIndex <= 0} aria-label="Undo">
             <Undo className="h-4 w-4" />

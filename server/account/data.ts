@@ -5,7 +5,7 @@
 import { MESSAGES_PER_CREDIT } from "@shared/career";
 import { chatChargeId } from "../career/assistant";
 import { listCvFiles, removeCvFile } from "../cv/originals";
-import { disconnect as disconnectGmail } from "../gmail/connection";
+import { disconnect as disconnectGmail, getConnection } from "../gmail/connection";
 import { getStore } from "../store";
 
 type Row = Record<string, unknown>;
@@ -61,13 +61,24 @@ export async function exportAccount(userId: string) {
   const owned = await Promise.all(
     OWNED.map(async ([collection]) => [collection, await mine(collection, userId)] as const)
   );
-  const payments = await mine("paymentOrders", userId);
+  const [payments, autoApplyRules, assistantUsage, aiSpend, gmail] = await Promise.all([
+    mine("paymentOrders", userId),
+    store.get<Row>("automationRules", userId),
+    store.get<Row>("chatCounters", userId),
+    store.get<Row>("aiUserSpend", userId),
+    getConnection(userId),
+  ]);
   return {
     exportedAt: new Date(),
     profile,
     careerProfile,
     plan,
     creditBalance,
+    autoApplyRules,
+    assistantUsage,
+    aiSpend,
+    // The connected address, never the token that can send from it.
+    gmail: gmail && { email: gmail.email, status: gmail.status, connectedAt: gmail.connectedAt },
     ...Object.fromEntries(owned),
     payments,
   };
@@ -88,6 +99,12 @@ export async function deleteAccountData(userId: string): Promise<{ deleted: numb
   };
   // Gives the inbox permission back to Google before forgetting it.
   await disconnectGmail(userId);
+  // A sign-in that was started and never finished still names them.
+  for (const collection of ["gmailStates", "gmailPending"]) {
+    for (const row of await mine(collection, userId)) {
+      await remove(collection, row.id as string);
+    }
+  }
   // The uploaded files themselves, before their records go.
   for (const file of await listCvFiles(userId)) {
     await removeCvFile(userId, file.id);

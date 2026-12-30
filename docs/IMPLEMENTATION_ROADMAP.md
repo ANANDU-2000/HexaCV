@@ -1,5 +1,7 @@
 # Implementation roadmap
 
+> Historical plan. Pricing has since changed to: Free (2 credits a month), Starter ₹149 for 7 days, Pro ₹499 for 30 days, Pro Plus ₹999 for 30 days.
+
 Product: AI job search and application assistant for India tech, early career.
 
 **Decisions:** Firebase backend (Auth, Firestore, Storage, Cloud Functions in `asia-south1`), Vercel frontend, Razorpay ₹299 one-time 30-day Pro pass, Ledger design system, Chrome autofill in release 2.

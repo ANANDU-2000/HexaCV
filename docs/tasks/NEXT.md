@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # Next coding task after G1–G3 + F5
 
 G1–G3 legal placeholder pages, Pricing page, footer/billing legal links, F5 admin refund, and G2 evaluation opt-out are done.

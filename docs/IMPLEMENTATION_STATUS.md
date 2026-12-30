@@ -1,5 +1,7 @@
 # Implementation status
 
+> Updated 30 December 2026: Auto Apply is merged into `main`, the accent colour is `#0066CC` and there are three paid passes. Current results are in [E2E_TEST_REPORT.md](E2E_TEST_REPORT.md) and [WORKFLOW_INTEGRATION_REPORT.md](WORKFLOW_INTEGRATION_REPORT.md). The rest of this page is the record from 26 December.
+
 26 December 2026. Auto Apply is on `feat/auto-apply`, not pushed or merged. **Built and tested locally with stand-ins for Google and the AI. No real email has been sent, and this version has not been deployed.** See [TEST_REPORT.md](TEST_REPORT.md) and [AUTO_APPLY_ARCHITECTURE.md](AUTO_APPLY_ARCHITECTURE.md).
 
 ## What was already working
@@ -41,7 +43,7 @@ Everything removed is still in Git history.
 - **Resume versions** (`/cv/versions`): history, restore, copies for a job, comparison, rule-based suggestions, real DOCX export.
 - **Application tracking:** interview date, outcome note, statistics, coming interviews, save a tailored CV as a resume. Reminders are in the app only.
 - **Credits:** one credit writes a learning plan, gives a set of five questions with feedback, or covers 10 assistant messages. A failed AI call returns it.
-- **Payments:** ₹299 pass for 30 days and 60 credits, 2 free a month, test mode, webhook, refund.
+- **Payments:** Free (2 credits a month), Starter ₹149 for 7 days, Pro ₹499 for 30 days, Pro Plus ₹999 for 30 days; test mode, webhook, refund.
 - **Design and SEO:** new navigation and layout, landing and search pages, sitemap, robots, GA4 after consent.
 - **Admin:** overview with date ranges and drop-off funnel, users, job sources and listings, payments and refunds, AI cost and pause, SEO checks, support, system health, audit log.
 - **Security:** per-route rate limits, upload content checks, 1 MB body limit, redacted logs, suspended accounts blocked, data export and account deletion.
@@ -78,7 +80,6 @@ Before launch (yours):
 - Firebase Blaze and budget alert; Vercel Pro if charging.
 - Legal review of Privacy, Terms, Refund and Cookie text.
 - GA4 property and Search Console.
-- Decide the accent colour: white on `#C5622A` is 4.07:1, below the 4.5:1 guideline; `#B45621` passes.
 
 Not built (release 2 or later): Chrome autofill extension, blog and content management, editing SEO text in admin, plan and limit editing in admin, replying to support requests inside the app.
 

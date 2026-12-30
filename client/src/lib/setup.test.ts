@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupSteps } from "./setup";
+import { missingBasic, setupSteps } from "./setup";
 
 const fresh = { rule: { confirmedAt: null, resumeId: "", status: "off" }, gmail: { status: "none" } };
 const next = (...args: Parameters<typeof setupSteps>) => setupSteps(...args).find(step => !step.done)?.id;
@@ -19,5 +19,22 @@ describe("setup steps", () => {
     const on = { rule: { confirmedAt: "2026-12-26", resumeId: "cv1", status: "active" }, gmail: { status: "connected" } };
     expect(next(on, true)).toBeUndefined();
     expect(next({ ...on, gmail: { status: "expired" } }, true)).toBe("gmail");
+  });
+});
+
+describe("the basics on Home", () => {
+  const filled = { skills: ["React"], targetRoles: ["React Developer"] };
+
+  it("asks for a CV first", () => {
+    expect(missingBasic(false, { skills: [], targetRoles: [] })?.id).toBe("cv");
+  });
+
+  it("then for the career profile, while roles or skills are blank", () => {
+    expect(missingBasic(true, { skills: [], targetRoles: ["React Developer"] })?.id).toBe("profile");
+    expect(missingBasic(true, { skills: ["React"], targetRoles: [] })?.id).toBe("profile");
+  });
+
+  it("asks for nothing once both are there", () => {
+    expect(missingBasic(true, filled)).toBeNull();
   });
 });

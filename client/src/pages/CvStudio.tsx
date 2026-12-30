@@ -45,6 +45,7 @@ function CvList() {
 
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -53,8 +54,9 @@ function CvList() {
     try {
       const list = await storage.listResumes();
       setResumes(list);
+      setLoadFailed(false);
     } catch {
-      toast.error("Could not load resumes. Try again.");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -184,7 +186,19 @@ function CvList() {
         </div>
       )}
 
-      {!loading && resumes.length === 0 && (
+      {!loading && loadFailed && (
+        <div role="alert" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
+          <p className="font-display text-lg">Your CVs didn't load</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+            They are safe in your account. Check your connection and try again.
+          </p>
+          <Button variant="outline" className="mt-4 h-11" onClick={() => void refresh()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {!loading && !loadFailed && resumes.length === 0 && (
         <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
           <p className="font-display text-lg">No CV yet</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">

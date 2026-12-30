@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 ﻿# HexaCV â€” TASK_PROMPTS.md (Ready-to-Paste, One Task at a Time)
 Prepared for: Anandu / HexaStack Solutions
 Per docs/tasks/MASTER_TASKS.md Part 4: open a fresh Cursor

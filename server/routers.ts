@@ -250,7 +250,7 @@ export const appRouter = router({
       .query(async ({ input, ctx }) => {
         const resume = await db.getResume(input.id);
         if (!resume || resume.userId !== ctx.user.id) {
-          throw new Error("Resume not found or access denied");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
         }
         return resume;
       }),
@@ -321,7 +321,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getResume(input.id);
         if (!existing || existing.userId !== ctx.user.id) {
-          throw new Error("Resume not found or access denied");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
         }
         
         const updateData: any = {};
@@ -399,7 +399,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getResume(input.id);
         if (!existing || existing.userId !== ctx.user.id) {
-          throw new Error("Resume not found or access denied");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
         }
         return db.deleteResume(input.id, ctx.user.id);
       }),
@@ -409,7 +409,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getResume(input.id);
         if (!existing || existing.userId !== ctx.user.id) {
-          throw new Error("Resume not found or access denied");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Resume not found." });
         }
         return db.restoreResume(input.id, ctx.user.id);
       }),
@@ -447,7 +447,7 @@ export const appRouter = router({
       .mutation(async ({ input, ctx }) => {
         const existing = await db.getJobDescription(input.id);
         if (!existing || existing.userId !== ctx.user.id) {
-          throw new Error("Job description not found or access denied");
+          throw new TRPCError({ code: "NOT_FOUND", message: "Job description not found." });
         }
         return db.deleteJobDescription(input.id, ctx.user.id);
       }),

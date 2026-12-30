@@ -120,6 +120,8 @@ function CvScreen() {
       setSavedIds(list.map(r => r.id));
       setResume(found);
       if (!found) setError("That CV wasn't found.");
+    }).catch(() => {
+      if (current) setError("Your CV didn't load. Check your connection and refresh the page.");
     });
     return () => {
       current = false;
