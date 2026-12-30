@@ -1,3 +1,4 @@
+import NamedCheckList from "./NamedCheckList";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
@@ -67,12 +68,6 @@ export default function JDAnalyzerPanel() {
     }
   };
 
-  const scoreColor = result
-    ? result.qualityScore >= 80 ? T.success
-      : result.qualityScore >= 50 ? T.accent
-      : 'var(--destructive)'
-    : T.muted;
-
   return (
     <div className="flex flex-col sm:flex-row gap-6">
       {/* Left: input */}
@@ -136,22 +131,8 @@ export default function JDAnalyzerPanel() {
           </div>
         </div>
 
-        {result && (
-          <div className="rounded-xl border p-6 flex flex-col items-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
-            <div
-              className="flex items-center justify-center w-28 h-28 rounded-full border-4 mb-3"
-              style={{ borderColor: scoreColor }}
-            >
-              <span className="text-3xl font-extrabold" style={{ color: T.text }}>{result.qualityScore}%</span>
-            </div>
-            <p className="text-xs font-bold" style={{ color: scoreColor }}>
-              {result.qualityScore >= 80 ? 'Complete & Clear' : result.qualityScore >= 50 ? 'Moderately Clear' : 'Sparse / Unclear'}
-            </p>
-            <p className="text-[10px] mt-2 text-center" style={{ color: T.muted }}>{result.qualityScoreExplanation}</p>
-            {result.quality === "degraded" && (
-              <p className="text-[10px] mt-1" style={{ color: T.muted }}>Deterministic analysis only (AI insights unavailable)</p>
-            )}
-          </div>
+        {result?.quality === "degraded" && (
+          <p className="text-xs" style={{ color: T.muted }}>AI notes are unavailable. The checks do not need them.</p>
         )}
       </div>
 
@@ -159,6 +140,8 @@ export default function JDAnalyzerPanel() {
       <div className="flex-1 min-w-0">
         {result ? (
           <div className="space-y-4">
+            <NamedCheckList title="What the job description states" checks={result.qualityChecks ?? []} />
+
             {/* Job overview */}
             {(result.jobTitle || result.seniority || result.industry || result.domain || result.location || result.workArrangement) && (
               <ResultCard icon={Briefcase} iconColor={T.primaryText} title="Job Overview">

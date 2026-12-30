@@ -5,6 +5,7 @@
  * NO auto-modify of the stored resume, NO new DB table. The generated letter is
  * ephemeral and kept in component state.
  */
+import NamedCheckList from "./NamedCheckList";
 import { useState, useCallback } from "react";
 import { trpc } from "../lib/trpc";
 import { toast } from "sonner";
@@ -58,14 +59,6 @@ const LENGTHS = [
   { value: "standard", label: "Standard (250–400 words)" },
   { value: "detailed", label: "Detailed (400–550 words)" },
 ] as const;
-
-const QUALITY_COLORS: Record<string, string> = {
-  Excellent: T.success,
-  Strong: "var(--success)",
-  Good: T.warn,
-  "Needs Work": T.danger,
-  Incomplete: T.muted,
-};
 
 // ---------------------------------------------------------------------------
 // Component
@@ -250,17 +243,13 @@ export default function CoverLetterPanel({
       </div>
 
       {/* Main grid */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: result ? "1fr 380px" : "1fr",
-          gap: 20,
-        }}
-      >
+      <div className={`grid gap-5 grid-cols-1${result ? " lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
         {/* Left: Result */}
         {result && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-            {/* Quality bar */}
+            <NamedCheckList title="What was checked in this letter" checks={result.checks ?? []} />
+
+            {/* Draft actions */}
             <div
               style={{
                 display: "flex",
@@ -272,30 +261,7 @@ export default function CoverLetterPanel({
                 border: `1px solid ${T.outlineVariant}`,
               }}
             >
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: "#fff",
-                  background: QUALITY_COLORS[result.qualityBand?.label] || T.muted,
-                }}
-              >
-                {result.qualityScore}
-              </div>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 600, color: T.text }}>
-                  {result.qualityBand?.label || "Pending"}
-                </div>
-                <div style={{ fontSize: 12, color: T.muted }}>
-                  {result.wordCount} words &middot; {result.quality} quality
-                </div>
-              </div>
+              <div style={{ fontSize: 13, color: T.muted }}>{result.wordCount} words</div>
               <div style={{ flex: 1 }} />
               <div style={{ display: "flex", gap: 6 }}>
                 <button

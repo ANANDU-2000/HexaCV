@@ -1,8 +1,10 @@
+import NamedCheckList from "./NamedCheckList";
+import { cvChecks } from "@/lib/namedChecks";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import {
   Brain, RefreshCw, ChevronDown, ChevronRight, FileText,
-  CheckCircle2, AlertCircle, Lightbulb, ArrowUp, BarChart3,
+  CheckCircle2, AlertCircle, Lightbulb, ArrowUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
@@ -68,12 +70,6 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
     }
   };
 
-  const scoreColor = result
-    ? result.overallScore >= 80 ? T.success
-      : result.overallScore >= 50 ? T.accent
-      : 'var(--destructive)'
-    : T.muted;
-
   return (
     <div className="flex flex-col sm:flex-row gap-6">
       <h1 className="sr-only">AI resume analyzer</h1>
@@ -117,21 +113,8 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
           </div>
         </div>
 
-        {result && (
-          <div className="rounded-xl border p-6 flex flex-col items-center" style={{ borderColor: T.outlineVariant, backgroundColor: T.surface }}>
-            <div
-              className="flex items-center justify-center w-28 h-28 rounded-full border-4 mb-3"
-              style={{ borderColor: scoreColor }}
-            >
-              <span className="text-3xl font-extrabold" style={{ color: T.text }}>{result.overallScore}%</span>
-            </div>
-            <p className="text-xs font-bold" style={{ color: scoreColor }}>
-              {result.overallScore >= 80 ? 'Strong Resume' : result.overallScore >= 50 ? 'Needs Improvement' : 'Significant Gaps'}
-            </p>
-            {result.quality === "degraded" && (
-              <p className="text-[10px] mt-1" style={{ color: T.muted }}>Score only (AI insights unavailable)</p>
-            )}
-          </div>
+        {result?.quality === "degraded" && (
+          <p className="text-xs" style={{ color: T.muted }}>AI notes are unavailable. The checks below do not need them.</p>
         )}
       </div>
 
@@ -139,26 +122,7 @@ export default function AnalyzerPanel({ resumes, activeResumeId, onSelectResume 
       <div className="flex-1 min-w-0">
         {result ? (
           <div className="space-y-4">
-            {/* Category scores */}
-            <ResultCard icon={BarChart3} iconColor={T.primaryText} title="Category Scores">
-              <div className="space-y-2">
-                {result.categoryScores.map((cat: any) => (
-                  <div key={cat.id} className="flex items-center gap-3">
-                    <span className="text-xs w-28 shrink-0" style={{ color: T.muted }}>{cat.label}</span>
-                    <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: T.elevated }}>
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${cat.score}%`,
-                          backgroundColor: cat.score >= 70 ? T.success : cat.score >= 40 ? T.accent : 'var(--destructive)',
-                        }}
-                      />
-                    </div>
-                    <span className="text-xs font-bold w-8 text-right" style={{ color: T.text }}>{cat.score}</span>
-                  </div>
-                ))}
-              </div>
-            </ResultCard>
+            <NamedCheckList title="What was checked in your CV" checks={cvChecks(result)} />
 
             {/* Strengths */}
             {result.strengths?.length > 0 && (

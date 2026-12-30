@@ -9,6 +9,7 @@ import { analyzeResume } from "./aiResumeAnalyzer";
 import { analyzeJobDescription } from "./jdAnalyzer";
 import { matchResumeToJob } from "./resumeJobMatcher";
 import { optimizeResume, OPTIMIZER_SECTIONS } from "./resumeOptimizer";
+import { flatCv } from "@shared/applications";
 import { resumeHasRealContent } from "./contentValidation";
 import { nanoid } from "nanoid";
 import { extractText, parseResumeWithLLM } from "./fileParser";
@@ -733,6 +734,7 @@ export const appRouter = router({
             throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is not valid JSON." });
           }
         }
+        contentObj = flatCv(contentObj);
         if (!contentObj || typeof contentObj !== "object" || Array.isArray(contentObj)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is required to generate a cover letter." });
         }
@@ -859,6 +861,7 @@ export const appRouter = router({
             throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is not valid JSON." });
           }
         }
+        contentObj = flatCv(contentObj);
         if (!contentObj || typeof contentObj !== "object" || Array.isArray(contentObj)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is required to analyze." });
         }
@@ -1005,6 +1008,7 @@ export const appRouter = router({
             throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is not valid JSON." });
           }
         }
+        contentObj = flatCv(contentObj);
         if (!contentObj || typeof contentObj !== "object" || Array.isArray(contentObj)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is required to run the matcher." });
         }
@@ -1107,6 +1111,7 @@ export const appRouter = router({
             throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is not valid JSON." });
           }
         }
+        contentObj = flatCv(contentObj);
         if (!contentObj || typeof contentObj !== "object" || Array.isArray(contentObj)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Resume content is required to run the optimizer." });
         }

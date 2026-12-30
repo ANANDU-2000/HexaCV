@@ -34,6 +34,7 @@
  */
 
 import { addsLevel, CLAIMS_FIT, LETTER_RULES, sentences } from "@shared/writingRules";
+import type { NamedCheck } from "@shared/namedChecks";
 import { randomUUID } from "node:crypto";
 import { AI_GROUNDING_RULES, COUNTRY_GROUNDING_RULES } from "./ai/grounding";
 import { textGroundedInSource } from "./contentValidation";
@@ -97,6 +98,8 @@ export interface CoverLetterResult {
   aiAvailable: boolean;
   /** Deterministic 0–100 letter quality (NOT hiring probability). */
   qualityScore: number;
+  /** What the letter was checked for, one entry each. */
+  checks: NamedCheck[];
   qualityBand: { label: string; min: number; max: number };
   greeting: string;
   subject: string;
@@ -541,7 +544,7 @@ export function computeCoverLetterQualityScore(
   >,
   match: Awaited<ReturnType<typeof matchResumeToJob>>,
   length: CoverLetterLength
-): { score: number; breakdown: string[] } {
+): { score: number; breakdown: string[]; checks: NamedCheck[] } {
   let score = 100;
   const breakdown: string[] = [];
 
@@ -579,7 +582,36 @@ export function computeCoverLetterQualityScore(
     breakdown.push(`${jdHits} JD-aligned term(s) in the letter.`);
   }
 
-  return { score: clamp(Math.round(score)), breakdown };
+  const check = (id: string, name: string, looked: string, problem: string | null, fine: string): NamedCheck => ({
+    id,
+    name,
+    looked,
+    state: problem ? "attention" : "found",
+    details: [problem ?? fine],
+  });
+  const missingParts = [
+    !ai.greeting && "greeting",
+    !ai.subject && "subject line",
+    !ai.opening && "opening paragraph",
+    ai.bodyParagraphs.length === 0 && "body paragraphs",
+    !ai.closing && "closing paragraph",
+    !ai.signoff && "sign-off",
+  ].filter(Boolean);
+  const lengthOff = wc > 0 && (wc < range.min * 0.6 || wc > range.max * 1.4);
+  const checks = [
+    check("parts", "Parts of a letter", "Greeting, subject, opening, body, closing and sign-off",
+      missingParts.length ? `No ${missingParts.join(", ")}.` : null, "All six are there."),
+    check("length", "Length", `The word count against the ${range.label.toLowerCase()} length you chose`,
+      lengthOff ? `${wc} words. Aim for ${range.min} to ${range.max}.` : null, `${wc} words.`),
+    check("claims", "Claims", "Statements in the draft, against your CV and notes",
+      claimHits ? `${claimHits} unsupported claim(s) were kept out. Read the warnings.` : null, "No unsupported claim was detected."),
+    check("evidence", "Evidence from your CV", "Whether the letter draws on lines from your CV",
+      ai.evidenceUsed.length ? null : "The letter quotes nothing from your CV.", `${ai.evidenceUsed.length} line(s) used.`),
+    check("job", "This job", "Skills and keywords from the job description, looked for in the letter",
+      jdHits ? null : "None of the job's skills or keywords appear.", `${jdHits} of the job's terms appear.`),
+  ];
+
+  return { score: clamp(Math.round(score)), breakdown, checks };
 }
 
 // ---------------------------------------------------------------------------
@@ -1027,10 +1059,10 @@ export async function generateCoverLetter(
   // ------------------------------------------------------------------
   // 7. Deterministic quality score + merge warnings
   // ------------------------------------------------------------------
-  const { score: qualityScore, breakdown: scoreBreakdown } =
+  const { score: qualityScore, breakdown: scoreBreakdown, checks } =
     quality === "full"
       ? computeCoverLetterQualityScore(ai, match, length)
-      : { score: 0, breakdown: ["AI cover letter generation failed — no letter was produced."] };
+      : { score: 0, breakdown: ["AI cover letter generation failed — no letter was produced."], checks: [] };
 
   const warnings = unique([
     ...(quality === "degraded"
@@ -1046,6 +1078,7 @@ export async function generateCoverLetter(
     aiAvailable,
     qualityScore,
     qualityBand: qualityBand(qualityScore),
+    checks,
     greeting: quality === "full" ? ai.greeting : "",
     subject: quality === "full" ? ai.subject : "",
     opening: quality === "full" ? ai.opening : "",

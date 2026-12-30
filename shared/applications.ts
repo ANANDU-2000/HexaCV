@@ -160,6 +160,11 @@ export function mergeContent(sections: ResumeSection[]): Content {
   return Object.assign({}, ...sections.filter(s => s.visible !== false).map(s => s.content));
 }
 
+/** A CV in either stored shape, as one object. The app saves a list of sections. */
+export function flatCv(content: any): any {
+  return Array.isArray(content?.sections) ? mergeContent(content.sections) : content;
+}
+
 /** The resume as plain text, leaving out name, phone, email and address. */
 export function resumeText(content: Content): string {
   return [

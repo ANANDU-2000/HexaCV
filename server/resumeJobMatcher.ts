@@ -635,9 +635,15 @@ function requirementStatuses(
   });
 }
 
+const DEGREE_HELD = /\b(b\.?\s?tech|m\.?\s?tech|b\.e\b|m\.e\b|b\.?sc|m\.?sc|b\.?com|m\.?com|bca|mca|bba|mba|bachelor|master|ph\.?d|degree)/i;
+
 function matchEducation(requirements: Array<{ term: string; required: boolean }>, ev: ResumeEvidence) {
   const jdRequirement = requirements.map((r) => r.term);
-  const outcomes = requirementStatuses(requirements, ev);
+  // A job that asks for "a degree" is not asking for that word to appear.
+  const degreeLine = ev.educationLines.find((line) => DEGREE_HELD.test(line));
+  const outcomes = requirementStatuses(requirements, ev).map((o) =>
+    o.term === "degree" && degreeLine ? { ...o, status: "MATCH" as MatchStatus, evidence: [degreeLine] } : o,
+  );
   const counts = outcomes.filter((o) => o.status === "MATCH").length;
   const partials = outcomes.filter((o) => o.status === "PARTIAL").length;
   const status: MatchStatus =
@@ -1476,7 +1482,7 @@ export async function matchResumeToJob(
   const notes = unique([
     ...(req.note ? [req.note] : []),
     ...ai.notes,
-    ...(quality === "degraded" ? ["AI qualitative insights unavailable — score and matching are deterministic only."] : []),
+    ...(quality === "degraded" ? ["AI qualitative insights unavailable — the checks below are worked out without AI."] : []),
   ]);
 
   return {
