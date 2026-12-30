@@ -4,20 +4,23 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  /* Flat: borders separate things. Only what floats over the page casts a shadow. */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: var(--font-sans);
+  /* Flat: hairlines separate things. Only a CV sheet and what floats over the page cast a shadow. */
   --shadow-card: 0 0 #0000;
-  --shadow-float: 0 12px 32px -12px rgb(16 24 40 / 0.18);
   --shadow-sm: 0 0 #0000;
   --shadow-md: 0 0 #0000;
-  --radius-2xl: 18px;
-  --radius-3xl: 22px;
+  --shadow-paper: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 24px -8px rgb(16 24 40 / 0.12);
+  --shadow-float: 0 12px 32px -12px rgb(16 24 40 / 0.18);
+  --shadow-stage: 0 13px 50px rgb(12 40 80 / 0.12), 0 60px 90px -20px rgb(16 24 40 / 0.12);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  /* 8px for controls, 12px for panels, 16px for the framed product view. */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
   --radius-xl: var(--radius);
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -56,14 +59,23 @@
   --color-accent-warm: var(--accent-warm);
   --color-primary-dark: var(--primary-dark);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-disabled: var(--disabled);
+  --color-disabled-ink: var(--disabled-ink);
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
 }
 
 :root {
-  /* Apple style: white and light grey, near-black text, one blue, rounded cards, pill actions. */
+  /* White, a pale cool wash, near-black text and one blue. See docs/design/HEXACV_DESIGN_SYSTEM.md. */
   --ink: #1D1D1F;
   --paper: #FFFFFF;
   --surface: #FFFFFF;
@@ -79,32 +91,41 @@
   --primary-hover: #004F9F;
   --secondary: #1D1D1F;
   --secondary-foreground: #ffffff;
-  --muted: #F5F5F7;
-  --muted-foreground: #636366;
-  --accent: #0071E3;
+  --muted: #F4F6F8;
+  --muted-foreground: #5A616B;
+  --accent: #0066CC;
   --accent-foreground: #ffffff;
-  --accent-warm: #0071E3;
+  --accent-warm: #0066CC;
+  --accent-soft: #E8F2FC;
+  --accent-ink: #00539F;
   --verified-green: #067647;
   --success: #067647;
+  --success-soft: #E7F6EE;
   --warning: #B54708;
+  --warning-soft: #FEF3E6;
+  --info: #00539F;
+  --info-soft: #E8F2FC;
+  --disabled: #E9ECF0;
+  --disabled-ink: #6B727D;
   --destructive: #C4001A;
+  --destructive-soft: #FDECEE;
   --destructive-foreground: #ffffff;
-  --border: #E3E3E8;
-  --input: #D2D2D7;
-  --ring: #0071E3;
+  --border: #E1E5EA;
+  --input: #8A929E;
+  --ring: #0066CC;
   --radius: 12px;
   --dur-fast: 150ms;
-  --dur-base: 250ms;
+  --dur-base: 200ms;
   --dur-slow: 600ms;
-  --sidebar: #F5F5F7;
+  --sidebar: #F4F6F8;
   --sidebar-foreground: #1D1D1F;
   --sidebar-primary: #0066CC;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E8E8ED;
-  --sidebar-accent-foreground: #0066CC;
-  --sidebar-border: #E3E3E8;
-  --sidebar-ring: #0071E3;
-  --chart-1: #0071E3;
+  --sidebar-accent: #E3E8EE;
+  --sidebar-accent-foreground: #1D1D1F;
+  --sidebar-border: #E1E5EA;
+  --sidebar-ring: #0066CC;
+  --chart-1: #0066CC;
   --chart-2: #067647;
   --chart-3: #8944AB;
   --chart-4: #B54708;
@@ -134,13 +155,22 @@
   --accent: #0071E3;
   --accent-foreground: #ffffff;
   --accent-warm: #0071E3;
+  --accent-soft: #0B2A47;
+  --accent-ink: #9CCBFF;
   --verified-green: #5CCB95;
   --success: #5CCB95;
+  --success-soft: #0F2E20;
   --warning: #F0A04B;
+  --warning-soft: #3A2410;
+  --info: #9CCBFF;
+  --info-soft: #0B2A47;
+  --disabled: #2C2C2E;
+  --disabled-ink: #8E8E93;
   --destructive: #F97066;
+  --destructive-soft: #3D1418;
   --destructive-foreground: #000000;
   --border: #38383A;
-  --input: #48484A;
+  --input: #7C7C80;
   --ring: #2997FF;
   --chart-1: #2997FF;
   --chart-2: #5CCB95;
@@ -164,7 +194,7 @@
   }
   h1,
   h2 {
-    font-weight: 700;
+    font-weight: 600;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -224,37 +254,29 @@
 
 /* Fonts for headings. */
 .font-display {
-  font-family: var(--font-display);
   letter-spacing: -0.022em;
-  font-optical-sizing: auto;
+}
+html { font-optical-sizing: auto; }
+
+/* Type roles that Tailwind's sizes do not cover. */
+@layer components {
+  .type-display { font-size: clamp(2.625rem, 6.4vw, 5.25rem); line-height: 1; letter-spacing: -0.045em; font-weight: 500; text-wrap: balance; }
+  .type-section { font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.05; letter-spacing: -0.04em; font-weight: 500; text-wrap: balance; }
+  .type-lead { font-size: clamp(1.125rem, 1.5vw, 1.25rem); line-height: 1.5; letter-spacing: -0.01em; color: var(--muted-foreground); }
+  .type-page { font-size: clamp(1.75rem, 2.4vw, 2.125rem); line-height: 1.15; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
+  .type-title { font-size: 1.125rem; line-height: 1.35; letter-spacing: -0.01em; font-weight: 600; }
 }
 
 /* Motion: one scale of timings, transforms and opacity only. */
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
-@keyframes drift {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(3%, -4%, 0); }
-}
 
-/* For the headline: moves without fading, so it counts as painted at once. */
-@keyframes settle-in {
-  from { transform: translateY(14px); }
-  to { transform: none; }
-}
-.settle-in { animation: settle-in var(--dur-slow) var(--ease-out) both; }
 .rise-in { animation: rise-in var(--dur-slow) var(--ease-out) both; animation-delay: var(--delay, 0ms); }
-.bob { animation: bob 7s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
-.drift { animation: drift 18s ease-in-out infinite; }
 
 /* Hidden only after script marks it as below the screen, so it never hides without JavaScript. */
-[data-reveal="waiting"] { opacity: 0; transform: translateY(18px); }
+[data-reveal="waiting"] { opacity: 0; transform: translateY(16px); }
 [data-reveal="shown"] {
   transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
   transition-delay: var(--delay, 0ms);

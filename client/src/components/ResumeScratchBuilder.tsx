@@ -1,32 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ParsedResume, Experience, Project, Education, Certification, SkillCategory } from '@shared/types';
+import { Check } from 'lucide-react';
+import { nanoid } from 'nanoid';
+import { toast } from 'sonner';
+import { selectClass } from '@/components/jobs/parts';
+import { cn } from '@/lib/utils';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import {
-  AlignLeft,
-  Award,
-  Briefcase,
-  CheckCircle,
-  ChevronLeft,
-  ChevronRight,
-  Code,
-  FileText,
-  Folder,
-  Globe,
-  GraduationCap,
-  LayoutList,
-  Plus,
-  Trophy,
-  Trash2,
-  User,
-  Users,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { ParsedResume, Experience, Project, Education, Certification, SkillCategory } from '@shared/types';
-import { nanoid } from 'nanoid';
-import { toast } from 'sonner';
 import CountryLocationFields from './CountryLocationFields';
 import {
   CertificationFields,
@@ -36,8 +18,23 @@ import {
   ProjectFields,
   ReferenceFields,
   SkillCategoryFields,
-  type SectionFieldClassNames,
 } from './resume-sections/fields';
+
+const STEPS = [
+  { id: 'header', label: 'Contact details', hint: 'What an employer needs to reach you. Name and email are required.' },
+  { id: 'summary', label: 'Summary', hint: 'Two or three sentences on who you are and what you are good at.' },
+  { id: 'skills', label: 'Skills', hint: 'Group them by kind, such as languages, frameworks and tools.' },
+  { id: 'experience', label: 'Experience', hint: 'Newest job first. Say what you did and what changed.' },
+  { id: 'projects', label: 'Projects', hint: 'College, personal or work projects that show what you can build.' },
+  { id: 'education', label: 'Education', hint: 'Your highest qualification first.' },
+  { id: 'certifications', label: 'Certifications', hint: 'Only the ones that matter for the job you want.' },
+  { id: 'achievements', label: 'Achievements', hint: 'Awards, results or milestones, one at a time.' },
+  { id: 'languages', label: 'Languages', hint: 'The languages you speak, and how well.' },
+  { id: 'references', label: 'References', hint: 'People who agreed to speak for you.' },
+  { id: 'custom', label: 'Other sections', hint: 'Volunteering, publications or anything else.' },
+  { id: 'review', label: 'Check and finish', hint: 'You can change anything in the editor afterwards.' },
+] as const;
+type StepId = (typeof STEPS)[number]['id'];
 
 interface ResumeScratchBuilderProps {
   onComplete: (data: any) => void;
@@ -45,17 +42,8 @@ interface ResumeScratchBuilderProps {
   prefilledCountryCode?: string;
 }
 
-/** Wizard-styled overrides so shared section fields match this page's look. */
-const SCRATCH_FIELD_CLASSES: SectionFieldClassNames = {
-  input:
-    'rounded-lg border-border bg-muted mt-1 text-foreground',
-  label: 'font-semibold text-foreground text-xs',
-  checkbox:
-    'w-4 h-4 rounded text-primary focus:ring-primary border-border bg-muted',
-};
-
 export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefilledCountryCode }: ResumeScratchBuilderProps) {
-  const [currentStep, setCurrentStep] = useState<'header' | 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications' | 'achievements' | 'languages' | 'references' | 'custom' | 'review'>('header');
+  const [currentStep, setCurrentStep] = useState<StepId>('header');
 
   const [header, setHeader] = useState({
     name: '',
@@ -72,10 +60,7 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
   });
 
   const [summary, setSummary] = useState('');
-  const [skills, setSkills] = useState<SkillCategory[]>([
-    { category: 'Frontend', skills: ['React', 'TypeScript', 'Tailwind CSS'] },
-    { category: 'Backend', skills: ['Node.js', 'Express', 'SQL'] }
-  ]);
+  const [skills, setSkills] = useState<SkillCategory[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [educations, setEducations] = useState<Education[]>([]);
@@ -87,32 +72,17 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
   const [references, setReferences] = useState<any[]>([]);
   const [customSections, setCustomSections] = useState<any[]>([]);
 
-  const steps = [
-    { id: 'header', label: 'Header', icon: User },
-    { id: 'summary', label: 'Summary', icon: AlignLeft },
-    { id: 'skills', label: 'Skills', icon: Code },
-    { id: 'experience', label: 'Experience', icon: Briefcase },
-    { id: 'projects', label: 'Projects', icon: Folder },
-    { id: 'education', label: 'Education', icon: GraduationCap },
-    { id: 'certifications', label: 'Certifications', icon: Award },
-    { id: 'achievements', label: 'Achievements', icon: Trophy },
-    { id: 'languages', label: 'Languages', icon: Globe },
-    { id: 'references', label: 'References', icon: Users },
-    { id: 'custom', label: 'Custom', icon: LayoutList },
-    { id: 'review', label: 'Review', icon: FileText },
-  ];
-
-  const stepIndex = steps.findIndex((s) => s.id === currentStep);
+  const stepIndex = STEPS.findIndex((s) => s.id === currentStep);
   // A new section starts from its top, not wherever the last one was scrolled to.
-  const goTo = (id: string) => {
-    setCurrentStep(id as typeof currentStep);
+  const goTo = (id: StepId) => {
+    setCurrentStep(id);
     window.scrollTo({ top: 0 });
   };
   const handleNextStep = () => {
-    if (stepIndex < steps.length - 1) goTo(steps[stepIndex + 1].id);
+    if (stepIndex < STEPS.length - 1) goTo(STEPS[stepIndex + 1].id);
   };
   const handlePrevStep = () => {
-    if (stepIndex > 0) goTo(steps[stepIndex - 1].id);
+    if (stepIndex > 0) goTo(STEPS[stepIndex - 1].id);
   };
 
   const handleAddExperience = () => {
@@ -189,18 +159,17 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
   };
 
   const handleAddCustomSection = () => {
-    setCustomSections([...customSections, { id: nanoid(), title: 'Volunteer Work', items: [{ id: nanoid(), title: '', subtitle: '', description: '' }] }]);
+    setCustomSections([...customSections, { id: nanoid(), title: '', items: [{ id: nanoid(), title: '', subtitle: '', description: '' }] }]);
   };
 
   const handleAddCustomItem = (sectIdx: number) => {
-    const list = [...customSections];
-    list[sectIdx].items.push({ id: nanoid(), title: '', subtitle: '', description: '' });
-    setCustomSections(list);
+    const { items } = customSections[sectIdx];
+    patchListItem(customSections, sectIdx, { items: [...items, { id: nanoid(), title: '', subtitle: '', description: '' }] }, setCustomSections);
   };
 
   const handleFinish = () => {
     if (!header.name || !header.email) {
-      toast.error('Please complete your name and email in the Header step.');
+      toast.error('Add your name and email first.');
       setCurrentStep('header');
       return;
     }
@@ -269,681 +238,283 @@ export default function ResumeScratchBuilder({ onComplete, prefilledRole, prefil
     }
   };
 
+  const step = STEPS[stepIndex];
+  const filled = [
+    ['Name', header.name],
+    ['Email', header.email],
+    ['Summary', summary.trim() ? 'Written' : ''],
+    ['Skills', count(skills.reduce((total, group) => total + group.skills.length, 0), 'skill')],
+    ['Experience', count(experiences.length, 'job')],
+    ['Projects', count(projects.length, 'project')],
+    ['Education', count(educations.length, 'qualification')],
+    ['Certifications', count(certifications.length, 'certification')],
+    ['Achievements', count(achievements.length, 'achievement')],
+    ['Languages', count(languages.length, 'language')],
+    ['References', count(references.length, 'reference')],
+    ['Other sections', count(customSections.length, 'section')],
+  ];
+
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start text-foreground">
-      {/* Desktop Sidebar Stepper — Premium */}
-      <div className="hidden md:flex md:col-span-3 lg:col-span-3 flex-col gap-1.5 border-r border-border pr-6 sticky top-24">
-        <h3 className="text-[10px] font-extrabold text-muted-foreground uppercase tracking-[0.2em] pl-4 mb-3">Resume Steps</h3>
-        {steps.map((step, index) => {
-          const isActive = currentStep === step.id;
-          const isDone = isStepCompleted(step.id);
-          const StepIcon = step.icon;
-          return (
-            <button
-              key={step.id}
-              onClick={() => setCurrentStep(step.id as any)}
-              className={cn(
-                'flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all duration-200',
-                isActive
-                  ? 'bg-primary text-white shadow-lg scale-[1.02]'
-                  : isDone
-                    ? 'text-foreground hover:bg-muted'
-                    : 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              <span className={cn(
-                'flex items-center justify-center w-7 h-7 rounded-lg font-bold shrink-0 text-xs transition-all',
-                isActive && 'bg-white/20',
-                isDone && 'bg-primary/20 text-primary',
-                !isActive && !isDone && 'bg-muted text-muted-foreground',
-              )}>
-                {isDone ? <CheckCircle className="w-3.5 h-3.5" /> : <StepIcon className="w-3.5 h-3.5" />}
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[9px] font-bold uppercase tracking-wider opacity-60 leading-none">Step {index + 1}</span>
-                <span className="text-xs font-semibold truncate leading-tight mt-0.5">{step.label}</span>
-              </div>
-              {/* Active indicator */}
-              {isActive && <div className="ml-auto w-1 h-8 rounded-full bg-card" />}
-            </button>
-          );
-        })}
+    <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <nav aria-label="Sections" className="hidden lg:block">
+        <ol className="sticky top-6 list-none border-y border-border">
+          {STEPS.map(item => (
+            <li key={item.id} className="border-b border-border last:border-b-0">
+              <button
+                type="button"
+                aria-current={currentStep === item.id ? 'step' : undefined}
+                onClick={() => goTo(item.id)}
+                className={cn(
+                  'flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm hover:text-primary',
+                  currentStep === item.id ? 'font-semibold text-primary' : 'text-foreground'
+                )}
+              >
+                {item.label}
+                {isStepCompleted(item.id) && <Check className="size-4 text-success" aria-label="Filled in" />}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="flex items-center justify-between gap-3 lg:hidden">
+        <p className="text-sm text-muted-foreground" aria-live="polite">Section {stepIndex + 1} of {STEPS.length}</p>
+        <select aria-label="Jump to a section" value={currentStep} onChange={e => goTo(e.target.value as StepId)} className={selectClass}>
+          {STEPS.map(item => (
+            <option key={item.id} value={item.id}>{item.label}{isStepCompleted(item.id) ? ' (filled in)' : ''}</option>
+          ))}
+        </select>
       </div>
 
-      {/* Phone: where you are, and a jump to any section */}
-      <div className="w-full space-y-2 md:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-            Step {stepIndex + 1} of {steps.length}
-          </p>
-          <select
-            aria-label="Jump to a section"
-            value={currentStep}
-            onChange={e => goTo(e.target.value)}
-            className="h-11 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground"
-          >
-            {steps.map(step => (
-              <option key={step.id} value={step.id}>
-                {step.label}
-                {isStepCompleted(step.id) ? ' ✓' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }} />
-        </div>
-      </div>
+      <div className="min-w-0">
+        <h2 className="text-xl font-semibold tracking-tight">{step.label}</h2>
+        <p className="mt-1 text-muted-foreground">{step.hint}</p>
 
-      {/* Form Content Area */}
-      <div className="col-span-1 md:col-span-9 lg:col-span-9 space-y-6 w-full">
-        <Card className="border-0 bg-transparent shadow-none md:rounded-2xl md:border md:border-border md:bg-card">
-          <CardHeader className="px-0 py-0 md:border-b md:border-border md:p-6">
-            <CardTitle className="text-xl font-extrabold text-foreground flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                {(() => {
-                  const SectionIcon = steps.find((s) => s.id === currentStep)?.icon || FileText;
-                  return <SectionIcon className="h-4 w-4" />;
-                })()}
-              </div>
-              {steps.find((s) => s.id === currentStep)?.label}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground text-xs mt-1 ml-10">
-              {currentStep === 'header' && 'Provide your name, title, contact details, and social links.'}
-              {currentStep === 'summary' && 'Write a compelling professional summary.'}
-              {currentStep === 'skills' && 'Add categorized skills to make your resume keyword-rich.'}
-              {currentStep === 'experience' && 'Detail your work history and achievements.'}
-              {currentStep === 'projects' && 'Add significant side projects or work achievements.'}
-              {currentStep === 'education' && 'Add your degree, school, and academic achievements.'}
-              {currentStep === 'certifications' && 'List relevant certifications and professional courses.'}
-              {currentStep === 'achievements' && 'List key quantified achievements.'}
-              {currentStep === 'languages' && 'List languages you speak and your proficiency levels.'}
-              {currentStep === 'references' && 'Add professional references or mark them available upon request.'}
-              {currentStep === 'custom' && 'Create any additional custom sections.'}
-              {currentStep === 'review' && 'Verify details before loading into the live resume editor.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6 px-0 py-4 md:p-8">
-            {/* Header Step */}
-            {currentStep === 'header' && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-slide-up">
-                  <div>
-                    <Label htmlFor="name" className="font-semibold text-foreground text-xs">Full Name *</Label>
-                    <Input
-                      id="name"
-                      placeholder="John Doe"
-                      value={header.name}
-                      onChange={(e) => setHeader({ ...header, name: e.target.value })}
-                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="jobTitle" className="font-semibold text-foreground text-xs">Job Title *</Label>
-                    <Input
-                      id="jobTitle"
-                      placeholder="Full Stack Engineer"
-                      value={header.jobTitle}
-                      onChange={(e) => setHeader({ ...header, jobTitle: e.target.value })}
-                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="email" className="font-semibold text-foreground text-xs">Email Address *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="john@example.com"
-                      value={header.email}
-                      onChange={(e) => setHeader({ ...header, email: e.target.value })}
-                      className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                    />
-                  </div>
-                  <div className="col-span-1 md:col-span-2">
-                    <CountryLocationFields
-                      countryCode={header.countryCode}
-                      locationFields={header.locationFields}
-                      phone={header.phone}
-                      targetCountryCode={header.targetCountryCode}
-                      location={header.location}
-                      onCountryChange={(code) => setHeader({ ...header, countryCode: code })}
-                      onTargetCountryChange={(code) => setHeader({ ...header, targetCountryCode: code })}
-                      onLocationFieldChange={(fields) => setHeader({ ...header, locationFields: fields })}
-                      onPhoneChange={(phone) => setHeader({ ...header, phone })}
-                      onLocationStringChange={(location) => setHeader({ ...header, location })}
-                    />
-                  </div>
+        <div className="mt-6">
+          {currentStep === 'header' && (
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="name">Full name</Label>
+                  <Input id="name" autoComplete="name" required value={header.name} onChange={e => setHeader({ ...header, name: e.target.value })} />
                 </div>
-
-                {/* Social links */}
-                <div className="border-t border-border pt-5 space-y-4 animate-fade-slide-up">
-                  <Label className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">Social and Website Profiles</Label>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <Label htmlFor="linkedin" className="font-semibold text-foreground text-xs">LinkedIn URL</Label>
-                      <Input
-                        id="linkedin"
-                        placeholder="linkedin.com/in/username"
-                        value={header.linkedin}
-                        onChange={(e) => setHeader({ ...header, linkedin: e.target.value })}
-                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="github" className="font-semibold text-foreground text-xs">GitHub URL</Label>
-                      <Input
-                        id="github"
-                        placeholder="github.com/username"
-                        value={header.github}
-                        onChange={(e) => setHeader({ ...header, github: e.target.value })}
-                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="portfolio" className="font-semibold text-foreground text-xs">Portfolio URL</Label>
-                      <Input
-                        id="portfolio"
-                        placeholder="yourportfolio.com"
-                        value={header.portfolio}
-                        onChange={(e) => setHeader({ ...header, portfolio: e.target.value })}
-                        className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                      />
-                    </div>
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="jobTitle">Job title</Label>
+                  <Input id="jobTitle" placeholder="Frontend developer" value={header.jobTitle} onChange={e => setHeader({ ...header, jobTitle: e.target.value })} />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" autoComplete="email" required value={header.email} onChange={e => setHeader({ ...header, email: e.target.value })} />
                 </div>
               </div>
-            )}
-
-            {/* Summary Step */}
-            {currentStep === 'summary' && (
-              <div className="space-y-2 animate-fade-slide-up">
-                <Label htmlFor="summary" className="font-semibold text-foreground text-xs">Professional Summary</Label>
-                <Textarea
-                  id="summary"
-                  placeholder="Detail your professional experience, major achievements, and core skills..."
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  rows={7}
-                  className="rounded-xl border-border bg-muted p-3 mt-1 leading-relaxed text-sm text-foreground"
-                />
-              </div>
-            )}
-
-            {/* Skills Step */}
-            {currentStep === 'skills' && (
-              <div className="space-y-4 animate-fade-slide-up">
-                {skills.map((skillGroup, idx) => (
-                  <div key={idx} className="border border-border rounded-xl p-4 bg-muted space-y-3 shadow-sm">
-                    <SkillCategoryFields
-                      value={skillGroup}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(skills, idx, patch, setSkills)}
-                      action={
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setSkills(skills.filter((_, i) => i !== idx))}
-                          className="text-muted-foreground hover:text-destructive rounded-lg h-11 w-11 hover:bg-destructive/10 border border-border bg-muted"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      }
-                    />
+              <CountryLocationFields
+                countryCode={header.countryCode}
+                locationFields={header.locationFields}
+                phone={header.phone}
+                targetCountryCode={header.targetCountryCode}
+                location={header.location}
+                onCountryChange={code => setHeader(h => ({ ...h, countryCode: code }))}
+                onTargetCountryChange={code => setHeader(h => ({ ...h, targetCountryCode: code }))}
+                onLocationFieldChange={fields => setHeader(h => ({ ...h, locationFields: fields }))}
+                onPhoneChange={phone => setHeader(h => ({ ...h, phone }))}
+                onLocationStringChange={location => setHeader(h => ({ ...h, location }))}
+              />
+              <div className="grid gap-4 sm:grid-cols-3">
+                {([['linkedin', 'LinkedIn', 'linkedin.com/in/you'], ['github', 'GitHub', 'github.com/you'], ['portfolio', 'Your website', 'you.dev']] as const).map(([key, label, example]) => (
+                  <div key={key} className="space-y-1.5">
+                    <Label htmlFor={key}>{label}</Label>
+                    <Input id={key} placeholder={example} value={header[key]} onChange={e => setHeader({ ...header, [key]: e.target.value })} />
                   </div>
                 ))}
-                <Button
-                  variant="outline"
-                  onClick={() => setSkills([...skills, { category: '', skills: [] }])}
-                  className="w-full gap-2 border-2 border-dashed border-border rounded-xl py-5 bg-card text-foreground font-semibold hover:border-primary hover:bg-primary/5 hover:text-primary transition-all duration-200"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Skill Category
-                </Button>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Experience Step */}
-            {currentStep === 'experience' && (
-              <div className="space-y-5 animate-fade-slide-up">
-                {experiences.map((exp, idx) => (
-                  <div key={exp.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Experience #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setExperiences(experiences.filter((e) => e.id !== exp.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11 border border-border bg-muted"
-                      >
-                        <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Position
-                      </Button>
-                    </div>
-                    <ExperienceFields
-                      value={exp}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(experiences, idx, patch, setExperiences)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddExperience}
-                  className="w-full gap-2 border-2 border-dashed border-border rounded-xl py-5 bg-card text-foreground font-semibold hover:border-primary hover:bg-primary/5 hover:text-primary transition-all duration-200"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Professional Experience
-                </Button>
-              </div>
-            )}
+          {currentStep === 'summary' && (
+            <div className="space-y-1.5">
+              <Label htmlFor="summary">Summary</Label>
+              <Textarea id="summary" rows={7} value={summary} onChange={e => setSummary(e.target.value)} />
+            </div>
+          )}
 
-            {/* Projects Step */}
-            {currentStep === 'projects' && (
-              <div className="space-y-5 animate-fade-slide-up">
-                {projects.map((proj, idx) => (
-                  <div key={proj.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Project #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setProjects(projects.filter((p) => p.id !== proj.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
-                      >
-                        <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Project
-                      </Button>
-                    </div>
-                    <ProjectFields
-                      value={proj}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(projects, idx, patch, setProjects)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddProject}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Project Detail
-                </Button>
-              </div>
-            )}
+          {currentStep === 'skills' && (
+            <div>
+              {skills.map((group, idx) => (
+                <Entry key={idx} title={group.category || `Skill group ${idx + 1}`} onRemove={() => setSkills(skills.filter((_, i) => i !== idx))}>
+                  <SkillCategoryFields value={group} onChange={patch => patchListItem(skills, idx, patch, setSkills)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={() => setSkills([...skills, { category: '', skills: [] }])}>Add a skill group</Button>
+            </div>
+          )}
 
-            {/* Education Step */}
-            {currentStep === 'education' && (
-              <div className="space-y-5 animate-fade-slide-up">
-                {educations.map((edu, idx) => (
-                  <div key={edu.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Education #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setEducations(educations.filter((e) => e.id !== edu.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
-                      >
-                        <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Record
-                      </Button>
-                    </div>
-                    <EducationFields
-                      value={edu}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(educations, idx, patch, setEducations)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddEducation}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Education Background
-                </Button>
-              </div>
-            )}
+          {currentStep === 'experience' && (
+            <div>
+              {experiences.map((item, idx) => (
+                <Entry key={item.id} title={`Job ${idx + 1}`} onRemove={() => setExperiences(experiences.filter((_, i) => i !== idx))}>
+                  <ExperienceFields value={item} onChange={patch => patchListItem(experiences, idx, patch, setExperiences)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddExperience}>Add a job</Button>
+            </div>
+          )}
+          {currentStep === 'projects' && (
+            <div>
+              {projects.map((item, idx) => (
+                <Entry key={item.id} title={`Project ${idx + 1}`} onRemove={() => setProjects(projects.filter((_, i) => i !== idx))}>
+                  <ProjectFields value={item} onChange={patch => patchListItem(projects, idx, patch, setProjects)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddProject}>Add a project</Button>
+            </div>
+          )}
+          {currentStep === 'education' && (
+            <div>
+              {educations.map((item, idx) => (
+                <Entry key={item.id} title={`Qualification ${idx + 1}`} onRemove={() => setEducations(educations.filter((_, i) => i !== idx))}>
+                  <EducationFields value={item} onChange={patch => patchListItem(educations, idx, patch, setEducations)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddEducation}>Add a qualification</Button>
+            </div>
+          )}
+          {currentStep === 'certifications' && (
+            <div>
+              {certifications.map((item, idx) => (
+                <Entry key={item.id} title={`Certification ${idx + 1}`} onRemove={() => setCertifications(certifications.filter((_, i) => i !== idx))}>
+                  <CertificationFields value={item} onChange={patch => patchListItem(certifications, idx, patch, setCertifications)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddCertification}>Add a certification</Button>
+            </div>
+          )}
 
-            {/* Certifications Step */}
-            {currentStep === 'certifications' && (
-              <div className="space-y-5 animate-fade-slide-up">
-                {certifications.map((cert, idx) => (
-                  <div key={cert.id} className="border border-border rounded-xl p-5 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Certification #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setCertifications(certifications.filter((c) => c.id !== cert.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2.5 h-11"
-                      >
-                        <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Certification
-                      </Button>
-                    </div>
-                    <CertificationFields
-                      value={cert}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(certifications, idx, patch, setCertifications)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddCertification}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Certification
-                </Button>
-              </div>
-            )}
-
-            {/* Achievements Step */}
-            {currentStep === 'achievements' && (
-              <div className="space-y-4 animate-fade-slide-up">
-                <Label className="font-semibold text-foreground text-xs">Achievements (add major milestones and quantified successes)</Label>
-                <div className="flex gap-2 mt-1">
-                  <Input
-                    value={achievementInput}
-                    onChange={(e) => setAchievementInput(e.target.value)}
-                    placeholder="e.g., Increased system performance by 40% using memory caching."
-                    className="rounded-lg border-border bg-muted"
-                  />
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (achievementInput.trim()) {
-                        setAchievements([...achievements, achievementInput.trim()]);
-                        setAchievementInput('');
-                      }
-                    }}
-                    className="bg-primary hover:bg-primary text-white shrink-0 rounded-full"
-                  >
-                    Add
-                  </Button>
+          {currentStep === 'achievements' && (
+            <div>
+              <form
+                className="flex flex-col gap-2 sm:flex-row sm:items-end"
+                onSubmit={e => {
+                  e.preventDefault();
+                  if (!achievementInput.trim()) return;
+                  setAchievements([...achievements, achievementInput.trim()]);
+                  setAchievementInput('');
+                }}
+              >
+                <div className="flex-1 space-y-1.5">
+                  <Label htmlFor="achievement">Achievement</Label>
+                  <Input id="achievement" placeholder="First place in a college hackathon" value={achievementInput} onChange={e => setAchievementInput(e.target.value)} />
                 </div>
-                <ul className="space-y-2 mt-4">
-                  {achievements.map((ach, idx) => (
-                    <li key={idx} className="flex justify-between items-center bg-muted border border-border p-2.5 rounded-lg text-sm text-foreground shadow-sm">
-                      <span>{ach}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setAchievements(achievements.filter((_, i) => i !== idx))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg px-2 h-11"
-                      >
-                        Delete
-                      </Button>
+                <Button type="submit" variant="outline">Add</Button>
+              </form>
+              {achievements.length > 0 && (
+                <ul className="mt-6 list-none divide-y divide-border border-y border-border">
+                  {achievements.map((text, idx) => (
+                    <li key={idx} className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="min-w-0 break-words">{text}</span>
+                      <Button variant="ghost" aria-label={`Remove ${text}`} onClick={() => setAchievements(achievements.filter((_, i) => i !== idx))}>Remove</Button>
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
+              )}
+            </div>
+          )}
+          {currentStep === 'languages' && (
+            <div>
+              {languages.map((item, idx) => (
+                <Entry key={idx} title={`Language ${idx + 1}`} onRemove={() => setLanguages(languages.filter((_, i) => i !== idx))}>
+                  <LanguageFields value={item} onChange={patch => patchListItem(languages, idx, patch, setLanguages)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddLanguage}>Add a language</Button>
+            </div>
+          )}
+          {currentStep === 'references' && (
+            <div>
+              {references.map((item, idx) => (
+                <Entry key={item.id} title={`Reference ${idx + 1}`} onRemove={() => setReferences(references.filter((_, i) => i !== idx))}>
+                  <ReferenceFields value={item} onChange={patch => patchListItem(references, idx, patch, setReferences)} />
+                </Entry>
+              ))}
+              <Button variant="outline" onClick={handleAddReference}>Add a reference</Button>
+            </div>
+          )}
 
-            {/* Languages Step */}
-            {currentStep === 'languages' && (
-              <div className="space-y-4 animate-fade-slide-up">
-                {languages.map((lang, idx) => (
-                  <div key={idx} className="border border-border rounded-xl p-4 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Language #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setLanguages(languages.filter((_, i) => i !== idx))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-11"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+          {currentStep === 'custom' && (
+            <div>
+              {customSections.map((section, sectionIdx) => {
+                const change = (patch: object) => patchListItem(customSections, sectionIdx, patch, setCustomSections);
+                const changeItem = (id: string, patch: object) =>
+                  change({ items: section.items.map((item: any) => (item.id === id ? { ...item, ...patch } : item)) });
+                return (
+                  <Entry key={section.id} title={section.title || `Section ${sectionIdx + 1}`} onRemove={() => setCustomSections(customSections.filter(s => s.id !== section.id))}>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`title-${section.id}`}>Section name</Label>
+                      <Input id={`title-${section.id}`} value={section.title} onChange={e => change({ title: e.target.value })} />
                     </div>
-                    <LanguageFields
-                      value={lang}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(languages, idx, patch, setLanguages)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddLanguage}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Language
-                </Button>
-              </div>
-            )}
-
-            {/* References Step */}
-            {currentStep === 'references' && (
-              <div className="space-y-4 animate-fade-slide-up">
-                {references.map((ref, idx) => (
-                  <div key={ref.id} className="border border-border rounded-xl p-4 bg-muted space-y-4 shadow-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-foreground text-sm">Reference #{idx + 1}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setReferences(references.filter((r) => r.id !== ref.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-11"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    <ReferenceFields
-                      value={ref}
-                      classNames={SCRATCH_FIELD_CLASSES}
-                      onChange={(patch) => patchListItem(references, idx, patch, setReferences)}
-                    />
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddReference}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Reference
-                </Button>
-              </div>
-            )}
-
-            {/* Custom Sections Step */}
-            {currentStep === 'custom' && (
-              <div className="space-y-6 animate-fade-slide-up">
-                {customSections.map((sect, sectIdx) => (
-                  <div key={sect.id} className="border border-border rounded-xl p-5 space-y-4 bg-muted shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-                      <div className="w-full sm:w-2/3">
-                        <Label className="font-semibold text-foreground text-xs uppercase tracking-wider">Section Title *</Label>
-                        <Input
-                          placeholder="e.g. Volunteer Work, Publications"
-                          value={sect.title}
-                          className="font-bold text-foreground rounded-lg mt-1 border-border bg-muted"
-                          onChange={(e) => {
-                            const list = [...customSections];
-                            list[sectIdx].title = e.target.value;
-                            setCustomSections(list);
-                          }}
-                        />
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setCustomSections(customSections.filter((s) => s.id !== sect.id))}
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg h-9 mt-4 sm:mt-6 px-3 border border-border bg-muted"
-                      >
-                        <Trash2 className="w-4 h-4 mr-1.5 inline" /> Delete Section
-                      </Button>
-                    </div>
-
-                    <div className="space-y-4 pt-2">
-                      <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Items in Section</Label>
-                      {sect.items.map((item: any, itemIdx: number) => (
-                        <div key={item.id} className="border border-border bg-muted rounded-xl p-4 space-y-3 shadow-sm">
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs font-bold text-muted-foreground">Item #{itemIdx + 1}</span>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                const list = [...customSections];
-                                list[sectIdx].items = list[sectIdx].items.filter((i: any) => i.id !== item.id);
-                                setCustomSections(list);
-                              }}
-                              className="text-destructive hover:text-destructive h-11 w-11 rounded-lg hover:bg-destructive/10 border border-border bg-muted"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                              <Label className="font-semibold text-foreground text-xs">Item Title *</Label>
-                              <Input
-                                placeholder="e.g. Volunteer Coordinator"
-                                value={item.title}
-                                onChange={(e) => {
-                                  const list = [...customSections];
-                                  list[sectIdx].items[itemIdx].title = e.target.value;
-                                  setCustomSections(list);
-                                }}
-                                className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                              />
-                            </div>
-                            <div>
-                              <Label className="font-semibold text-foreground text-xs">Subtitle / Organization</Label>
-                              <Input
-                                placeholder="e.g. Red Cross"
-                                value={item.subtitle}
-                                onChange={(e) => {
-                                  const list = [...customSections];
-                                  list[sectIdx].items[itemIdx].subtitle = e.target.value;
-                                  setCustomSections(list);
-                                }}
-                                className="rounded-lg border-border bg-muted mt-1 text-foreground"
-                              />
-                            </div>
+                    {section.items.map((item: any, itemIdx: number) => (
+                      <fieldset key={item.id} className="space-y-4 rounded-lg bg-muted p-4">
+                        <legend className="sr-only">Entry {itemIdx + 1}</legend>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`t-${item.id}`}>Title</Label>
+                            <Input id={`t-${item.id}`} value={item.title} onChange={e => changeItem(item.id, { title: e.target.value })} />
                           </div>
                           <div className="space-y-1.5">
-                            <Label className="font-semibold text-foreground text-xs">Description</Label>
-                            <Textarea
-                              placeholder="Describe your role or achievements..."
-                              value={item.description}
-                              onChange={(e) => {
-                                const list = [...customSections];
-                                list[sectIdx].items[itemIdx].description = e.target.value;
-                                setCustomSections(list);
-                              }}
-                              rows={2.5}
-                              className="rounded-lg border-border bg-muted text-xs leading-relaxed text-foreground"
-                            />
+                            <Label htmlFor={`s-${item.id}`}>Organisation</Label>
+                            <Input id={`s-${item.id}`} value={item.subtitle} onChange={e => changeItem(item.id, { subtitle: e.target.value })} />
                           </div>
                         </div>
-                      ))}
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`d-${item.id}`}>Description</Label>
+                          <Textarea id={`d-${item.id}`} rows={3} value={item.description} onChange={e => changeItem(item.id, { description: e.target.value })} />
+                        </div>
+                        <Button variant="ghost" onClick={() => change({ items: section.items.filter((i: any) => i.id !== item.id) })}>Remove this entry</Button>
+                      </fieldset>
+                    ))}
+                    <Button variant="outline" onClick={() => handleAddCustomItem(sectionIdx)}>Add an entry</Button>
+                  </Entry>
+                );
+              })}
+              <Button variant="outline" onClick={handleAddCustomSection}>Add a section</Button>
+            </div>
+          )}
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAddCustomItem(sectIdx)}
-                        className="gap-1.5 rounded-lg border-border bg-muted hover:bg-muted text-foreground mt-2"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add Item
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  onClick={handleAddCustomSection}
-                  className="w-full gap-2 border-dashed border-border rounded-xl py-5 bg-muted hover:bg-muted text-foreground"
-                >
-                  <Plus className="w-4 h-4" />
-                  Add Custom Section
-                </Button>
-              </div>
-            )}
-
-            {/* Review Step — Premium Dashboard */}
-            {currentStep === 'review' && (
-              <div className="space-y-6 animate-fade-slide-up">
-                {/* Success banner */}
-                <div className="bg-primary/10 border border-primary/20 rounded-xl p-4 flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                    <CheckCircle className="w-5 h-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-primary">Ready to edit</p>
-                    <p className="text-xs text-primary mt-0.5">
-                      Check your details below, then continue. You can change anything in the editor.
-                    </p>
-                  </div>
+          {currentStep === 'review' && (
+            <dl className="divide-y divide-border border-y border-border">
+              {filled.map(([label, value]) => (
+                <div key={label} className="flex items-baseline justify-between gap-4 py-3">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className={cn('min-w-0 break-words text-right', value ? 'font-medium' : 'text-muted-foreground')}>{value || 'Not added'}</dd>
                 </div>
+              ))}
+            </dl>
+          )}
+        </div>
 
-                {/* Summary cards grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {[
-                    { label: 'Name', value: header.name || 'Not set', icon: User },
-                    { label: 'Summary', value: summary ? `${summary.slice(0, 40)}...` : 'Not set', icon: AlignLeft },
-                    { label: 'Skills', value: `${skills.reduce((a, s) => a + s.skills.length, 0)} skills`, icon: Code },
-                    { label: 'Experience', value: `${experiences.length} positions`, icon: Briefcase },
-                    { label: 'Projects', value: `${projects.length} projects`, icon: Folder },
-                    { label: 'Education', value: `${educations.length} records`, icon: GraduationCap },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-border bg-card p-4 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-                        <item.icon className="h-3.5 w-3.5" />
-                        {item.label}
-                      </div>
-                      <p className="text-sm font-bold text-foreground truncate">{item.value}</p>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Additional sections badges */}
-                <div className="flex flex-wrap gap-2">
-                  {certifications.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{certifications.length} Certifications</span>}
-                  {achievements.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{achievements.length} Achievements</span>}
-                  {languages.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{languages.length} Languages</span>}
-                  {references.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{references.length} References</span>}
-                  {customSections.length > 0 && <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground">{customSections.length} Custom</span>}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Navigation Buttons — Premium */}
-        <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0">
-          <Button
-            variant="outline"
-            onClick={handlePrevStep}
-            disabled={currentStep === 'header'}
-            className="gap-2 rounded-xl border-border bg-card px-6 py-5 font-bold text-foreground shadow-sm hover:bg-card hover:shadow-md disabled:opacity-40 transition-all duration-200"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back
-          </Button>
-
-          {currentStep !== 'review' ? (
-            <Button
-              onClick={handleNextStep}
-              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200"
-            >
-              Continue
-              <ChevronRight className="w-4 h-4" />
-            </Button>
+        <div className="mt-8 flex gap-3 border-t border-border pt-6">
+          {stepIndex > 0 && <Button size="lg" variant="outline" onClick={handlePrevStep}>Back</Button>}
+          {currentStep === 'review' ? (
+            <Button size="lg" className="flex-1 sm:flex-none" onClick={handleFinish}>Open in the editor</Button>
           ) : (
-            <Button
-              onClick={handleFinish}
-              className="bg-primary text-white font-bold gap-2 px-8 py-5 rounded-full shadow-lg hover:shadow-xl transition-all duration-200"
-            >
-              <CheckCircle className="w-4 h-4" />
-              Continue to Live Editor
-              <ChevronRight className="w-4 h-4" />
-            </Button>
+            <Button size="lg" className="flex-1 sm:flex-none" onClick={handleNextStep}>Continue</Button>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+const count = (n: number, noun: string) => (n ? `${n} ${noun}${n === 1 ? '' : 's'}` : '');
+
+/** One job, project or course: its fields under a name, with a way to take it out. */
+function Entry({ title, onRemove, children }: { title: string; onRemove: () => void; children: ReactNode }) {
+  return (
+    <section className="mb-6 space-y-4 border-b border-border pb-6">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-semibold">{title}</h3>
+        <Button variant="ghost" aria-label={`Remove ${title}`} onClick={onRemove}>Remove</Button>
+      </div>
+      {children}
+    </section>
   );
 }

@@ -1,5 +1,4 @@
-import { cn } from "@/lib/utils";
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { Button } from "@/shared/ui/button";
 import { Component, ReactNode } from "react";
 
 interface Props {
@@ -24,34 +23,21 @@ class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex items-center justify-center min-h-screen p-8 bg-background">
-          <div className="flex flex-col items-center w-full max-w-2xl p-8">
-            <AlertTriangle
-              size={48}
-              className="text-destructive mb-6 flex-shrink-0"
-            />
-
-            <h2 className="text-xl mb-4">An unexpected error occurred.</h2>
-
-            <div className="p-4 w-full rounded bg-muted overflow-auto mb-6">
-              <pre className="text-sm text-muted-foreground whitespace-break-spaces">
-                {this.state.error?.stack}
-              </pre>
+        <main className="flex min-h-screen items-center bg-background px-4 text-foreground sm:px-8">
+          <div className="mx-auto w-full max-w-xl">
+            <h1 className="type-page">This page stopped working</h1>
+            <p className="mt-3 text-muted-foreground">
+              Work saved before this is safe. Reload to carry on, or go to the start page if it happens again.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <Button onClick={() => window.location.reload()}>Reload the page</Button>
+              <Button asChild variant="outline"><a href="/">Go to HexaCV</a></Button>
             </div>
-
-            <button
-              onClick={() => window.location.reload()}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-lg",
-                "bg-primary text-primary-foreground",
-                "hover:opacity-90 cursor-pointer"
-              )}
-            >
-              <RotateCcw size={16} />
-              Reload Page
-            </button>
+            {import.meta.env.DEV && (
+              <pre className="mt-8 max-h-64 overflow-auto rounded-lg bg-muted p-4 text-xs">{this.state.error?.stack}</pre>
+            )}
           </div>
-        </div>
+        </main>
       );
     }
 

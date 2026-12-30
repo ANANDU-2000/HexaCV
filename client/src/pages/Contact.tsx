@@ -7,6 +7,7 @@ import SupportEmail from "@/components/SupportEmail";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { Section } from "@/shared/layout/AppPage";
 import LegalPageShell from "@/shared/layout/LegalPageShell";
 import { Textarea } from "@/shared/ui/textarea";
 
@@ -30,14 +31,14 @@ function RequestForm() {
   };
   return (
     <>
-      <form onSubmit={send} className="space-y-3 rounded-xl border border-border bg-card p-4">
-        <label className="block text-sm font-semibold">
+      <form onSubmit={send} className="space-y-4">
+        <label className="block text-sm font-medium">
           Subject
-          <Input value={title} onChange={e => setTitle(e.target.value)} maxLength={150} required className="mt-1 min-h-11" />
+          <Input name="subject" value={title} onChange={e => setTitle(e.target.value)} maxLength={150} required className="mt-1.5" />
         </label>
-        <label className="block text-sm font-semibold">
+        <label className="block text-sm font-medium">
           What happened?
-          <Textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={5000} required rows={6} className="mt-1" />
+          <Textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={5000} required rows={6} className="mt-1.5" />
         </label>
         <Button type="submit" className="min-h-11" disabled={create.isPending}>
           {create.isPending ? "Sending…" : "Send request"}
@@ -45,7 +46,7 @@ function RequestForm() {
       </form>
       {Boolean(mine.data?.length) && (
         <section>
-          <h2 className="font-display text-lg font-semibold">Your requests</h2>
+          <h2 className="type-title">Your requests</h2>
           <ul className="mt-2 divide-y divide-border">
             {mine.data!.map(ticket => (
               <li key={ticket.id} className="flex justify-between gap-3 py-2 text-sm">
@@ -64,20 +65,24 @@ export default function Contact() {
   const { user } = useAuth();
   return (
     <LegalPageShell title="Contact and support">
-      <div className="mt-6 flex flex-col gap-6">
-        <p className="text-sm leading-relaxed">
-          Email <SupportEmail />. For a payment problem, write from your account's email and include the payment ID shown under Plan and
-          billing.
-        </p>
-        {user && !user.suspended ? (
-          <RequestForm />
-        ) : (
-          !user && (
-            <p className="text-sm text-muted-foreground">
-              <Link href="/login" className="text-primary underline">Sign in</Link> to send a request from here.
-            </p>
-          )
-        )}
+      <div className="mt-10">
+        <Section title="Email us" note="For anything, with or without an account.">
+          <p className="text-base leading-relaxed">
+            Write to <SupportEmail />. For a payment problem, use your account's email and include the payment ID shown under Plan
+            and billing.
+          </p>
+        </Section>
+        <Section title="Send a request" note="We answer to your account's email.">
+          {user && !user.suspended ? (
+            <RequestForm />
+          ) : (
+            !user && (
+              <p className="text-base text-muted-foreground">
+                <Link href="/login?redirect=/contact" className="text-primary underline">Sign in</Link> to send a request from here.
+              </p>
+            )
+          )}
+        </Section>
       </div>
     </LegalPageShell>
   );

@@ -7,6 +7,7 @@ import ItemActions, { onError } from "@/components/automation/ItemActions";
 import type { RouterOutputs } from "@/lib/trpc";
 import { trpc } from "@/lib/trpc";
 import { headline, dayAndTime, timeOf } from "@/lib/agentHome";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { LEFT_LABEL, QUEUE_LABEL, type QueueItem } from "@shared/automation";
 import { useRef, useState } from "react";
@@ -34,7 +35,7 @@ function Event({ when, tone, tag, title, detail, open, children }: {
 }) {
   return (
     <li className="relative pl-20">
-      <span className="absolute left-0 top-3.5 w-14 text-right text-xs leading-tight text-muted-foreground">{when}</span>
+      <span className="absolute left-0 top-3.5 w-14 text-right text-xs leading-tight tabular-nums text-muted-foreground">{when}</span>
       <span aria-hidden className={`absolute left-[3.85rem] top-4 z-10 h-3 w-3 rounded-full border-2 ${DOT[tone]}`} />
       <details open={open} className={`rounded-xl border border-border ${tone === "out" ? "border-dashed" : "bg-card"}`}>
         <summary className="min-h-14 cursor-pointer list-none px-3 py-3 [&::-webkit-details-marker]:hidden">
@@ -68,7 +69,7 @@ function ItemEvent({ item, zone, now, open }: { item: QueueItem; zone: string; n
         {item.test ? "A test: it goes to your own address, not " : "To "}
         <b className="break-all">{item.to}</b>
       </p>
-      {item.quote && <p className="border-l-2 border-border pl-2 text-muted-foreground">"{item.quote}"</p>}
+      {item.quote && <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground">"{item.quote}"</p>}
       {item.why?.map(reason => <p key={reason}>{reason}</p>)}
       {item.status === "confirm" && item.askFor === "details" ? (
         <p>
@@ -101,7 +102,7 @@ function HoldButton({ label, onHeld, disabled }: { label: string; onHeld: () => 
     <button
       type="button"
       disabled={disabled}
-      className="relative min-h-12 w-full touch-none select-none overflow-hidden rounded-xl border border-foreground font-semibold disabled:opacity-50"
+      className="relative min-h-12 w-full touch-none select-none overflow-hidden rounded-lg border border-foreground font-semibold disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink"
       onPointerDown={() => {
         setDown(true);
         timer.current = setTimeout(() => {
@@ -160,35 +161,34 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
 
   return (
     <div className="space-y-4">
-      <header className="rounded-2xl bg-primary p-5 text-primary-foreground">
-        <div className="flex items-center justify-between gap-3 text-sm opacity-90">
+      <header className="rounded-xl bg-muted p-5 md:p-7">
+        <div className="flex items-center justify-between gap-3 text-sm">
           <span>{name ? `Hi, ${name}` : "Home"}</span>
           <span className="flex items-center gap-2">
-            <i aria-hidden className={`h-2 w-2 rounded-full ${paused ? "bg-warning" : "bg-success motion-safe:animate-pulse"}`} />
-            {paused ? "Paused" : "Agent on"}
-            {test && " · test mode"}
+            {test && <Badge variant="info">Test mode</Badge>}
+            <Badge variant={paused ? "warning" : "success"}>{paused ? "Paused" : "Auto Apply is on"}</Badge>
           </span>
         </div>
-        <h1 className="mt-3 font-display text-[1.7rem] leading-tight">
-          {paused ? "Paused. Nothing goes until you resume." : top.lead} {!paused && top.next && <em className="not-italic opacity-80">{top.next}</em>}
+        <h1 className="type-page mt-3">
+          {paused ? "Paused. Nothing goes until you resume." : top.lead} {!paused && top.next && <em className="not-italic text-muted-foreground">{top.next}</em>}
         </h1>
-        <dl className="mt-4 flex gap-5 text-xs opacity-90">
+        <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
           {([
             ["found", review.found],
             ["you can apply to", review.suitable],
             ["left out", leftCount],
           ] as const).map(([label, count]) => (
             <div key={label} className="flex flex-col-reverse">
-              <dt>{label}</dt>
-              <dd className="font-display text-2xl tabular-nums">{count}</dd>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-2xl font-semibold tabular-nums tracking-tight">{count}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs opacity-75">Open listings from the last {settings.maxAgeDays} days in your line of work.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Open listings from the last {settings.maxAgeDays} days in your line of work.</p>
       </header>
 
       {rule.note && (
-        <p role="alert" className="rounded-xl border border-warning bg-card px-3 py-2 text-sm">
+        <p role="alert" className="rounded-lg bg-warning-soft px-4 py-3 text-sm">
           {rule.note}{" "}
           <Link href="/auto-apply" className="font-medium underline">Open settings</Link>
         </p>
@@ -199,7 +199,7 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
         {coming.map((item, index) => <ItemEvent key={item.id} item={item} zone={zone} now={now} open={index === 0} />)}
         {asking.map((item, index) => <ItemEvent key={item.id} item={item} zone={zone} now={now} open={!coming.length && index === 0} />)}
         {byHand.slice(0, 3).map(job => (
-          <Event key={job.jobId ?? job.postId} when="Any time" tone="you" tag="Needs you" title={job.title} detail={`${job.company} · applies on their site`}>
+          <Event key={job.jobId ?? job.postId} when="Any time" tone="you" tag="Needs you" title={job.title} detail={`${job.company}. Applies on their site`}>
             {job.reasons.slice(0, 3).map(reason => <p key={reason}>{reason}</p>)}
             <div className="flex flex-wrap gap-2">
               <Button asChild className="h-11">
@@ -236,12 +236,12 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
       </ol>
 
       {review.addCity && (
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="border-y border-border py-4">
           <p className="font-semibold">Add {review.addCity.city}?</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {review.addCity.count} left-out {review.addCity.count === 1 ? "job" : "jobs"} would then fit.
           </p>
-          <Button className="mt-3 h-11" disabled={addCity.isPending} onClick={() => addTheCity(review.addCity!.city)}>
+          <Button variant="outline" className="mt-3" disabled={addCity.isPending} onClick={() => addTheCity(review.addCity!.city)}>
             Add it
           </Button>
         </div>
@@ -251,7 +251,7 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
         <Link href="/jobs/add">Paste a hiring post</Link>
       </Button>
 
-      <p className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+      <p className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
         <span>{used.today} of {Math.min(rule.dailyLimit, settings.maxDailyLimit)} today</span>
         <span>{used.month} of {Math.min(rule.monthlyLimit, settings.maxMonthlyLimit)} in 30 days</span>
         <span>{data.aiSpent ? "AI budget used up" : "AI within budget"}</span>

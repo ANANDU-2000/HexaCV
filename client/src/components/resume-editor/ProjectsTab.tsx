@@ -8,7 +8,6 @@ import { nanoid } from "nanoid";
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { ProjectFields } from "@/components/resume-sections/fields";
 
@@ -28,14 +27,10 @@ export default function ProjectsTab({
   return (
     <TabsContent value="projects" className="space-y-5">
       <WizardTabIntro
-        icon={Folder}
-        title="Projects"
         description="Showcase personal, open-source, or freelance projects with technologies used."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("projects").projects || [];
@@ -54,15 +49,15 @@ export default function ProjectsTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Project
+            <Plus />
+            Add project
           </Button>
         }
       />
 
       <div className="space-y-4">
         {(getSectionContent("projects").projects || []).length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No projects yet. Add a project to highlight your hands-on
             work.
           </p>
@@ -71,7 +66,6 @@ export default function ProjectsTab({
           (proj: any, idx: number, projects: any[]) => (
             <EditableEntryCard
               key={proj.id || idx}
-              icon={Folder}
               title={`Project ${idx + 1}`}
               index={idx}
               count={projects.length}

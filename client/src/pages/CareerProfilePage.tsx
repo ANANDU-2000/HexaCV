@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt, ToggleChip, selectClass } from "@/components/jobs/parts";
 import { trpc } from "@/lib/trpc";
+import { PageHead, Section } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -56,7 +57,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
 
   return (
     <form
-      className="space-y-6"
+      className="mt-8 [&_input]:scroll-mb-40 [&_select]:scroll-mb-40"
       onSubmit={event => {
         event.preventDefault();
         const { updatedAt, ...input } = form;
@@ -68,18 +69,19 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
         });
       }}
     >
+      <Section title="What you do" note="Matching compares these skills with the ones a listing names.">
+      <div className="space-y-6">
       <div className="space-y-2">
         <Label htmlFor="headline">Headline</Label>
-        <Input id="headline" maxLength={120} className="h-11" placeholder="Computer science graduate, web development" value={form.headline} onChange={e => update({ headline: e.target.value })} />
+        <Input id="headline" maxLength={120} placeholder="Computer science graduate, web development" value={form.headline} onChange={e => update({ headline: e.target.value })} />
       </div>
-
       <div className="space-y-2">
         <Label htmlFor="skill">Skills</Label>
         <div className="flex gap-2">
           <Input
             id="skill"
             list="skill-names"
-            className="h-11"
+           
             placeholder="Type a skill and press Enter"
             value={skill}
             onChange={e => setSkill(e.target.value)}
@@ -89,7 +91,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
               addTyped();
             }}
           />
-          <Button type="button" variant="outline" className="h-11" onClick={addTyped}>
+          <Button type="button" variant="outline" onClick={addTyped}>
             Add
           </Button>
         </div>
@@ -104,18 +106,18 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
               key={name}
               type="button"
               onClick={() => update({ skills: form.skills.filter(s => s !== name) })}
-              className="inline-flex h-9 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-3 text-sm text-primary"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-4 text-sm font-medium text-accent-ink hover:bg-destructive-soft hover:text-destructive"
               aria-label={`Remove ${name}`}
             >
               {name} <X className="h-3.5 w-3.5" />
             </button>
           ))}
         </div>
-        <Button type="button" variant="ghost" className="h-11 px-2" onClick={fromResume}>
+        <Button type="button" variant="secondary" onClick={fromResume}>
           Add skills from my latest resume
         </Button>
       </div>
-
+      <div className="grid gap-6 sm:grid-cols-2">
       <div className="space-y-2">
         <Label htmlFor="years">Years of full-time experience</Label>
         <select
@@ -133,7 +135,41 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
           ))}
         </select>
       </div>
+      <div className="space-y-2">
+        <Label htmlFor="education">Highest qualification</Label>
+        <select id="education" className={`${selectClass} w-full`} value={form.education} onChange={e => update({ education: e.target.value as CareerProfile["education"] })}>
+          {EDUCATION_LEVELS.map(level => (
+            <option key={level} value={level}>
+              {EDUCATION_LABEL[level]}
+            </option>
+          ))}
+        </select>
+      </div>
+      </div>
+      </div>
+      </Section>
 
+      <Section title="What you want" note="Up to five roles, and the kind of contract.">
+      <div className="space-y-6">
+      <div className="space-y-2">
+        <Label htmlFor="roles">Roles you want (up to five, separated by commas)</Label>
+        <Input id="roles" placeholder="Frontend developer, Data analyst" value={roles} onChange={e => setRoles(e.target.value)} />
+      </div>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Kind of job</legend>
+        <div className="flex flex-wrap gap-2">
+          {EMPLOYMENT_TYPES.map(type => (
+            <ToggleChip key={type} pressed={form.employmentTypes.includes(type)} onClick={() => update({ employmentTypes: toggle(form.employmentTypes, type) })}>
+              <span className="capitalize">{type}</span>
+            </ToggleChip>
+          ))}
+        </div>
+      </fieldset>
+      </div>
+      </Section>
+
+      <Section title="Where" note="Jobs elsewhere are marked as different, not hidden.">
+      <div className="space-y-6">
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Cities you'd work in</legend>
         <div className="flex flex-wrap gap-2">
@@ -144,10 +180,9 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
           ))}
         </div>
       </fieldset>
-
       <fieldset>
         <legend className="sr-only">States and moving</legend>
-        <details open={initial.states.length > 0} className="rounded-xl border border-border bg-card px-4">
+        <details open={initial.states.length > 0} className="border-y border-border">
         <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium">
           Or anywhere in these states{form.states.length > 0 && ` (${form.states.length} chosen)`}
         </summary>
@@ -160,11 +195,10 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
         </div>
         </details>
         <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-primary" checked={form.relocate} onChange={e => update({ relocate: e.target.checked })} />
+          <input type="checkbox" className="size-5 accent-primary" checked={form.relocate} onChange={e => update({ relocate: e.target.checked })} />
           I'd move for a job outside these places
         </label>
       </fieldset>
-
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Work mode</legend>
         <div className="flex flex-wrap gap-2">
@@ -175,50 +209,28 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
           ))}
         </div>
       </fieldset>
-
-      <div className="space-y-2">
-        <Label htmlFor="education">Highest qualification</Label>
-        <select id="education" className={`${selectClass} w-full`} value={form.education} onChange={e => update({ education: e.target.value as CareerProfile["education"] })}>
-          {EDUCATION_LEVELS.map(level => (
-            <option key={level} value={level}>
-              {EDUCATION_LABEL[level]}
-            </option>
-          ))}
-        </select>
       </div>
+      </Section>
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">Kind of job</legend>
-        <div className="flex flex-wrap gap-2">
-          {EMPLOYMENT_TYPES.map(type => (
-            <ToggleChip key={type} pressed={form.employmentTypes.includes(type)} onClick={() => update({ employmentTypes: toggle(form.employmentTypes, type) })}>
-              <span className="capitalize">{type}</span>
-            </ToggleChip>
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="space-y-2">
-        <Label htmlFor="roles">Roles you want (up to five, separated by commas)</Label>
-        <Input id="roles" className="h-11" placeholder="Frontend developer, Data analyst" value={roles} onChange={e => setRoles(e.target.value)} />
-      </div>
-
+      <Section title="Limits" note="Jobs below this pay, or at these companies, are left out.">
+      <div className="space-y-6">
       <div className="space-y-2">
         <Label htmlFor="salary">Lowest yearly pay you'd take, in lakh rupees (optional)</Label>
-        <Input id="salary" type="number" min={0} max={500} step="0.5" className="h-11" value={form.minSalaryLpa ?? ""} onChange={e => update({ minSalaryLpa: e.target.value === "" ? null : Number(e.target.value) })} />
+        <Input id="salary" type="number" min={0} max={500} step="0.5" value={form.minSalaryLpa ?? ""} onChange={e => update({ minSalaryLpa: e.target.value === "" ? null : Number(e.target.value) })} />
       </div>
-
       <div className="space-y-2">
         <Label htmlFor="excluded">Companies to leave out (separated by commas)</Label>
-        <Input id="excluded" className="h-11" value={excluded} onChange={e => setExcluded(e.target.value)} />
+        <Input id="excluded" value={excluded} onChange={e => setExcluded(e.target.value)} />
       </div>
+      </div>
+      </Section>
 
       {/* Stays in reach above the phone tabs while the long form scrolls. */}
-      <div className="sticky bottom-16 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:px-0">
-        <Button type="submit" className="h-12 flex-1" disabled={save.isPending}>
+      <div className="sticky bottom-16 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:justify-end md:px-0">
+        <Button type="submit" size="lg" className="flex-1 md:order-2 md:flex-none" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save profile"}
         </Button>
-        <Button asChild variant="outline" className="h-12">
+        <Button asChild variant="outline" size="lg">
           <Link href="/jobs">See jobs</Link>
         </Button>
       </div>
@@ -232,11 +244,10 @@ export default function CareerProfilePage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-2xl">
-        <h1 className="font-display text-3xl">Career profile</h1>
-        <p className="mt-1 mb-6 text-sm text-muted-foreground">Used to compare jobs with what you can do.</p>
-        {!user && <SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." />}
-        {user && profile.isLoading && <Skeleton className="h-96 rounded-xl" />}
+      <div>
+        <PageHead title="Career profile" intro="Used to compare jobs with what you can do. Only you change it." />
+        {!user && <div className="mt-8"><SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." /></div>}
+        {user && profile.isLoading && <Skeleton className="mt-8 h-96" />}
         {profile.isError && <p className="text-sm">{profile.error.message}</p>}
         {user && profile.data && <ProfileForm initial={profile.data} />}
       </div>

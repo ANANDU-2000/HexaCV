@@ -47,6 +47,11 @@ how to start work in Cursor.
 | [`tasks/NEXT.md`](./tasks/NEXT.md) | Next coding task pointer — **always current** |
 | [`tasks/BACKLOG_CHECKLIST.md`](./tasks/BACKLOG_CHECKLIST.md) | Living page/feature/flow/validate matrix |
 | [`user/USER_GUIDE.md`](./user/USER_GUIDE.md) | End-user guide |
+| [`design/HEXACV_DESIGN_SYSTEM.md`](./design/HEXACV_DESIGN_SYSTEM.md) | **Current** colours, type, layout and components |
+| [`design/PAGE_WIREFRAMES.md`](./design/PAGE_WIREFRAMES.md) | Wireframe and specification for every page |
+| [`design/INTERACTION_AND_MOTION_SPEC.md`](./design/INTERACTION_AND_MOTION_SPEC.md) | Motion and interaction rules |
+| [`design/REFERO_RESEARCH_LEDGER.md`](./design/REFERO_RESEARCH_LEDGER.md) | References used, page by page |
+| [`design/DESIGN_QA_REPORT.md`](./design/DESIGN_QA_REPORT.md) | Before and after, and test results |
 | [`design/DESIGN_AND_PROMPTS.md`](./design/DESIGN_AND_PROMPTS.md) | Design values & prompts |
 | [`design/TEMPLATE_REFERENCE.md`](./design/TEMPLATE_REFERENCE.md) | Template reference |
 | [`design/DOCUMENTATION_LEGACY.md`](./design/DOCUMENTATION_LEGACY.md) | Historical mega-doc — superseded |

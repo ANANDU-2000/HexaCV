@@ -14,8 +14,6 @@ import { cn } from "@/lib/utils";
 import { nanoid } from "nanoid";
 import {
   WizardTabIntro,
-  EDITOR_CONTROL_CLASS,
-  EDITOR_ADD_BUTTON_CLASS,
   EDITOR_ENTRY_CARD_CLASS,
 } from "./shared";
 
@@ -33,14 +31,10 @@ export default function CustomTab({
   return (
     <TabsContent value="custom" className="space-y-5">
       <WizardTabIntro
-        icon={LayoutList}
-        title="Custom Sections"
         description="Add volunteer work, patents, publications, or any other section."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("custom").customSections || [];
@@ -52,8 +46,8 @@ export default function CustomTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Custom Section
+            <Plus />
+            Add custom section
           </Button>
         }
       />
@@ -67,14 +61,13 @@ export default function CustomTab({
             >
               <div className="flex justify-between items-center gap-3">
                 <div className="flex-1 max-w-sm">
-                  <Label className="text-xs font-bold text-muted-foreground">
+                  <Label className="text-sm font-medium">
                     Section Title *
                   </Label>
                   <Input
                     value={sect.title}
                     placeholder="e.g. Volunteer Work, Patents"
                     className={cn(
-                      EDITOR_CONTROL_CLASS,
                       "font-bold h-9 mt-1"
                     )}
                     onChange={e => {
@@ -94,19 +87,19 @@ export default function CustomTab({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
+ className="text-muted-foreground"
                     onClick={() =>
                       moveItem("custom", sectIdx, "up")
                     }
                     disabled={sectIdx === 0}
                     title="Move Up"
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
+                    <ArrowUp />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11 text-muted-foreground hover:text-foreground"
+ className="text-muted-foreground"
                     onClick={() =>
                       moveItem("custom", sectIdx, "down")
                     }
@@ -120,12 +113,11 @@ export default function CustomTab({
                     }
                     title="Move Down"
                   >
-                    <ArrowDown className="w-3.5 h-3.5" />
+                    <ArrowDown />
                   </Button>
                   <Button
                     variant="ghost"
-                    size="sm"
-                    className="text-destructive h-8 font-bold"
+                    className="text-destructive"
                     onClick={() => {
                       const list = (
                         getSectionContent("custom")
@@ -142,15 +134,13 @@ export default function CustomTab({
               </div>
 
               {/* Items in custom section */}
-              <div className="space-y-3 bg-muted border border-border p-3 rounded-lg">
+              <div className="space-y-4 rounded-lg bg-muted p-4">
                 <div className="flex justify-between items-center">
-                  <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <span className="text-sm font-medium">
                     Section Items
                   </span>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-7 text-xs border-border hover:bg-muted"
                     onClick={() => {
                       const list = [
                         ...getSectionContent("custom")
@@ -170,7 +160,7 @@ export default function CustomTab({
                       });
                     }}
                   >
-                    Add Item
+                    Add item
                   </Button>
                 </div>
 
@@ -179,17 +169,17 @@ export default function CustomTab({
                     (item: any, itemIdx: number) => (
                       <div
                         key={item.id || itemIdx}
-                        className="border border-border p-3 rounded-md bg-muted space-y-2"
+                        className="space-y-3 border-t border-border pt-4"
                       >
                         <div className="flex justify-between items-center">
-                          <span className="text-[10px] font-bold text-muted-foreground">
+                          <span className="text-sm font-medium">
                             Item #{itemIdx + 1}
                           </span>
                           <div className="flex items-center gap-1">
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
+ className="text-muted-foreground"
                               onClick={() => {
                                 const list = [
                                   ...getSectionContent("custom")
@@ -211,12 +201,12 @@ export default function CustomTab({
                               }}
                               disabled={itemIdx === 0}
                             >
-                              <ArrowUp className="w-3 h-3" />
+                              <ArrowUp />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
+ className="text-muted-foreground"
                               onClick={() => {
                                 const list = [
                                   ...getSectionContent("custom")
@@ -241,12 +231,12 @@ export default function CustomTab({
                                 (sect.items || []).length - 1
                               }
                             >
-                              <ArrowDown className="w-3 h-3" />
+                              <ArrowDown />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 text-destructive hover:text-destructive"
+                              className="text-destructive"
                               onClick={() => {
                                 const list = [
                                   ...getSectionContent("custom")
@@ -262,21 +252,20 @@ export default function CustomTab({
                                 });
                               }}
                             >
-                              <Trash2 className="w-3 h-3" />
+                              <Trash2 />
                             </Button>
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <Label className="text-[10px]">
+                            <Label>
                               Item Title *
                             </Label>
                             <Input
                               value={item.title}
                               placeholder="e.g. Volunteer"
                               className={cn(
-                                EDITOR_CONTROL_CLASS,
                                 "h-8 text-xs"
                               )}
                               onChange={e => {
@@ -293,14 +282,13 @@ export default function CustomTab({
                             />
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-[10px]">
+                            <Label>
                               Subtitle / Organization
                             </Label>
                             <Input
                               value={item.subtitle}
                               placeholder="e.g. Red Cross"
                               className={cn(
-                                EDITOR_CONTROL_CLASS,
                                 "h-8 text-xs"
                               )}
                               onChange={e => {
@@ -319,14 +307,13 @@ export default function CustomTab({
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px]">
+                          <Label>
                             Description
                           </Label>
                           <Textarea
                             value={item.description || ""}
                             placeholder="e.g. Managed team of 15 volunteers..."
                             className={cn(
-                              EDITOR_CONTROL_CLASS,
                               "text-xs"
                             )}
                             rows={2}
@@ -354,7 +341,7 @@ export default function CustomTab({
         )}
         {(getSectionContent("custom").customSections || [])
           .length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No custom sections added. Add volunteer work,
             certifications, patents, or publications.
           </p>

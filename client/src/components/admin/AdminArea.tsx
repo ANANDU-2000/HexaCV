@@ -1,4 +1,7 @@
-import { Link, useSearch } from "wouter";
+import { selectClass } from "@/components/jobs/parts";
+import { PageHead } from "@/shared/layout/AppPage";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Ai from "./Ai";
 import Audit from "./Audit";
@@ -27,41 +30,47 @@ const VIEWS: Record<AdminTab, () => React.ReactNode> = {
 
 export default function AdminArea() {
   const { user, loading } = useAuth();
-  const requested = new URLSearchParams(useSearch()).get("tab") as AdminTab | null;
+  const [, navigate] = useLocation();
+  const requested = new URLSearchParams(useSearch()).get(
+    "tab"
+  ) as AdminTab | null;
   const tab = requested && requested in VIEWS ? requested : "overview";
 
-  if (loading) return <p className="text-sm" role="status">Loading…</p>;
+  if (loading) return <Skeleton className="h-64" />;
   // The server refuses non-admins too; this only saves them a page of errors.
-  if (user?.role !== "admin" || user.suspended) {
+  if (user?.role !== "admin" || user.suspended)
     return (
-      <div className="mx-auto max-w-md py-16 text-center">
-        <h1 className="font-display text-xl font-semibold">Admin access required</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Sign in with an administrator account to see this page.</p>
-      </div>
+      <PageHead
+        title="Admin access required"
+        intro="Sign in with an administrator account to see this page."
+      />
     );
-  }
 
   const View = VIEWS[tab];
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
-      <h1 className="font-display text-2xl font-semibold">Admin</h1>
+    <>
       {/* Wider screens have these in the sidebar. */}
-      <nav aria-label="Admin sections" className="flex flex-wrap gap-2 md:hidden">
-        {ADMIN_TABS.map(item => (
-          <Link
-            key={item.id}
-            href={`/admin?tab=${item.id}`}
-            aria-current={tab === item.id ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${
-              tab === item.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"
-            }`}
-          >
-            <item.icon className="h-4 w-4" aria-hidden="true" />
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-      <View />
-    </div>
+      <label className="mb-6 flex flex-col gap-1.5 text-sm font-medium md:hidden">
+        Admin section
+        <select
+          className={selectClass}
+          value={tab}
+          onChange={e => navigate(`/admin?tab=${e.target.value}`)}
+        >
+          {ADMIN_TABS.map(item => (
+            <option key={item.id} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <PageHead
+        title={ADMIN_TABS.find(item => item.id === tab)!.label}
+        kicker="Admin"
+      />
+      <div className="mt-8">
+        <View />
+      </div>
+    </>
   );
 }

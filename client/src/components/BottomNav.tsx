@@ -32,7 +32,7 @@ export function BottomNav() {
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 no-underline"
             >
               <tab.icon strokeWidth={active ? 2 : 1.5} className={cn("h-6 w-6", active ? "text-primary" : "text-muted-foreground")} />
-              <span className={cn("text-[11px] leading-tight", active ? "font-semibold text-primary" : "text-muted-foreground")}>
+              <span className={cn("whitespace-nowrap text-xs leading-tight tracking-tight", active ? "font-semibold text-primary" : "text-muted-foreground")}>
                 {tab.label}
               </span>
             </Link>

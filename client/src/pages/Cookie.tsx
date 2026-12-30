@@ -7,7 +7,7 @@ const p = "mt-2 text-sm leading-relaxed";
 
 export default function CookiePolicy() {
   return (
-    <LegalPageShell title="Cookie Policy">
+    <LegalPageShell title="Cookie Policy" contents>
       <div className="mt-8 flex flex-col gap-8 text-foreground">
         <section>
           <h2 className={h2}>1. Needed for the site to work</h2>

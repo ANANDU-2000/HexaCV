@@ -4,7 +4,7 @@
  */
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Download, Eye, EyeOff, Redo, Sparkles, Undo } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, Eye, EyeOff, Redo, Undo } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -410,34 +410,36 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     const name = SECTION_NAME[type];
     const movable = type !== "header";
     return (
-      <li key={type} data-section={type} className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex items-center gap-1 pr-2">
+      <li key={type} data-section={type} className="scroll-mt-4 border-b border-border">
+        <div className="flex items-center">
+          <h2 className="min-w-0 flex-1">
           <button
             type="button"
             aria-expanded={expanded}
             onClick={() => setOpen(expanded ? null : type)}
-            className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex min-h-14 w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !expanded && "-rotate-90")} aria-hidden />
-            <span className={cn("truncate font-medium", !section.visible && "text-muted-foreground line-through")}>{name}</span>
-            {isEmpty(type) && <span className="text-xs text-muted-foreground">Empty</span>}
+            <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !expanded && "-rotate-90")} aria-hidden />
+            <span className={cn("truncate font-semibold", !section.visible && "text-muted-foreground line-through")}>{name}</span>
+            {isEmpty(type) && <span className="text-sm text-muted-foreground">Empty</span>}
           </button>
+          </h2>
           {movable && (
-            <>
-              <Button variant="ghost" size="icon" className="h-11 w-9" disabled={index === 0} onClick={() => moveSection(index, -1)} aria-label={`Move ${name} up`}>
-                <ArrowUp className="h-4 w-4" />
+            <div className="flex text-muted-foreground">
+              <Button variant="ghost" size="icon" disabled={index === 0} onClick={() => moveSection(index, -1)} aria-label={`Move ${name} up`}>
+                <ArrowUp />
               </Button>
-              <Button variant="ghost" size="icon" className="h-11 w-9" disabled={index === order.length - 1} onClick={() => moveSection(index, 1)} aria-label={`Move ${name} down`}>
-                <ArrowDown className="h-4 w-4" />
+              <Button variant="ghost" size="icon" disabled={index === order.length - 1} onClick={() => moveSection(index, 1)} aria-label={`Move ${name} down`}>
+                <ArrowDown />
               </Button>
-              <Button variant="ghost" size="icon" className="h-11 w-9" onClick={() => toggleVisible(type)} aria-pressed={!section.visible} aria-label={`Hide ${name} from the CV`}>
-                {section.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4 text-muted-foreground" />}
+              <Button variant="ghost" size="icon" onClick={() => toggleVisible(type)} aria-pressed={!section.visible} aria-label={`Hide ${name} from the CV`}>
+                {section.visible ? <Eye /> : <EyeOff />}
               </Button>
-            </>
+            </div>
           )}
         </div>
         {expanded && (
-          <div className="border-t border-border p-4">
+          <div className="pb-6 pt-2">
             <Tabs value={type}>{fields(type)}</Tabs>
           </div>
         )}
@@ -454,62 +456,51 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-4 font-sans text-foreground">
-      <Link
-        href={viewPath}
-        onClick={event => {
-          event.preventDefault();
-          void leaveFor(viewPath);
-        }}
-        className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to this CV
-      </Link>
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          href={viewPath}
+          onClick={event => {
+            event.preventDefault();
+            void leaveFor(viewPath);
+          }}
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> Back to this CV
+        </Link>
+        <span role="status" className={cn("text-sm", autoSaveStatus === "failed" ? "font-medium text-destructive" : "text-muted-foreground")}>
+          {autoSaveStatus === "saving" ? "Saving…" : autoSaveStatus === "failed" ? "Not saved" : "Saved"}
+        </span>
+      </div>
 
       <h1 className="sr-only">Edit CV</h1>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <input
           aria-label="CV name"
           value={localResume.title}
           onChange={e => updateResumeData({ ...localResume, title: e.target.value })}
-          className="h-11 min-w-0 basis-full rounded-lg sm:flex-1 sm:basis-60 border border-transparent bg-transparent px-2 font-display text-2xl hover:border-border focus:border-primary focus:outline-none"
+          className="type-page -mx-2 h-12 min-w-0 basis-full rounded-lg border border-transparent bg-transparent px-2 hover:border-input focus:border-primary focus:outline-none md:flex-1 md:basis-60"
         />
-        <div className="ml-auto flex items-center gap-2">
-          <span role="status" className="text-xs text-muted-foreground">
-            {autoSaveStatus === "saving" ? "Saving…" : autoSaveStatus === "failed" ? "Not saved" : "Saved"}
-          </span>
-          <Button variant="outline" size="icon" className="h-11 w-11" onClick={handleUndo} disabled={historyIndex <= 0} aria-label="Undo">
-            <Undo className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="icon" className="h-11 w-11" onClick={handleRedo} disabled={historyIndex >= history.length - 1} aria-label="Redo">
-            <Redo className="h-4 w-4" />
-          </Button>
+        <div className="flex w-full flex-wrap gap-2 md:w-auto">
+          <Button className="flex-1 md:order-last" onClick={handleExportPDF}>Download PDF</Button>
+          {isAuthenticated && (
+            <Button variant="outline" className="flex-1" onClick={() => void leaveFor(`${viewPath}&write=1`)}>Improve the wording</Button>
+          )}
+          <Button variant="outline" className="flex-1" onClick={handleExportDOCX}>Download Word</Button>
+          <Button variant="ghost" size="icon" onClick={handleUndo} disabled={historyIndex <= 0} aria-label="Undo"><Undo /></Button>
+          <Button variant="ghost" size="icon" onClick={handleRedo} disabled={historyIndex >= history.length - 1} aria-label="Redo"><Redo /></Button>
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button variant="accent" className="h-11 flex-1 sm:flex-none" onClick={handleExportPDF}>
-          <Download className="h-4 w-4" /> Download PDF
-        </Button>
-        {isAuthenticated && (
-          <Button variant="outline" className="h-11 flex-1 sm:flex-none" onClick={() => void leaveFor(`${viewPath}&write=1`)}>
-            <Sparkles className="h-4 w-4" /> Improve the wording
-          </Button>
-        )}
-        <Button variant="ghost" className="h-11 text-muted-foreground" onClick={handleExportDOCX}>
-          Download Word
-        </Button>
-      </div>
-
       {!wide && (
-        <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border" role="group" aria-label="Edit or preview">
+        <div className="mt-5 grid grid-cols-2 border-b border-border" role="group" aria-label="Edit or preview">
           {(["edit", "preview"] as const).map(name => (
             <button
               key={name}
               type="button"
               aria-pressed={view === name}
               onClick={() => setView(name)}
-              className={cn("min-h-11 text-sm font-medium", view === name ? "bg-primary text-primary-foreground" : "bg-card")}
+              className={cn("-mb-px min-h-11 border-b-2 text-sm font-semibold", view === name ? "border-primary text-primary" : "border-transparent text-muted-foreground")}
             >
               {name === "edit" ? "Edit" : "Preview"}
             </button>
@@ -517,15 +508,15 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         </div>
       )}
 
-      <div className="mt-3 grid items-start gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid items-start gap-10 lg:grid-cols-2">
         {(wide || view === "edit") && (
-          <ul className="min-w-0 space-y-2">
+          <ul className="min-w-0 list-none lg:border-t lg:border-border">
             {row("header", 0)}
             {order.map(row)}
           </ul>
         )}
         {(wide || view === "preview") && (
-          <aside aria-label="Preview" className="min-w-0 overflow-hidden rounded-xl border border-border bg-muted lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]">
+          <aside aria-label="Preview" className="min-w-0 overflow-hidden rounded-xl bg-muted lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]">
             <EditorPreview
               resume={localResume}
               templateId={getDefaultTemplate().id}

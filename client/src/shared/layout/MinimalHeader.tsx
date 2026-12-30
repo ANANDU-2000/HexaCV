@@ -5,8 +5,7 @@ export default function MinimalHeader() {
   return (
     <header className="sticky top-0 left-0 right-0 z-50 border-b border-border bg-background/92 backdrop-blur-md">
       <div
-        className="mx-auto flex h-16 items-center px-4 sm:px-8"
-        style={{ maxWidth: 1280 }}
+        className="mx-auto flex h-16 max-w-[1264px] items-center px-4 sm:px-8"
       >
         <SiteBrand />
       </div>

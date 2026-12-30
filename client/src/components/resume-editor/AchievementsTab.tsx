@@ -3,7 +3,6 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { cn } from "@/lib/utils";
 import {
-  EDITOR_INPUT_CLASS,
 } from "./shared";
 
 export interface AchievementsTabProps {
@@ -20,13 +19,11 @@ export default function AchievementsTab({
       {/* Achievements Editor */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-foreground text-sm uppercase tracking-wider">
-            Achievements Highlights
+          <h3 className="font-medium">
+            One achievement per line
           </h3>
           <Button
             variant="outline"
-            size="sm"
-            className="h-8 rounded-lg text-xs border-border hover:bg-muted"
             onClick={() => {
               const cur =
                 getSectionContent("achievements").achievements ||
@@ -36,7 +33,7 @@ export default function AchievementsTab({
               });
             }}
           >
-            Add Achievement
+            Add achievement
           </Button>
         </div>
 
@@ -58,12 +55,11 @@ export default function AchievementsTab({
                     achievements: list,
                   });
                 }}
-                className={cn(EDITOR_INPUT_CLASS, "rounded-xl")}
+                className="flex-1"
               />
               <Button
                 variant="ghost"
-                size="sm"
-                className="text-destructive hover:text-destructive h-9"
+                className="text-destructive"
                 onClick={() => {
                   const list = (
                     getSectionContent("achievements")
@@ -80,9 +76,8 @@ export default function AchievementsTab({
           ))}
           {(getSectionContent("achievements").achievements || [])
             .length === 0 && (
-            <p className="text-xs text-muted-foreground italic">
-              No achievements added. Add key milestones to stand
-              out.
+            <p className="text-sm text-muted-foreground">
+              No achievements yet.
             </p>
           )}
         </div>

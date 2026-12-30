@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
-import { ChevronRight, FilePlus2, Loader2, Upload } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
 import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
@@ -9,7 +9,18 @@ import ParseLoader from "@/components/ParseLoader";
 import { createDraftId, saveEntryDraft } from "@/lib/entryDraft";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumeHubCard from "@/components/ResumeHubCard";
+import { PageHead } from "@/shared/layout/AppPage";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/shared/ui/alert-dialog";
 import { Button } from "@/shared/ui/button";
+import { Skeleton } from "@/shared/ui/skeleton";
 import type { Resume } from "@shared/types";
 
 /** Guest soft-cap is 3 drafts; banner at 2/3 (see ResumeBuilder / useResumeStorage). */
@@ -20,6 +31,7 @@ const GUEST_BANNER_AT = 2;
 const TOOLS = [
   { href: "/cv/versions", title: "Versions and comparison", detail: "Copy a CV for a job, compare and restore." },
   { href: "/dashboard/matcher", title: "Match a CV to a job", detail: "Paste a job description and see what lines up." },
+  { href: "/dashboard/optimizer", title: "Improve a CV for a job", detail: "Better wording from facts already in your CV." },
   { href: "/dashboard/ats", title: "ATS check", detail: "See which of a job's keywords your CV has." },
   { href: "/dashboard/analyzer", title: "CV review", detail: "Strengths, gaps and what to fix first." },
   { href: "/dashboard/jd-analyzer", title: "Read a job description", detail: "Pull out the skills and requirements it asks for." },
@@ -89,7 +101,7 @@ function CvList() {
   const confirmDelete = async () => {
     if (!pendingDeleteId) return;
     const id = pendingDeleteId;
-    const title = resumes.find((r) => r.id === id)?.title || "Resume";
+    const title = resumes.find((r) => r.id === id)?.title || "CV";
     setDeleting(true);
     try {
       await storage.deleteResume(id);
@@ -102,7 +114,7 @@ function CvList() {
             try {
               await storage.restoreResume(id);
               await refresh();
-              toast.success("Resume restored");
+              toast.success("CV restored");
             } catch {
               toast.error("Could not restore. Try again.");
             }
@@ -117,167 +129,112 @@ function CvList() {
     }
   };
 
-  return (
-    <div className="flex w-full flex-col gap-5 pb-4 font-sans">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl">My CV</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your CVs, and the tools to improve them.</p>
-        </div>
-        <div className="flex w-full gap-2 sm:w-auto">
-          <Button variant="accent" className="h-12 flex-1" onClick={handleNewResume}>
-            <FilePlus2 className="h-4 w-4" /> New CV
-          </Button>
-          <Button variant="outline" className="h-12 flex-1" onClick={() => fileInput.current?.click()} disabled={parsing}>
-            <Upload className="h-4 w-4" /> Upload a CV
-          </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept={RESUME_FILE_ACCEPT}
-            className="hidden"
-            onChange={event => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void upload(file);
-            }}
-          />
-        </div>
-      </div>
+  const removing = resumes.find(r => r.id === pendingDeleteId);
 
-      {uploadError && (
-        <p className="text-sm text-destructive" role="alert">
-          {uploadError}
-        </p>
-      )}
+  return (
+    <>
+      <PageHead
+        title="My CV"
+        intro="Applications are tailored from these."
+        actions={
+          <>
+            <Button className="flex-1" onClick={handleNewResume}>New CV</Button>
+            <Button variant="outline" className="flex-1" onClick={() => fileInput.current?.click()} disabled={parsing}>
+              Upload a CV
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept={RESUME_FILE_ACCEPT}
+              className="hidden"
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void upload(file);
+              }}
+            />
+          </>
+        }
+      />
       <ParseLoader open={parsing} phase={phase} />
 
-      {/* [guest-banner] Persistent at 2/3 of the 3-draft guest cap */}
+      {uploadError && (
+        <p className="mt-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive" role="alert">{uploadError}</p>
+      )}
+
       {showGuestBanner && (
-        <div
-          className="rounded-xl border border-warning bg-warning/10 px-4 py-3 text-sm text-foreground"
-          role="status"
-        >
-          <p className="font-semibold text-warning">
-            Guest drafts stay on this device ({guestDraftCount}/{GUEST_DRAFT_CAP})
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft px-4 py-3" role="status">
+          <p className="min-w-0 flex-1 basis-64 text-sm">
+            <span className="font-semibold">{guestDraftCount} of {GUEST_DRAFT_CAP} guest CVs used.</span> They stay on this device only. Sign in to keep them.
           </p>
-          <p className="mt-1 text-muted-foreground">
-            Sign in to sync them and free the local slot before you hit the cap.
-          </p>
-          <button
-            type="button"
-            onClick={() => setLocation("/login?convert=true")}
-            className="mt-3 min-h-11 rounded-full bg-accent-warm px-4 text-sm font-semibold text-white hover:bg-accent-warm/90"
-          >
-            Sign in to keep drafts
-          </button>
+          <Button variant="outline" onClick={() => setLocation("/login?convert=true")}>Sign in</Button>
         </div>
       )}
 
-      {/* Loading skeletons */}
-      {loading && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="h-[440px] animate-pulse rounded-2xl bg-muted"
-            />
-          ))}
-        </div>
-      )}
-
-      {!loading && loadFailed && (
-        <div role="alert" className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
-          <p className="font-display text-lg">Your CVs didn't load</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            They are safe in your account. Check your connection and try again.
-          </p>
-          <Button variant="outline" className="mt-4 h-11" onClick={() => void refresh()}>
-            Try again
-          </Button>
-        </div>
-      )}
-
-      {!loading && !loadFailed && resumes.length === 0 && (
-        <div className="rounded-2xl border border-border bg-card px-6 py-10 text-center">
-          <p className="font-display text-lg">No CV yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            Upload the one you have, or write one here. Applications are tailored from it.
-          </p>
-        </div>
-      )}
-
-      {/* [layout] Resume card grid — 1 col @375, 2–3 @1440, 3–4 @1920 */}
-      {!loading && resumes.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {resumes.map((resume) => (
-            <ResumeHubCard
-              key={resume.id}
-              resume={resume}
-              onEdit={handleOpen}
-              onDelete={setPendingDeleteId}
-            />
-          ))}
-        </div>
-      )}
-
-      <section>
-        <h2 className="font-display text-xl">Check against a job</h2>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {TOOLS.map(tool => (
-            <Link key={tool.href} href={tool.href} className="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-foreground no-underline hover:border-primary/40">
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{tool.title}</span>
-                <span className="block text-sm text-muted-foreground">{tool.detail}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Delete confirmation modal */}
-      {pendingDeleteId && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[color:var(--ink)]/60 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-resume-title"
-          onClick={() => !deleting && setPendingDeleteId(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="delete-resume-title" className="font-display text-lg font-semibold text-foreground">
-              Remove this resume?
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              It will leave your list. You can undo from the toast for a short window. Permanent
-              purge after 30 days is a follow-up.
-            </p>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={confirmDelete}
-                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent-warm text-sm font-semibold text-white hover:bg-accent-warm/90 disabled:opacity-60"
-              >
-                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Remove
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setPendingDeleteId(null)}
-                className="min-h-11 flex-1 rounded-md border border-border text-sm font-semibold text-foreground disabled:opacity-60"
-              >
-                Cancel
-              </button>
+      <section aria-label="Your CVs" aria-busy={loading} className="mt-6 rounded-xl bg-muted p-5 md:mt-8 md:p-8">
+        {loading ? (
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map(i => (
+              <div key={i} className="flex gap-4 sm:block">
+                <Skeleton className="aspect-[1/1.414] w-28 shrink-0 bg-card sm:w-full" />
+                <Skeleton className="mt-0 h-5 w-2/3 bg-card sm:mt-4" />
+              </div>
+            ))}
+          </div>
+        ) : loadFailed ? (
+          <div role="alert" className="py-8 text-center">
+            <p className="type-title">Your CVs didn't load</p>
+            <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">They are safe in your account. Check your connection and try again.</p>
+            <Button variant="outline" className="mt-5" onClick={() => void refresh()}>Try again</Button>
+          </div>
+        ) : resumes.length === 0 ? (
+          <div className="flex flex-col items-center gap-6 py-6 text-center sm:flex-row sm:justify-center sm:text-left">
+            <div aria-hidden className="aspect-[1/1.414] w-28 shrink-0 border-2 border-dashed border-input" />
+            <div className="max-w-sm">
+              <h2 className="type-title">No CV yet</h2>
+              <p className="mt-1 text-muted-foreground">Upload the one you have, or write one here.</p>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        ) : (
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {resumes.map(resume => (
+              <ResumeHubCard key={resume.id} resume={resume} onEdit={handleOpen} onDelete={setPendingDeleteId} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="type-title">Tools for a CV</h2>
+        <ul className="mt-3 grid list-none gap-x-12 border-b border-border md:grid-cols-2">
+          {TOOLS.map(tool => (
+            <li key={tool.href} className="border-t border-border">
+              <Link href={tool.href} className="flex min-h-16 items-center gap-3 py-3 text-foreground no-underline hover:text-primary">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{tool.title}</span>
+                  <span className="block text-sm text-muted-foreground">{tool.detail}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <AlertDialog open={!!pendingDeleteId} onOpenChange={open => !open && !deleting && setPendingDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this CV?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{removing?.title || "This CV"}” leaves your list. You can undo it for a few seconds afterwards.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Keep it</AlertDialogCancel>
+            <Button variant="destructive" loading={deleting} onClick={confirmDelete}>Remove</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

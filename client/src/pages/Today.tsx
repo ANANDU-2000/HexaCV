@@ -9,10 +9,11 @@ import { CAREER_TOOLS } from "@/lib/careerTools";
 import { SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
 import { trpc } from "@/lib/trpc";
+import { PageHead, WithAside } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ChevronRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "wouter";
 
 const NEXT_STEP: Record<Attention["kind"], string> = {
@@ -22,18 +23,18 @@ const NEXT_STEP: Record<Attention["kind"], string> = {
   draft: "Finish preparing",
 };
 
-function Section({ title, more, children }: { title: string; more?: { href: string; label: string }; children: React.ReactNode }) {
+function Block({ title, more, children }: { title: string; more?: { href: string; label: string }; children: ReactNode }) {
   return (
     <section>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-xl">{title}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="type-title">{title}</h2>
         {more && (
-          <Link href={more.href} className="inline-flex min-h-11 items-center text-sm font-medium text-primary">
+          <Link href={more.href} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary no-underline hover:underline">
             {more.label}
           </Link>
         )}
       </div>
-      <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{children}</div>
+      <div className="mt-1 divide-y divide-border border-y border-border">{children}</div>
     </section>
   );
 }
@@ -41,89 +42,82 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
 /** The CV and the tools, one tap from Home. */
 function Shortcuts({ resume, state }: { resume?: { id: string; title: string }; state: "loading" | "failed" | "ready" }) {
   return (
-    <aside aria-label="Shortcuts" className="space-y-6">
+    <>
       <section>
-        <h2 className="font-display text-xl">Your CV</h2>
-        <div className="mt-2 rounded-xl border border-border bg-card p-4">
-          <p className="truncate font-medium">
-            {resume?.title ?? (state === "loading" ? "Loading…" : state === "failed" ? "Your CV didn't load" : "No CV yet")}
-          </p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {resume ? "Applications are tailored from it." : state === "failed" ? "Refresh to try again." : "Upload one or write it here."}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button asChild className="h-11 flex-1">
-              <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : state === "ready" ? "/builder/upload" : "/cv"}>
-                {resume ? "Open" : state === "ready" ? "Upload a CV" : "My CV"}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="h-11 flex-1">
-              <Link href="/builder/target">New CV</Link>
-            </Button>
+        <h2 className="type-title">Your CV</h2>
+        <div className="mt-3 flex gap-4">
+          <span aria-hidden className={`flex h-20 w-[3.6rem] shrink-0 flex-col gap-1 p-2 ${resume ? "border border-border bg-card shadow-paper" : "border-2 border-dashed border-input"}`}>
+            {resume && <i className="h-1 w-3/4 bg-foreground" />}
+            {resume && ["w-full", "w-5/6", "w-full", "w-2/3", "w-full", "w-4/5"].map((w, i) => <i key={i} className={`h-0.5 bg-border ${w}`} />)}
+          </span>
+          <div className="min-w-0">
+            <p className="line-clamp-2 break-words font-semibold">
+              {resume?.title ?? (state === "loading" ? "Loading…" : state === "failed" ? "Your CV didn't load" : "No CV yet")}
+            </p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {resume ? "Applications are tailored from it." : state === "failed" ? "Refresh to try again." : "Upload one or write it here."}
+            </p>
           </div>
         </div>
-      </section>
-      <section>
-        <h2 className="font-display text-xl">Career tools</h2>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {CAREER_TOOLS.map(tool => (
-            <Link
-              key={tool.href}
-              href={tool.href}
-              className="flex min-h-24 flex-col justify-between gap-3 rounded-xl border border-border bg-card p-3 text-sm font-medium text-foreground no-underline hover:border-primary/40"
-            >
-              <tool.icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden />
-              {tool.label}
+        <div className="mt-4 flex gap-2">
+          <Button asChild variant="outline" className="flex-1">
+            <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : state === "ready" ? "/builder/upload" : "/cv"}>
+              {resume ? "Open" : state === "ready" ? "Upload a CV" : "My CV"}
             </Link>
-          ))}
+          </Button>
+          <Button asChild variant="outline" className="flex-1">
+            <Link href="/builder/target">New CV</Link>
+          </Button>
         </div>
       </section>
-    </aside>
+      <section>
+        <h2 className="type-title">Career tools</h2>
+        <ul className="mt-2 list-none divide-y divide-border border-y border-border">
+          {CAREER_TOOLS.map(tool => (
+            <li key={tool.href}>
+              <Link href={tool.href} className="flex min-h-12 items-center gap-3 text-sm font-medium text-foreground no-underline hover:text-primary">
+                <tool.icon className="size-4 text-muted-foreground" aria-hidden />
+                <span className="flex-1">{tool.label}</span>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
 
-/** How far setting up Auto Apply has got, and the way in. */
-function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
-  const next = steps.find(step => !step.done);
-  if (!next) return null;
-  const done = steps.filter(step => step.done).length;
+/** The one thing to do now. It holds the only filled button on the page. */
+function NextStep({ title, body, href, action }: { title: string; body: string; href: string; action: string }) {
   return (
-    <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
-      <p className="text-sm opacity-90">
-        Auto Apply is off · {done} of {steps.length} steps done
-      </p>
-      <h2 className="mt-2 font-display text-[1.6rem] leading-tight">
-        Set it up once. It finds, writes and sends while you do something else.
-      </h2>
-      <Button asChild className="mt-4 h-12 w-full bg-card text-foreground hover:bg-card/90 sm:w-auto">
-        <Link href="/auto-apply">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
+    <section aria-label="Next step" className="rounded-xl bg-muted p-5 md:p-7">
+      <h2 className="text-xl font-semibold leading-snug tracking-tight md:text-2xl">{title}</h2>
+      <p className="mt-2 max-w-[52ch] text-base text-muted-foreground">{body}</p>
+      <Button asChild size="lg" className="mt-5 w-full sm:w-auto">
+        <Link href={href}>{action}</Link>
       </Button>
     </section>
   );
 }
 
-/** The next thing to fill in, until the CV and profile are both there. */
-function BasicsCard({ step }: { step: NonNullable<ReturnType<typeof missingBasic>> }) {
-  return (
-    <section className="rounded-2xl border border-primary/30 bg-card p-5">
-      <h2 className="font-display text-xl">{step.title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{step.body}</p>
-      <Button asChild className="mt-4 h-12 w-full sm:w-auto">
-        <Link href={step.href}>{step.action}</Link>
-      </Button>
-    </section>
-  );
-}
+const WHY: Record<Attention["kind"], string> = {
+  interview: "Your interview is coming up. Read the job again and practise a few answers.",
+  "follow-up": "It has been a while since you applied. A short, polite message is enough.",
+  ready: "Everything is prepared. Apply on the employer's site, then mark it sent.",
+  draft: "You started this one and it isn't finished yet.",
+};
 
 function Row({ href, title, detail, note }: { href: string; title: string; detail: string; note?: string }) {
   return (
-    <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
+    <Link href={href} className="flex min-h-16 items-center gap-3 py-3 text-foreground no-underline hover:text-primary">
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title}</span>
         <span className="block truncate text-sm text-muted-foreground">{detail}</span>
-        {note && <span className="mt-0.5 block text-sm font-medium text-primary">{note}</span>}
+        {note && <span className="mt-0.5 block text-sm text-foreground sm:hidden">{note}</span>}
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      {note && <span className="hidden max-w-[45%] shrink-0 text-right text-sm text-foreground sm:block">{note}</span>}
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   );
 }
@@ -143,7 +137,7 @@ export default function Today() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 py-4">
+      <div className="mx-auto max-w-2xl space-y-4 py-8">
         <SignInPrompt title="Your job search in one place" body="Log in to see follow-ups, applications and jobs that fit you." />
         <div className="flex flex-wrap justify-center gap-2">
           <Button asChild variant="outline" className="h-11">
@@ -166,7 +160,7 @@ export default function Today() {
   const waiting = needsAttention(apps).filter(({ app, kind }) => !(kind === "ready" && queued.has(app.id)));
   const firstName = user.name?.split(" ")[0] ?? "";
   const followUps = waiting.length > 0 && (
-    <Section title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
+    <Block title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
       {waiting.slice(0, 5).map(({ app, kind }) => (
         <Row
           key={app.id}
@@ -176,7 +170,7 @@ export default function Today() {
           note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
         />
       ))}
-    </Section>
+    </Block>
   );
 
   const shortcuts = (
@@ -185,86 +179,117 @@ export default function Today() {
   // Only once both answers are in, so nothing is asked for that already exists.
   const basic = resumes.data && profile.data ? missingBasic(resumes.data.length > 0, profile.data) : null;
   const openSaved = saved.data?.filter(job => job.open) ?? [];
-  const columns = "grid gap-6 pb-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
+  const steps = overview && resumes.data ? setupSteps(overview, resumes.data.length > 0) : [];
+  const nextSetup = steps.find(step => !step.done);
+  const setupDone = steps.filter(step => step.done).length;
+  const urgent = waiting[0];
 
   if (agent.isLoading) {
     return (
-      <div className="w-full max-w-2xl py-2">
-        <Skeleton className="h-64 rounded-2xl" />
+      <div aria-busy="true">
+        <h1 className="sr-only">Home</h1>
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="mt-8 h-44 rounded-xl" />
+        <Skeleton className="mt-8 h-16" />
+        <Skeleton className="mt-3 h-16" />
       </div>
     );
   }
 
   if (overview && overview.rule.status !== "off") {
     return (
-      <div className={columns}>
-        <div className="min-w-0 space-y-6">
+      <WithAside aside={shortcuts}>
+        <div className="space-y-10">
           <AgentHome data={overview} name={firstName} />
           {followUps}
         </div>
-        {shortcuts}
-      </div>
+      </WithAside>
     );
   }
 
   return (
-    <div className={columns}>
-      <div className="min-w-0 space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-        </p>
-        <h1 className="font-display text-3xl">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
-      </div>
-
-      {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
-      {basic && <BasicsCard step={basic} />}
-      {!basic && profile.data && overview && resumes.data && <SetupCard steps={setupSteps(overview, resumes.data.length > 0)} />}
-      {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
+    <>
+      <PageHead
+        title={firstName ? `Hi, ${firstName}` : "Home"}
+        kicker={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+      />
+      <div className="mt-6 md:mt-8">
+      <WithAside aside={shortcuts}>
+      <div className="space-y-10">
+      {agent.isError && <p role="alert" className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
+      {basic ? (
+        <NextStep title={basic.title} body={basic.body} href={basic.href} action={basic.action} />
+      ) : urgent ? (
+        <NextStep
+          title={`${NEXT_STEP[urgent.kind]}: ${urgent.app.title}, ${urgent.app.company}`}
+          body={WHY[urgent.kind]}
+          href={`/applications/${urgent.app.id}`}
+          action="Open the application"
+        />
+      ) : (
+        profile.data && nextSetup && (
+          <NextStep
+            title="Set up Auto Apply"
+            body={`It finds jobs that take applications by email, writes each one and sends it from your Gmail, within limits you set. ${setupDone} of ${steps.length} steps done.`}
+            href="/auto-apply"
+            action={setupDone ? `Continue: ${nextSetup.title}` : "Start with your CV"}
+          />
+        )
+      )}
+      {applications.isError && <p role="alert" className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
       {followUps}
 
       {apps.length > 0 && (
         <section>
-          <h2 className="font-display text-xl">Where things stand</h2>
-          <div className="mt-2 grid grid-cols-4 gap-2">
+          <h2 className="type-title">Where things stand</h2>
+          <ul className="mt-3 flex list-none flex-wrap gap-x-8 border-y border-border">
             {APPLICATION_VIEWS.slice(1).map(({ id, label }) => (
-              <Link
-                key={id}
-                href={`/applications?view=${id}`}
-                className="rounded-xl border border-border bg-card p-3 text-foreground no-underline hover:border-primary/40"
-              >
-                <span className="block font-display text-2xl">{apps.filter(a => inView(a, id)).length}</span>
-                <span className="block text-xs text-muted-foreground">{label}</span>
-              </Link>
+              <li key={id}>
+                <Link href={`/applications?view=${id}`} className="flex min-h-12 items-center gap-2 text-sm text-muted-foreground no-underline hover:text-primary">
+                  {label}
+                  <span className="font-semibold tabular-nums text-foreground">{apps.filter(a => inView(a, id)).length}</span>
+                </Link>
+              </li>
             ))}
+          </ul>
+        </section>
+      )}
+
+      {!basic && urgent && profile.data && nextSetup && (
+        <section className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-border py-4">
+          <div>
+            <h2 className="type-title">Auto Apply is off</h2>
+            <p className="text-sm text-muted-foreground">{setupDone} of {steps.length} set-up steps done.</p>
           </div>
+          <Button asChild variant="outline"><Link href="/auto-apply">Continue: {nextSetup.title}</Link></Button>
         </section>
       )}
 
       {openSaved.length > 0 && (
-        <Section title="Saved jobs" more={{ href: "/saved", label: "All saved" }}>
+        <Block title="Saved jobs" more={{ href: "/saved", label: "All saved" }}>
           {openSaved.slice(0, 3).map(job => (
-            <Row key={job.jobId} href={`/jobs/${job.jobId}`} title={job.title} detail={`${job.company} · ${job.location}`} />
+            <Row key={job.jobId} href={`/jobs/${job.jobId}`} title={job.title} detail={`${job.company}, ${job.location}`} />
           ))}
-        </Section>
+        </Block>
       )}
 
       {!!jobs.data?.items.length && (
-        <Section title={jobs.data.hasProfile ? "Closest to your profile" : "Recent jobs"} more={{ href: "/jobs", label: "All jobs" }}>
+        <Block title={jobs.data.hasProfile ? "Closest to your profile" : "Recent jobs"} more={{ href: "/jobs", label: "All jobs" }}>
           {jobs.data.items.slice(0, 5).map(({ job, match }) => (
             <Row
               key={job.id}
               href={`/jobs/${job.id}`}
               title={job.title}
-              detail={`${job.company} · ${job.location} · ${listedWhen(job)}`}
+              detail={`${job.company}, ${job.location}. ${listedWhen(job)}`}
               note={(match && skillSummary(match)) || undefined}
             />
           ))}
-        </Section>
+        </Block>
       )}
       </div>
-      {shortcuts}
-    </div>
+      </WithAside>
+      </div>
+    </>
   );
 }

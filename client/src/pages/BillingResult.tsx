@@ -2,16 +2,15 @@ import type { ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import SupportEmail, { SUPPORT_EMAIL } from "@/components/SupportEmail";
 import { trpc } from "@/lib/trpc";
+import { buttonVariants } from "@/shared/ui/button";
 import LegalPageShell from "@/shared/layout/LegalPageShell";
 
 function Actions({ children }: { children: ReactNode }) {
-  return <div className="mt-6 flex flex-wrap gap-3">{children}</div>;
+  return <div className="mt-8 flex flex-col gap-3 sm:flex-row">{children}</div>;
 }
 
-const primary =
-  "inline-flex min-h-12 items-center rounded-full bg-accent-warm px-6 font-semibold text-white no-underline hover:bg-accent-warm/90";
-const secondary =
-  "inline-flex min-h-12 items-center rounded-md border border-border px-6 font-semibold text-foreground no-underline hover:bg-muted/60";
+const primary = buttonVariants({ size: "lg", className: "no-underline" });
+const secondary = buttonVariants({ variant: "outline", size: "lg", className: "text-foreground no-underline" });
 
 /** Shows what the server holds; reaching this address alone proves nothing. */
 export function PaymentSuccess() {
@@ -21,7 +20,7 @@ export function PaymentSuccess() {
 
   return (
     <LegalPageShell title={paid ? "You're on Pro" : "Your plan"}>
-      <p className="mt-4 text-muted-foreground">
+      <p className="type-lead mt-5 max-w-[34rem]">
         {paid
           ? `${usage.remaining} credits are ready. Your pass runs until ${new Date(usage.until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`
           : status.isLoading
@@ -41,13 +40,13 @@ export function PaymentFailed() {
 
   return (
     <LegalPageShell title={unverified ? "We couldn't confirm your payment" : "Payment didn't go through"}>
-      <p className="mt-4 text-muted-foreground">
+      <p className="type-lead mt-5 max-w-[34rem]">
         {unverified
           ? "If money left your account, don't pay again. Your pass turns on by itself once Razorpay confirms the payment."
           : "No Pro pass was added. If your bank shows a debit for this attempt, it is normally returned to you automatically."}
       </p>
       {unverified && (
-        <p className="mt-3 text-muted-foreground">
+        <p className="mt-3 max-w-[34rem] text-muted-foreground">
           If it hasn't after an hour, write to <SupportEmail /> with the payment reference from your bank.
         </p>
       )}

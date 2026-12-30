@@ -1,10 +1,7 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { selectClass } from '@/components/jobs/parts';
 import { cn } from '@/lib/utils';
-import { ChevronDown, Search, MapPin, Phone, Target, AlertTriangle } from 'lucide-react';
-import { Card, CardContent } from '@/shared/ui/card';
+import { Input } from '@/shared/ui/input';
 
 interface CountryLocationFieldsProps {
   countryCode: string;
@@ -14,7 +11,6 @@ interface CountryLocationFieldsProps {
   onLocationFieldChange: (fields: Record<string, string>) => void;
   onPhoneChange: (phone: string) => void;
   onLocationStringChange: (formatted: string) => void;
-  compact?: boolean;
   
   // Target country additions
   targetCountryCode?: string;
@@ -32,7 +28,6 @@ export default function CountryLocationFields({
   onLocationFieldChange,
   onPhoneChange,
   onLocationStringChange,
-  compact = false,
   targetCountryCode = '',
   onTargetCountryChange,
   location = '',
@@ -41,16 +36,7 @@ export default function CountryLocationFields({
   const [statesList, setStatesList] = useState<any[]>([]);
   const [districtsList, setDistrictsList] = useState<any[]>([]);
   
-  const [searchQuery, setSearchQuery] = useState('');
-  const [targetSearchQuery, setTargetSearchQuery] = useState('');
-  const [isCountryOpen, setIsCountryOpen] = useState(false);
-  const [isTargetCountryOpen, setIsTargetCountryOpen] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
-
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const targetDropdownRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const targetSearchRef = useRef<HTMLInputElement>(null);
 
   // Fetch countries list from API
   useEffect(() => {
@@ -114,61 +100,10 @@ export default function CountryLocationFields({
     fetchDistricts();
   }, [selectedStateObj, countryCode]);
 
-  // Close dropdown on click outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsCountryOpen(false);
-      }
-      if (targetDropdownRef.current && !targetDropdownRef.current.contains(e.target as Node)) {
-        setIsTargetCountryOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Focus search inputs
-  useEffect(() => {
-    if (isCountryOpen && searchRef.current) {
-      setTimeout(() => searchRef.current?.focus(), 50);
-    }
-  }, [isCountryOpen]);
-
-  useEffect(() => {
-    if (isTargetCountryOpen && targetSearchRef.current) {
-      setTimeout(() => targetSearchRef.current?.focus(), 50);
-    }
-  }, [isTargetCountryOpen]);
-
   const selectedCountry = useMemo(() => countriesList.find((c) => c.code === countryCode), [countriesList, countryCode]);
-  const selectedTargetCountry = useMemo(() => countriesList.find((c) => c.code === targetCountryCode), [countriesList, targetCountryCode]);
 
   const priorityCountries = useMemo(() => countriesList.filter((c) => c.isPriority), [countriesList]);
   const otherCountries = useMemo(() => countriesList.filter((c) => !c.isPriority), [countriesList]);
-
-  // Search filter lists
-  const filteredCountries = useMemo(() => {
-    if (!searchQuery.trim()) return null;
-    const q = searchQuery.toLowerCase();
-    return countriesList.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.dialCode.includes(q)
-    );
-  }, [searchQuery, countriesList]);
-
-  const filteredTargetCountries = useMemo(() => {
-    if (!targetSearchQuery.trim()) return null;
-    const q = targetSearchQuery.toLowerCase();
-    return countriesList.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.dialCode.includes(q)
-    );
-  }, [targetSearchQuery, countriesList]);
 
   // Address Composition
   const composeAddress = (country: any, fields: Record<string, string>) => {
@@ -222,8 +157,6 @@ export default function CountryLocationFields({
   const handleCountrySelect = (code: string) => {
     const nextC = countriesList.find(c => c.code === code);
     onCountryChange(code);
-    setIsCountryOpen(false);
-    setSearchQuery('');
     onLocationFieldChange({});
     onLocationStringChange('');
 
@@ -247,14 +180,6 @@ export default function CountryLocationFields({
     }
   };
 
-  const handleTargetCountrySelect = (code: string) => {
-    if (onTargetCountryChange) {
-      onTargetCountryChange(code);
-    }
-    setIsTargetCountryOpen(false);
-    setTargetSearchQuery('');
-  };
-
   const handleLocationFieldUpdate = (key: string, value: string) => {
     const updated = { ...locationFields, [key]: value };
     onLocationFieldChange(updated);
@@ -271,357 +196,103 @@ export default function CountryLocationFields({
     }
   };
 
-  // ── Render Helpers ──────────────────────────────────────────────────────────
-
-  const labelCls = compact ? 'text-xs' : 'text-sm font-semibold text-foreground';
-  const gapCls = compact ? 'gap-3' : 'gap-4';
-
-  const renderCountryItem = (country: any, isTarget: boolean) => (
-    <button
-      key={country.code}
-      type="button"
-      onClick={() => isTarget ? handleTargetCountrySelect(country.code) : handleCountrySelect(country.code)}
-      className={cn(
-        'w-full flex items-center gap-2 px-3 py-2 text-left text-sm transition-all rounded-lg my-0.5',
-        'hover:bg-primary/10 hover:text-success hover:translate-x-1 duration-150',
-        (isTarget ? targetCountryCode : countryCode) === country.code 
-          ? 'bg-primary text-white font-semibold' 
-          : 'text-foreground'
-      )}
-    >
-      <span className="text-base leading-none shrink-0">{country.flag}</span>
-      <span className="flex-1 truncate font-medium">{country.name}</span>
-      <span className={cn('text-[10px] font-mono shrink-0', (isTarget ? targetCountryCode : countryCode) === country.code ? 'text-primary-foreground' : 'text-muted-foreground')}>{country.dialCode}</span>
-    </button>
+  const countryOptions = (
+    <>
+      <optgroup label="Common">
+        {priorityCountries.map(c => <option key={c.code} value={c.code}>{c.name} ({c.dialCode})</option>)}
+      </optgroup>
+      <optgroup label="All countries">
+        {otherCountries.map(c => <option key={c.code} value={c.code}>{c.name} ({c.dialCode})</option>)}
+      </optgroup>
+    </>
   );
+  const stateLabel = countryCode === 'AE' ? 'Emirate' : countryCode === 'CA' ? 'Province or territory' : countryCode === 'GB' ? 'Nation' : 'State';
+  const address = selectedCountry ? composeAddress(selectedCountry, locationFields) : '';
 
   return (
-    <div className={cn('space-y-4', compact && 'space-y-3')}>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        
-        {/* 1. Current Residence Country Selector */}
-        <div className="space-y-1.5">
-          <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-            <MapPin className="w-3.5 h-3.5 text-success" />
-            Current Country
-          </Label>
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setIsCountryOpen(!isCountryOpen)}
-              className={cn(
-                'w-full flex items-center gap-2 h-10 px-3 rounded-lg border text-sm text-left transition-all',
-                'bg-muted/50 border-border hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
-                isCountryOpen && 'border-primary ring-2 ring-primary/20 bg-white shadow-sm'
-              )}
-            >
-              {selectedCountry ? (
-                <>
-                  <span className="text-base leading-none">{selectedCountry.flag}</span>
-                  <span className="flex-1 font-medium text-foreground truncate">{selectedCountry.name}</span>
-                  <span className="text-xs text-muted-foreground font-mono">{selectedCountry.dialCode}</span>
-                </>
-              ) : (
-                <span className="flex-1 text-muted-foreground">Select current residence…</span>
-              )}
-              <ChevronDown className={cn(
-                'w-4 h-4 text-muted-foreground transition-transform shrink-0',
-                isCountryOpen && 'rotate-180 text-success'
-              )} />
-            </button>
-
-            {isCountryOpen && (
-              <div className="absolute z-50 w-full mt-1.5 bg-white border border-border rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                <div className="sticky top-0 bg-white border-b border-border p-2">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                    <input
-                      ref={searchRef}
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search countries…"
-                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-muted border border-border rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-muted-foreground"
-                    />
-                  </div>
-                </div>
-                <div className="overflow-y-auto max-h-52 p-1">
-                  {filteredCountries ? (
-                    filteredCountries.length > 0 ? (
-                      filteredCountries.map((c) => renderCountryItem(c, false))
-                    ) : (
-                      <p className="text-center text-xs text-muted-foreground py-3">No matching countries</p>
-                    )
-                  ) : (
-                    <>
-                      <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Popular Markets</p>
-                      {priorityCountries.map((c) => renderCountryItem(c, false))}
-                      <div className="my-1 border-t border-border" />
-                      <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">All Regions</p>
-                      {otherCountries.map((c) => renderCountryItem(c, false))}
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 2. Target Employment Country Selector */}
-        {onTargetCountryChange && (
-          <div className="space-y-1.5">
-            <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-              <Target className="w-3.5 h-3.5 text-primary" />
-              Target Employment Country
-            </Label>
-            <div className="relative" ref={targetDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsTargetCountryOpen(!isTargetCountryOpen)}
-                className={cn(
-                  'w-full flex items-center gap-2 h-10 px-3 rounded-lg border text-sm text-left transition-all',
-                  'bg-muted/50 border-border hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
-                  isTargetCountryOpen && 'border-primary ring-2 ring-primary/20 bg-white shadow-sm'
-                )}
-              >
-                {selectedTargetCountry ? (
-                  <>
-                    <span className="text-base leading-none">{selectedTargetCountry.flag}</span>
-                    <span className="flex-1 font-medium text-foreground truncate">{selectedTargetCountry.name}</span>
-                    <span className="text-[10px] bg-primary/10 border border-primary/30 text-primary px-1.5 py-0.5 rounded-full shrink-0 font-semibold">{selectedTargetCountry.nationality} CV</span>
-                  </>
-                ) : (
-                  <span className="flex-1 text-muted-foreground italic">Same as current residence</span>
-                )}
-                <ChevronDown className={cn(
-                  'w-4 h-4 text-muted-foreground transition-transform shrink-0',
-                  isTargetCountryOpen && 'rotate-180 text-primary'
-                )} />
-              </button>
-
-              {isTargetCountryOpen && (
-                <div className="absolute z-50 w-full mt-1.5 bg-white border border-border rounded-xl shadow-xl max-h-72 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-200">
-                  <div className="sticky top-0 bg-white border-b border-border p-2">
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                      <input
-                        ref={targetSearchRef}
-                        type="text"
-                        value={targetSearchQuery}
-                        onChange={(e) => setTargetSearchQuery(e.target.value)}
-                        placeholder="Search target countries…"
-                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-muted border border-border rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder:text-muted-foreground"
-                      />
-                    </div>
-                  </div>
-                  <div className="overflow-y-auto max-h-52 p-1">
-                    {filteredTargetCountries ? (
-                      filteredTargetCountries.length > 0 ? (
-                        filteredTargetCountries.map((c) => renderCountryItem(c, true))
-                      ) : (
-                        <p className="text-center text-xs text-muted-foreground py-3">No matching countries</p>
-                      )
-                    ) : (
-                      <>
-                        <p className="px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Popular Targets</p>
-                        {priorityCountries.map((c) => renderCountryItem(c, true))}
-                        <div className="my-1 border-t border-border" />
-                        <p className="px-2.5 pt-1 pb-0.5 text-[9px] font-bold text-muted-foreground uppercase tracking-wider">All Targets</p>
-                        {otherCountries.map((c) => renderCountryItem(c, true))}
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* 3. Phone Number with automatic validation feedback */}
-      <div className="space-y-1.5">
-        <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-          <Phone className="w-3.5 h-3.5 text-success" />
-          Phone Number
-        </Label>
-        {selectedCountry ? (
-          <div className="relative">
-            <div className="absolute left-0 top-0 h-full flex items-center pl-3.5 pointer-events-none border-r border-border pr-2">
-              <span className="text-muted-foreground flex items-center gap-1">
-                <span className="text-base leading-none">{selectedCountry.flag}</span>
-                <span className="font-semibold font-mono text-xs">{selectedCountry.dialCode}</span>
-              </span>
-            </div>
-            <Input
-              id="country-phone"
-              value={phone.startsWith(selectedCountry.dialCode) ? phone.slice(selectedCountry.dialCode.length).trim() : phone}
-              placeholder={selectedCountry.phoneFormat}
-              onChange={(e) => {
-                const val = e.target.value;
-                handlePhoneUpdate(selectedCountry.dialCode + ' ' + val);
-              }}
-              className={cn("pl-20 border-border rounded-lg", phoneError && "border-warning/30 focus-visible:ring-warning/20 focus-visible:border-warning")}
-            />
-          </div>
-        ) : (
-          <Input
-            id="country-phone"
-            value={phone}
-            aria-label="Phone number"
-            placeholder="e.g. +1 (555) 019-2834"
-            onChange={(e) => handlePhoneUpdate(e.target.value)}
-            className="border-border rounded-lg"
-          />
-        )}
-        {selectedCountry && phoneError && (
-          <div className="flex items-center gap-1.5 text-[10px] text-warning font-medium">
-            <AlertTriangle className="w-3 h-3 text-warning" />
-            <span>{phoneError}</span>
-          </div>
-        )}
-      </div>
-
-      {/* 4. Subdivisions Location Details */}
-      {selectedCountry && (
-        <div className="space-y-2 border-t border-border pt-3">
-          <Label className={cn(labelCls, 'flex items-center gap-1.5 text-foreground')}>
-            <MapPin className="w-3 h-3 text-muted-foreground" />
-            <span>Address Details</span>
-            <span className="text-[10px] text-muted-foreground font-normal ml-1">
-              (Formats as: {selectedCountry.name} region)
-            </span>
-          </Label>
-
-          <div className={cn('grid grid-cols-1 md:grid-cols-2', gapCls)}>
-            
-            {/* Conditional State Dropdown or input */}
-            {statesList.length > 0 ? (
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-medium">
-                  {countryCode === 'AE' ? 'Emirate' : countryCode === 'CA' ? 'Province / Territory' : countryCode === 'GB' ? 'Country / Nation' : 'State'}
-                  <span className="text-destructive ml-0.5">*</span>
-                </Label>
-                <Select
-                  value={locationFields.state || ''}
-                  onValueChange={(val) => handleLocationFieldUpdate('state', val)}
-                >
-                  <SelectTrigger className="h-9 border-border rounded-lg text-xs bg-muted/30">
-                    <SelectValue placeholder="Select state..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-56">
-                    {statesList.map((st) => (
-                      <SelectItem key={st.id} value={st.name} className="text-xs">
-                        {st.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-medium">State / Province</Label>
-                <Input
-                  value={locationFields.state || ''}
-                  placeholder="e.g. State name"
-                  className="h-9 border-border rounded-lg text-xs"
-                  onChange={(e) => handleLocationFieldUpdate('state', e.target.value)}
-                />
-              </div>
-            )}
-
-            {/* India District Selector */}
-            {countryCode === 'IN' && districtsList.length > 0 && (
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-medium">District</Label>
-                <Select
-                  value={locationFields.district || ''}
-                  onValueChange={(val) => handleLocationFieldUpdate('district', val)}
-                >
-                  <SelectTrigger className="h-9 border-border rounded-lg text-xs bg-muted/30">
-                    <SelectValue placeholder="Select district..." />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-56">
-                    {districtsList.map((dst) => (
-                      <SelectItem key={dst.id} value={dst.name} className="text-xs">
-                        {dst.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {/* City input */}
-            <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground font-medium">
-                City <span className="text-destructive ml-0.5">*</span>
-              </Label>
-              <Input
-                value={locationFields.city || ''}
-                placeholder="e.g. Kochi or Chicago"
-                className="h-9 border-border rounded-lg text-xs"
-                onChange={(e) => handleLocationFieldUpdate('city', e.target.value)}
-              />
-            </div>
-
-            {/* Postal Code input (uses localized labels) */}
-            {selectedCountry.postalCodeLabel !== 'N/A' && (
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground font-medium">
-                  {selectedCountry.postalCodeLabel}
-                  <span className="text-destructive ml-0.5">*</span>
-                </Label>
-                <Input
-                  value={locationFields.postalCode || ''}
-                  placeholder={selectedCountry.postalCodeFormat || 'e.g. 10001'}
-                  className="h-9 border-border rounded-lg text-xs"
-                  onChange={(e) => handleLocationFieldUpdate('postalCode', e.target.value)}
-                />
-              </div>
-            )}
-
-          </div>
-
-          {/* Formatted Resume Address Preview Card */}
-          {Object.values(locationFields).some(Boolean) && (
-            <Card className="bg-primary/10 border border-primary/30 rounded-xl overflow-hidden mt-3 shadow-none">
-              <CardContent className="p-3 flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-success mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-[10px] font-extrabold text-success uppercase tracking-wider mb-0.5">Resume Address Composition</p>
-                  <p className="text-xs text-success font-semibold leading-relaxed">
-                    {composeAddress(selectedCountry, locationFields) || '—'}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-        </div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Country you live in">
+        <select className={`${selectClass} w-full`} value={countryCode} onChange={e => handleCountrySelect(e.target.value)}>
+          <option value="">Choose a country</option>
+          {countryOptions}
+        </select>
+      </Field>
+      {onTargetCountryChange && (
+        <Field label="Country you want to work in">
+          <select className={`${selectClass} w-full`} value={targetCountryCode} onChange={e => onTargetCountryChange(e.target.value)}>
+            <option value="">Same country</option>
+            {countryOptions}
+          </select>
+        </Field>
       )}
+
+      <Field label={selectedCountry ? `Phone number (${selectedCountry.dialCode})` : 'Phone number'}>
+        <Input
+          id="country-phone"
+          type="tel"
+          autoComplete="tel"
+          value={selectedCountry && phone.startsWith(selectedCountry.dialCode) ? phone.slice(selectedCountry.dialCode.length).trim() : phone}
+          placeholder={selectedCountry?.phoneFormat || '+91 98765 43210'}
+          aria-invalid={!!phoneError}
+          onChange={e => handlePhoneUpdate(selectedCountry ? `${selectedCountry.dialCode} ${e.target.value}` : e.target.value)}
+        />
+        {selectedCountry && phoneError && <span className="block text-sm text-warning">{phoneError}</span>}
+      </Field>
 
       {!selectedCountry && (
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label className={cn(labelCls, 'flex items-center gap-1.5')}>
-              <MapPin className="w-3.5 h-3.5 text-success" />
-              Location (City, State, Country)
-            </Label>
-            <Input
-              id="raw-location"
-              value={location}
-              aria-label="Location"
-              placeholder="e.g. San Francisco, CA"
-              onChange={(e) => onLocationStringChange(e.target.value)}
-              className="border-border rounded-lg text-sm bg-muted/50 dark:bg-white/5"
-            />
-          </div>
-          <div className="flex items-center gap-2 p-3 bg-muted/60 border border-dashed border-border rounded-xl dark:bg-white/5 dark:border-white/10">
-            <MapPin className="w-4 h-4 text-muted-foreground" />
-            <p className="text-xs text-muted-foreground ">Choose your Current Country to view state/region mapping and automatic code helpers.</p>
-          </div>
-        </div>
+        <Field label="City, state, country">
+          <Input id="raw-location" value={location} placeholder="Kochi, Kerala, India" onChange={e => onLocationStringChange(e.target.value)} />
+        </Field>
+      )}
+
+      {selectedCountry && (
+        <>
+          <Field label={statesList.length > 0 ? stateLabel : 'State or province'}>
+            {statesList.length > 0 ? (
+              <select className={`${selectClass} w-full`} value={locationFields.state || ''} onChange={e => handleLocationFieldUpdate('state', e.target.value)}>
+                <option value="">Choose</option>
+                {statesList.map(st => <option key={st.id} value={st.name}>{st.name}</option>)}
+              </select>
+            ) : (
+              <Input value={locationFields.state || ''} onChange={e => handleLocationFieldUpdate('state', e.target.value)} />
+            )}
+          </Field>
+          {countryCode === 'IN' && districtsList.length > 0 && (
+            <Field label="District">
+              <select className={`${selectClass} w-full`} value={locationFields.district || ''} onChange={e => handleLocationFieldUpdate('district', e.target.value)}>
+                <option value="">Choose</option>
+                {districtsList.map(dst => <option key={dst.id} value={dst.name}>{dst.name}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="City">
+            <Input value={locationFields.city || ''} placeholder="Kochi" onChange={e => handleLocationFieldUpdate('city', e.target.value)} />
+          </Field>
+          {selectedCountry.postalCodeLabel !== 'N/A' && (
+            <Field label={selectedCountry.postalCodeLabel}>
+              <Input
+                value={locationFields.postalCode || ''}
+                placeholder={selectedCountry.postalCodeFormat}
+                onChange={e => handleLocationFieldUpdate('postalCode', e.target.value)}
+              />
+            </Field>
+          )}
+          {Object.values(locationFields).some(Boolean) && address && (
+            <p className="col-span-full text-sm text-muted-foreground">
+              On your CV: <span className="font-medium text-foreground">{address}</span>
+            </p>
+          )}
+        </>
       )}
     </div>
+  );
+}
+
+function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={cn('block space-y-1.5', className)}>
+      <span className="block text-sm font-medium">{label}</span>
+      {children}
+    </label>
   );
 }

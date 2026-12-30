@@ -9,7 +9,7 @@ import {
   updateProfile,
   type Auth,
 } from "firebase/auth";
-import { Check } from "lucide-react";
+import { Bookmark, Eye, EyeOff, FileText, Mic, Send } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -42,10 +42,12 @@ const MESSAGES: Record<string, string> = {
     "No connection. Check your internet and try again.",
 };
 
-const ACCOUNT_USES = [
-  "Build a CV and tailor it to each job",
-  "Find early-career tech jobs and see how you fit",
-  "Track every application and practise interviews",
+/** What an account keeps, as facts rather than promises. */
+const KEPT = [
+  { icon: FileText, name: "Your CVs", text: "Every version, with a copy for each job" },
+  { icon: Send, name: "Your applications", text: "Stage, dates and notes in one list" },
+  { icon: Bookmark, name: "Saved jobs", text: "With the skills you have and the ones you don't" },
+  { icon: Mic, name: "Interview practice", text: "Your answers and the feedback on them" },
 ];
 
 function messageFor(error: unknown): string | null {
@@ -73,7 +75,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Shown in the form, so it stays while the person fixes it. */
+  const [problem, setProblem] = useState<string | null>(null);
   const finished = useRef(false);
 
   const finishSignIn = async () => {
@@ -112,11 +117,12 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       return;
     }
     setBusy(true);
+    setProblem(null);
     try {
       await action(auth);
     } catch (error) {
       const message = messageFor(error);
-      if (message) toast.error(message);
+      setProblem(message);
     } finally {
       setBusy(false);
     }
@@ -170,32 +176,17 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
       <MinimalHeader />
       <div className="grid flex-1 lg:grid-cols-2">
-      {/* What the account is for, beside the form on wide screens. */}
-      <aside className="hidden flex-col justify-center bg-[#1D1D1F] px-12 py-16 text-white lg:flex xl:px-20">
-        <p className="max-w-md font-display text-4xl font-extrabold text-balance">One place for your whole job search.</p>
-        <ul className="mt-8 max-w-md space-y-4 text-lg text-white/85">
-          {ACCOUNT_USES.map(line => (
-            <li key={line} className="flex gap-3">
-              <Check aria-hidden className="mt-1 h-5 w-5 shrink-0" />
-              {line}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-10 text-sm text-white/70">Nothing is sent to an employer without you.</p>
-      </aside>
-      <main className="flex items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-[440px] sm:rounded-lg sm:border sm:border-border sm:bg-card sm:px-7 sm:py-10">
-          <h1 className="mb-3 text-center font-display text-2xl font-semibold tracking-tight text-foreground">
-            {isSignUp ? "Create your account" : "Welcome back"}
-          </h1>
-          <p className="mb-7 text-center text-sm leading-relaxed text-muted-foreground">
+      <main id="main" className="flex justify-center px-4 py-10 sm:px-8 md:py-16 lg:order-2 lg:items-center">
+        <div className="w-full max-w-[400px]">
+          <h1 className="type-page">{isSignUp ? "Create your account" : "Welcome back"}</h1>
+          <p className="mb-7 mt-2 text-base text-muted-foreground">
             {isSignUp
               ? "Free to start. Drafts on this device move to your account."
               : "Drafts on this device move to your account when you log in."}
           </p>
 
           {accountError && (
-            <p role="alert" className="mb-4 text-center text-sm text-destructive">
+            <p role="alert" className="mb-4 rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive">
               We could not reach your account. Please try again in a moment.
             </p>
           )}
@@ -205,12 +196,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             variant="outline"
             disabled={busy}
             onClick={withGoogle}
-            className="min-h-11 w-full rounded-md border-border bg-card font-semibold text-foreground"
+            size="lg"
+            className="w-full"
           >
             Continue with Google
           </Button>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="my-5 flex items-center gap-3 text-sm text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
             or
             <span className="h-px flex-1 bg-border" />
@@ -226,7 +218,6 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   maxLength={200}
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="min-h-11"
                 />
               </div>
             )}
@@ -239,73 +230,90 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                className="min-h-11"
               />
             </div>
             <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-center justify-between">
                 <Label htmlFor="auth-password">Password</Label>
                 {!isSignUp && (
                   <button
                     type="button"
                     onClick={resetPassword}
-                    className="-my-2 inline-flex min-h-9 items-center text-xs font-semibold text-primary hover:underline"
+                    className="-my-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
                   >
                     Forgot password?
                   </button>
                 )}
               </div>
-              <Input
-                id="auth-password"
-                type="password"
-                autoComplete={isSignUp ? "new-password" : "current-password"}
-                required
-                minLength={isSignUp ? 8 : undefined}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                className="min-h-11"
-              />
+              <div className="relative">
+                <Input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  required
+                  minLength={isSignUp ? 8 : undefined}
+                  aria-describedby={isSignUp ? "password-rule" : undefined}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  className="pr-12"
+                />
+                <button
+                  type="button"
+                  aria-label="Show password"
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword(shown => !shown)}
+                  className="absolute right-0 top-0 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+                </button>
+              </div>
               {isSignUp && (
-                <p className="text-xs text-muted-foreground">
+                <p id="password-rule" className="text-sm text-muted-foreground">
                   At least 8 characters.
                 </p>
               )}
             </div>
+            {problem && (
+              <p role="alert" className="rounded-lg bg-destructive-soft px-4 py-3 text-sm text-destructive">{problem}</p>
+            )}
             <Button
               type="submit"
               disabled={busy}
-              className="min-h-11 w-full rounded-full bg-accent-warm text-[15px] font-bold text-white hover:bg-accent-warm/90"
+              size="lg"
+              aria-busy={busy}
+              className="w-full"
             >
-              {isSignUp ? "Create account" : "Log in"}
+              {busy ? "Please wait…" : isSignUp ? "Create account" : "Log in"}
             </Button>
           </form>
 
           <Button
             type="button"
             variant="ghost"
-            className="mt-3 min-h-11 w-full rounded-md font-semibold text-foreground"
+            size="lg"
+            className="mt-3 w-full"
             onClick={() => setLocation(guestHref(redirect))}
           >
             Continue as guest
           </Button>
 
           {!isAuthConfigured && (
-            <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               Sign-in is not set up on this deploy. Guest mode still works.
             </p>
           )}
 
-          <p className="mt-6 text-center text-[13px] text-muted-foreground">
+          <p className="mt-6 text-sm text-muted-foreground">
             {isSignUp ? "Already have an account? " : "Don't have an account? "}
             <Link
               href={`${isSignUp ? "/login" : "/register"}${window.location.search}`}
-              className="font-semibold text-primary no-underline hover:underline"
+              className="min-w-11 inline-flex min-h-11 items-center font-semibold text-primary no-underline hover:underline"
             >
               {isSignUp ? "Log in" : "Sign up"}
             </Link>
           </p>
 
-          <p className="mt-5 text-center text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             By continuing, you agree to HexaCV&apos;s{" "}
             <Link href="/terms" className="underline">
               Terms
@@ -318,6 +326,20 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </p>
         </div>
       </main>
+      <aside aria-label="What your account keeps" className="hidden flex-col justify-center border-r border-border bg-muted px-12 py-16 lg:order-1 lg:flex xl:px-20">
+        <p className="type-section max-w-[14ch]">{isSignUp ? "One place for your whole job search." : "Pick up where you left off."}</p>
+        <ul className="mt-10 max-w-md list-none divide-y divide-border border-y border-border">
+          {KEPT.map(({ icon: Icon, name, text }) => (
+            <li key={name} className="flex gap-4 py-4">
+              <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+              <span>
+                <span className="block font-semibold">{name}</span>
+                <span className="text-sm text-muted-foreground">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </aside>
       </div>
     </div>
   );

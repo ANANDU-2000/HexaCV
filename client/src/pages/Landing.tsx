@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import CareerGrowthSection from "@/components/landing/CareerGrowthSection";
 import FAQSection from "@/components/landing/FAQSection";
 import FeatureSection from "@/components/landing/FeatureSection";
 import FinalCTA from "@/components/landing/FinalCTA";
 import HeroSection from "@/components/landing/HeroSection";
 import HowItWorks from "@/components/landing/HowItWorks";
 import PricingSection from "@/components/landing/PricingSection";
-import ProductShowcase from "@/components/landing/ProductShowcase";
 import ResumeStart from "@/components/landing/ResumeStart";
-import TrustSection from "@/components/landing/TrustSection";
+import ToolSections from "@/components/landing/ToolSections";
 import { block, h2, lead } from "@/components/landing/styles";
 import { HOME_META } from "@/lib/marketing";
 import SiteFooter from "@/shared/layout/SiteFooter";
@@ -42,19 +40,19 @@ export default function Landing() {
       <SiteHeader variant="scroll-blur" theme={theme} />
       <main id="main">
         <HeroSection />
-        <TrustSection />
         <FeatureSection />
-        <ProductShowcase />
+        <ToolSections />
         <HowItWorks />
-        <CareerGrowthSection />
-        <PricingSection />
-        <section aria-labelledby="start-title" className={`${block} grid gap-8 border-t border-border md:grid-cols-2 md:gap-14`}>
-          <div>
-            <h2 id="start-title" className={h2}>Already have a CV?</h2>
-            <p className={lead}>Start with it. HexaCV arranges it into sections you can edit, tailor and export.</p>
+        <section id="start" aria-labelledby="start-title" className="border-t border-border">
+          <div className={`${block} grid gap-x-16 gap-y-8 lg:grid-cols-2`}>
+            <div>
+              <h2 id="start-title" className={h2}>Already have a CV? Try it here.</h2>
+              <p className={lead}>HexaCV arranges it into sections you can edit, tailor and export.</p>
+            </div>
+            <ResumeStart />
           </div>
-          <ResumeStart />
         </section>
+        <PricingSection />
         <FAQSection />
         <FinalCTA />
       </main>

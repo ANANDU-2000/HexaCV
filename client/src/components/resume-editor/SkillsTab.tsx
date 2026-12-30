@@ -6,7 +6,6 @@ import {
 } from "lucide-react";
 import {
   WizardTabIntro,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { SkillCategoryFields } from "@/components/resume-sections/fields";
 
@@ -22,14 +21,10 @@ export default function SkillsTab({
   return (
     <TabsContent value="skills" className="space-y-5">
       <WizardTabIntro
-        icon={Code}
-        title="Skills & Technologies"
-        description="Group your skills by category for ATS scanners and hiring managers."
+        description="Group skills by kind, such as languages, frameworks and tools."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur = getSectionContent("skills").skills || [];
               updateSection("skills", {
@@ -37,24 +32,23 @@ export default function SkillsTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Category
+            <Plus />
+            Add category
           </Button>
         }
       />
 
       <div className="space-y-3">
         {(getSectionContent("skills").skills || []).length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
-            No skill categories yet. Group skills by category for ATS
-            scanners and hiring managers.
+          <p className="text-sm text-muted-foreground">
+            No skills yet.
           </p>
         )}
         {(getSectionContent("skills").skills || []).map(
           (group: any, idx: number) => (
             <div
               key={idx}
-              className="border border-border p-4 rounded-xl space-y-3 bg-muted hover:border-muted-foreground/40 transition-colors"
+              className="space-y-3 border-t border-border pt-5"
             >
               <SkillCategoryFields
                 value={group}
@@ -68,8 +62,7 @@ export default function SkillsTab({
                 action={
                   <Button
                     variant="ghost"
-                    size="sm"
-                    className="text-destructive min-h-11 shrink-0"
+                    className="shrink-0 text-destructive"
                     onClick={() => {
                       const list = (
                         getSectionContent("skills").skills || []

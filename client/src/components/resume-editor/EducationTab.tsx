@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { EducationFields } from "@/components/resume-sections/fields";
 
@@ -28,15 +27,11 @@ export default function EducationTab({
   return (
     <TabsContent value="education" className="space-y-5">
       <WizardTabIntro
-        icon={GraduationCap}
-        title="Education"
         description="Your academic background including degrees, institutions, and graduation dates."
         action={
           <div className="flex items-center gap-2 shrink-0">
             <Button
               variant="outline"
-              size="sm"
-              className={EDITOR_ADD_BUTTON_CLASS}
               onClick={() => {
                 const cur =
                   getSectionContent("education").educations || [];
@@ -55,13 +50,11 @@ export default function EducationTab({
                 toast.success("Cleaned up Education data!");
               }}
             >
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
+              <Sparkles />
               Clean Fields
             </Button>
             <Button
               variant="outline"
-              size="sm"
-              className={EDITOR_ADD_BUTTON_CLASS}
               onClick={() => {
                 const cur =
                   getSectionContent("education").educations || [];
@@ -80,8 +73,8 @@ export default function EducationTab({
                 });
               }}
             >
-              <Plus className="w-3.5 h-3.5" />
-              Add Education
+              <Plus />
+              Add education
             </Button>
           </div>
         }
@@ -89,7 +82,7 @@ export default function EducationTab({
 
       <div className="space-y-4">
         {(getSectionContent("education").educations || []).length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No education entries yet. Add degrees, diplomas, or
             certifications.
           </p>
@@ -98,7 +91,6 @@ export default function EducationTab({
           (edu: any, idx: number, educations: any[]) => (
             <EditableEntryCard
               key={edu.id || idx}
-              icon={GraduationCap}
               title={`Education ${idx + 1}`}
               index={idx}
               count={educations.length}

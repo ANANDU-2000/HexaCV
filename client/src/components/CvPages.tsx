@@ -53,7 +53,7 @@ export default function CvPages({ layout, only, onSelect }: Props) {
         <svg
           key={page}
           viewBox={`0 0 ${PAGE.width} ${PAGE.height}`}
-          className={`h-auto w-full rounded-sm border border-border bg-white shadow-sm${onSelect ? " cursor-pointer" : ""}`}
+          className={`h-auto w-full bg-white shadow-paper${onSelect ? " cursor-pointer" : ""}`}
           onClick={onSelect && (event => select(page, event))}
           role="group"
           aria-label={`Page ${page} of ${pages}`}

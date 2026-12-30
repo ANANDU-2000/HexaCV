@@ -1,36 +1,26 @@
 import { type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
-import { ArrowUp, ArrowDown, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
-export const EDITOR_CONTROL_CLASS =
-  "rounded-lg border-border bg-muted text-foreground focus-visible:ring-ring text-sm";
-export const EDITOR_INPUT_CLASS = `h-10 ${EDITOR_CONTROL_CLASS}`;
-export const EDITOR_LABEL_CLASS = "text-xs font-semibold text-muted-foreground";
-export const EDITOR_ADD_BUTTON_CLASS =
-  "shrink-0 gap-1.5 h-8 text-xs font-semibold border-border hover:bg-muted hover:text-foreground rounded-lg";
-export const EDITOR_ENTRY_CARD_CLASS =
-  "border border-border p-5 rounded-xl space-y-4 bg-muted hover:border-muted-foreground/40 transition-colors";
+export const EDITOR_ENTRY_CARD_CLASS = "space-y-4 border-t border-border pt-5";
 
 /** A line saying what goes in the section, with its add button. The section's name is on its row. */
 export function WizardTabIntro({
   description,
   action,
 }: {
-  icon: LucideIcon;
-  title: string;
   description: string;
   action?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="min-w-0 flex-1 basis-48 text-xs text-muted-foreground">{description}</p>
+      <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{description}</p>
       {action}
     </div>
   );
 }
 
 export function EditableEntryCard({
-  icon: Icon,
   title,
   index,
   count,
@@ -39,7 +29,6 @@ export function EditableEntryCard({
   onDelete,
   children,
 }: {
-  icon: LucideIcon;
   title: string;
   index: number;
   count: number;
@@ -51,35 +40,32 @@ export function EditableEntryCard({
   return (
     <div className={EDITOR_ENTRY_CARD_CLASS}>
       <div className="flex justify-between items-center">
-        <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
-          <Icon className="w-3 h-3 text-muted-foreground" />
-          {title}
-        </span>
+        <h3 className="font-medium">{title}</h3>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
-            className="h-11 w-11 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground"
             onClick={onMoveUp}
             disabled={index === 0}
-            title="Move Up"
+            aria-label={`Move ${title} up`}
           >
-            <ArrowUp className="w-3.5 h-3.5" />
+            <ArrowUp />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-11 w-11 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground"
             onClick={onMoveDown}
             disabled={index === count - 1}
-            title="Move Down"
+            aria-label={`Move ${title} down`}
           >
-            <ArrowDown className="w-3.5 h-3.5" />
+            <ArrowDown />
           </Button>
           <Button
             variant="ghost"
-            size="sm"
-            className="text-destructive min-h-11"
+            className="text-destructive"
+            aria-label={`Delete ${title}`}
             onClick={onDelete}
           >
             Delete

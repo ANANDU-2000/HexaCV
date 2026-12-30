@@ -8,6 +8,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { SignInPrompt, selectClass } from "@/components/jobs/parts";
 import { Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { PageHead, Section } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -73,92 +74,100 @@ export default function NewApplication() {
     onChange: (e: { target: { value: string } }) => setJob(current => ({ ...current, [key]: e.target.value })),
   });
 
+  const label = "flex flex-col gap-1.5 text-sm font-medium";
   return (
     <DashboardLayout>
-      <div className="max-w-2xl">
-        <Link
-          href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/applications"}
-          className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back
-        </Link>
-        <h1 className="font-display text-3xl">Prepare an application</h1>
+      <Link
+        href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/applications"}
+        className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> {jobId ? "The job" : postId ? "Hiring posts" : "Applications"}
+      </Link>
+      <div className="mt-2">
+        <PageHead title="Prepare an application" intro="HexaCV fits your CV to the job and writes the email. You check both before anything is sent." />
+      </div>
 
-        {!user && (
-          <div className="mt-5">
-            <SignInPrompt title="Prepare this application" body="Log in to tailor your resume and track it." />
-          </div>
-        )}
-        {user && (resumes.isLoading || (jobId && listed.isLoading)) && <Skeleton className="mt-5 h-48 rounded-xl" />}
-        {listed.isError && <p className="mt-5 text-sm">{listed.error.message}</p>}
-        {postId && posts.data && !post && <p className="mt-5 text-sm">That hiring post was deleted.</p>}
+      <div className="mt-8">
+        {!user && <SignInPrompt title="Prepare this application" body="Log in to tailor your resume and track it." />}
+        {user && (resumes.isLoading || (jobId && listed.isLoading)) && <Skeleton className="h-48" />}
+        {listed.isError && <p role="alert">{listed.error.message}</p>}
+        {postId && posts.data && !post && <p role="alert">That hiring post was deleted.</p>}
 
         {user && resumes.data?.length === 0 && (
-          <div className="mt-5 rounded-xl border border-border bg-card p-6 text-center">
-            <p className="font-display text-lg">Add your resume first</p>
-            <p className="mt-1 text-sm text-muted-foreground">Upload or write one, then come back here.</p>
-            <Button asChild className="mt-4 h-11">
+          <div className="border-t border-border py-8">
+            <h2 className="type-title">Add your resume first</h2>
+            <p className="mt-1 text-muted-foreground">Upload or write one, then come back here.</p>
+            <Button asChild className="mt-5 h-11">
               <Link href="/cv">Add your CV</Link>
             </Button>
           </div>
         )}
 
         {user && !!resumes.data?.length && fromListing && (
-          <div className="mt-5 rounded-xl border border-border bg-card p-4">
+          <div className="border-t border-border py-8">
             {create.isError ? (
-              <Button className="h-12 w-full" onClick={start}>
-                Try again
-              </Button>
+              <>
+                <p>The application didn't start.</p>
+                <Button className="mt-4 h-11" onClick={start}>
+                  Try again
+                </Button>
+              </>
             ) : (
-              <p className="flex items-center gap-2 text-sm" role="status">
-                <Loader2 className="h-4 w-4 animate-spin" /> Starting your application
+              <p className="flex items-center gap-2" role="status">
+                <Loader2 className="size-4 animate-spin" aria-hidden /> Starting your application
               </p>
             )}
           </div>
         )}
 
         {user && !!resumes.data?.length && !fromListing && (
-          <form onSubmit={submit} className="mt-5 space-y-4 rounded-xl border border-border bg-card p-4">
-            {resumes.data.length > 1 && (
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                CV to start from
-                <select className={selectClass} value={resumeId} onChange={e => setResumeId(e.target.value)}>
-                  <option value="">Your main CV</option>
-                  {resumes.data.map(r => (
-                    <option key={r.id} value={r.id}>
-                      {r.title || "Untitled CV"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-                <label className="flex flex-col gap-1 text-sm font-medium">
+          <form onSubmit={submit}>
+            <Section title="The job" note="As the employer writes it.">
+              <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+                <label className={label}>
                   Job title
                   <Input {...field("title")} required minLength={2} maxLength={150} className="h-11" />
                 </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
+                <label className={label}>
                   Company
                   <Input {...field("company")} required maxLength={100} className="h-11" />
                 </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Location
+                <label className={label}>
+                  Location (optional)
                   <Input {...field("location")} maxLength={150} className="h-11" />
                 </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Link to the application page
+                <label className={label}>
+                  Link to the application page (optional)
                   <Input {...field("applyUrl")} type="url" placeholder="https://" maxLength={2000} className="h-11" />
                 </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Job description
-                  <Textarea {...field("description")} rows={8} maxLength={20000} />
-                  <span className="text-xs font-normal text-muted-foreground">
-                    Paste it from the listing. The AI draft needs it.
-                  </span>
+              </div>
+            </Section>
+            <Section title="Description" note="Paste it from the listing. The AI draft needs it.">
+              <label className={`${label} max-w-2xl`}>
+                Job description
+                <Textarea {...field("description")} rows={8} maxLength={20000} />
+              </label>
+            </Section>
+            <Section title="Your CV" note="The original stays as it is.">
+              {resumes.data.length > 1 ? (
+                <label className={`${label} max-w-sm`}>
+                  CV to start from
+                  <select className={selectClass} value={resumeId} onChange={e => setResumeId(e.target.value)}>
+                    <option value="">Your main CV</option>
+                    {resumes.data.map(r => (
+                      <option key={r.id} value={r.id}>
+                        {r.title || "Untitled CV"}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-
-            <Button type="submit" className="h-12 w-full" disabled={create.isPending}>
-              {create.isPending ? "Starting…" : "Prepare and apply"}
-            </Button>
+              ) : (
+                <p>{resumes.data[0].title || "Untitled CV"}</p>
+              )}
+              <Button type="submit" className="mt-6 h-11 w-full sm:w-auto" loading={create.isPending}>
+                {create.isPending ? "Starting…" : "Prepare and apply"}
+              </Button>
+            </Section>
           </form>
         )}
       </div>
