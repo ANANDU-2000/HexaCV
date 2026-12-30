@@ -8,7 +8,6 @@ import { nanoid } from "nanoid";
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { ReferenceFields } from "@/components/resume-sections/fields";
 
@@ -30,14 +29,10 @@ export default function ReferencesTab({
   return (
     <TabsContent value="references" className="space-y-5">
       <WizardTabIntro
-        icon={Users}
-        title="Professional References"
         description="People who can vouch for your work quality and character."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("references").references || [];
@@ -57,8 +52,8 @@ export default function ReferencesTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Reference
+            <Plus />
+            Add reference
           </Button>
         }
       />
@@ -68,7 +63,6 @@ export default function ReferencesTab({
           (ref: any, idx: number, references: any[]) => (
             <EditableEntryCard
               key={ref.id || idx}
-              icon={Users}
               title={`Reference ${idx + 1}`}
               index={idx}
               count={references.length}
@@ -102,7 +96,7 @@ export default function ReferencesTab({
         )}
         {(getSectionContent("references").references || [])
           .length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No references added. Add references or select "Available
             upon request".
           </p>

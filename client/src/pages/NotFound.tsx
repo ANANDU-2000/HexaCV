@@ -1,50 +1,16 @@
+import { Link } from "wouter";
 import { Button } from "@/shared/ui/button";
-import { Card, CardContent } from "@/shared/ui/card";
-import { AlertCircle, Home } from "lucide-react";
-import { useLocation } from "wouter";
 import LegalPageShell from "@/shared/layout/LegalPageShell";
 
 export default function NotFound() {
-  const [, setLocation] = useLocation();
-
-  const handleGoHome = () => {
-    setLocation("/");
-  };
-
   return (
-    <LegalPageShell>
-      <Card className="border-border bg-card shadow-sm">
-        <CardContent className="pb-8 pt-8 text-center">
-          <div className="mb-6 flex justify-center">
-            <AlertCircle className="h-16 w-16 text-destructive" />
-          </div>
-
-          <h1 className="mb-2 font-display text-4xl font-semibold text-foreground">404</h1>
-
-          <h2 className="mb-4 font-display text-xl font-semibold text-foreground">
-            Page Not Found
-          </h2>
-
-          <p className="mb-8 leading-relaxed text-muted-foreground">
-            Sorry, the page you are looking for doesn't exist.
-            <br />
-            It may have been moved or deleted.
-          </p>
-
-          <div
-            id="not-found-button-group"
-            className="flex flex-col justify-center gap-3 sm:flex-row"
-          >
-            <Button
-              onClick={handleGoHome}
-              className="min-h-11 rounded-full bg-primary px-6 py-2.5 text-primary-foreground hover:bg-primary/90"
-            >
-              <Home className="mr-2 h-4 w-4" />
-              Go Home
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+    <LegalPageShell title="There's no page here">
+      <p className="type-lead mt-5 max-w-[34rem]">The address may be mistyped, or the page has moved. Your saved work isn't affected.</p>
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        <Button asChild size="lg"><Link href="/">Go to HexaCV</Link></Button>
+        <Button asChild size="lg" variant="outline"><Link href="/jobs">Browse jobs</Link></Button>
+        <Button asChild size="lg" variant="ghost"><Link href="/contact">Contact support</Link></Button>
+      </div>
     </LegalPageShell>
   );
 }

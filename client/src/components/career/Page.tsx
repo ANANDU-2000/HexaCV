@@ -1,6 +1,7 @@
 /** The frame the career pages share: heading, one line on what it does, and sign-in. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
+import { PageHead } from "@/shared/layout/AppPage";
 import { SignInPrompt } from "@/components/jobs/parts";
 import { useEffect, type ReactNode } from "react";
 
@@ -13,13 +14,10 @@ export default function Page({ title, intro, tabs, children }: Props) {
   }, [title]);
   return (
     <DashboardLayout>
-      <div className="max-w-3xl">
-        <h1 className="font-display text-3xl">{title}</h1>
-        {tabs}
-        <p className="mt-1 text-sm text-muted-foreground">{intro}</p>
-        <div className="mt-5 space-y-4">
-          {user ? children : <SignInPrompt title={title} body="Log in to use this with your profile." />}
-        </div>
+      <PageHead title={title} intro={intro} />
+      {tabs}
+      <div className="mt-8">
+        {user ? children : <SignInPrompt title={title} body="Log in to use this with your profile." />}
       </div>
     </DashboardLayout>
   );

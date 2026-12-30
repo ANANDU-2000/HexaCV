@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV — CI_CD.md (GitHub Workflow, Reviewed + Extended)
 Prepared for: Anandu / HexaStack Solutions
 `.github/workflows/deploy.yml` already exists and already does the

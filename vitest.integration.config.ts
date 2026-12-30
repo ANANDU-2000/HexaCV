@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["server/integration/**/*.itest.ts"],
+    // The files share one emulator database and each starts by emptying it.
+    fileParallelism: false,
     testTimeout: 60_000,
     hookTimeout: 60_000,
     env: {

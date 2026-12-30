@@ -1,38 +1,68 @@
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Card, money, muted, ReasonAction, State, when } from "./parts";
+import { Badge } from "@/shared/ui/badge";
+import { money, ReasonAction, State, Table, when } from "./parts";
 
 export default function Payments() {
   const utils = trpc.useUtils();
   const query = trpc.admin.payments.useQuery();
   const refund = trpc.admin.refundPayment.useMutation({
     onSuccess: data => {
-      toast.success(data.duplicate ? "Already refunded." : "Refunded. That pass was removed.");
+      toast.success(
+        data.duplicate
+          ? "Already refunded."
+          : "Refunded. That pass was removed."
+      );
       void utils.admin.invalidate();
     },
     onError: error => toast.error(error.message),
   });
   return (
-    <State query={query} empty={query.data?.length === 0 && "No checkouts yet."}>
-      <ul className="space-y-3">
-        {query.data?.map(order => (
-          <li key={order.id}>
-            <Card>
-              <p className="font-semibold">{money(order.amountPaise)} · {order.status}</p>
-              <p className="break-all text-sm">{order.email ?? order.userId}</p>
-              <p className={muted}>{when(order.createdAt)} · {order.days} days, {order.credits} credits</p>
-              <p className="break-all text-xs text-muted-foreground">
-                Order {order.razorpayOrderId}{order.razorpayPaymentId && ` · payment ${order.razorpayPaymentId}`}
-              </p>
-              {order.status === "verified" && (
-                <div className="mt-3">
-                  <ReasonAction label="Refund" destructive pending={refund.isPending} onConfirm={reason => refund.mutate({ paymentOrderId: order.id, reason })} />
-                </div>
+    <State
+      query={query}
+      empty={query.data?.length === 0 && "No checkouts yet."}
+    >
+      <Table
+        caption="Checkouts"
+        head={["Person", "Amount", "Status", "Pass", "When", "References", ""]}
+        rows={(query.data ?? []).map(order => ({
+          id: order.id,
+          cells: [
+            order.email ?? order.userId,
+            money(order.amountPaise),
+            <Badge
+              variant={
+                order.status === "verified"
+                  ? "success"
+                  : order.status === "failed"
+                    ? "danger"
+                    : "neutral"
+              }
+              className="capitalize"
+            >
+              {order.status}
+            </Badge>,
+            `${order.days} days, ${order.credits} credits`,
+            when(order.createdAt),
+            <>
+              <span className="block">{order.razorpayOrderId}</span>
+              {order.razorpayPaymentId && (
+                <span className="block">{order.razorpayPaymentId}</span>
               )}
-            </Card>
-          </li>
-        ))}
-      </ul>
+            </>,
+            order.status === "verified" && (
+              <ReasonAction
+                label="Refund"
+                destructive
+                pending={refund.isPending}
+                onConfirm={reason =>
+                  refund.mutate({ paymentOrderId: order.id, reason })
+                }
+              />
+            ),
+          ],
+        }))}
+      />
     </State>
   );
 }

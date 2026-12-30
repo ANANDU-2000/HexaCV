@@ -4,8 +4,6 @@ import { Textarea } from "@/shared/ui/textarea";
 import { AlignLeft } from "lucide-react";
 import {
   WizardTabIntro,
-  EDITOR_CONTROL_CLASS,
-  EDITOR_LABEL_CLASS,
 } from "./shared";
 
 export interface SummaryTabProps {
@@ -17,12 +15,10 @@ export default function SummaryTab({ getSectionContent, updateSection }: Summary
   return (
     <TabsContent value="summary" className="space-y-5">
       <WizardTabIntro
-        icon={AlignLeft}
-        title="Professional Summary"
         description="A brief paragraph highlighting your career goals, key skills, and achievements."
       />
       <div className="space-y-3">
-        <Label htmlFor="edit-summary" className={EDITOR_LABEL_CLASS}>
+        <Label htmlFor="edit-summary">
           Summary
         </Label>
         <Textarea
@@ -36,7 +32,7 @@ export default function SummaryTab({ getSectionContent, updateSection }: Summary
             })
           }
           rows={8}
-          className={`${EDITOR_CONTROL_CLASS} leading-relaxed`}
+          
         />
       </div>
     </TabsContent>

@@ -136,7 +136,7 @@ const SECTIONS: LegalSection[] = [
 
 export default function Privacy() {
   return (
-    <LegalPageShell title="Privacy Policy">
+    <LegalPageShell title="Privacy Policy" contents>
       <LegalSections
         updated="26 December 2026"
         intro={<p>HexaCV is run by HexaStack Solutions in India. This page says what we hold about you and what you can do about it.</p>}

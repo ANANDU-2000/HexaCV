@@ -1,5 +1,7 @@
 # UI and UX decisions
 
+> **Current design:** [HEXACV_DESIGN_SYSTEM.md](design/HEXACV_DESIGN_SYSTEM.md) (30 December 2026) replaces the visual rules below. The task-first menu and five phone tabs still stand. Results: [DESIGN_QA_REPORT.md](design/DESIGN_QA_REPORT.md).
+
 28 December 2026, branch `feat/ui-ux-polish`, from `main` at `e6007db`.
 
 ## What the audit found

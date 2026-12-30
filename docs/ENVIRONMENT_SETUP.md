@@ -9,7 +9,7 @@ Never commit `.env` or a service account key. Anything starting `VITE_` ends up 
 | Firebase project `hexacv` | Sign-in, Firestore, Cloud Functions | Blaze plan, a budget alert | Pay as you go |
 | Vercel | The website, `/api` forwarding | Project linked to the repo | Hobby is for non-commercial use; charging users needs Pro |
 | OpenRouter | AI drafts and checks | API key | Per token; capped by `AI_DAILY_SPEND_CEILING_USD` |
-| Razorpay | The ₹299 pass | Test keys now, KYC before live keys | Per transaction |
+| Razorpay | The paid passes | Test keys now, KYC before live keys | Per transaction |
 | RapidAPI (JSearch) | Extra job listings, optional | A new key (rotate any key that was ever shown) | Free tier is small; a monthly limit is set in Admin |
 | Google Analytics 4, Search Console | Traffic and search | Measurement ID, site verification | Free |
 
@@ -95,7 +95,7 @@ After the first one, admins can make others admin from `/admin?tab=users`. The l
 2. Add a webhook: `https://www.hexacv.online/api/webhooks/razorpay`, with a secret you choose.
 3. Events: `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`.
 4. Keep automatic capture on.
-5. Price and limits default to ₹299, 30 days, 60 credits (2 free a month). To change them without a deploy, create the Firestore document `config/plans`, for example `{ "pro": { "pricePaise": 29900, "days": 30, "credits": 60 }, "free": { "creditsPerMonth": 2 } }`.
+5. Prices and limits default to Free (2 credits a month), Starter ₹149 for 7 days, Pro ₹499 for 30 days, Pro Plus ₹999 for 30 days (`shared/plans.ts`). To change them without a deploy, create the Firestore document `config/plans` with only the fields you want to change, for example `{ "pro": { "pricePaise": 49900, "days": 30, "credits": 60 }, "free": { "creditsPerMonth": 2 } }`.
 6. Going live: in Live mode, add `https://www.hexacv.online` under Account & Settings, Websites (approval takes 24 to 48 hours, and the new site with its policy pages must be online first). Then finish any KYC, set live keys as secrets, set `RAZORPAY_LIVE=true` in `functions.env`, recreate the webhook in live mode, redeploy.
 7. Refunds are paid from your Razorpay balance, which starts as each payment less its fee. If Admin says the balance is too small, add funds in Razorpay or wait for more payments.
 

@@ -20,6 +20,8 @@ import {
 import { FloatingLabelInput, FloatingLabelTextarea } from "@/shared/ui/floating-field";
 import { toast } from "sonner";
 import PipelineLoader from "@/components/PipelineLoader";
+import { Section } from "@/shared/layout/AppPage";
+import { selectClass } from "@/components/jobs/parts";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
 import { ALL_COUNTRIES } from "@shared/countriesData";
@@ -49,12 +51,15 @@ export default function Targeting() {
   // Phase 5 — target country code (ISO alpha-2) replaces the hardcoded India/Gulf toggle.
   // Empty string = "Skip for now" (backward-compatible; pipeline treats "" as global).
   const [targetCountryCode, setTargetCountryCode] = useState("");
-  const [countryQuery, setCountryQuery] = useState("");
-  const [showCountryList, setShowCountryList] = useState(false);
   const [role, setRole] = useState("");
   const [jd, setJd] = useState("");
   const [jdOpen, setJdOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [roleMissing, setRoleMissing] = useState(false);
+  const askForRole = () => {
+    setRoleMissing(true);
+    document.getElementById("target-role")?.focus();
+  };
   const [building, setBuilding] = useState(false);
   const [buildId, setBuildId] = useState<string | null>(null);
   const [confirmPayOpen, setConfirmPayOpen] = useState(false);
@@ -100,19 +105,9 @@ export default function Targeting() {
     });
   };
 
-  const selectedCountry = ALL_COUNTRIES.find((c) => c.code === targetCountryCode);
-  const filteredCountries = useMemo(() => {
-    const q = countryQuery.trim().toLowerCase();
-    return q
-      ? ALL_COUNTRIES.filter(
-          (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
-        ).slice(0, 40)
-      : ALL_COUNTRIES.slice(0, 40);
-  }, [countryQuery]);
-
   const continueAsGuest = () => {
     if (!role.trim()) {
-      toast.error("Enter a target role");
+      askForRole();
       return;
     }
     flushTargetDraft();
@@ -197,7 +192,7 @@ export default function Targeting() {
   const ctaLabel = !isAuthenticated
     ? "Sign in to build your resume"
     : balanceQuery.data && balance < 1
-      ? "Build my resume — get Pro"
+      ? "Get Pro to build my resume"
       : "Build my resume";
 
   const experienceDetails = (): string => {
@@ -258,7 +253,7 @@ export default function Targeting() {
 
   const onCta = async () => {
     if (!role.trim()) {
-      toast.error("Enter a target role");
+      askForRole();
       return;
     }
     // "Sign in only when you build" — guests can fill the form but must sign in to build.
@@ -302,120 +297,15 @@ export default function Targeting() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <div className="mx-auto w-full min-h-[calc(100svh-4rem)] max-w-[640px] flex-1 px-4 pb-40 pt-10 sm:pb-28">
-        <h1 className="font-display text-3xl font-semibold text-foreground">
-          Who are you applying to?
-        </h1>
-        <p className="mt-2 text-muted-foreground">
-          One role, an optional job description, and a target country. That is all we need.
+      <main id="main" className="mx-auto w-full max-w-[1000px] flex-1 px-4 pb-16 pt-10 sm:px-8 md:pt-16">
+        <h1 className="type-page">What are you applying for?</h1>
+        <p className="mb-8 mt-2 text-base text-muted-foreground">
+          A role is enough to start. A job description and country make the wording closer.
         </p>
 
-        {/* Target country (Phase 5) — full master country list, optional */}
-        <div className="mt-8">
-          <p className="mb-2 text-sm font-medium text-foreground">
-            Target country{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              (optional — used for ATS formatting, not auto-filled)
-            </span>
-          </p>
-          {targetCountryCode && selectedCountry ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <span aria-hidden="true">{selectedCountry.flag}</span>
-                <span>{selectedCountry.name}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {selectedCountry.code}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-primary hover:bg-muted"
-                  onClick={() => setShowCountryList(true)}
-                >
-                  Change
-                </button>
-                <button
-                  type="button"
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted"
-                  onClick={() => {
-                    setTargetCountryCode("");
-                    setCountryQuery("");
-                  }}
-                >
-                  Skip
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="min-h-11 flex-1 rounded-xl border border-border bg-card px-3 text-left text-sm text-muted-foreground hover:border-primary/40"
-                onClick={() => setShowCountryList((v) => !v)}
-              >
-                {showCountryList
-                  ? "Search countries…"
-                  : "Pick a target country or search…"}
-              </button>
-              {!showCountryList && (
-                <button
-                  type="button"
-                  className="min-h-11 shrink-0 rounded-xl border border-border bg-card px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
-                  onClick={() => setTargetCountryCode("")}
-                >
-                  Skip for now
-                </button>
-              )}
-            </div>
-          )}
-
-          {showCountryList && (
-            <div className="mt-2 rounded-xl border border-border bg-card p-2">
-              <input
-                autoFocus
-                value={countryQuery}
-                onChange={(e) => setCountryQuery(e.target.value)}
-                placeholder="Search 250+ countries (e.g. UAE, Germany, Canada)…"
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-              <ul className="mt-2 max-h-56 overflow-y-auto">
-                {filteredCountries.length === 0 && (
-                  <li className="px-3 py-2 text-sm text-muted-foreground">
-                    No country matches “{countryQuery}”.
-                  </li>
-                )}
-                {filteredCountries.map((c) => (
-                  <li key={c.code}>
-                    <button
-                      type="button"
-                      className="flex min-h-9 w-full items-center justify-between px-3 text-left text-sm hover:bg-muted"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        setTargetCountryCode(c.code);
-                        setCountryQuery("");
-                        setShowCountryList(false);
-                      }}
-                    >
-                      <span className="flex items-center gap-2">
-                        <span aria-hidden="true">{c.flag}</span>
-                        <span>{c.name}</span>
-                      </span>
-                      <span className="text-xs text-muted-foreground">{c.code}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <p className="mt-2 text-xs text-muted-foreground">
-            Your selection only tunes wording/formatting guidance — it never invents local
-            experience, visas, salary, or certifications.
-          </p>
-        </div>
-
         {/* Role */}
-        <div className="relative mt-6">
+        <Section title="Role" note="The job title you want next.">
+        <div className="relative">
           <FloatingLabelInput
             id="target-role"
             label="Target role"
@@ -426,13 +316,14 @@ export default function Targeting() {
             }}
             onFocus={() => setShowSuggestions(true)}
             onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-            className="bg-card"
+            required
+            aria-invalid={roleMissing && !role.trim()}
+            aria-describedby="role-error"
             wrapClassName="w-full"
-            style={{ fontFamily: "var(--font-sans)" }}
             autoComplete="off"
           />
           {showSuggestions && suggestions.length > 0 && (
-            <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-border bg-card shadow-sm">
+            <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-float">
               {suggestions.map((s) => (
                 <li key={s.role}>
                   <button
@@ -454,16 +345,21 @@ export default function Targeting() {
             </ul>
           )}
         </div>
+        <p id="role-error" role="alert" className="mt-2 text-sm text-destructive empty:hidden">
+          {roleMissing && !role.trim() ? "Enter the job title you want." : ""}
+        </p>
+        </Section>
 
         {/* JD expander */}
-        <div className="mt-6">
+        <Section title="Job description" note="Optional. Paste it if you have one job in mind.">
           <button
             type="button"
-            className="flex min-h-11 items-center gap-2 text-sm font-medium text-primary"
+            className="-ml-1 flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-primary"
+            aria-expanded={jdOpen}
             onClick={() => setJdOpen((v) => !v)}
           >
             {jdOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            + Paste job description (recommended)
+            {jdOpen ? "Hide the job description" : "Add a job description"}
           </button>
           {jdOpen && (
             <>
@@ -472,62 +368,37 @@ export default function Targeting() {
                 onChange={(e) => setJd(e.target.value)}
                 label="Paste the job description"
                 wrapClassName="mt-2 w-full"
-                className="bg-card text-sm"
-                style={{ fontFamily: "var(--font-sans)" }}
               />
-              {!jd.trim() && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Adding a JD usually improves keyword match — you can skip this.
-                </p>
-              )}
             </>
           )}
-        </div>
+        </Section>
 
-        {/* Desktop CTA */}
-        <div className="mt-10 hidden space-y-3 sm:block">
-          <Button
-            className="min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
-            disabled={!role.trim() || paying || generate.isPending}
-            onClick={() => void onCta()}
+        {/* Target country (Phase 5) — full master country list, optional */}
+        <Section title="Country" note="Optional. Tunes wording and layout. It never adds local experience, visas or certificates.">
+          <select
+            aria-label="Country"
+            className={`${selectClass} w-full`}
+            value={targetCountryCode}
+            onChange={e => setTargetCountryCode(e.target.value)}
           >
-            {paying ? "Opening payment…" : ctaLabel}
-          </Button>
-          {!isAuthenticated && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-12 w-full rounded-md border-border bg-card font-semibold text-foreground"
-              disabled={!role.trim() || paying || generate.isPending}
-              onClick={continueAsGuest}
-            >
-              Continue as guest
+            <option value="">Not set</option>
+            {ALL_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </Section>
+
+        <div className="border-t border-border pt-8 lg:pl-[calc(240px+3rem)]">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button size="lg" aria-busy={paying || generate.isPending} disabled={paying || generate.isPending} onClick={() => void onCta()}>
+              {paying ? "Opening payment…" : ctaLabel}
             </Button>
-          )}
+            {!isAuthenticated && (
+              <Button type="button" size="lg" variant="outline" disabled={paying || generate.isPending} onClick={continueAsGuest}>
+                Continue as guest
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
-
-      {/* Mobile sticky CTA */}
-      <div className="fixed inset-x-0 bottom-0 space-y-2 border-t border-border bg-background/95 p-4 backdrop-blur sm:hidden">
-        <Button
-          className="min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
-          disabled={!role.trim() || paying || generate.isPending}
-          onClick={() => void onCta()}
-        >
-          {paying ? "Opening payment…" : ctaLabel}
-        </Button>
-        {!isAuthenticated && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-12 w-full rounded-md border-border bg-card font-semibold text-foreground"
-            disabled={!role.trim() || paying || generate.isPending}
-            onClick={continueAsGuest}
-          >
-            Continue as guest
-          </Button>
-        )}
-      </div>
+      </main>
 
       {/* Confirm & Pay screen (Flow A step 7) */}
       {confirmPayOpen && (
@@ -552,19 +423,19 @@ export default function Targeting() {
           </header>
 
           <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6">
-            <h1 className="font-display text-2xl font-semibold text-foreground">
-              Confirm &amp; Pay
+            <h1 className="type-page">
+              Confirm and pay
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               You're out of credits. A Pro pass adds {pro.credits} of them.
             </p>
 
-            <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mt-6 border-y border-border py-5">
+              <p className="text-sm text-muted-foreground">
                 Resume
               </p>
               <p className="mt-1 text-base font-semibold text-foreground">
-                {role.trim() || "Untitled role"} · {effectiveMarket}
+                {role.trim() || "Untitled role"}, {effectiveMarket}
               </p>
               <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
                 <span className="text-sm text-muted-foreground">Pro, {pro.days} days</span>
@@ -579,26 +450,27 @@ export default function Targeting() {
 
             <Button
               type="button"
-              className="mt-6 min-h-12 w-full rounded-full bg-accent-warm text-base font-semibold text-white hover:bg-accent-warm/90"
+              className="mt-6 w-full"
+              size="lg"
               disabled={paying}
               onClick={() => {
                 setConfirmPayOpen(false);
                 void buy();
               }}
             >
-              {paying ? "Opening payment…" : "Pay Securely with Razorpay"}
+              {paying ? "Opening payment…" : `Pay ${rupees(pro.pricePaise)} with Razorpay`}
             </Button>
-            <p className="mt-3 text-center text-xs text-muted-foreground">
+            <p className="mt-3 text-sm text-muted-foreground">
               By paying you agree to the <a href="/terms" className="underline">Terms</a> and{" "}
               <a href="/refund" className="underline">Refund Policy</a>.
             </p>
 
             <div className="mt-6 space-y-2.5">
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                Encrypted checkout · UPI, cards, net banking
+                UPI, cards and net banking through Razorpay
               </p>
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
                 Paid once, never renews by itself
               </p>
@@ -606,9 +478,7 @@ export default function Targeting() {
           </main>
         </div>
       )}
-      <div className="pb-20 sm:pb-0">
-        <SiteFooter />
-      </div>
+      <SiteFooter />
     </div>
   );
 }

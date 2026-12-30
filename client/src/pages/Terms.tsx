@@ -119,7 +119,7 @@ const SECTIONS: LegalSection[] = [
 
 export default function Terms() {
   return (
-    <LegalPageShell title="Terms of Service">
+    <LegalPageShell title="Terms of Service" contents>
       <LegalSections
         updated="26 December 2026"
         intro={<p>By using HexaCV, run by HexaStack Solutions, you agree to these terms.</p>}

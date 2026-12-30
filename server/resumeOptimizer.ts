@@ -621,9 +621,18 @@ function buildSectionFindings(
         section: "experience",
         label: "Experience",
         score: c.score,
-        summary: (match.experienceMatch.status === "MATCH"
-          ? "Experience duration meets the JD." : "Experience evidence is weaker than the JD asks for.") + extra,
-        priority: match.experienceMatch.status === "MISSING" ? "high" : sectionPriorityForScore(c.score),
+        summary:
+          (match.experienceMatch.status === "MATCH"
+            ? "Experience duration meets the JD."
+            : match.experienceMatch.yearsRequired == null
+              ? "The job states no experience requirement."
+              : match.experienceMatch.yearsDemonstrated == null
+                ? "Your CV does not say how many years of experience you have."
+                : "Experience evidence is weaker than the JD asks for.") + extra,
+        priority:
+          match.experienceMatch.status === "MATCH" || match.experienceMatch.yearsRequired == null
+            ? "low"
+            : match.experienceMatch.status === "MISSING" ? "high" : "medium",
       });
     }
   }
@@ -634,7 +643,7 @@ function buildSectionFindings(
       const score = Math.round((c.score + (technical?.applied ? technical.score : 100)) / 2);
       const summary =
         (technical?.applied && technical.score < 60
-          ? `Required JD skills are only ${technical.score}% covered.`
+          ? `Only ${match.matchedRequiredSkills.length} of ${match.matchedRequiredSkills.length + match.missingRequiredSkills.length} required job skills were found.`
           : "Skill coverage is solid.") + " " + (c.score < 75 ? "Consider reorganizing into clearer categories." : "");
       findings.push({ section: "skills", label: "Skills", score, summary, priority: sectionPriorityForScore(score) });
     }
@@ -666,21 +675,25 @@ function buildSectionFindings(
             : match.educationMatch.status === "UNCLEAR"
               ? "No JD education requirement — education is present as listed."
               : "Education does not fully match the JD's stated requirement.",
-        priority: sectionPriorityForScore(score),
+        priority:
+          match.educationMatch.status === "MATCH" || match.educationMatch.jdRequirement.length === 0 ? "low" : "medium",
       });
     }
   }
   if (sections.has("ats") || sections.has("all")) {
     const ats = match.atsKeywords;
+    const total = ats.matched.length + ats.missing.length;
+    const counted = `${ats.matched.length} of ${total} job keywords appear in your CV`;
     findings.push({
       section: "ats",
       label: "ATS Keywords",
       score: ats.percent,
-      summary:
-        ats.percent >= 75
-          ? `${ats.percent}% of JD keywords appear in the resume.`
-          : `Only ${ats.percent}% of JD keywords appear — add them only if you genuinely use them.`,
-      priority: sectionPriorityForScore(ats.percent),
+      summary: !total
+        ? "The job description names no keywords to compare."
+        : ats.percent >= 75
+          ? `${counted}.`
+          : `Only ${counted}. Add others only if you genuinely use them.`,
+      priority: total ? sectionPriorityForScore(ats.percent) : "low",
     });
   }
   return findings;
@@ -736,7 +749,7 @@ function buildDeterministicRecommendations(
       suggestedText: "",
       evidence: [],
       relatedRequirement: skill,
-      expectedBenefit: "Close a required-JD gap and lift the technical score.",
+      expectedBenefit: "Covers a requirement the job states and your CV does not show yet.",
       requiresUserInput: true,
     });
   }
@@ -842,7 +855,8 @@ function buildDeterministicSummary(
     requiredTotal > 0
       ? `The resume demonstrates ${requiredMatched} of ${requiredTotal} required JD skills`
       : "The JD specifies no explicit technical skills";
-  const ats = `and covers ${match.atsKeywords.percent}% of JD keywords`;
+  const keywordTotal = match.atsKeywords.matched.length + match.atsKeywords.missing.length;
+  const ats = `and ${match.atsKeywords.matched.length} of ${keywordTotal} JD keywords`;
   const hygieneBit =
     hygiene.weakCount > 0
       ? `; ${hygiene.weakCount} experience bullet(s) would benefit from tighter wording`
@@ -1408,7 +1422,6 @@ export async function optimizeResume(
       `Matched required skills: ${match.matchedRequiredSkills.join(", ") || "none"}`,
       `ATS keywords missing: ${match.atsKeywords.missing.join(", ") || "none"}`,
       `ATS coverage: ${match.atsKeywords.percent}%`,
-      `Deterministic override score: ${optimizationScore}`,
       `Experience duration: ${match.experienceMatch.yearsDemonstrated ?? "not established"} vs JD ${match.experienceMatch.yearsRequired ?? "not stated"}`,
       `Weak experience bullets (bullets needing a grounded rewrite):`,
       ...hygiene.weakBullets.slice(0, 6).map((w) => `  - (${w.expIndex + 1}.${w.index + 1}) ${w.text.slice(0, 180)}`),

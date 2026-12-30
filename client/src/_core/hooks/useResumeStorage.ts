@@ -14,7 +14,7 @@ function savedSections(content: unknown): ResumeSection[] {
 }
 
 export function useResumeStorage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const utils = trpc.useUtils();
 
   // Mutations for cloud
@@ -29,6 +29,12 @@ export function useResumeStorage() {
   // Local storage keys
   const RESUMES_KEY = "hexacv_local_resumes";
   const BACKUPS_KEY_PREFIX = "hexacv_local_backups_";
+
+  // Until the sign-in is restored nobody is a guest yet: wait, or a reload reads and writes the wrong place.
+  const signedIn = useCallback(
+    async () => isAuthenticated || (loading && Boolean(await utils.auth.me.fetch())),
+    [isAuthenticated, loading, utils]
+  );
 
   // 1. Resumes Local Storage IO
   const getLocalResumesIncludingDeleted = useCallback((): Array<Resume & { deletedAt?: string | null }> => {
@@ -51,29 +57,18 @@ export function useResumeStorage() {
 
   // Public CRUD operations
   const listResumes = useCallback(async (): Promise<Resume[]> => {
-    if (isAuthenticated) {
-      try {
-        const cloudResumes = await utils.resume.list.fetch();
-        return cloudResumes.map(r => {
-          return {
-            id: r.id,
-            userId: String(r.userId),
-            title: r.title,
-            templateId: r.templateId,
-            jobDescriptionId: r.jobDescriptionId || undefined,
-            sections: savedSections(r.content),
-            createdAt: new Date(r.createdAt),
-            updatedAt: new Date(r.updatedAt)
-          };
-        });
-      } catch (err) {
-        console.warn("[ResumeStorage] Cloud resumes fetch failed, falling back to local storage:", err);
-        return getLocalResumes().map(r => ({
-          ...r,
-          createdAt: new Date(r.createdAt),
-          updatedAt: new Date(r.updatedAt)
-        }));
-      }
+    if (await signedIn()) {
+      const cloudResumes = await utils.resume.list.fetch();
+      return cloudResumes.map(r => ({
+        id: r.id,
+        userId: String(r.userId),
+        title: r.title,
+        templateId: r.templateId,
+        jobDescriptionId: r.jobDescriptionId || undefined,
+        sections: savedSections(r.content),
+        createdAt: new Date(r.createdAt),
+        updatedAt: new Date(r.updatedAt)
+      }));
     } else {
       return getLocalResumes().map(r => ({
         ...r,
@@ -81,78 +76,38 @@ export function useResumeStorage() {
         updatedAt: new Date(r.updatedAt)
       }));
     }
-  }, [isAuthenticated, getLocalResumes, utils]);
+  }, [signedIn, getLocalResumes, utils]);
 
   const saveResume = useCallback(async (resume: Resume): Promise<Resume> => {
-    if (isAuthenticated) {
-      try {
-        const cloudList = await utils.resume.list.fetch();
-        const exists = cloudList.some(r => r.id === resume.id);
-        const serializedContent = JSON.stringify({ sections: resume.sections });
-
-        if (exists) {
-          const res = await updateResumeMutation.mutateAsync({
+    if (await signedIn()) {
+      const cloudList = await utils.resume.list.fetch();
+      const serializedContent = JSON.stringify({ sections: resume.sections });
+      const res = cloudList.some(r => r.id === resume.id)
+        ? await updateResumeMutation.mutateAsync({
             id: resume.id,
             title: resume.title,
             templateId: resume.templateId,
             content: serializedContent,
             jobDescriptionId: resume.jobDescriptionId,
-          });
-          await utils.resume.list.invalidate();
-          if (!res) {
-            throw new Error("Failed to update resume");
-          }
-          return {
-            id: res.id,
-            userId: String(res.userId),
-            title: res.title,
-            templateId: res.templateId,
-            jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: savedSections(res.content),
-            createdAt: new Date(res.createdAt),
-            updatedAt: new Date(res.updatedAt)
-          };
-        } else {
-          const res = await createResumeMutation.mutateAsync({
+          })
+        : await createResumeMutation.mutateAsync({
             title: resume.title,
             templateId: getDefaultTemplate().id,
             content: serializedContent,
             jobDescriptionId: resume.jobDescriptionId || undefined,
           });
-          await utils.resume.list.invalidate();
-          return {
-            id: res.id,
-            userId: String(res.userId),
-            title: res.title,
-            templateId: res.templateId,
-            jobDescriptionId: res.jobDescriptionId || undefined,
-            sections: savedSections(res.content),
-            createdAt: new Date(res.createdAt),
-            updatedAt: new Date(res.updatedAt)
-          };
-        }
-      } catch (err) {
-        console.warn("[ResumeStorage] Cloud save failed, saving to local storage:", err);
-        const local = getLocalResumesIncludingDeleted();
-        const existingIdx = local.findIndex(r => r.id === resume.id && !r.deletedAt);
-
-        if (existingIdx > -1) {
-          local[existingIdx] = {
-            ...resume,
-            deletedAt: null,
-            updatedAt: new Date()
-          };
-        } else {
-          local.push({
-            ...resume,
-            deletedAt: null,
-            createdAt: new Date(),
-            updatedAt: new Date()
-          });
-        }
-        saveLocalResumes(local);
-        return resume;
-      }
+      await utils.resume.list.invalidate();
+      if (!res) throw new Error("Failed to update resume");
+      return {
+        id: res.id,
+        userId: String(res.userId),
+        title: res.title,
+        templateId: res.templateId,
+        jobDescriptionId: res.jobDescriptionId || undefined,
+        sections: savedSections(res.content),
+        createdAt: new Date(res.createdAt),
+        updatedAt: new Date(res.updatedAt)
+      };
     } else {
       const local = getLocalResumesIncludingDeleted();
       const activeCount = local.filter(r => !r.deletedAt).length;
@@ -178,21 +133,12 @@ export function useResumeStorage() {
       saveLocalResumes(local);
       return resume;
     }
-  }, [isAuthenticated, getLocalResumesIncludingDeleted, saveLocalResumes, createResumeMutation, updateResumeMutation, utils]);
+  }, [signedIn, getLocalResumesIncludingDeleted, saveLocalResumes, createResumeMutation, updateResumeMutation, utils]);
 
   const deleteResume = useCallback(async (id: string) => {
-    if (isAuthenticated) {
-      try {
-        await deleteResumeMutation.mutateAsync({ id });
-        await utils.resume.list.invalidate();
-      } catch (err) {
-        console.warn("[ResumeStorage] Cloud soft-delete failed, marking locally:", err);
-        const local = getLocalResumesIncludingDeleted();
-        const updated = local.map(r =>
-          r.id === id ? { ...r, deletedAt: new Date().toISOString(), updatedAt: new Date() } : r
-        );
-        saveLocalResumes(updated);
-      }
+    if (await signedIn()) {
+      await deleteResumeMutation.mutateAsync({ id });
+      await utils.resume.list.invalidate();
     } else {
       const local = getLocalResumesIncludingDeleted();
       const updated = local.map(r =>
@@ -200,21 +146,12 @@ export function useResumeStorage() {
       );
       saveLocalResumes(updated);
     }
-  }, [isAuthenticated, getLocalResumesIncludingDeleted, saveLocalResumes, deleteResumeMutation, utils]);
+  }, [signedIn, getLocalResumesIncludingDeleted, saveLocalResumes, deleteResumeMutation, utils]);
 
   const restoreResume = useCallback(async (id: string) => {
-    if (isAuthenticated) {
-      try {
-        await restoreResumeMutation.mutateAsync({ id });
-        await utils.resume.list.invalidate();
-      } catch (err) {
-        console.warn("[ResumeStorage] Cloud restore failed, clearing local deletedAt:", err);
-        const local = getLocalResumesIncludingDeleted();
-        const updated = local.map(r =>
-          r.id === id ? { ...r, deletedAt: null, updatedAt: new Date() } : r
-        );
-        saveLocalResumes(updated);
-      }
+    if (await signedIn()) {
+      await restoreResumeMutation.mutateAsync({ id });
+      await utils.resume.list.invalidate();
     } else {
       const local = getLocalResumesIncludingDeleted();
       const updated = local.map(r =>
@@ -222,7 +159,7 @@ export function useResumeStorage() {
       );
       saveLocalResumes(updated);
     }
-  }, [isAuthenticated, getLocalResumesIncludingDeleted, saveLocalResumes, restoreResumeMutation, utils]);
+  }, [signedIn, getLocalResumesIncludingDeleted, saveLocalResumes, restoreResumeMutation, utils]);
 
   // 2. Cloud Backups (e.g. cover letters, ATS reports, job matches)
   const getLocalBackups = useCallback((type: string): any[] => {
@@ -239,23 +176,14 @@ export function useResumeStorage() {
   }, []);
 
   const listBackups = useCallback(async (type: string): Promise<any[]> => {
-    if (isAuthenticated) {
-      try {
-        const res = await utils.backup.list.fetch({ type });
-        return res.map(b => ({
-          ...b,
-          content: typeof b.content === 'string' ? JSON.parse(b.content) : b.content,
-          createdAt: new Date(b.createdAt),
-          updatedAt: new Date(b.updatedAt)
-        }));
-      } catch (err) {
-        console.warn(`[ResumeStorage] Cloud backup list failed for ${type}, returning local:`, err);
-        return getLocalBackups(type).map(b => ({
-          ...b,
-          createdAt: new Date(b.createdAt),
-          updatedAt: new Date(b.updatedAt)
-        }));
-      }
+    if (await signedIn()) {
+      const res = await utils.backup.list.fetch({ type });
+      return res.map(b => ({
+        ...b,
+        content: typeof b.content === 'string' ? JSON.parse(b.content) : b.content,
+        createdAt: new Date(b.createdAt),
+        updatedAt: new Date(b.updatedAt)
+      }));
     } else {
       return getLocalBackups(type).map(b => ({
         ...b,
@@ -263,10 +191,10 @@ export function useResumeStorage() {
         updatedAt: new Date(b.updatedAt)
       }));
     }
-  }, [isAuthenticated, getLocalBackups, utils]);
+  }, [signedIn, getLocalBackups, utils]);
 
   const saveBackup = useCallback(async (type: string, name: string, content: any): Promise<any> => {
-    if (isAuthenticated) {
+    if (await signedIn()) {
       const res = await saveBackupMutation.mutateAsync({
         type,
         name,
@@ -297,10 +225,10 @@ export function useResumeStorage() {
       saveLocalBackups(type, local);
       return backupItem;
     }
-  }, [isAuthenticated, getLocalBackups, saveLocalBackups, saveBackupMutation, utils]);
+  }, [signedIn, getLocalBackups, saveLocalBackups, saveBackupMutation, utils]);
 
   const deleteBackup = useCallback(async (id: string, type: string) => {
-    if (isAuthenticated) {
+    if (await signedIn()) {
       await deleteBackupMutation.mutateAsync({ id });
       await utils.backup.list.invalidate({ type });
     } else {
@@ -308,7 +236,7 @@ export function useResumeStorage() {
       const updated = local.filter(b => b.id !== id);
       saveLocalBackups(type, updated);
     }
-  }, [isAuthenticated, getLocalBackups, saveLocalBackups, deleteBackupMutation, utils]);
+  }, [signedIn, getLocalBackups, saveLocalBackups, deleteBackupMutation, utils]);
 
   // Moves guest drafts into the account. Only what uploaded leaves this device.
   const syncGuestDataToCloud = useCallback(async () => {

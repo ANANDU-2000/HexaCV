@@ -6,8 +6,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { isDirectAts, type JobDetail } from "@shared/jobs";
-import { AlertTriangle, ShieldCheck } from "lucide-react";
-import { Bookmark, Building2, CalendarDays, ExternalLink, GraduationCap, IndianRupee, MapPin, Sparkles, Briefcase } from "lucide-react";
+import { AlertTriangle, Bookmark, ExternalLink, ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -15,13 +14,14 @@ import { Link } from "wouter";
 const sourceName = (job: JobDetail) =>
   job.publisher ?? (job.source === "jsearch" ? "Job search" : isDirectAts(job.source) ? "Direct company ATS" : "Company careers page");
 
-const facts = (job: JobDetail) => [
-  { icon: MapPin, term: "Work mode", value: WORK_MODE_LABEL[job.workMode] },
-  { icon: GraduationCap, term: "Experience", value: job.minYears === null ? "Not stated" : `${job.minYears}+ years` },
-  { icon: IndianRupee, term: "Salary", value: job.salary ?? "Not stated" },
-  { icon: Briefcase, term: "Type", value: job.employmentType ?? "Not stated" },
-  { icon: CalendarDays, term: "Listed", value: listedWhen(job).replace(/^(Posted|Found) /, "") },
-  { icon: Building2, term: "Source", value: sourceName(job) },
+const facts = (job: JobDetail): Array<[string, string]> => [
+  ["Place", job.location],
+  ["Work mode", WORK_MODE_LABEL[job.workMode]],
+  ["Experience", job.minYears === null ? "Not stated" : `${job.minYears}+ years`],
+  ["Pay", job.salary ?? "Not stated"],
+  ["Type", job.employmentType ?? "Not stated"],
+  ["Listed", listedWhen(job).replace(/^(Posted|Found) /, "")],
+  ["Source", sourceName(job)],
 ];
 
 /**
@@ -44,34 +44,51 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
     if (pageTitle) document.title = pageTitle;
   }, [pageTitle]);
 
-  if (query.isLoading) return <Skeleton className="h-64 rounded-xl" />;
-  if (query.isError) return <p className="rounded-xl border border-border p-6 text-center text-sm">{query.error.message}</p>;
+  if (query.isLoading)
+    return (
+      <div className="space-y-3" role="status" aria-label="Loading the job">
+        <Skeleton className="h-8 w-2/3" />
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="h-11 w-48" />
+        <Skeleton className="h-64" />
+      </div>
+    );
+  if (query.isError)
+    return (
+      <div role="alert">
+        <p>{query.error.message}</p>
+        <Button variant="outline" className="mt-3 h-11" onClick={() => query.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
   if (!data) return null;
   const { job, match } = data;
   const open = job.status === "open";
+  const Sub = Heading === "h1" ? "h2" : "h3";
+  const part = "mt-8 border-t border-border pt-6";
 
   return (
     <article>
       {job.status === "closed" && (
-        <p className="mb-4 rounded-lg border border-border bg-muted p-3 text-sm">The employer no longer lists this job.</p>
+        <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm font-medium text-warning">The employer no longer lists this job.</p>
       )}
-      <Heading className="font-display text-2xl leading-tight md:text-3xl">{job.title}</Heading>
+      <Heading className="break-words text-2xl font-semibold leading-tight tracking-tight">{job.title}</Heading>
       <p className="mt-1 text-muted-foreground">
-        {job.company} · {job.location}
+        {job.company}, {job.location}
       </p>
 
       {/* Prepare, apply and save stay together, above the facts. */}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         {(open || data.applicationId) && (
-          <Button asChild variant="accent" className="h-12 basis-full sm:basis-auto sm:flex-1">
+          <Button asChild variant="accent" className="h-11 basis-full sm:basis-auto">
             <Link href={data.applicationId ? `/applications/${data.applicationId}` : `/apply/new?job=${id}`}>
-              <Sparkles className="h-4 w-4" />
               {data.applicationId ? "Open my application" : "Prepare and apply"}
             </Link>
           </Button>
         )}
         {open && (
-          <Button asChild variant="outline" className="h-12 flex-1">
+          <Button asChild variant="outline" className="h-11 flex-1 sm:flex-none">
             <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">
               Apply on site <ExternalLink className="h-4 w-4" />
             </a>
@@ -80,7 +97,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
         {user ? (
           <Button
             variant="outline"
-            className="h-12"
+            className="h-11"
             disabled={save.isPending || unsave.isPending}
             aria-pressed={data.saved}
             onClick={() => (data.saved ? unsave : save).mutate({ id })}
@@ -89,7 +106,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
             {data.saved ? "Saved" : "Save"}
           </Button>
         ) : (
-          <Button asChild variant="outline" className="h-12">
+          <Button asChild variant="outline" className="h-11">
             <a href={getLoginUrl(`/jobs/${id}`)}>
               <Bookmark className="h-4 w-4" /> Log in to save
             </a>
@@ -97,23 +114,20 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
         )}
       </div>
 
-      <section className="mt-6 border-t border-border pt-5">
-        <h3 className="font-display text-xl">At a glance</h3>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-          {facts(job).map(({ icon: Icon, term, value }) => (
-            <div key={term} className="flex items-start gap-2">
-              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{term}</dt>
-                <dd className="break-words font-medium">{value}</dd>
-              </div>
+      <section className="mt-6">
+        <Sub className="sr-only">At a glance</Sub>
+        <dl className="border-t border-border text-sm">
+          {facts(job).map(([term, value]) => (
+            <div key={term} className="flex gap-4 border-b border-border py-2.5">
+              <dt className="w-28 shrink-0 text-muted-foreground">{term}</dt>
+              <dd className="min-w-0 break-words font-medium">{value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <section className="mt-6 border-t border-border pt-5">
-        <h3 className="font-display text-xl">How it fits</h3>
+      <section className={part}>
+        <Sub className="type-title">How it fits</Sub>
         {match ? (
           <>
             <div className="mt-3">
@@ -140,8 +154,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
                 {explain.data.explanation}
               </p>
             ) : (
-              <Button variant="outline" className="mt-4 h-11" disabled={explain.isPending} onClick={() => explain.mutate({ id })}>
-                <Sparkles className="h-4 w-4" />
+              <Button variant="outline" className="mt-4 h-11" loading={explain.isPending} onClick={() => explain.mutate({ id })}>
                 {explain.isPending ? "Reading the listing…" : "Explain with AI"}
               </Button>
             )}
@@ -190,19 +203,19 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
       )}
 
       {user && (
-        <p className="mt-4 flex flex-wrap gap-x-5">
-          <Link href={`/gaps?job=${id}`} className="inline-flex h-11 items-center text-sm underline">
+        <p className="mt-4 flex flex-wrap gap-x-6">
+          <Link href={`/gaps?job=${id}`} className="inline-flex h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
             Skills to build for this job
           </Link>
-          <Link href="/interview" className="inline-flex h-11 items-center text-sm underline">
+          <Link href="/interview" className="inline-flex h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">
             Practise the interview
           </Link>
         </p>
       )}
 
-      <section className="mt-6 border-t border-border pt-5">
-        <h3 className="font-display text-xl">About the job</h3>
-        <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed">
+      <section className={part}>
+        <Sub className="type-title">About the job</Sub>
+        <p className="mt-3 max-w-[70ch] whitespace-pre-line break-words text-base leading-relaxed">
           {job.description || "The listing has no description. Open the employer's page for details."}
         </p>
       </section>

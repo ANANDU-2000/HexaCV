@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
-import { Download, Loader2, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import type { ParsedResume, Resume } from "@shared/types";
 import { checkLayout } from "@shared/cvCheck";
 import { layoutCv, PdfError, UnprintableError, type CvLayout } from "@shared/cvPdf";
@@ -20,6 +20,7 @@ import { clearEntryDraft, loadEntryDraft, saveEntryDraft } from "@/lib/entryDraf
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { buildResumeFromParsed } from "@/lib/resumeSections";
 import { trpc } from "@/lib/trpc";
+import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 
 export default function CvView() {
@@ -30,7 +31,7 @@ export default function CvView() {
   );
 }
 
-const card = "rounded-xl border border-border bg-card p-4";
+const notice = "mt-6 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-3";
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 type Page = { layout: CvLayout | null; problems: string[]; blocked: string | null };
@@ -120,6 +121,8 @@ function CvScreen() {
       setSavedIds(list.map(r => r.id));
       setResume(found);
       if (!found) setError("That CV wasn't found.");
+    }).catch(() => {
+      if (current) setError("Your CV didn't load. Check your connection and refresh the page.");
     });
     return () => {
       current = false;
@@ -193,10 +196,11 @@ function CvScreen() {
   if (!resume) {
     return (
       <div className="mx-auto w-full max-w-lg py-16 text-center">
+        <h1 className="sr-only">Your CV</h1>
         {error ? (
           <>
             <p className="text-sm" role="alert">{error}</p>
-            <Button asChild variant="outline" className="mt-4 h-11">
+            <Button asChild variant="outline" className="mt-4">
               <Link href="/cv">Back to my CVs</Link>
             </Button>
           </>
@@ -209,109 +213,105 @@ function CvScreen() {
     );
   }
 
+  const hasNotes = questions.length > 0 || page.problems.length > 0 || !!written;
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 pb-6 font-sans">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="break-words font-display text-2xl sm:text-3xl">{resume.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            This is exactly what downloads.
-            {(questions.length > 0 || page.problems.length > 0 || written) && (
-              <button
-                type="button"
-                className="ml-1 inline-flex min-h-11 items-center underline lg:hidden"
-                onClick={() => document.getElementById("cv-notes")?.scrollIntoView({ behavior: "smooth" })}
-              >
-                See what to check
-              </button>
+    <>
+      <Link href="/cv" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden /> My CV
+      </Link>
+      <PageHead
+        title={<span className="break-words">{resume.title}</span>}
+        intro="This is exactly what downloads."
+        actions={
+          <>
+            <Button className="flex-1" onClick={download} disabled={!!page.blocked}>Download PDF</Button>
+            <Button variant="outline" className="flex-1" onClick={edit}>Edit</Button>
+            {isAuthenticated && !written && !copyId && !write.isPending && (
+              <Button variant="outline" className="flex-1" onClick={improve}>Improve the wording</Button>
             )}
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button variant="accent" className="h-12 flex-1 sm:flex-none" onClick={download} disabled={!!page.blocked}>
-            <Download className="h-4 w-4" /> Download PDF
-          </Button>
-          <Button variant="outline" className="h-12 flex-1 sm:flex-none" onClick={edit}>
-            <Pencil className="h-4 w-4" /> Edit
-          </Button>
-          {isAuthenticated && !written && !copyId && !write.isPending && (
-            <Button variant="outline" className="h-12 flex-1 sm:flex-none" onClick={improve}>
-              <Sparkles className="h-4 w-4" /> Improve the wording
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {write.isPending && (
-        <div className={`${card} flex items-center gap-3`} role="status">
-          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
-          <p className="text-sm">
+        <div className={notice} role="status">
+          <Loader2 className="size-5 shrink-0 animate-spin text-primary" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm">
             Improving the wording and checking it against what you wrote. This usually takes under a minute. Your own CV stays as it is.
           </p>
         </div>
       )}
       {error && (
-        <div className={`${card} flex flex-wrap items-center gap-3`} role="alert">
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg bg-destructive-soft px-4 py-3" role="alert">
           <p className="min-w-0 flex-1 text-sm">{error}</p>
           {isAuthenticated && id && (
-            <Button variant="outline" className="h-11" onClick={improve} disabled={write.isPending}>
-              Try again
-            </Button>
+            <Button variant="outline" onClick={improve} disabled={write.isPending}>Try again</Button>
           )}
         </div>
       )}
       {copyId && (
-        <div className={`${card} flex flex-wrap items-center gap-3`}>
+        <div className={notice}>
           <p className="min-w-0 flex-1 text-sm">A version with improved wording is ready.</p>
-          <Button asChild className="h-11">
-            <Link href={`/cv/view?id=${copyId}`}>Open it</Link>
-          </Button>
+          <Button asChild variant="outline"><Link href={`/cv/view?id=${copyId}`}>Open it</Link></Button>
         </div>
       )}
       {!isAuthenticated && (
-        <div className={`${card} flex flex-wrap items-center gap-3`}>
-          <p className="min-w-0 flex-1 text-sm">Sign in and we improve the wording, keeping your facts as they are.</p>
-          <Button asChild className="h-11">
+        <div className={notice}>
+          <p className="min-w-0 flex-1 basis-56 text-sm">Sign in and we improve the wording, keeping your facts as they are.</p>
+          <Button asChild variant="outline">
             <Link href={`/login?redirect=${encodeURIComponent(fromDraft ? "/cv/view?from=draft" : `/cv/view?id=${id}`)}&convert=true`}>
               Sign in to improve it
             </Link>
           </Button>
         </div>
       )}
+      {hasNotes && (
+        <button
+          type="button"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary underline lg:hidden"
+          onClick={() => document.getElementById("cv-notes")?.scrollIntoView({ behavior: "smooth" })}
+        >
+          See what to check
+        </button>
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-label="Preview of your CV" className="min-w-0">
-          {page.layout ? (
-            <CvPages layout={page.layout} />
-          ) : page.blocked ? (
-            <p className={card}>{page.blocked}</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <ResumePreview resume={resume} contentRef={fallbackRef} placeholders={false} />
-            </div>
-          )}
+      {/* The checks come first on a wide screen and after the page on a phone. */}
+      <div className={`mt-4 grid items-start gap-8 lg:mt-8 ${hasNotes ? "lg:grid-cols-[320px_minmax(0,1fr)]" : ""}`}>
+        <section aria-label="Preview of your CV" className="min-w-0 rounded-xl bg-muted p-3 sm:p-8 lg:order-2">
+          <div className="mx-auto max-w-[720px]">
+            {page.layout ? (
+              <CvPages layout={page.layout} />
+            ) : page.blocked ? (
+              <p className="text-sm">{page.blocked}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <ResumePreview resume={resume} contentRef={fallbackRef} placeholders={false} />
+              </div>
+            )}
+          </div>
         </section>
 
-        <aside id="cv-notes" className="flex scroll-mt-4 flex-col gap-4">
+        <aside id="cv-notes" className={`scroll-mt-4 space-y-8 lg:order-1 ${hasNotes ? "" : "hidden"}`}>
           {(questions.length > 0 || page.problems.length > 0) && (
-            <div className={card}>
-              <h2 className="font-display text-lg">Please check</h2>
-              <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
+            <section>
+              <h2 className="type-title">Please check</h2>
+              <ul className="mt-3 list-none divide-y divide-border border-y border-border text-sm">
                 {[...page.problems, ...questions].map(text => (
-                  <li key={text}>{text}</li>
+                  <li key={text} className="py-3">{text}</li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
 
           {written && (
-            <div className={card}>
-              <h2 className="font-display text-lg">What was reworded</h2>
+            <section>
+              <h2 className="type-title">What was reworded</h2>
               {!written.reviewed && (
-                <p className="mt-2 text-sm text-destructive">The second check didn't run. Read these before you send the CV.</p>
+                <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-sm">The second check didn't run. Read these before you send the CV.</p>
               )}
               {!written.changes.length && <p className="mt-2 text-sm text-muted-foreground">Your wording was already clear.</p>}
-              <ul className="mt-1 divide-y divide-border">
+              <ul className="mt-3 divide-y divide-border border-y border-border">
                 {written.changes.map(change => (
                   <li key={change.id} className="py-3">
                     <p className="text-sm font-medium">{change.label}</p>
@@ -330,7 +330,7 @@ function CvScreen() {
                     )}
                     <Button
                       variant="outline"
-                      className="mt-2 h-11"
+                      className="mt-3"
                       disabled={choose.isPending}
                       onClick={() => keep(change.id, !change.accepted)}
                     >
@@ -339,13 +339,13 @@ function CvScreen() {
                   </li>
                 ))}
               </ul>
-              <Link href={`/cv/view?id=${written.sourceResumeId}`} className="inline-flex min-h-11 items-center text-sm underline">
+              <Link href={`/cv/view?id=${written.sourceResumeId}`} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">
                 Open your original
               </Link>
-            </div>
+            </section>
           )}
         </aside>
       </div>
-    </div>
+    </>
   );
 }

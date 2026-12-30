@@ -1,16 +1,10 @@
 import { TabsContent } from "@/shared/ui/tabs";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
-import {
-  User,
-  Globe,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
 import CountryLocationFields from "../CountryLocationFields";
 import {
   WizardTabIntro,
-  EDITOR_INPUT_CLASS,
-  EDITOR_LABEL_CLASS,
 } from "./shared";
 
 export interface HeaderTabProps {
@@ -29,19 +23,16 @@ export default function HeaderTab({
   return (
     <TabsContent value="header" className="space-y-5">
       <WizardTabIntro
-        icon={User}
-        title="Contact Information"
-        description="Your name, title, and contact details that appear at the top of your resume."
+        description="Shown at the top of your CV."
       />
       <div className="grid resume-editor-grid-2 gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor="edit-name" className={EDITOR_LABEL_CLASS}>
-            Full Name <span className="text-destructive">*</span>
+          <Label htmlFor="edit-name">
+            Full name <span className="text-destructive">*</span>
           </Label>
           <Input
             id="edit-name"
             placeholder="e.g. John Doe"
-            className={EDITOR_INPUT_CLASS}
             value={getSectionContent("header").header?.name || ""}
             onChange={e =>
               updateSection("header", {
@@ -54,13 +45,12 @@ export default function HeaderTab({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="edit-jobtitle" className={EDITOR_LABEL_CLASS}>
-            Job Title
+          <Label htmlFor="edit-jobtitle">
+            Job title
           </Label>
           <Input
             id="edit-jobtitle"
             placeholder="e.g. Full-Stack Developer"
-            className={EDITOR_INPUT_CLASS}
             value={
               getSectionContent("header").header?.jobTitle || ""
             }
@@ -75,13 +65,12 @@ export default function HeaderTab({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="edit-targetrole" className={EDITOR_LABEL_CLASS}>
-            Target Role
+          <Label htmlFor="edit-targetrole">
+            Target role
           </Label>
           <Input
             id="edit-targetrole"
             placeholder="e.g. Senior Software Engineer"
-            className={EDITOR_INPUT_CLASS}
             value={
               getSectionContent("header").header?.targetRole || ""
             }
@@ -96,15 +85,14 @@ export default function HeaderTab({
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="edit-email" className={EDITOR_LABEL_CLASS}>
-            Email Address <span className="text-destructive">*</span>
+          <Label htmlFor="edit-email">
+            Email <span className="text-destructive">*</span>
           </Label>
           <Input
             id="edit-email"
             type="email"
             placeholder="you@email.com"
             className={cn(
-              EDITOR_INPUT_CLASS,
               !isValidEmail(
                 getSectionContent("header").header?.email
               ) && "border-destructive focus-visible:ring-destructive"
@@ -122,14 +110,13 @@ export default function HeaderTab({
           {!isValidEmail(
             getSectionContent("header").header?.email
           ) && (
-            <span className="text-[10px] text-destructive font-medium block">
+            <span className="block text-sm text-destructive">
               Please enter a valid email address.
             </span>
           )}
         </div>
         <div className="col-span-full">
           <CountryLocationFields
-            compact
             countryCode={
               getSectionContent("header").header?.countryCode || ""
             }
@@ -190,22 +177,16 @@ export default function HeaderTab({
       </div>
 
       <div className="border-t border-border pt-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-primary" />
-          <h4 className="text-sm font-bold text-foreground">
-            Social & Website Profiles
-          </h4>
-        </div>
+        <h3 className="font-medium">Links</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <Label htmlFor="edit-linkedin" className={EDITOR_LABEL_CLASS}>
-              LinkedIn URL
+            <Label htmlFor="edit-linkedin">
+              LinkedIn
             </Label>
             <Input
               id="edit-linkedin"
               placeholder="linkedin.com/in/username"
               className={cn(
-                EDITOR_INPUT_CLASS,
                 !isValidUrl(
                   getSectionContent("header").header?.links?.find(
                     (l: any) => l.label.toLowerCase() === "linkedin"
@@ -250,20 +231,19 @@ export default function HeaderTab({
                 (l: any) => l.label.toLowerCase() === "linkedin"
               )?.url
             ) && (
-              <span className="text-[10px] text-destructive font-medium block">
+              <span className="block text-sm text-destructive">
                 Please enter a valid URL.
               </span>
             )}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="edit-github" className={EDITOR_LABEL_CLASS}>
-              GitHub URL
+            <Label htmlFor="edit-github">
+              GitHub
             </Label>
             <Input
               id="edit-github"
               placeholder="github.com/username"
               className={cn(
-                EDITOR_INPUT_CLASS,
                 !isValidUrl(
                   getSectionContent("header").header?.links?.find(
                     (l: any) => l.label.toLowerCase() === "github"
@@ -308,20 +288,19 @@ export default function HeaderTab({
                 (l: any) => l.label.toLowerCase() === "github"
               )?.url
             ) && (
-              <span className="text-[10px] text-destructive font-medium block">
+              <span className="block text-sm text-destructive">
                 Please enter a valid URL.
               </span>
             )}
           </div>
           <div className="space-y-1">
-            <Label htmlFor="edit-portfolio" className={EDITOR_LABEL_CLASS}>
-              Portfolio Website URL
+            <Label htmlFor="edit-portfolio">
+              Your website
             </Label>
             <Input
               id="edit-portfolio"
               placeholder="yourportfolio.com"
               className={cn(
-                EDITOR_INPUT_CLASS,
                 !isValidUrl(
                   getSectionContent("header").header?.links?.find(
                     (l: any) =>
@@ -374,7 +353,7 @@ export default function HeaderTab({
                   l.label.toLowerCase() === "website"
               )?.url
             ) && (
-              <span className="text-[10px] text-destructive font-medium block">
+              <span className="block text-sm text-destructive">
                 Please enter a valid URL.
               </span>
             )}

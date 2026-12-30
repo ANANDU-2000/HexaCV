@@ -7,7 +7,6 @@ import {
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { LanguageFields } from "@/components/resume-sections/fields";
 
@@ -25,14 +24,10 @@ export default function LanguagesTab({
   return (
     <TabsContent value="languages" className="space-y-5">
       <WizardTabIntro
-        icon={Globe}
-        title="Languages"
         description="Languages you speak and your proficiency level in each."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("languages").languages || [];
@@ -44,8 +39,8 @@ export default function LanguagesTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Language
+            <Plus />
+            Add language
           </Button>
         }
       />
@@ -55,7 +50,6 @@ export default function LanguagesTab({
           (lang: any, idx: number, languages: any[]) => (
             <EditableEntryCard
               key={idx}
-              icon={Globe}
               title={`Language ${idx + 1}`}
               index={idx}
               count={languages.length}
@@ -87,7 +81,7 @@ export default function LanguagesTab({
         )}
         {(getSectionContent("languages").languages || []).length ===
           0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No languages added. Add languages to showcase bilingual
             or multilingual skills.
           </p>

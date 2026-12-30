@@ -11,8 +11,8 @@ import { JobCard, ToggleChip, ago, selectClass } from "@/components/jobs/parts";
 import JobTabs from "@/components/jobs/JobTabs";
 import { getLoginUrl } from "@/const";
 import { track } from "@/lib/analytics";
-import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
+import { PageHead } from "@/shared/layout/AppPage";
 import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -20,10 +20,12 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/ui/sheet
 import { Skeleton } from "@/shared/ui/skeleton";
 import { CITIES, WORK_MODES } from "@shared/jobs";
 import { keepPreviousData } from "@tanstack/react-query";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Search, SlidersHorizontal } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 
+const EXPERIENCE = { "0": "Fresher", "": "Early career, up to 2 years", "5": "Up to 5 years", any: "Any experience" };
+const POSTED = { 3: "Last 3 days", 7: "Last week", 30: "Last month" };
 const MODE_OPTIONS = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
 
 export default function Jobs() {
@@ -48,6 +50,16 @@ export default function Jobs() {
   const page = Number(params.get("page")) || 1;
   /** Filters that differ from the starting view. */
   const changed = [city, workMode, posted, experience, statesPay, techOnly].filter(Boolean).length;
+  /** In words, for when they leave nothing to show. */
+  const inTheWay = [
+    q && `“${q}”`,
+    city,
+    workMode && MODE_OPTIONS[workMode],
+    posted && POSTED[posted as keyof typeof POSTED],
+    experience !== "any" && EXPERIENCE[experience as keyof typeof EXPERIENCE],
+    statesPay && "Pay stated",
+    techOnly && "Tech roles",
+  ].filter(Boolean);
   const suffix = searchString ? `?${searchString}` : "";
 
   /** Changing a filter goes back to page one; paging keeps the filters. */
@@ -99,40 +111,43 @@ export default function Jobs() {
     else window.scrollTo(0, id ? 0 : listScroll.current);
   }, [shownId, wide]);
 
-  const filters = (
+  const choices: Array<{ name: string; value: string; key: string; options: Array<[string, string]>; also?: Record<string, null> }> = [
+    { name: "City", key: "city", value: city ?? "", options: [["", "All cities"], ...CITIES.map(c => [c, c] as [string, string])] },
+    { name: "Work mode", key: "mode", value: workMode ?? "", options: [["", "Any work mode"], ...WORK_MODES.map(m => [m, MODE_OPTIONS[m]] as [string, string])] },
+    { name: "Posted", key: "days", value: String(posted ?? ""), options: [["", "Any date"], ...Object.entries(POSTED)] },
+    // Links from before the experience list used early=0.
+    { name: "Experience", key: "exp", value: experience, options: ["0", "", "5", "any"].map(v => [v, EXPERIENCE[v as keyof typeof EXPERIENCE]]), also: { early: null } },
+  ];
+  /** In a row the first option names each list; in the sheet each has its name above it. */
+  const filters = (named: boolean) => (
     <>
-      <select aria-label="City" className={selectClass} value={city ?? ""} onChange={e => set({ city: e.target.value })}>
-        <option value="">All cities</option>
-        {CITIES.map(c => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
-      <select aria-label="Work mode" className={selectClass} value={workMode ?? ""} onChange={e => set({ mode: e.target.value })}>
-        <option value="">Any work mode</option>
-        {WORK_MODES.map(m => (
-          <option key={m} value={m}>
-            {MODE_OPTIONS[m]}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Posted" className={selectClass} value={posted ?? ""} onChange={e => set({ days: e.target.value })}>
-        <option value="">Any date</option>
-        <option value="3">Last 3 days</option>
-        <option value="7">Last week</option>
-        <option value="30">Last month</option>
-      </select>
-      <select aria-label="Experience" className={selectClass} value={experience} onChange={e => set({ exp: e.target.value, early: null })}>
-        <option value="0">Fresher</option>
-        <option value="">Early career, up to 2 years</option>
-        <option value="5">Up to 5 years</option>
-        <option value="any">Any experience</option>
-      </select>
-      <ToggleChip pressed={statesPay} onClick={() => set({ pay: statesPay ? null : "1" })}>
-        Pay stated
-      </ToggleChip>
-      <ToggleChip pressed={techOnly} onClick={() => set({ tech: techOnly ? null : "1" })}>
-        Tech roles
-      </ToggleChip>
+      {choices.map(({ name, key, value, options, also }) => {
+        const select = (
+          <select aria-label={name} className={`${selectClass} ${named ? "w-full" : ""}`} value={value} onChange={e => set({ [key]: e.target.value, ...also })}>
+            {options.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        );
+        return named ? (
+          <label key={key} className="flex flex-col gap-1.5 text-sm font-medium">
+            {name}
+            {select}
+          </label>
+        ) : (
+          <Fragment key={key}>{select}</Fragment>
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        <ToggleChip pressed={statesPay} onClick={() => set({ pay: statesPay ? null : "1" })}>
+          Pay stated
+        </ToggleChip>
+        <ToggleChip pressed={techOnly} onClick={() => set({ tech: techOnly ? null : "1" })}>
+          Tech roles
+        </ToggleChip>
+      </div>
     </>
   );
 
@@ -150,27 +165,56 @@ export default function Jobs() {
         )}
       </div>
 
-      <div className="mt-3 space-y-3">
-        {search.isLoading && [0, 1, 2].map(i => <Skeleton key={i} className="h-36 rounded-xl" />)}
+      <div className="mt-2 divide-y divide-border border-y border-border">
+        {search.isLoading &&
+          [0, 1, 2, 3].map(i => (
+            <div key={i} className="space-y-2 px-3 py-4">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-4 w-1/3" />
+            </div>
+          ))}
         {search.isError && (
-          <div className="rounded-xl border border-border p-6 text-center">
-            <p className="text-sm">Jobs didn't load.</p>
-            <Button variant="outline" className="mt-3 h-11" onClick={() => search.refetch()}>
+          <div className="py-8" role="alert">
+            <p className="font-medium">Jobs didn't load.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your search and filters are kept.</p>
+            <Button variant="outline" className="mt-4 h-11" onClick={() => search.refetch()}>
               Try again
             </Button>
           </div>
         )}
         {data && !data.items.length && (
-          <div className="rounded-xl border border-border p-6 text-center">
-            <p className="font-display text-lg">No jobs match these filters</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {data.updatedAt ? "Try another city or experience level." : "No listings have been loaded yet."}
-            </p>
+          <div className="py-8">
+            {data.updatedAt ? (
+              <>
+                <p className="font-medium">No jobs match</p>
+                {inTheWay.length > 0 && (
+                  <>
+                    <p className="mt-1 text-sm text-muted-foreground">Now showing only: {inTheWay.join("; ")}.</p>
+                    <Button
+                      variant="outline"
+                      className="mt-4 h-11"
+                      onClick={() => {
+                        setText("");
+                        set({ q: null, city: null, mode: null, days: null, early: null, exp: "any", pay: null, tech: "0" });
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="font-medium">No listings have been loaded yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">You can still add a hiring post you found elsewhere.</p>
+              </>
+            )}
           </div>
         )}
         {data?.items.map(({ job, match }) => (
           <div key={job.id} onClickCapture={() => (listScroll.current = window.scrollY)}>
-            <JobCard job={job} match={match} href={`/jobs/${job.id}${suffix}`} selected={wide && job.id === shownId} />
+            <JobCard job={job} match={match} href={`/jobs/${job.id}${suffix}`} selected={wide && job.id === shownId} prepare={!wide} />
           </div>
         ))}
       </div>
@@ -194,10 +238,10 @@ export default function Jobs() {
   if (!wide && id) {
     return (
       <DashboardLayout>
-        <div className="max-w-3xl pb-4">
-          <Link href={`/jobs${suffix}`} className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> All jobs
-          </Link>
+        <Link href={`/jobs${suffix}`} className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> Find Jobs
+        </Link>
+        <div className="mt-2">
           <JobDetailView key={id} id={id} heading="h1" />
         </div>
       </DashboardLayout>
@@ -206,90 +250,87 @@ export default function Jobs() {
 
   return (
     <DashboardLayout>
-      <div className={cn("pb-4", wide ? "max-w-6xl" : "max-w-3xl")}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-display text-3xl">Find Jobs</h1>
+      <PageHead
+        title="Find Jobs"
+        intro={`Jobs in India from company careers pages${data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.`}
+        actions={
           <Button asChild variant="outline" className="h-11">
             <Link href="/jobs/add">Add a hiring post</Link>
           </Button>
-        </div>
-        <JobTabs active="all" />
-        {!user && (
-          <Popup id="jobs-snapshot" title="Not sure where to start?" body="See which roles and skills come up most in today's listings, field by field." action="See the snapshot" href="/market" />
-        )}
-        <p className="mt-1 text-sm text-muted-foreground">
-          Jobs in India from company careers pages{data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.         </p>
+        }
+      />
+      <JobTabs active="all" />
+      {!user && (
+        <Popup id="jobs-snapshot" title="Not sure where to start?" body="See which roles and skills come up most in today's listings, field by field." action="See the snapshot" href="/market" />
+      )}
 
-        <div className="mt-4 flex gap-2">
+      <div className="mt-6 flex flex-wrap gap-2">
+        <div className="relative min-w-0 flex-1 md:basis-full lg:basis-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
+            type="search"
             value={text}
             onChange={e => setText(e.target.value)}
             placeholder="Title, company or skill"
             aria-label="Search jobs"
-            className="h-12"
+            className="h-11 pl-9"
           />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" className="h-12 md:hidden">
-                <SlidersHorizontal className="h-4 w-4" /> Filters{changed ? ` (${changed})` : ""}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-4">
-              <SheetTitle className="font-display text-lg">Filters</SheetTitle>
-              <div className="flex flex-col gap-3">{filters}</div>
-              <div className="flex gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  className="h-12"
-                  disabled={!changed}
-                  onClick={() => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null })}
-                >
-                  Reset
-                </Button>
-                <SheetTrigger asChild>
-                  <Button variant="accent" className="h-12 flex-1">
-                    {count ? `Show ${count}` : "Show jobs"}
-                  </Button>
-                </SheetTrigger>
-              </div>
-            </SheetContent>
-          </Sheet>
         </div>
-        <div className="mt-3 hidden flex-wrap gap-2 md:flex">{filters}</div>
-
-        {!user && (
-          <p className="mt-4 rounded-lg border border-border bg-muted p-3 text-sm">
-            <a href={getLoginUrl("/jobs")} className="font-medium text-primary underline">
-              Log in
-            </a>{" "}
-            to save jobs and see how each one fits your skills.
-          </p>
-        )}
-        {user && data && !data.hasProfile && (
-          <p className="mt-4 rounded-lg border border-border bg-muted p-3 text-sm">
-            <Link href="/profile" className="font-medium text-primary underline">
-              Add your skills and cities
-            </Link>{" "}
-            to see how each job fits you.
-          </p>
-        )}
-
-        {wide ? (
-          <div className="mt-4 grid grid-cols-[20rem_minmax(0,1fr)] items-start gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
-            {list}
-            {/* The one inner scroll area in the app: the job stays in view while the list moves. */}
-            <div ref={pane} className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5">
-              {shownId ? (
-                <JobDetailView key={shownId} id={shownId} heading="h2" />
-              ) : (
-                <p className="py-10 text-center text-sm text-muted-foreground">Choose a job to read it here.</p>
-              )}
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" className="h-11 md:hidden">
+              <SlidersHorizontal className="size-4" aria-hidden /> Filters{changed ? ` (${changed})` : ""}
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-2xl" aria-describedby={undefined}>
+            <SheetTitle className="type-title px-4 pb-3 pt-4">Filters</SheetTitle>
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{filters(true)}</div>
+            <div className="flex gap-2 border-t border-border p-4">
+              <Button
+                variant="outline"
+                className="h-11"
+                disabled={!changed}
+                onClick={() => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null })}
+              >
+                Reset
+              </Button>
+              <SheetTrigger asChild>
+                <Button className="h-11 flex-1">{count ? `Show ${count}` : "Show jobs"}</Button>
+              </SheetTrigger>
             </div>
-          </div>
-        ) : (
-          <div className="mt-4">{list}</div>
-        )}
+          </SheetContent>
+        </Sheet>
+        <div className="hidden flex-wrap gap-2 md:flex">{filters(false)}</div>
       </div>
+
+      {!user && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          <a href={getLoginUrl("/jobs")} className="font-medium text-primary underline">
+            Log in
+          </a>{" "}
+          to save jobs and see how each one fits your skills.
+        </p>
+      )}
+      {user && data && !data.hasProfile && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          <Link href="/profile" className="font-medium text-primary underline">
+            Add your skills and cities
+          </Link>{" "}
+          to see how each job fits you.
+        </p>
+      )}
+
+      {wide && (shownId || search.isLoading) ? (
+        <div className="mt-6 grid grid-cols-[20rem_minmax(0,1fr)] items-start gap-8 xl:grid-cols-[25rem_minmax(0,1fr)]">
+          {list}
+          {/* The one inner scroll area in the app: the job stays in view while the list moves. */}
+          <div ref={pane} tabIndex={0} role="region" aria-label="The chosen job" className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {shownId && <JobDetailView key={shownId} id={shownId} heading="h2" />}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6">{list}</div>
+      )}
     </DashboardLayout>
   );
 }

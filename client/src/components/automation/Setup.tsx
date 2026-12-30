@@ -3,7 +3,8 @@
  * limits, activate. What the CV already says is shown for checking, not asked.
  */
 import { onError } from "@/components/automation/ItemActions";
-import { panel, hint } from "@/components/career/Page";
+import { Section } from "@/shared/layout/AppPage";
+import { hint } from "@/components/career/Page";
 import { ToggleChip, selectClass } from "@/components/jobs/parts";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
@@ -53,52 +54,59 @@ export default function Setup({ data }: { data: Overview }) {
   const next = () => setOpened(null);
 
   return (
-    <section aria-label="Set up Auto Apply" className="space-y-2">
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {steps.filter(step => step.done).length} of {steps.length} done
-      </p>
-      {steps.map((step, index) =>
-        step.id === current ? (
-          <div key={step.id} className={panel}>
-            <h2 className="font-display text-xl">
-              {index + 1}. {step.title}
-            </h2>
-            <div className="mt-3">
-              {step.id === "cv" && <CvStep resumes={resumes.data} onDone={next} />}
-              {step.id === "roles" && <RolesStep profile={profile.data} cv={resumes.data.find(cv => cv.id === resumeId)} onDone={next} />}
-              {step.id === "gmail" && <GmailStep data={data} />}
-              {step.id === "limits" && <LimitsStep data={data} resumeId={resumeId} onDone={next} />}
-              {step.id === "activate" && <ActivateStep data={data} ready={steps.slice(0, -1).every(s => s.done)} />}
-            </div>
-          </div>
-        ) : (
-          <div key={step.id} className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-card px-4 py-2">
-            {step.done ? (
-              <Check className="h-5 w-5 shrink-0 text-success" aria-label="Done" />
-            ) : (
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center text-sm text-muted-foreground">{index + 1}</span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{step.title}</span>
-              {step.done && step.id === "cv" && <span className="block truncate text-xs text-muted-foreground">{resumes.data.find(cv => cv.id === resumeId)?.title}</span>}
-              {step.done && step.id === "gmail" && <span className="block truncate text-xs text-muted-foreground">{data.gmail.email}</span>}
-              {step.done && step.id === "roles" && <span className="block truncate text-xs text-muted-foreground">{profile.data.targetRoles.join(", ")}</span>}
-              {step.done && step.id === "limits" && (
-                <span className="block truncate text-xs text-muted-foreground">
-                  Up to {data.rule.dailyLimit} a day, {data.rule.startTime} to {data.rule.endTime}
-                  {data.rule.safeMode ? ", test mode" : ""}
-                </span>
-              )}
-            </span>
-            {step.done && (
-              <Button variant="ghost" className="h-11" onClick={() => setOpened(step.id)}>
-                Change
-              </Button>
-            )}
-          </div>
-        )
-      )}
-    </section>
+    <Section
+      title="Set it up"
+      note={
+        <span aria-live="polite">
+          {steps.filter(step => step.done).length} of {steps.length} done
+        </span>
+      }
+    >
+      <ol className="border-b border-border">
+        {steps.map((step, index) => {
+          const now = step.id === current;
+          const saved =
+            step.id === "cv"
+              ? resumes.data.find(cv => cv.id === resumeId)?.title
+              : step.id === "gmail"
+                ? data.gmail.email
+                : step.id === "roles"
+                  ? profile.data!.targetRoles.join(", ")
+                  : step.id === "limits"
+                    ? `Up to ${data.rule.dailyLimit} a day, ${data.rule.startTime} to ${data.rule.endTime}${data.rule.safeMode ? ", test mode" : ""}`
+                    : "";
+          return (
+            <li key={step.id} aria-current={now ? "step" : undefined} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 border-t border-border py-4">
+              <span className={`flex size-7 items-center justify-center rounded-full text-sm font-medium ${now ? "bg-primary text-primary-foreground" : step.done ? "bg-success-soft text-success" : "bg-muted text-muted-foreground"}`}>
+                {step.done && !now ? <Check className="size-4" aria-label="Done" /> : index + 1}
+              </span>
+              <div className="min-w-0">
+                <div className="flex min-h-7 items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className={now ? "text-lg font-semibold tracking-tight" : step.done ? "font-medium" : "text-muted-foreground"}>{step.title}</h3>
+                    {step.done && !now && saved && <p className={`truncate ${hint}`}>{saved}</p>}
+                  </div>
+                  {step.done && !now && (
+                    <Button variant="ghost" className="h-11 text-primary" aria-label={`Change: ${step.title}`} onClick={() => setOpened(step.id)}>
+                      Change
+                    </Button>
+                  )}
+                </div>
+                {now && (
+                  <div className="mt-2 max-w-xl pb-2">
+                    {step.id === "cv" && <CvStep resumes={resumes.data} onDone={next} />}
+                    {step.id === "roles" && <RolesStep profile={profile.data!} cv={resumes.data.find(cv => cv.id === resumeId)} onDone={next} />}
+                    {step.id === "gmail" && <GmailStep data={data} />}
+                    {step.id === "limits" && <LimitsStep data={data} resumeId={resumeId} onDone={next} />}
+                    {step.id === "activate" && <ActivateStep data={data} ready={steps.slice(0, -1).every(s => s.done)} />}
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Section>
   );
 }
 
@@ -126,7 +134,7 @@ function CvStep({ resumes, onDone }: { resumes: Resume[]; onDone: () => void }) 
     <div className="space-y-3">
       <p className={hint}>Each application starts from it. Upload a PDF, Word or text file.</p>
       {resumes.length > 1 && (
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
           CV to start from
           <select className={selectClass} value={chosen} onChange={e => setChosen(e.target.value)}>
             {resumes.map(cv => (
@@ -138,8 +146,8 @@ function CvStep({ resumes, onDone }: { resumes: Resume[]; onDone: () => void }) 
       <div className="flex flex-col gap-2 sm:flex-row">
         {resumes.length > 0 && (
           <Button
-            className="h-12 flex-1"
-            disabled={pick.isPending}
+            className="h-11 sm:flex-none"
+            loading={pick.isPending}
             onClick={async () => {
               // Once the other rules exist, the choice of CV is saved with them.
               if (overview?.rule.resumeId && overview.rule.resumeId !== chosen) {
@@ -152,10 +160,10 @@ function CvStep({ resumes, onDone }: { resumes: Resume[]; onDone: () => void }) 
             Use this CV
           </Button>
         )}
-        <Button variant={resumes.length ? "outline" : "default"} className="h-12 flex-1" disabled={busy} onClick={() => fileInput.current?.click()}>
+        <Button variant={resumes.length ? "outline" : "default"} className="h-11 sm:flex-none" disabled={busy} onClick={() => fileInput.current?.click()}>
           <Upload className="h-4 w-4" /> {busy ? "Reading your CV…" : "Upload a CV"}
         </Button>
-        <Button asChild variant="ghost" className="h-12">
+        <Button asChild variant="ghost" className="h-11">
           <Link href="/builder">Write one instead</Link>
         </Button>
       </div>
@@ -227,7 +235,7 @@ function RolesStep({ profile, cv, onDone }: { profile: CareerProfile; cv?: Resum
         </div>
       </fieldset>
       {profile.yearsExperience === null ? (
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
           Years of full-time experience
           <select className={selectClass} value={years ?? ""} onChange={e => setYears(e.target.value === "" ? null : Number(e.target.value))}>
             <option value="">Choose</option>
@@ -243,7 +251,7 @@ function RolesStep({ profile, cv, onDone }: { profile: CareerProfile; cv?: Resum
           <Link href="/profile" className="underline">Edit the full profile</Link>
         </p>
       )}
-      <Button type="submit" className="h-12 w-full sm:w-auto" disabled={save.isPending || confirm.isPending}>
+      <Button type="submit" className="h-11 w-full sm:w-auto" loading={save.isPending || confirm.isPending}>
         That's right
       </Button>
     </form>
@@ -260,7 +268,7 @@ function GmailStep({ data }: { data: Overview }) {
           : "Emails go from your own address. HexaCV asks only to send; it cannot read your inbox."}
       </p>
       {data.gmail.available ? (
-        <Button className="h-12 w-full sm:w-auto" disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <Button className="h-11 w-full sm:w-auto" loading={connect.isPending} onClick={() => connect.mutate()}>
           Connect Gmail
         </Button>
       ) : (
@@ -313,11 +321,11 @@ function LimitsStep({ data, resumeId, onDone }: { data: Overview; resumeId: stri
       <Stepper label="Most emails a day" value={rules.dailyLimit} max={settings.maxDailyLimit} onChange={dailyLimit => set({ dailyLimit })} />
       <p className={hint}>Never more than {Math.min(rules.monthlyLimit, settings.maxMonthlyLimit)} in 30 days.</p>
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
           Send from
           <Input type="time" className="h-11" value={rules.startTime} onChange={e => set({ startTime: e.target.value })} required />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
           Until
           <Input type="time" className="h-11" value={rules.endTime} onChange={e => set({ endTime: e.target.value })} required />
         </label>
@@ -328,9 +336,9 @@ function LimitsStep({ data, resumeId, onDone }: { data: Overview; resumeId: stri
           <span className="block font-medium">Test mode</span>
           <span className={hint}>{settings.forceSafeMode ? "Kept on for everyone for now." : "Send every email to yourself first, so you can check it."}</span>
         </span>
-        <Switch checked={test} disabled={settings.forceSafeMode} onCheckedChange={safeMode => set({ safeMode })} />
+        <Switch aria-label="Test mode" checked={test} disabled={settings.forceSafeMode} onCheckedChange={safeMode => set({ safeMode })} />
       </label>
-      <Button type="submit" className="h-12 w-full sm:w-auto" disabled={save.isPending}>
+      <Button type="submit" className="h-11 w-full sm:w-auto" loading={save.isPending}>
         Save limits
       </Button>
     </form>
@@ -353,7 +361,7 @@ function ActivateStep({ data, ready }: { data: Overview; ready: boolean }) {
     return (
       <div className="space-y-3">
         <p className={hint}>Sending needs a Pro pass.</p>
-        <Button asChild className="h-12">
+        <Button asChild className="h-11">
           <Link href="/pricing">Get the Pro pass</Link>
         </Button>
       </div>
@@ -362,7 +370,7 @@ function ActivateStep({ data, ready }: { data: Overview; ready: boolean }) {
   return (
     <div className="space-y-3">
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-1 h-4 w-4 accent-primary" checked={consent} onChange={e => setConsent(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={consent} onChange={e => setConsent(e.target.checked)} />
         <span>
           {test
             ? "Prepare applications and email them to my own address."
@@ -372,7 +380,7 @@ function ActivateStep({ data, ready }: { data: Overview; ready: boolean }) {
       <p className={hint}>
         Each email waits at least {data.settings.delayMinutes} minutes before it goes, and you can pause at any time.
       </p>
-      <Button className="h-12 w-full sm:w-auto" disabled={!consent || !ready || activate.isPending} onClick={() => activate.mutate({ consent: true })}>
+      <Button className="h-11 w-full sm:w-auto" disabled={!consent || !ready || activate.isPending} onClick={() => activate.mutate({ consent: true })}>
         {activate.isPending ? "Turning on…" : "Activate Auto Apply"}
       </Button>
       {!ready && <p className={hint}>Finish the steps above first.</p>}

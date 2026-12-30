@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 import { DynamicLoader, SkeletonRows } from "@/shared/ui/DynamicLoader";
 import { Input } from "@/shared/ui/input";
@@ -10,6 +10,90 @@ export const when = (value: Date | string | null | undefined) =>
   value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 export const muted = "text-[13px] text-muted-foreground";
+
+/** One part of an admin page in the Apple card rhythm. */
+export function Block({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="apple-card border border-border-subtle bg-card p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-foreground">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Stats({ children }: { children: ReactNode }) {
+  return <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</dl>;
+}
+
+type TableRow = { id: string; cells: ReactNode[]; detail?: ReactNode };
+
+/** Responsive Apple-clean table (hairline ruled on desktop, stacked blocks on phone). */
+export function Table({
+  caption,
+  head,
+  rows,
+}: {
+  caption: string;
+  head: string[];
+  rows: TableRow[];
+}) {
+  return (
+    <table role="table" className="block w-full text-[13.5px] lg:table">
+      <caption className="sr-only">{caption}</caption>
+      <thead role="rowgroup" className="hidden lg:table-header-group">
+        <tr role="row" className="border-b border-border-subtle text-left text-[12px] font-medium text-muted-foreground">
+          {head.map((name, i) => (
+            <th key={i} role="columnheader" scope="col" className="px-3 py-2.5 font-medium">
+              {name || <span className="sr-only">Actions</span>}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="block lg:table-row-group">
+        {rows.map(row => (
+          <Fragment key={row.id}>
+            <tr role="row" className="block border-b border-border-subtle py-3 transition-colors hover:bg-muted/40 lg:table-row lg:py-0">
+              {row.cells.map((cell, i) => (
+                <td
+                  key={i}
+                  role="cell"
+                  className={`flex gap-3 py-0.5 lg:table-cell lg:px-3 lg:py-3 lg:align-top ${i === 0 ? "font-medium" : ""}`}
+                >
+                  {i > 0 && head[i] && (
+                    <span className="w-28 shrink-0 text-muted-foreground lg:hidden" aria-hidden>
+                      {head[i]}
+                    </span>
+                  )}
+                  <span className={`min-w-0 ${typeof cell === "string" && /\S{20,}/.test(cell) ? "[overflow-wrap:anywhere]" : "break-words"}`}>
+                    {cell}
+                  </span>
+                </td>
+              ))}
+            </tr>
+            {row.detail && (
+              <tr role="row" className="block border-b border-border-subtle bg-muted/25 lg:table-row">
+                <td role="cell" colSpan={head.length} className="block py-4 lg:table-cell lg:px-3">
+                  {row.detail}
+                </td>
+              </tr>
+            )}
+          </Fragment>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export function Card({
   title,

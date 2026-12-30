@@ -49,7 +49,7 @@ export default function EditorPreview({ resume, templateId, zoom, contentId, onS
     );
   }
   return (
-    <div className="h-full w-full overflow-auto p-3">
+    <div className="h-full w-full overflow-auto p-3 lg:p-6">
       <div className="mx-auto" style={{ width: `${zoom}%` }}>
         <CvPages
           layout={page.layout}

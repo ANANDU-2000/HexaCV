@@ -8,7 +8,6 @@ import { nanoid } from "nanoid";
 import {
   WizardTabIntro,
   EditableEntryCard,
-  EDITOR_ADD_BUTTON_CLASS,
 } from "./shared";
 import { CertificationFields } from "@/components/resume-sections/fields";
 
@@ -28,14 +27,10 @@ export default function CertificationsTab({
   return (
     <TabsContent value="certifications" className="space-y-5">
       <WizardTabIntro
-        icon={Award}
-        title="Certifications & Credentials"
         description="Professional certifications, licenses, or credentials you have earned."
         action={
           <Button
             variant="outline"
-            size="sm"
-            className={EDITOR_ADD_BUTTON_CLASS}
             onClick={() => {
               const cur =
                 getSectionContent("certifications")
@@ -54,8 +49,8 @@ export default function CertificationsTab({
               });
             }}
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Certification
+            <Plus />
+            Add certification
           </Button>
         }
       />
@@ -64,7 +59,7 @@ export default function CertificationsTab({
         {(
           getSectionContent("certifications").certifications || []
         ).length === 0 && (
-          <p className="text-xs text-muted-foreground italic">
+          <p className="text-sm text-muted-foreground">
             No certifications added. Add licenses or credentials you
             have earned.
           </p>
@@ -74,7 +69,6 @@ export default function CertificationsTab({
         ).map((cert: any, idx: number, certifications: any[]) => (
           <EditableEntryCard
             key={cert.id || idx}
-            icon={Award}
             title={`Certification ${idx + 1}`}
             index={idx}
             count={certifications.length}
