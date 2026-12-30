@@ -1,5 +1,7 @@
 # Interaction and motion
 
+> Replaced on 30 December 2026 by [HEXACV_MOTION_SYSTEM.md](HEXACV_MOTION_SYSTEM.md). Kept for its history.
+
 Motion answers a question: what changed, where did it go, is it working? If it answers none, it is left out.
 Everything here is CSS. Framer Motion is not installed and nothing below needs it.
 

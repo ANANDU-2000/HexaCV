@@ -306,3 +306,4 @@ Query: "analytics report with ranked horizontal bar list and counts, light theme
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-30 | Lock written | First version |
+| 2026-12-30 | Lock changed: the information layout now follows Jobright's public pages, with HexaCV's own green identity. The blue and the Check foundation are retired. Kept: hairline ledger rows, real product as the only media, labelled example data | The owner asked for Jobright as the main visual and UX reference. See [JOBRIGHT_DESIGN_RESEARCH.md](JOBRIGHT_DESIGN_RESEARCH.md) |

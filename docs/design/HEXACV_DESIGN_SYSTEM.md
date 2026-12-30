@@ -1,5 +1,7 @@
 # HexaCV design system
 
+> Replaced on 30 December 2026 by [HEXACV_JOBRIGHT_INSPIRED_DESIGN_SYSTEM.md](HEXACV_JOBRIGHT_INSPIRED_DESIGN_SYSTEM.md). Kept for its history.
+
 Your AI-Powered Career Operating System.
 
 This file says what the interface is made of. [REFERO_RESEARCH_LEDGER.md](REFERO_RESEARCH_LEDGER.md) says
