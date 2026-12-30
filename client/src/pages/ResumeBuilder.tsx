@@ -156,6 +156,7 @@ export default function ResumeBuilder() {
       return list;
     } catch (error) {
       console.error('Failed to load resumes list:', error);
+      toast.error("Your saved CVs didn't load. Refresh to try again.", { id: 'resume-list' });
       return [] as Resume[];
     }
   };
@@ -304,12 +305,14 @@ export default function ResumeBuilder() {
     try {
       const saved = await storage.saveResume(updatedResume);
       setActiveResume(saved);
+      return true;
     } catch (error: any) {
       if (String(error?.message) === 'GUEST_LIMIT_REACHED') {
         toast.error('Guest limit reached. Sign in to save unlimited resumes.');
-        return;
+        return false;
       }
-      toast.error(`Failed to save updates: ${error.message}`);
+      toast.error(`Failed to save updates: ${error.message}`, { id: 'resume-save' });
+      return false;
     }
   };
 

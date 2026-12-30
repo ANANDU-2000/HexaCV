@@ -41,7 +41,8 @@ export async function returnPath(state: unknown): Promise<string> {
 export async function startConnect(userId: string, returnTo?: string): Promise<string> {
   const state = oneTime();
   const url = consentUrl(state);
-  await getStore().set(STATES, state, { userId, returnTo: returnTo ?? null, expiresAt: Date.now() + TEN_MINUTES });
+  // The id is kept in the record so account deletion can find it.
+  await getStore().set(STATES, state, { id: state, userId, returnTo: returnTo ?? null, expiresAt: Date.now() + TEN_MINUTES });
   return url;
 }
 
@@ -60,6 +61,7 @@ export async function receiveCallback(state: string, code: string, deps?: GmailD
   const { refreshToken, email } = await exchangeCode(code, deps);
   const ticket = oneTime();
   await getStore().set(PENDING, ticket, {
+    id: ticket,
     userId: started.userId,
     email,
     token: seal(refreshToken, started.userId),

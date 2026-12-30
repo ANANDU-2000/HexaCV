@@ -152,7 +152,7 @@ describe("saved work and ownership", () => {
         job: { title: "Dev", company: "X", location: "", applyUrl: "", description: "" },
       })
     ).rejects.toMatchObject(code("NOT_FOUND"));
-    await expect(client(other.token).resume.get.query({ id: saved.id })).rejects.toThrow(/access denied|went wrong/);
+    await expect(client(other.token).resume.get.query({ id: saved.id })).rejects.toThrow(/not found/i);
     await expect(client(other.token).applications.list.query()).resolves.toEqual([]);
   });
 

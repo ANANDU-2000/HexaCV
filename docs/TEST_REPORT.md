@@ -1,5 +1,7 @@
 # Test report
 
+> Historical, 26 December 2026. The current report is [E2E_TEST_REPORT.md](E2E_TEST_REPORT.md).
+
 26 December 2026, branch `feat/auto-apply`, Windows.
 
 ## Automated

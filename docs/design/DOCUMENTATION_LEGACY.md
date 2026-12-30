@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 ﻿> **Historical / superseded.** Prefer `docs/architecture/ARCHITECTURE.md`,
 > `docs/ops/BUILD_AND_DEPLOYMENT.md`, and `docs/design/DESIGN_AND_PROMPTS.md`
 > for current guidance. Kept for reference only.

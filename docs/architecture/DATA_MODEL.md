@@ -1,3 +1,5 @@
+> **Out of date.** The app now uses Firestore on Cloud Functions, not Drizzle, MySQL, Postgres or Stripe. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV — Data Model Reference
 
 Prepared for: Anandu / HexaStack Solutions

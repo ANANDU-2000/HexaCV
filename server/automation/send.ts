@@ -250,25 +250,15 @@ async function deliver(
   direct: boolean,
   gmail?: GmailDeps
 ) {
+  let messageId: string;
   try {
     const sender = await openSender(item.userId, gmail);
-    const { messageId } = await sender.send({
+    ({ messageId } = await sender.send({
       to: item.test ? sender.email : item.to,
       subject: item.test ? `[Test, would go to ${item.to}] ${email.subject}` : email.subject,
       body: email.body,
       attachment: { name: cvFileName(cvSections(app), item.company), mimeType: "application/pdf", bytes: pdf },
-    });
-    await moveItem(item.id, ["sending"], { status: "sent", sentAt: now.toISOString(), messageId, error: null });
-    // Gmail accepted it: only now does it use one of the plan's sends.
-    try {
-      await chargeSend(item, messageId ?? null, now);
-    } catch (error) {
-      // The email has gone; a failed count must not turn it into a resend.
-      console.error("[automation] send not counted:", (error as Error).message);
-    }
-    await setDelivery(item, "sent", messageId);
-    await logActivity(item.userId, "sent", `${label(item)}${item.test ? " (test, to yourself)" : `, to ${item.to}`}`);
-    return true;
+    }));
   } catch (error) {
     const kind = error instanceof GmailError ? error.kind : "refused";
     const message = (error as Error).message.slice(0, 300);
@@ -290,6 +280,24 @@ async function deliver(
     await logActivity(item.userId, "not sent", `${label(item)}: ${message}`);
     return false;
   }
+
+  // Gmail has the email. Whatever breaks from here, it is never "failed": that
+  // could be retried. An item left as "sending" later becomes "check".
+  const record = [
+    () => moveItem(item.id, ["sending"], { status: "sent", sentAt: now.toISOString(), messageId, error: null }),
+    // Gmail accepted it: only now does it use one of the plan's sends.
+    () => chargeSend(item, messageId ?? null, now),
+    () => setDelivery(item, "sent", messageId),
+    () => logActivity(item.userId, "sent", `${label(item)}${item.test ? " (test, to yourself)" : `, to ${item.to}`}`),
+  ];
+  for (const step of record) {
+    try {
+      await step();
+    } catch (error) {
+      console.error("[automation] sent, but not fully recorded:", (error as Error).message);
+    }
+  }
+  return true;
 }
 
 /** A run that died mid-send leaves it unknown whether the email went. Never resend it unasked. */

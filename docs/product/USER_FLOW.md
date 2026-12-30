@@ -1,3 +1,5 @@
+> **Out of date in places:** Stripe, Manus, Drizzle and Postgres were removed. See [COMPLETE_WORKFLOW_AUDIT.md](../COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV — USER_FLOW.md (End-to-End Journeys)
 Prepared for: Anandu / HexaStack Solutions
 Reads with: docs/architecture/ARCHITECTURE.md (what backs each step),

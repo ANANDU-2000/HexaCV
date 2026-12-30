@@ -1,3 +1,5 @@
+> **Out of date.** This index describes work that is finished or was dropped (Cursor tasks, Stripe, `upgradePlan`). Start with [COMPLETE_WORKFLOW_AUDIT.md](COMPLETE_WORKFLOW_AUDIT.md).
+
 # HexaCV — Docs Index (START HERE)
 
 Prepared for: Anandu / HexaStack Solutions  
