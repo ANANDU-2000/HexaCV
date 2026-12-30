@@ -1,10 +1,11 @@
 /**
  * HexaCV Co-Pilot — deterministic, human-in-the-loop form autofill.
- * Runs ONLY when the user explicitly clicks "Fill form on this page" via activeTab + scripting.
+ * Runs ONLY when the user explicitly clicks "Fill this form" via activeTab + scripting.
  *
  * Hard safety guarantees:
  * - NEVER clicks Submit / Apply / Next buttons.
  * - NEVER fills password, OTP, credit card, CVV, SSN/Aadhaar, or CAPTCHA inputs.
+ * - NEVER fills a field the page hides (often a trap for bots), and never changes one that has a value.
  * - NEVER scrapes pages in the background or reads cookies/passwords.
  */
 (function () {
@@ -38,7 +39,7 @@
       return true;
     }
     if (el.disabled || el.readOnly) return true;
-    if (/\b(password|passwd|otp|one[- ]time|captcha|recaptcha|turnstile|cvv|card number|iban|aadhaar|aadhar|pan number|ssn|social security|passport)\b/.test(hint)) {
+    if (SENSITIVE.test(hint)) {
       return true;
     }
     return false;
@@ -85,22 +86,72 @@
     el.dispatchEvent(new Event("blur", { bubbles: true }));
   }
 
+  const SENSITIVE = /\b(password|passwd|otp|one[- ]time|captcha|recaptcha|turnstile|cvv|card number|iban|aadhaar|aadhar|pan number|ssn|social security|passport)\b/;
+
+  function isVisible(el) {
+    // A file or choice input is often hidden behind a styled label, so its label counts too.
+    return [el, ...(el.labels || [])].some(node => {
+      const box = node.getBoundingClientRect();
+      return box.width > 1 && box.height > 1 && box.right > 0 && box.bottom + window.scrollY > 0 && getComputedStyle(node).visibility !== "hidden";
+    });
+  }
+
+  /** A short name for a field, to show the person. Never its value. */
+  function readableLabel(el) {
+    const group = el.type === "radio" ? el.closest("fieldset,[role=radiogroup]") : null;
+    const by = (el.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => id && document.getElementById(id)?.textContent).filter(Boolean).join(" ");
+    const own = el.labels?.[0]?.cloneNode(true);
+    own?.querySelectorAll("select,option,textarea").forEach(node => node.remove());
+    const text = group?.querySelector("legend")?.textContent || own?.textContent || by || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.name || "Unnamed field";
+    return text.replace(/\*/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+  }
+
+  /** What is still empty, and why it was left: the person has to do these. */
+  function leftForYou() {
+    const left = [];
+    const groups = new Set();
+    for (const el of document.querySelectorAll("input, textarea, select")) {
+      const type = (el.type || "").toLowerCase();
+      if (["hidden", "submit", "button", "reset", "image", "search"].includes(type) || el.disabled || el.readOnly || !isVisible(el)) continue;
+      let why = "unknown";
+      if (type === "radio") {
+        const name = el.name || readableLabel(el);
+        if (groups.has(name)) continue;
+        groups.add(name);
+        if (el.name && document.querySelector(`input[type=radio][name="${CSS.escape(el.name)}"]:checked`)) continue;
+        why = "choose";
+      } else if (type === "checkbox") {
+        if (el.checked) continue;
+        why = "choose";
+      } else {
+        if ((el.value || "").trim()) continue;
+        if (type === "file") why = "file";
+        else if (type === "password" || SENSITIVE.test(labelTextFor(el))) why = "private";
+        else if (el.tagName === "SELECT") why = "choose";
+      }
+      left.push({ label: readableLabel(el), why });
+    }
+    return left.slice(0, 40);
+  }
+
   function runFill(profile) {
     const nodes = Array.from(document.querySelectorAll("input, textarea"));
     const filled = [];
     const seen = new Set();
+    let fieldCount = 0;
 
     for (const el of nodes) {
       const hint = labelTextFor(el);
-      if (isBlockedField(el, hint)) continue;
+      if (isBlockedField(el, hint) || !isVisible(el)) continue;
       if ((el.value || "").trim().length > 0) continue; // Never overwrite what the user typed
       const match = pickValue(hint, profile);
       if (!match) continue;
       if (el.tagName === "INPUT" && match.key === "coverLetter") continue;
 
       setNativeValue(el, match.value);
+      fieldCount += 1;
       const prevBorder = el.style.outline;
-      el.style.outline = "2px solid #0066CC";
+      el.style.outline = "2px solid #0B7F50";
       el.style.outlineOffset = "1px";
       setTimeout(() => { el.style.outline = prevBorder; }, 3500);
 
@@ -112,6 +163,8 @@
 
     return {
       filledCount: filled.length,
+      fieldCount,
+      left: leftForYou(),
       filledFields: filled,
       pageTitle: document.title || "",
       pageUrl: location.href,
