@@ -7,6 +7,7 @@ describe("the passes a page offers", () => {
       ["starter", 14900, true],
       ["pro", 49900, true],
       ["proPlus", 99900, true],
+      ["sprint90", 249900, true],
     ]);
   });
 
@@ -21,6 +22,7 @@ describe("the passes a page offers", () => {
     expect(offersFrom({ ...DEFAULT_PLANS, proPlus: { ...DEFAULT_PLANS.proPlus, forSale: false } }).map(o => o.tier)).toEqual([
       "starter",
       "pro",
+      "sprint90",
     ]);
     expect(offersFrom(undefined)).toEqual([]);
   });

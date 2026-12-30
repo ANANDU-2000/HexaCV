@@ -50,6 +50,7 @@ export async function getPlans(): Promise<Plans> {
     starter?: Partial<PaidPlan>;
     pro?: Partial<PaidPlan>;
     proPlus?: Partial<PaidPlan>;
+    sprint90?: Partial<PaidPlan>;
   }>("config", "plans");
   return {
     free: {
@@ -58,6 +59,7 @@ export async function getPlans(): Promise<Plans> {
     starter: readPaid(saved?.starter, DEFAULT_PLANS.starter),
     pro: readPaid(saved?.pro, DEFAULT_PLANS.pro),
     proPlus: readPaid(saved?.proPlus, DEFAULT_PLANS.proPlus),
+    sprint90: readPaid(saved?.sprint90, DEFAULT_PLANS.sprint90),
   };
 }
 
@@ -124,7 +126,7 @@ export function shrinkPass(current: Pass, remove: PassGrant): Pass {
   return {
     ...current,
     endDate: new Date(current.endDate.getTime() - remove.days * DAY),
-    credits: Math.max(0, current.credits - remove.credits),
+    credits: Math.max(current.used, current.credits - remove.credits),
     sends: Math.max(current.sent ?? 0, (current.sends ?? 0) - (remove.sends ?? 0)),
   };
 }

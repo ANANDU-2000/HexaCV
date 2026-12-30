@@ -25,13 +25,19 @@ export default function NewApplication() {
   const query = new URLSearchParams(useSearch());
   const jobId = query.get("job") ?? "";
   const postId = query.get("post") ?? "";
+  const presetUrl = query.get("url") ?? "";
+  const presetTitle = query.get("title") ?? "";
   const posts = trpc.hiring.list.useQuery(undefined, { enabled: !!user && !!postId });
   const post = posts.data?.find(p => p.id === postId);
   const listed = trpc.jobs.get.useQuery({ id: jobId }, { enabled: !!jobId, retry: false });
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
   const utils = trpc.useUtils();
   const [resumeId, setResumeId] = useState("");
-  const [job, setJob] = useState(EMPTY_JOB);
+  const [job, setJob] = useState(() => ({
+    ...EMPTY_JOB,
+    ...(presetUrl && /^https:\/\//i.test(presetUrl) ? { applyUrl: presetUrl.slice(0, 2000) } : {}),
+    ...(presetTitle ? { title: presetTitle.slice(0, 150) } : {}),
+  }));
 
   const create = trpc.applications.create.useMutation({
     onSuccess: async ({ id }) => {

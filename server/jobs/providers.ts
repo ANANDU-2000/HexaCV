@@ -1,5 +1,6 @@
 /** One adapter per job source. Only official, keyed or openly published lists. */
 import type { JobSourceType } from "@shared/jobs";
+import { getConfigValue } from "../config/runtimeConfig";
 import { fetchJson, SourceError, type FetchDeps } from "./http";
 import type { RawJob } from "./normalize";
 import { infopark, technopark } from "./parks";
@@ -97,6 +98,141 @@ const lever: JobProvider = {
   },
 };
 
+function ashbySalary(comp: any): string | null {
+  const summary = text(comp?.compensationTierSummary).trim();
+  if (summary) return summary.slice(0, 120);
+  const first = list(comp?.summaryComponents)[0];
+  if (!first?.minValue || !first?.currencyCode) return null;
+  const amount = (n: number) => n.toLocaleString("en-IN");
+  const upper = first.maxValue ? `–${amount(first.maxValue)}` : "";
+  const interval = text(first.interval).replace(/[_-]+/g, " ").toLowerCase();
+  return `${first.currencyCode} ${amount(first.minValue)}${upper}${interval ? ` (${interval})` : ""}`;
+}
+
+const ashby: JobProvider = {
+  complete: true,
+  async fetchJobs(source, deps) {
+    const body: any = await fetchJson(
+      `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(source.token)}?includeCompensation=true`,
+      {},
+      deps
+    );
+    if (!Array.isArray(body?.jobs)) throw new SourceError("Unexpected Ashby response");
+    return {
+      requests: 1,
+      jobs: body.jobs.map((job: any): RawJob => {
+        const extra = list(job.secondaryLocations).map((l: any) => text(l?.location)).filter(Boolean);
+        const location = [text(job.location), ...extra].filter(Boolean).join(" / ");
+        const workplace = text(job.workplaceType) || (job.isRemote === true ? "remote" : "");
+        return {
+          externalId: text(job.id),
+          title: text(job.title),
+          company: source.company || text(body.organizationName),
+          location,
+          remote: job.isRemote === true,
+          workplaceType: workplace || null,
+          descriptionHtml: text(job.descriptionHtml),
+          descriptionText: text(job.descriptionPlain),
+          applyUrl: text(job.jobUrl) || text(job.applyUrl),
+          postedAt: text(job.publishedAt) || null,
+          employmentType: text(job.employmentType).replace(/_/g, " ") || null,
+          salary: ashbySalary(job.compensation),
+        };
+      }),
+    };
+  },
+};
+
+const SR_PAGE_LIMIT = 100;
+const SR_MAX_PAGES = 5;
+const SR_MAX_DETAILS = 120;
+
+const smartrecruiters: JobProvider = {
+  complete: true,
+  async fetchJobs(source, deps, known) {
+    const summaries: any[] = [];
+    let requests = 0;
+    let totalFound = 0;
+    for (let page = 0; page < SR_MAX_PAGES; page++) {
+      const offset = page * SR_PAGE_LIMIT;
+      const body: any = await fetchJson(
+        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(source.token)}/postings?limit=${SR_PAGE_LIMIT}&offset=${offset}`,
+        {},
+        deps
+      );
+      requests++;
+      if (!Array.isArray(body?.content)) throw new SourceError("Unexpected SmartRecruiters response");
+      totalFound = typeof body.totalFound === "number" ? body.totalFound : body.content.length;
+      summaries.push(...body.content);
+      if (offset + body.content.length >= totalFound || body.content.length === 0) break;
+    }
+
+    // Focus on postings located in India before opening detail pages.
+    const indiaRows = summaries.filter((row: any) => {
+      const loc = row?.location;
+      const country = text(loc?.country).toLowerCase();
+      const full = `${text(loc?.city)} ${text(loc?.region)} ${text(loc?.fullLocation)}`;
+      return country === "in" || /\bindia\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|delhi|gurugram|gurgaon|noida|kochi|thiruvananthapuram|kolkata/i.test(full);
+    });
+
+    const jobs: RawJob[] = [];
+    const kept: Array<{ externalId: string; closesAt: string | null }> = [];
+    let detailsFetched = 0;
+    let more = false;
+
+    for (const row of indiaRows) {
+      const id = text(row.id);
+      if (!id) continue;
+      if (known?.(id)) {
+        kept.push({ externalId: id, closesAt: null });
+        continue;
+      }
+      if (detailsFetched >= SR_MAX_DETAILS) {
+        more = true;
+        continue;
+      }
+      detailsFetched++;
+      let detail: any = null;
+      try {
+        detail = await fetchJson(
+          `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(source.token)}/postings/${encodeURIComponent(id)}`,
+          {},
+          deps
+        );
+        requests++;
+      } catch {
+        // Keep listing summary if detail temporarily fails.
+      }
+      const loc = detail?.location ?? row.location ?? {};
+      const location =
+        text(loc.fullLocation) ||
+        [text(loc.city), text(loc.region), text(loc.country).toUpperCase()].filter(Boolean).join(", ");
+      const sections = detail?.jobAd?.sections;
+      const descriptionHtml = sections
+        ? [sections.companyDescription, sections.jobDescription, sections.qualifications, sections.additionalInformation]
+            .filter(Boolean)
+            .map((s: any) => `<h3>${text(s.title)}</h3>${text(s.text)}`)
+            .join("")
+        : "";
+      jobs.push({
+        externalId: id,
+        title: text(detail?.name || row.name),
+        company: source.company || text(detail?.company?.name || row.company?.name),
+        location,
+        country: text(loc.country) || null,
+        remote: loc.remote === true,
+        workplaceType: loc.remote === true ? "remote" : loc.hybrid === true ? "hybrid" : null,
+        descriptionHtml,
+        applyUrl: text(detail?.applyUrl) || `https://jobs.smartrecruiters.com/${encodeURIComponent(source.token)}/${encodeURIComponent(id)}`,
+        postedAt: text(detail?.releasedDate || row.releasedDate) || null,
+        employmentType: text(detail?.typeOfEmployment?.label || row.typeOfEmployment?.label) || null,
+      });
+    }
+
+    return { jobs, requests, kept, more };
+  },
+};
+
 const JSEARCH_HOST = "jsearch.p.rapidapi.com";
 
 function jsearchSalary(job: any): string | null {
@@ -109,14 +245,14 @@ function jsearchSalary(job: any): string | null {
 }
 
 export function isJSearchConfigured(): boolean {
-  return !!process.env.RAPIDAPI_KEY;
+  return !!getConfigValue("RAPIDAPI_KEY");
 }
 
 const jsearch: JobProvider = {
   complete: false,
   async fetchJobs(source, deps) {
-    const key = process.env.RAPIDAPI_KEY;
-    if (!key) throw new SourceError("JSearch is not configured (RAPIDAPI_KEY is missing)");
+    const key = getConfigValue("RAPIDAPI_KEY");
+    if (!key) throw new SourceError("JSearch is not configured (set RAPIDAPI_KEY in Admin → Config & Keys)");
     const params = new URLSearchParams({
       query: source.token,
       country: "in",
@@ -161,4 +297,12 @@ const jsearch: JobProvider = {
   },
 };
 
-export const PROVIDERS: Record<JobSourceType, JobProvider> = { greenhouse, lever, jsearch, technopark, infopark };
+export const PROVIDERS: Record<JobSourceType, JobProvider> = {
+  greenhouse,
+  lever,
+  ashby,
+  smartrecruiters,
+  jsearch,
+  technopark,
+  infopark,
+};

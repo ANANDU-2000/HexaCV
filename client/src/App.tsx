@@ -24,7 +24,7 @@ import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
 import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 const Jobs = lazy(() => import("./pages/Jobs"));
-const Market = lazy(() => import("./pages/Market"));
+import Market from "./pages/Market";
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const HiringPosts = lazy(() => import("./pages/HiringPosts"));
 const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
@@ -40,7 +40,10 @@ const CareerGaps = lazy(() => import("./pages/CareerGaps"));
 const InterviewStudio = lazy(() => import("./pages/InterviewStudio"));
 const Assistant = lazy(() => import("./pages/Assistant"));
 import SeoPage from "./pages/SeoPage";
+import ComparisonPage from "./pages/ComparisonPage";
+import { COMPARISONS } from "./lib/comparisons";
 import { SEO_PAGES } from "./lib/marketing";
+const Onboarding = lazy(() => import("./pages/Onboarding"));
 
 /** Shown while a signed-in screen's code is fetched. */
 function Loading() {
@@ -73,6 +76,7 @@ function Router() {
       <Route path="/assistant" component={Assistant} />
       <Route path="/saved" component={SavedJobs} />
       <Route path="/profile" component={CareerProfilePage} />
+      <Route path="/onboarding" component={Onboarding} />
       <Route path="/auto-apply" component={AutoApply} />
       <Route path="/applications" component={Applications} />
       <Route path="/applications/:id" component={ApplicationPage} />
@@ -102,6 +106,12 @@ function Router() {
       {SEO_PAGES.map(page => (
         <Route key={page.path} path={page.path}>
           <SeoPage page={page} />
+        </Route>
+      ))}
+
+      {COMPARISONS.map(page => (
+        <Route key={page.path} path={page.path}>
+          <ComparisonPage page={page} />
         </Route>
       ))}
 

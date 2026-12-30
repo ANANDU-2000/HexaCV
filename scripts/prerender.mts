@@ -17,6 +17,7 @@ import {
 } from "../client/src/lib/resumeExamples";
 
 type Marketing = typeof import("../client/src/lib/marketing");
+type ComparisonsMod = typeof import("../client/src/lib/comparisons");
 
 const SITE_URL = "https://www.hexacv.online";
 
@@ -40,6 +41,12 @@ const STATIC_ROUTES: RouteSpec[] = [
     title: "Pricing — free to start, pay once, no auto-renewal | HexaCV",
     description:
       "HexaCV is free to start with 2 credits a month. Paid passes are bought once and never renew by themselves.",
+  },
+  {
+    path: "/market",
+    title: "India Hiring Snapshot | HexaCV",
+    description:
+      "Live hiring snapshot from verified job listings on HexaCV: open roles by field, work mode, experience level and city.",
   },
   { path: "/terms", title: "Terms of Service | HexaCV" },
   { path: "/privacy", title: "Privacy Policy | HexaCV" },
@@ -83,8 +90,24 @@ function marketingRoutes({ HOME_FAQ, HOME_META, SEO_PAGES }: Marketing): RouteSp
   ];
 }
 
-function buildRouteList(marketing: Marketing): RouteSpec[] {
-  const routes = [...marketingRoutes(marketing), ...STATIC_ROUTES];
+function buildRouteList(marketing: Marketing, comparisons: ComparisonsMod): RouteSpec[] {
+  const routes = [
+    ...marketingRoutes(marketing),
+    ...STATIC_ROUTES,
+    ...comparisons.COMPARISONS.map(page => ({
+      path: page.path,
+      title: page.title,
+      description: page.description,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+          { "@type": "ListItem", position: 2, name: page.heading, item: `${SITE_URL}${page.path}` },
+        ],
+      },
+    })),
+  ];
   for (const r of getAllResumeExampleRoutes()) {
     const example = getResumeExample(r.country, r.role);
     if (!example) continue;
@@ -129,6 +152,18 @@ Allow: /
 Disallow: /api/
 Disallow: /admin
 Disallow: /dashboard
+Disallow: /onboarding
+Disallow: /applications
+Disallow: /apply/
+Disallow: /auto-apply
+Disallow: /profile
+Disallow: /saved
+Disallow: /recommended
+Disallow: /gaps
+Disallow: /interview
+Disallow: /assistant
+Disallow: /cv
+Disallow: /builder
 
 Sitemap: ${SITE_URL}/sitemap.xml
 `;
@@ -223,7 +258,8 @@ async function main(): Promise<void> {
     )) as { render: (url: string) => string };
 
     const routes = buildRouteList(
-      (await server.ssrLoadModule("/client/src/lib/marketing.ts")) as Marketing
+      (await server.ssrLoadModule("/client/src/lib/marketing.ts")) as Marketing,
+      (await server.ssrLoadModule("/client/src/lib/comparisons.ts")) as ComparisonsMod
     );
     for (const route of routes) {
       const html = render(route.path);

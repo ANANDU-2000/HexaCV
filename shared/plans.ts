@@ -9,7 +9,7 @@
  * Sends are upper limits, not a promise: the agent sends only when it finds
  * eligible jobs that ask for applications by email.
  */
-export type PaidTier = "starter" | "pro" | "proPlus";
+export type PaidTier = "starter" | "pro" | "proPlus" | "sprint90";
 
 export type PaidPlan = {
   name: string;
@@ -29,9 +29,10 @@ export type Plans = {
   starter: PaidPlan;
   pro: PaidPlan;
   proPlus: PaidPlan;
+  sprint90: PaidPlan;
 };
 
-export const PAID_TIERS: readonly PaidTier[] = ["starter", "pro", "proPlus"];
+export const PAID_TIERS: readonly PaidTier[] = ["starter", "pro", "proPlus", "sprint90"];
 
 export const isPaidTier = (tier: unknown): tier is PaidTier =>
   typeof tier === "string" && (PAID_TIERS as readonly string[]).includes(tier);
@@ -41,6 +42,7 @@ export const DEFAULT_PLANS: Plans = {
   starter: { name: "Starter", pricePaise: 14900, days: 7, credits: 15, sendsPerDay: 5, sends: 25, forSale: true },
   pro: { name: "Pro", pricePaise: 49900, days: 30, credits: 60, sendsPerDay: 10, sends: 100, forSale: true },
   proPlus: { name: "Pro Plus", pricePaise: 99900, days: 30, credits: 120, sendsPerDay: 20, sends: 200, forSale: true },
+  sprint90: { name: "Sprint 90", pricePaise: 249900, days: 90, credits: 300, sendsPerDay: 15, sends: 600, forSale: true },
 };
 
 export const rupees = (paise: number) =>

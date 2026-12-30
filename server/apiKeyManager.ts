@@ -1,5 +1,10 @@
 import { randomUUID } from "crypto";
 import { ENV } from "./_core/env";
+import {
+  getConfigValue,
+  getRuntimeConfigSchema,
+  listConfigEntries,
+} from "./config/runtimeConfig";
 import { getStore } from "./store";
 
 export type ModelRoute = {
@@ -49,35 +54,91 @@ export const API_KEYS_SCHEMA: Omit<ApiKeyMeta, "isConfigured">[] = [
 ];
 
 export function getAllApiKeys(): ApiKeyMeta[] {
+  const entries = listConfigEntries();
   return API_KEYS_SCHEMA.map((schema) => {
-    const rawVal = process.env[schema.keyName] || "";
-    const isConfigured = Boolean(rawVal && rawVal.trim().length > 0 && !rawVal.includes("change_me"));
-    return { ...schema, isConfigured };
+    const found = entries.find(e => e.keyName === schema.keyName);
+    return { ...schema, isConfigured: Boolean(found?.isConfigured) };
   });
 }
 
 export async function testApiKey(keyName: string): Promise<{ success: boolean; message: string }> {
-  // Only the listed keys: never probe other environment variables by name.
-  if (!API_KEYS_SCHEMA.some(k => k.keyName === keyName)) {
+  // Only listed config keys: never probe arbitrary environment variables by name.
+  const schema = getRuntimeConfigSchema(keyName);
+  if (!schema) {
     return { success: false, message: "Unknown key." };
   }
-  const keyVal = process.env[keyName];
+  const keyVal = getConfigValue(keyName);
   if (!keyVal || !keyVal.trim()) {
     return { success: false, message: `${keyName} is empty or not configured.` };
   }
 
   try {
     if (keyName === "OPENROUTER_API_KEY") {
-      const res = await fetch("https://openrouter.ai/api/v1/models", {
+      const base = (getConfigValue("OPENROUTER_API_URL") || ENV.openrouterApiUrl).replace(/\/$/, "");
+      const started = Date.now();
+      const res = await fetch(`${base}/models`, {
         headers: { Authorization: `Bearer ${keyVal.trim()}` },
+        signal: AbortSignal.timeout(10_000),
       });
+      const ms = Date.now() - started;
       if (res.ok) {
-        return { success: true, message: "OpenRouter API key verified successfully! Models fetched." };
+        return { success: true, message: `OpenRouter verified in ${ms}ms. Models endpoint answered.` };
       }
-      return { success: false, message: `OpenRouter returned HTTP ${res.status}` };
+      return { success: false, message: `OpenRouter returned HTTP ${res.status}. Check the key and balance.` };
     }
 
-    return { success: true, message: `${keyName} is set. There is no live check for it.` };
+    if (keyName === "RAZORPAY_KEY_ID" || keyName === "RAZORPAY_KEY_SECRET") {
+      const id = getConfigValue("RAZORPAY_KEY_ID");
+      const secret = getConfigValue("RAZORPAY_KEY_SECRET");
+      if (!id || !secret) {
+        return { success: false, message: "Both Razorpay Key ID and Key Secret are required to test." };
+      }
+      const auth = Buffer.from(`${id}:${secret}`).toString("base64");
+      const started = Date.now();
+      const res = await fetch("https://api.razorpay.com/v1/orders?count=1", {
+        headers: { Authorization: `Basic ${auth}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const ms = Date.now() - started;
+      if (res.ok) {
+        const mode = id.startsWith("rzp_live_") ? "LIVE" : "TEST";
+        return { success: true, message: `Razorpay ${mode} credentials verified in ${ms}ms.` };
+      }
+      return { success: false, message: `Razorpay returned HTTP ${res.status}. Verify Key ID and Secret.` };
+    }
+
+    if (keyName === "RAPIDAPI_KEY") {
+      const started = Date.now();
+      const res = await fetch("https://jsearch.p.rapidapi.com/search?query=developer+india&num_pages=1", {
+        headers: { "x-rapidapi-key": keyVal.trim(), "x-rapidapi-host": "jsearch.p.rapidapi.com" },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const ms = Date.now() - started;
+      if (res.ok) return { success: true, message: `RapidAPI JSearch verified in ${ms}ms.` };
+      return { success: false, message: `RapidAPI returned HTTP ${res.status}. Check subscription or key.` };
+    }
+
+    if (keyName === "GOOGLE_CLIENT_ID" || keyName === "GOOGLE_CLIENT_SECRET" || keyName === "GOOGLE_REDIRECT_URI") {
+      const id = getConfigValue("GOOGLE_CLIENT_ID");
+      const secret = getConfigValue("GOOGLE_CLIENT_SECRET");
+      const uri = getConfigValue("GOOGLE_REDIRECT_URI");
+      if (!id || !secret || !uri) {
+        return { success: false, message: "Google OAuth needs Client ID, Client Secret, and Redirect URI." };
+      }
+      return { success: true, message: "All 3 Gmail OAuth values are configured. Test live via Connect Gmail." };
+    }
+
+    if (keyName === "OUTLOOK_CLIENT_ID" || keyName === "OUTLOOK_CLIENT_SECRET" || keyName === "OUTLOOK_REDIRECT_URI") {
+      const id = getConfigValue("OUTLOOK_CLIENT_ID");
+      const secret = getConfigValue("OUTLOOK_CLIENT_SECRET");
+      const uri = getConfigValue("OUTLOOK_REDIRECT_URI");
+      if (!id || !secret || !uri) {
+        return { success: false, message: "Outlook OAuth needs Client ID, Client Secret, and Redirect URI." };
+      }
+      return { success: true, message: "All 3 Outlook OAuth values are configured." };
+    }
+
+    return { success: true, message: `${keyName} is configured. No external ping is available for this field.` };
   } catch (err: any) {
     return { success: false, message: `Connection test failed: ${err.message || String(err)}` };
   }

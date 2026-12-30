@@ -1,6 +1,10 @@
 /** Job, career profile and match shapes shared by the server and the web app. */
-export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "jsearch", "technopark", "infopark"] as const;
+export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "jsearch", "technopark", "infopark"] as const;
 export type JobSourceType = (typeof JOB_SOURCE_TYPES)[number];
+
+/** Public company ATS feeds (direct employer boards, not third-party aggregators). */
+export const DIRECT_ATS_SOURCES: readonly JobSourceType[] = ["greenhouse", "lever", "ashby", "smartrecruiters"];
+export const isDirectAts = (source: JobSourceType): boolean => DIRECT_ATS_SOURCES.includes(source);
 
 export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
 export type WorkMode = (typeof WORK_MODES)[number] | "unknown";
@@ -46,6 +50,8 @@ export type JobSummary = {
   closesAt?: string | null;
   /** Attend in person; never applied to by email. */
   walkIn?: boolean;
+  /** Plain warning reasons when a listing shows scam/consultancy signals. */
+  cautionFlags?: string[];
   firstSeenAt: string;
   lastSeenAt: string;
 };

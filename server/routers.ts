@@ -34,6 +34,7 @@ import {
   consumeBuildCredit,
   releaseBuildCredit,
   createBuild,
+  claimBuild,
   updateBuildStage,
   getBuild,
 } from "./credits";
@@ -547,8 +548,17 @@ export const appRouter = router({
           });
         }
 
+        const claimed = await claimBuild(build.id, userId);
+        if (!claimed) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "This resume build is already running. Please wait for it to finish.",
+          });
+        }
+
         const consumed = await consumeBuildCredit(userId, build.id);
         if (!consumed.ok) {
+          await updateBuildStage(build.id, "failed", { errorMessage: "Insufficient credits" });
           throw new TRPCError({
             code: "PAYMENT_REQUIRED",
             message: "You're out of credits. A Pro pass adds more.",
@@ -812,7 +822,8 @@ export const appRouter = router({
         jobDescription: aiRequiredText(),
       }))
       .mutation(async ({ input, ctx }) => {
-        const resumeObj = JSON.parse(input.resumeContent);
+        const parsed = JSON.parse(input.resumeContent);
+        const resumeObj = Array.isArray(parsed) ? { sections: parsed } : parsed;
         return calculateKeywordAlignment(resumeObj, input.jobDescription, await resolveTrackedAiOpts(ctx));
       }),
 
@@ -1231,7 +1242,7 @@ export const appRouter = router({
     history: protectedProcedure.query(({ ctx }) => listUserPayments(ctx.user.id)),
 
     createCheckoutSession: protectedProcedure
-      .input(z.object({ tier: z.enum(["starter", "pro", "proPlus"]).default("pro") }).optional())
+      .input(z.object({ tier: z.enum(["starter", "pro", "proPlus", "sprint90"]).default("pro") }).optional())
       .mutation(async ({ ctx, input }) => {
       try {
         return await createRazorpayOrder({ userId: ctx.user.id, tier: input?.tier ?? "pro" });

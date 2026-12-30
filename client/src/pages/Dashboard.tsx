@@ -1,17 +1,10 @@
-import { useState } from "react";
 import { Redirect, Route, Switch } from "wouter";
-import { trpc } from "@/lib/trpc";
 import DashboardLayout from "@/components/DashboardLayout";
-import ATSScanner from "@/components/ATSScanner";
-import AnalyzerPanel from "@/components/AnalyzerPanel";
-import JDAnalyzerPanel from "@/components/JDAnalyzerPanel";
-import ResumeJobMatcherPanel from "@/components/ResumeJobMatcherPanel";
-import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
-import CoverLetterPanel from "@/components/CoverLetterPanel";
 import BillingPortal from "@/components/BillingPortal";
 import AdminArea from "@/components/admin/AdminArea";
 import UserSettings from "@/components/UserSettings";
 import Today from "@/pages/Today";
+import { SignInPrompt } from "@/components/jobs/parts";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 /** Preserve ?id= when retiring /dashboard/builder/edit → /builder */
@@ -24,13 +17,6 @@ function RedirectBuilderEdit() {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null);
-
-  const listResumesQuery = trpc.resume.list.useQuery(undefined, {
-    enabled: !!user,
-  });
-
-  const resumes = listResumesQuery.data || [];
 
   return (
     <DashboardLayout>
@@ -56,59 +42,33 @@ export default function Dashboard() {
           <Redirect to="/builder" />
         </Route>
 
-        {/* ATS Resume compliance scanner */}
+        {/* Legacy AI tool routes consolidated into My CV (/cv?tool=...) */}
         <Route path="/dashboard/ats">
-          <ATSScanner
-            resumes={resumes}
-            activeResumeId={selectedResumeId}
-            onSelectResume={(id) => setSelectedResumeId(id)}
-          />
+          <Redirect to="/cv?tool=ats" />
         </Route>
-
-        {/* AI Resume Analyzer */}
         <Route path="/dashboard/analyzer">
-          <AnalyzerPanel
-            resumes={resumes}
-            activeResumeId={selectedResumeId}
-            onSelectResume={(id) => setSelectedResumeId(id)}
-          />
+          <Redirect to="/cv?tool=analyzer" />
         </Route>
-
-        {/* Job Description Analyzer */}
         <Route path="/dashboard/jd-analyzer">
-          <JDAnalyzerPanel />
+          <Redirect to="/cv?tool=jd-analyzer" />
         </Route>
-
-        {/* Resume ↔ Job Description Matcher */}
         <Route path="/dashboard/matcher">
-          <ResumeJobMatcherPanel
-            resumes={resumes}
-            activeResumeId={selectedResumeId}
-            onSelectResume={(id) => setSelectedResumeId(id)}
-          />
+          <Redirect to="/cv?tool=matcher" />
         </Route>
-
-        {/* AI Resume Optimizer */}
         <Route path="/dashboard/optimizer">
-          <ResumeOptimizerPanel
-            resumes={resumes}
-            activeResumeId={selectedResumeId}
-            onSelectResume={(id) => setSelectedResumeId(id)}
-          />
+          <Redirect to="/cv?tool=optimizer" />
         </Route>
-
-        {/* AI Cover Letter Generator */}
         <Route path="/dashboard/cover-letter">
-          <CoverLetterPanel
-            resumes={resumes}
-            activeResumeId={selectedResumeId}
-            onSelectResume={(id) => setSelectedResumeId(id)}
-          />
+          <Redirect to="/cv?tool=cover-letter" />
         </Route>
 
         {/* Subscriptions upgrade grid */}
         <Route path="/dashboard/billing">
-          <BillingPortal />
+          {!user ? (
+            <SignInPrompt title="Sign in to view plan and billing" body="See your credits, Auto Apply sends, passes and payment history." />
+          ) : (
+            <BillingPortal />
+          )}
         </Route>
 
         {/* Account configurations & User Settings */}

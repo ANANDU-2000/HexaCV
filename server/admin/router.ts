@@ -4,13 +4,21 @@ import { z } from "zod";
 import { setAdminClaim } from "../_core/auth";
 import { adminProcedure, router } from "../_core/trpc";
 import { getAllApiKeys, setAiPaused, testApiKey, upsertModelRoute, isAiPaused } from "../apiKeyManager";
+import {
+  clearConfigValue,
+  getEncryptionStatus,
+  getRuntimeConfigSchema,
+  listConfigEntries,
+  loadRuntimeConfig,
+  setConfigValue,
+} from "../config/runtimeConfig";
 import * as db from "../db";
 import { blockJob, getBlockedJobs, unblockJob } from "../jobs/blocked";
 import { readIndex } from "../jobs/jobIndex";
 import { adminRefundPaymentOrder, listPaymentOrders } from "../payments/razorpay";
 import { buildAdminUsageStats } from "../usageTracker";
 import { listAudit, writeAudit } from "./audit";
-import { getHealth } from "./health";
+import { getDbBackendInfo, getHealth } from "./health";
 import { featureUsage, getOverview, listUsers, userActivity } from "./reports";
 
 const userId = z.string().min(1).max(128);
@@ -73,7 +81,7 @@ export const adminRouter = router({
 
   /** A pass given or ended by hand. Paid passes go through Razorpay. */
   grantPass: adminProcedure
-    .input(z.object({ userId, tier: z.enum(["free", "starter", "pro", "proPlus"]), reason }))
+    .input(z.object({ userId, tier: z.enum(["free", "starter", "pro", "proPlus", "sprint90"]), reason }))
     .mutation(async ({ input, ctx }) => {
       const user = await existingUser(input.userId);
       const result = await db.updateSubscription(user.id, input.tier);
@@ -196,14 +204,71 @@ export const adminRouter = router({
       return { route };
     }),
 
-  /** Which keys the server has. Values are set in Secret Manager and never shown. */
-  keys: adminProcedure.query(() => getAllApiKeys()),
+  /** Which keys the server has. Values are never shown in plaintext. */
+  keys: adminProcedure.query(async () => {
+    await loadRuntimeConfig();
+    return getAllApiKeys();
+  }),
+
+  /** Full metadata-only dynamic configuration vault backed by encrypted Firestore. */
+  configList: adminProcedure.query(async () => {
+    await loadRuntimeConfig(true);
+    const [dbInfo] = await Promise.all([getDbBackendInfo()]);
+    return {
+      db: dbInfo,
+      encryption: getEncryptionStatus(),
+      entries: listConfigEntries(),
+    };
+  }),
+
+  setConfigValue: adminProcedure
+    .input(z.object({ keyName: z.string().min(1).max(64), value: z.string().max(4096) }))
+    .mutation(async ({ input, ctx }) => {
+      const schema = getRuntimeConfigSchema(input.keyName);
+      if (!schema) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown config key." });
+      try {
+        const entry = await setConfigValue(input.keyName, input.value, ctx.user.email || ctx.user.id);
+        // Never write the secret value itself into the audit log.
+        await writeAudit({
+          actorId: ctx.user.id,
+          action: schema.isSecret ? "config.secret.update" : "config.setting.update",
+          targetId: input.keyName,
+          reason: schema.isSecret ? `${schema.label} rotated (encrypted in DB)` : `${schema.label} = ${entry.value ?? ""}`,
+        });
+        return { entry };
+      } catch (e) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: (e as Error).message });
+      }
+    }),
+
+  clearConfigValue: adminProcedure
+    .input(z.object({ keyName: z.string().min(1).max(64) }))
+    .mutation(async ({ input, ctx }) => {
+      const schema = getRuntimeConfigSchema(input.keyName);
+      if (!schema) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown config key." });
+      const entry = await clearConfigValue(input.keyName);
+      await writeAudit({
+        actorId: ctx.user.id,
+        action: "config.override.clear",
+        targetId: input.keyName,
+        reason: `${schema.label} reverted to server env/default`,
+      });
+      return { entry };
+    }),
 
   testKey: adminProcedure
     .input(z.object({ keyName: z.string().max(64) }))
-    .mutation(({ input }) => testApiKey(input.keyName)),
+    .mutation(async ({ input }) => {
+      await loadRuntimeConfig();
+      return testApiKey(input.keyName);
+    }),
 
-  health: adminProcedure.query(() => getHealth()),
+  dbStatus: adminProcedure.query(() => getDbBackendInfo()),
+
+  health: adminProcedure.query(async () => {
+    await loadRuntimeConfig();
+    return getHealth();
+  }),
 
   audit: adminProcedure.query(async () => {
     const entries = await listAudit(200);

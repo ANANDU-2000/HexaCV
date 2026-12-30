@@ -1,48 +1,60 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { useState } from "react";
 import { AssistantDemo, MatchDemo, TailorDemo, TrackerDemo } from "./demos";
-import ScrollReveal from "./ScrollReveal";
 import { block, h2, lead } from "./styles";
 
 const VIEWS = [
-  { id: "resume", label: "Resume editor", title: "You approve every change", text: "Compare the new wording with yours and keep whichever is true to you. Lines that add a skill or number you never wrote are dropped.", demo: <TailorDemo /> },
-  { id: "assistant", label: "Assistant", title: "Ask about your own situation", text: "Answers use your profile and resume, and job cards only ever come from real listings.", demo: <AssistantDemo /> },
-  { id: "jobs", label: "Job discovery", title: "Know where you stand before applying", text: "Location, work mode and experience are checked, and the skills a listing names are compared with yours.", demo: <MatchDemo /> },
-  { id: "tracker", label: "Application tracker", title: "Nothing slips", text: "Each application keeps its stage, dates and notes.", demo: <TrackerDemo /> },
-];
+  { id: "resume", label: "My CV", title: "You approve every wording change", text: "Compare suggested bullets directly beside yours. Anything unsupported by your source CV is dropped automatically.", demo: <TailorDemo /> },
+  { id: "jobs", label: "Find Jobs", title: "Eligibility kept separate from skills", text: "Location, experience and work mode are checked honestly alongside the exact skills named in each listing.", demo: <MatchDemo /> },
+  { id: "tracker", label: "Applications", title: "Queue and tracker in one table", text: "Review pending emails before they go out, track sent roles and set follow-up dates in one calm view.", demo: <TrackerDemo /> },
+  { id: "assistant", label: "Assistant", title: "Grounded in your real profile", text: "Ask what to improve or target next. Job cards come only from real open listings.", demo: <AssistantDemo /> },
+] as const;
 
 export default function ProductShowcase() {
+  const [activeId, setActiveId] = useState<(typeof VIEWS)[number]["id"]>("resume");
+  const current = VIEWS.find(v => v.id === activeId) ?? VIEWS[0];
+
   return (
-    <section id="product" aria-labelledby="product-title" className="border-y border-border bg-muted">
+    <section id="product" aria-labelledby="product-title" className="border-t border-border bg-background">
       <div className={block}>
-        <h2 id="product-title" className={h2}>Look inside before you sign up</h2>
-        <p className={lead}>The real interface, filled with demonstration data.</p>
-        <ScrollReveal className="mt-8">
-          <Tabs defaultValue="resume">
-            <TabsList className="h-auto w-full flex-wrap justify-start gap-1 bg-card p-1 sm:w-auto">
-              {VIEWS.map(view => (
-                <TabsTrigger key={view.id} value={view.id} className="min-h-11 flex-1 px-4 sm:flex-none">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <h2 id="product-title" className={h2}>Inside the workspace</h2>
+            <p className={lead}>The actual interface components, populated with demonstration data.</p>
+          </div>
+          <div role="tablist" aria-label="Workspace previews" className="flex gap-5 overflow-x-auto border-b border-border md:border-b-0">
+            {VIEWS.map(view => {
+              const active = view.id === activeId;
+              return (
+                <button
+                  key={view.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setActiveId(view.id)}
+                  className={`relative shrink-0 pb-2.5 text-sm font-medium transition-colors ${
+                    active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
                   {view.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            {VIEWS.map(view => (
-              <TabsContent key={view.id} value={view.id} className="mt-6">
-                <div className="rise-in grid items-start gap-8 lg:grid-cols-[1fr_1.4fr]">
-                  <div>
-                    <h3 className="font-display text-2xl font-semibold">{view.title}</h3>
-                    <p className="mt-2 text-muted-foreground">{view.text}</p>
-                  </div>
-                  <figure className="m-0 rounded-3xl border border-border bg-card p-5 shadow-[var(--shadow-float)] sm:min-h-[22rem] sm:p-7">
-                    {view.demo}
-                    <figcaption className="mt-5 border-t border-border pt-3 text-xs text-muted-foreground">
-                      Demonstration data. Not real people, jobs or employers.
-                    </figcaption>
-                  </figure>
-                </div>
-              </TabsContent>
-            ))}
-          </Tabs>
-        </ScrollReveal>
+                  {active && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-8 grid items-center gap-8 rounded-2xl border border-border bg-muted p-4 sm:p-8 lg:grid-cols-[0.85fr_1.15fr]">
+          <div>
+            <h3 className="font-display text-xl font-semibold text-foreground sm:text-2xl">{current.title}</h3>
+            <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{current.text}</p>
+          </div>
+          <figure className="m-0 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-float)] sm:min-h-[18rem] sm:p-6">
+            {current.demo}
+            <figcaption className="mt-5 border-t border-[color:var(--border-subtle)] pt-3 text-xs text-muted-foreground">
+              Demonstration data. Not real people, jobs or employers.
+            </figcaption>
+          </figure>
+        </div>
       </div>
     </section>
   );

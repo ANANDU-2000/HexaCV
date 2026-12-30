@@ -56,7 +56,7 @@ export default function ResumeStart() {
     });
     // Carry the role found in the file into the job-specific tools.
     prefillTargetRoleFromParsed(parsed);
-    setLocation("/cv/view?from=draft");
+    setLocation("/onboarding");
   };
 
   const usePasted = () => {
@@ -144,7 +144,7 @@ export default function ResumeStart() {
               type="button"
               variant="accent"
               className="mt-3 min-h-11"
-              onClick={() => setLocation("/cv/view?from=draft")}
+              onClick={() => setLocation("/onboarding")}
             >
               Continue <ArrowRight className="h-4 w-4" />
             </Button>

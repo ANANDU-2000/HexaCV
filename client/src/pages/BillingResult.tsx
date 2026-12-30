@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useSearch } from "wouter";
+import { DEFAULT_PLANS, isPaidTier } from "@shared/plans";
 import SupportEmail, { SUPPORT_EMAIL } from "@/components/SupportEmail";
 import { trpc } from "@/lib/trpc";
 import LegalPageShell from "@/shared/layout/LegalPageShell";
@@ -17,16 +18,17 @@ const secondary =
 export function PaymentSuccess() {
   const status = trpc.billing.status.useQuery(undefined, { retry: false });
   const usage = status.data;
-  const paid = usage?.plan === "pro";
+  const tierName = usage?.tier && isPaidTier(usage.tier) ? DEFAULT_PLANS[usage.tier].name : null;
+  const paid = Boolean(tierName || usage?.plan === "pro");
 
   return (
-    <LegalPageShell title={paid ? "You're on Pro" : "Your plan"}>
+    <LegalPageShell title={paid ? `You're on ${tierName ?? "a paid pass"}` : "Your plan"}>
       <p className="mt-4 text-muted-foreground">
-        {paid
-          ? `${usage.remaining} credits are ready. Your pass runs until ${new Date(usage.until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`
+        {paid && usage
+          ? `${usage.remaining} AI credits are ready${usage.sends ? ` and up to ${Math.max(0, usage.sends.total - usage.sends.sent)} Auto Apply emails remain` : ""}. Your pass runs until ${new Date(usage.until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`
           : status.isLoading
             ? "Checking your account…"
-            : "There's no active Pro pass on this account. If you just paid, check Plan and billing in a few minutes."}
+            : "There's no active paid pass on this account. If you just paid, check Plan and billing in a few minutes."}
       </p>
       <Actions>
         <Link href="/jobs" className={primary}>Find jobs</Link>
@@ -44,7 +46,7 @@ export function PaymentFailed() {
       <p className="mt-4 text-muted-foreground">
         {unverified
           ? "If money left your account, don't pay again. Your pass turns on by itself once Razorpay confirms the payment."
-          : "No Pro pass was added. If your bank shows a debit for this attempt, it is normally returned to you automatically."}
+          : "No pass was added. If your bank shows a debit for this attempt, it is normally returned to you automatically."}
       </p>
       {unverified && (
         <p className="mt-3 text-muted-foreground">

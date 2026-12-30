@@ -70,10 +70,35 @@ const DEFAULT_BOARDS: Array<[JobSourceType, string, string]> = [
   ["lever", "hevodata", "Hevo Data"],
 ];
 
+/**
+ * Live-verified 30 Dec 2026: Ashby & SmartRecruiters employers hiring in India.
+ * Added once via `config/jobSeeds.m2` so admins can disable/remove any source permanently.
+ */
+const M2_BOARDS: Array<[JobSourceType, string, string]> = [
+  ["ashby", "sarvam", "Sarvam AI"],
+  ["ashby", "composio", "Composio"],
+  ["ashby", "supabase", "Supabase"],
+  ["ashby", "posthog", "PostHog"],
+  ["ashby", "perplexity", "Perplexity"],
+  ["smartrecruiters", "Swiggy", "Swiggy"],
+  ["smartrecruiters", "Freshworks", "Freshworks"],
+  ["smartrecruiters", "Experian", "Experian"],
+  ["smartrecruiters", "NielsenIQ", "NielsenIQ"],
+  ["smartrecruiters", "Eurofins", "Eurofins"],
+];
+
+const M2_SEARCHES = [
+  "sales executive business development fresher jobs in India",
+  "HR recruiter talent acquisition fresher jobs in India",
+  "digital marketing fresher jobs in India",
+  "accounts finance analyst fresher jobs in India",
+];
+
 const DEFAULT_SEARCHES = [
   "software developer fresher jobs in India",
   "data analyst fresher jobs in India",
   "frontend developer jobs in India",
+  ...M2_SEARCHES,
 ];
 
 export function sourceId(type: JobSourceType, token: string): string {
@@ -98,7 +123,7 @@ function newSource(type: JobSourceType, token: string, company: string): JobSour
 export async function listSources(): Promise<JobSource[]> {
   const store = getStore();
   let sources = await store.list<JobSource>(SOURCES);
-  const seeded = await store.get<{ parks: boolean }>("config", "jobSeeds");
+  const seeded = await store.get<{ parks?: boolean; m2?: boolean }>("config", "jobSeeds");
   const added = sources.length
     ? []
     : [
@@ -108,11 +133,30 @@ export async function listSources(): Promise<JobSource[]> {
   if (!seeded?.parks) {
     added.push(...PARKS.map(([type, token, company]) => newSource(type, token, company)).filter(p => !sources.some(s => s.id === p.id)));
   }
+  if (!seeded?.m2) {
+    const existingIds = new Set([...sources, ...added].map(s => s.id));
+    for (const [type, token, company] of M2_BOARDS) {
+      const next = newSource(type, token, company);
+      if (!existingIds.has(next.id)) {
+        added.push(next);
+        existingIds.add(next.id);
+      }
+    }
+    for (const query of M2_SEARCHES) {
+      const next = newSource("jsearch", query, "");
+      if (!existingIds.has(next.id)) {
+        added.push(next);
+        existingIds.add(next.id);
+      }
+    }
+  }
   if (added.length) {
     for (const source of added) await store.set(SOURCES, source.id, source);
     sources = [...sources, ...added];
   }
-  if (!seeded?.parks) await store.set("config", "jobSeeds", { parks: true });
+  if (!seeded?.parks || !seeded?.m2) {
+    await store.set("config", "jobSeeds", { ...seeded, parks: true, m2: true });
+  }
   return sources.sort((a, b) => a.id.localeCompare(b.id));
 }
 

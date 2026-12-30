@@ -29,6 +29,7 @@ const PAID: Array<{ tier: PaidTier; note: string }> = [
   { tier: "starter", note: "Try Auto Apply for a week" },
   { tier: "pro", note: "For an active month of applying" },
   { tier: "proPlus", note: "More sends a day for a wider search" },
+  { tier: "sprint90", note: "Three full months for a focused job hunt" },
 ];
 
 export default function Pricing() {
@@ -48,7 +49,7 @@ export default function Pricing() {
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
 
-      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 1120 }}>
+      <main id="main" className="mx-auto w-full flex-1 px-4 pb-16 pt-12 sm:px-8" style={{ maxWidth: 1240 }}>
         <div className="text-center">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             Free to start. Pay once when you want HexaCV to apply for you.
@@ -61,15 +62,15 @@ export default function Pricing() {
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <section aria-label="Free plan" className="flex flex-col rounded-2xl border border-border bg-card p-6">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <section aria-label="Free plan" className="flex flex-col rounded-2xl border border-border bg-card p-5">
             <h2 className="font-display text-xl font-semibold">Free</h2>
-            <p className="mt-2 font-display text-4xl font-semibold">₹0</p>
+            <p className="mt-2 font-display text-3xl font-semibold">₹0</p>
             <Features items={[`${free.creditsPerMonth} credits every month`, ...INCLUDED]} />
             <div className="mt-auto pt-6">
               <Link
                 href="/register"
-                className="flex min-h-12 items-center justify-center rounded-full border border-border font-semibold text-foreground no-underline hover:bg-muted/60"
+                className="flex min-h-12 items-center justify-center rounded-full border border-border px-3 text-center text-sm font-semibold text-foreground no-underline hover:bg-muted/60"
               >
                 Create a free account
               </Link>
@@ -81,11 +82,11 @@ export default function Pricing() {
               <section
                 key={tier}
                 aria-label={`${plan.name} pass`}
-                className={`flex flex-col rounded-2xl border bg-card p-6 ${tier === "pro" ? "border-accent-warm" : "border-border"}`}
+                className={`flex flex-col rounded-2xl border bg-card p-5 ${tier === "pro" ? "border-accent-warm ring-1 ring-accent-warm/20" : "border-border"}`}
               >
                 <h2 className="font-display text-xl font-semibold">{plan.name}</h2>
                 <p className="mt-2">
-                  <span className="font-display text-4xl font-semibold">{rupees(plan.pricePaise)}</span>
+                  <span className="font-display text-3xl font-semibold">{rupees(plan.pricePaise)}</span>
                   <span className="ml-1.5 text-sm text-muted-foreground">for {plan.days} days</span>
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{note}</p>
@@ -97,16 +98,18 @@ export default function Pricing() {
                     "Everything in Free",
                   ]}
                 />
-                <Link
-                  href={`/dashboard/billing?tier=${tier}`}
-                  className={`mb-3 mt-auto inline-flex min-h-12 items-center justify-center rounded-full font-semibold no-underline ${
-                    tier === "pro"
-                      ? "bg-accent-warm text-white hover:bg-accent-warm/90"
-                      : "border border-border text-foreground hover:bg-muted/60"
-                  }`}
-                >
-                  Get {plan.name}
-                </Link>
+                <div className="mt-auto pt-6">
+                  <Link
+                    href={`/dashboard/billing?tier=${tier}`}
+                    className={`flex min-h-12 items-center justify-center rounded-full px-3 text-center text-sm font-semibold no-underline ${
+                      tier === "pro"
+                        ? "bg-accent-warm text-white hover:bg-accent-warm/90"
+                        : "border border-border text-foreground hover:bg-muted/60"
+                    }`}
+                  >
+                    Get {plan.name}
+                  </Link>
+                </div>
               </section>
             );
           })}

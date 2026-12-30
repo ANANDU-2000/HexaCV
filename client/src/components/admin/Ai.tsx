@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -216,22 +217,39 @@ export default function Ai() {
   });
   const data = query.data;
   return (
-    <State query={query}>
+    <State
+      query={query}
+      loadingLabels={["Fetching live AI spend & usage…", "Loading OpenRouter model routes…"]}
+    >
       {data && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Stat label="Calls today" value={data.totals.callsToday} />
-            <Stat label="Cost today (estimate)" value={`$${Number(data.totals.spendUsdToday).toFixed(4)}`} />
+            <Stat label="Cost today (estimate)" value={`$${Number(data.totals.spendUsdToday).toFixed(4)}`} tone="success" />
           </div>
           <Card
             title={data.aiPaused ? "AI is paused" : "AI is on"}
+            description="Edit API keys, daily USD ceiling, RPM/RPD caps, and user quotas live in Config & Keys."
             action={
-              <Button variant={data.aiPaused ? "default" : "destructive"} className="min-h-11" disabled={pause.isPending} onClick={() => pause.mutate({ paused: !data.aiPaused })}>
-                {data.aiPaused ? "Resume AI" : "Pause AI"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/admin?tab=config"
+                  className="apple-pill inline-flex h-9 items-center border border-border bg-card px-3.5 text-[13px] font-medium text-foreground no-underline hover:bg-muted"
+                >
+                  Keys &amp; quotas
+                </Link>
+                <Button
+                  variant={data.aiPaused ? "default" : "destructive"}
+                  className="apple-pill h-9 px-4 text-[13px]"
+                  disabled={pause.isPending}
+                  onClick={() => pause.mutate({ paused: !data.aiPaused })}
+                >
+                  {data.aiPaused ? "Resume AI" : "Pause AI"}
+                </Button>
+              </div>
             }
           >
-            <p className={muted}>Pausing stops every AI feature. No credits are used while paused.</p>
+            <p className={muted}>Pausing stops every AI feature immediately. No credits are used while paused.</p>
           </Card>
           <ModelPicker routes={data.routes} />
           <Features />

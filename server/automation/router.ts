@@ -15,6 +15,7 @@ import { aiBudgetSpent } from "../usageTracker";
 import { getRule, patchRule, planAllows } from "./access";
 import { workRestriction } from "@shared/workRules";
 import { forgetContact, rememberContact } from "./contacts";
+import { previewFollowUp, sendFollowUpEmail } from "./followUp";
 import { itemsFor, listingFor, recipientFor, scheduleSend, sendNow } from "./manual";
 import { reviewJobs } from "./match";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
@@ -224,6 +225,24 @@ export const automationRouter = router({
         await scheduleSend(ctx.user.id, input.applicationId, new Date(input.at), new Date(), input.mayWork);
         return { success: true };
       })
+    ),
+
+  /** Manual, human-confirmed follow-up preview (uses existing gmail.send scope only). */
+  followUpPreview: protectedProcedure.input(applicationRef).query(({ input, ctx }) =>
+    run(() => previewFollowUp(ctx.user.id, input.applicationId))
+  ),
+
+  /** Sends one edited follow-up email via connected Gmail; idempotency-locked against double-clicks. */
+  sendFollowUp: protectedProcedure
+    .input(
+      applicationRef.extend({
+        subject: z.string().trim().min(1).max(200),
+        body: z.string().trim().min(1).max(4000),
+        test: z.boolean().optional(),
+      })
+    )
+    .mutation(({ input, ctx }) =>
+      run(() => sendFollowUpEmail(ctx.user.id, input.applicationId, input))
     ),
 
   save: protectedProcedure.input(rulesInput).mutation(async ({ input, ctx }) => {

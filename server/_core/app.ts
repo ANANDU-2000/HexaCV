@@ -15,6 +15,7 @@ import { registerCountryRoutes } from "../countryRoutes";
 import { reportClientError, reportServerError } from "./errorReporter";
 import { handleJobRefresh } from "../jobs/cronRoute";
 import { registerGmailCallback } from "../gmail/routes";
+import { loadRuntimeConfig } from "../config/runtimeConfig";
 
 export type CreateAppOptions = {
   /** Serve Vite `dist/public` SPA (local/Render). Off on Vercel (static CDN). */
@@ -55,6 +56,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use("/api", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     next();
+  });
+
+  // Load Firestore-backed runtime config/keys (30s TTL, zero-downtime fallback to process.env).
+  app.use("/api", (_req, _res, next) => {
+    if (_req.path === "/health") {
+      next();
+      return;
+    }
+    loadRuntimeConfig().finally(() => next());
   });
 
   registerRazorpayWebhook(app);

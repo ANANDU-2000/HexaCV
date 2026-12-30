@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { ENV } from "./_core/env";
+import { getConfigNumber, getConfigValue } from "./config/runtimeConfig";
 import { invokeLLM, type InvokeParams, type InvokeResult } from "./_core/llm";
 import {
   ensureModelRoutingLoaded,
@@ -87,7 +88,7 @@ export function isCircuitTrippingError(error: unknown): boolean {
     error instanceof Error ? error.message : String(error ?? "")
   ).toLowerCase();
   if (!msg) return true;
-  if (/\b429\b/.test(msg) || msg.includes("rate limit") || msg.includes("rate-limit")) {
+  if (/\b(402|429)\b/.test(msg) || msg.includes("rate limit") || msg.includes("rate-limit") || msg.includes("payment required")) {
     return false;
   }
   if (
@@ -144,13 +145,13 @@ export function resetCircuitsForTests(): void {
 
 
 export function getRpmLimit(): number {
-  const n = Number(ENV.aiRpmLimit);
-  return Number.isFinite(n) && n > 0 ? n : 60;
+  const n = getConfigNumber("AI_RPM_LIMIT", 60, 1);
+  return n > 0 ? n : 60;
 }
 
 export function getRpdLimit(): number {
-  const n = Number(ENV.aiRpdLimit);
-  return Number.isFinite(n) && n > 0 ? n : 2000;
+  const n = getConfigNumber("AI_RPD_LIMIT", 2000, 1);
+  return n > 0 ? n : 2000;
 }
 
 // ==========================================
@@ -161,19 +162,11 @@ export function getRpdLimit(): number {
 const guestCallTimestamps = new Map<string, number[]>();
 
 export function getAiQuotaConfig(): AiQuotaConfig {
-  // Prefer live process.env so validate scripts can override without restart.
-  const guest = Number(process.env.AI_QUOTA_GUEST ?? ENV.aiQuotaGuest);
-  const free = Number(process.env.AI_QUOTA_FREE ?? ENV.aiQuotaFree);
-  const paid = Number(process.env.AI_QUOTA_PAID ?? ENV.aiQuotaPaid);
-  const ceiling = Number(
-    process.env.AI_DAILY_SPEND_CEILING_USD ?? ENV.aiDailySpendCeilingUsd
-  );
   return {
-    guestDailyCalls: Number.isFinite(guest) && guest >= 0 ? guest : 3,
-    freeDailyCalls: Number.isFinite(free) && free >= 0 ? free : 20,
-    paidDailyCalls: Number.isFinite(paid) && paid >= 0 ? paid : 200,
-    dailySpendCeilingUsd:
-      Number.isFinite(ceiling) && ceiling >= 0 ? ceiling : 5,
+    guestDailyCalls: getConfigNumber("AI_QUOTA_GUEST", 3, 0),
+    freeDailyCalls: getConfigNumber("AI_QUOTA_FREE", 20, 0),
+    paidDailyCalls: getConfigNumber("AI_QUOTA_PAID", 200, 0),
+    dailySpendCeilingUsd: getConfigNumber("AI_DAILY_SPEND_CEILING_USD", 5, 0),
   };
 }
 
@@ -263,12 +256,9 @@ export const AI_BUDGET_MESSAGE = "You've used your AI allowance for the last 30 
 
 /** True when this person's AI calls have cost as much as their plan allows. */
 export async function aiBudgetSpent(userId: string, paid: boolean): Promise<boolean> {
-  const set = Number(
-    paid
-      ? (process.env.AI_USER_BUDGET_PAID_USD ?? ENV.aiBudgetPaidUsd)
-      : (process.env.AI_USER_BUDGET_FREE_USD ?? ENV.aiBudgetFreeUsd)
-  );
-  const budget = Number.isFinite(set) && set >= 0 ? set : paid ? 2 : 0.25;
+  const budget = paid
+    ? getConfigNumber("AI_USER_BUDGET_PAID_USD", 2, 0)
+    : getConfigNumber("AI_USER_BUDGET_FREE_USD", 0.25, 0);
   return (await userSpendUsd(userId)) >= budget;
 }
 
@@ -344,7 +334,7 @@ export function getFallbackModels(
   }
   if (fromRouting.length > 0) return fromRouting;
 
-  const fromEnv = ENV.aiFallbackModels
+  const fromEnv = getConfigValue("AI_FALLBACK_MODELS")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -353,7 +343,8 @@ export function getFallbackModels(
     : fromEnv;
   if (envList.length > 0) return envList;
 
-  return options?.cheapOnly && isPremiumModel(ENV.openrouterModel) ? [] : [ENV.openrouterModel];
+  const fallbackDefault = getConfigValue("OPENROUTER_MODEL") || ENV.openrouterModel;
+  return options?.cheapOnly && isPremiumModel(fallbackDefault) ? [] : [fallbackDefault];
 }
 
 function pruneAndCount(model: string, windowMs: number, now: number): number {

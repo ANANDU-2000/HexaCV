@@ -35,6 +35,28 @@ export function isPublicAddress(address: string): boolean {
 
 const resolveHost = async (host: string) => (await lookup(host, { all: true })).map(a => a.address);
 
+/** Read at most `maxBytes` UTF-8 bytes from a response body without buffering unbounded payloads. */
+async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return (await response.text()).slice(0, maxBytes);
+  const decoder = new TextDecoder("utf-8", { fatal: false });
+  let total = 0;
+  let text = "";
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      const room = maxBytes - total;
+      const chunk = value.byteLength > room ? value.subarray(0, room) : value;
+      total += chunk.byteLength;
+      text += decoder.decode(chunk, { stream: total < maxBytes });
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return text;
+}
+
 async function publicPage(url: URL, domain: string, deps: OfficialDeps): Promise<{ url: string; html: string } | null> {
   for (let hop = 0; hop < 4; hop++) {
     const host = url.hostname.toLowerCase();
@@ -49,7 +71,7 @@ async function publicPage(url: URL, domain: string, deps: OfficialDeps): Promise
       continue;
     }
     if (!response.ok || !/text\/html/i.test(response.headers.get("content-type") ?? "")) return null;
-    return { url: url.toString(), html: (await response.text()).slice(0, MAX_PAGE) };
+    return { url: url.toString(), html: await readLimitedText(response, MAX_PAGE) };
   }
   return null;
 }

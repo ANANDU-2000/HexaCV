@@ -6,18 +6,19 @@
 @theme inline {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  /* Flat: borders separate things. Only what floats over the page casts a shadow. */
+  /* Flat: hairline borders separate things. Only floating layers & the hero stage cast a shadow. */
   --shadow-card: 0 0 #0000;
-  --shadow-float: 0 12px 32px -12px rgb(16 24 40 / 0.18);
+  --shadow-float: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 12px 32px -12px rgb(16 24 40 / 0.10);
+  --shadow-stage: 0 0 0 1px rgb(16 24 40 / 0.05), 0 2px 4px 0 rgb(16 24 40 / 0.03), 0 18px 40px -16px rgb(16 24 40 / 0.10);
   --shadow-sm: 0 0 #0000;
   --shadow-md: 0 0 #0000;
-  --radius-2xl: 18px;
-  --radius-3xl: 22px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -60,55 +61,65 @@
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-surface: var(--surface);
+  --color-surface-warm: var(--surface-warm);
+  --color-border-subtle: var(--border-subtle);
+  --color-primary-soft: var(--primary-soft);
+  --color-highlight-wash: var(--highlight-wash);
 }
 
 :root {
-  /* Apple style: white and light grey, near-black text, one blue, rounded cards, pill actions. */
+  /* Apple precision tokens (Refero: Apple — hardware as theater + Linear/Parallel/Exa calm workspaces). */
   --ink: #1D1D1F;
   --paper: #FFFFFF;
   --surface: #FFFFFF;
+  --surface-warm: #F5F5F7;
   --background: #FFFFFF;
   --foreground: #1D1D1F;
   --card: #FFFFFF;
   --card-foreground: #1D1D1F;
   --popover: #FFFFFF;
   --popover-foreground: #1D1D1F;
-  --primary: #0066CC;
-  --primary-foreground: #ffffff;
-  --primary-dark: #004F9F;
-  --primary-hover: #004F9F;
-  --secondary: #1D1D1F;
-  --secondary-foreground: #ffffff;
+  --primary: #0071E3;
+  --primary-foreground: #FFFFFF;
+  --primary-dark: #0066CC;
+  --primary-hover: #0077ED;
+  --primary-active: #006EDB;
+  --primary-soft: #EDF4FC;
+  --highlight-wash: #F5F9FF;
+  --secondary: #F5F5F7;
+  --secondary-foreground: #1D1D1F;
   --muted: #F5F5F7;
-  --muted-foreground: #636366;
+  --muted-foreground: #6E6E73;
   --accent: #0071E3;
-  --accent-foreground: #ffffff;
+  --accent-foreground: #FFFFFF;
   --accent-warm: #0071E3;
-  --verified-green: #067647;
-  --success: #067647;
-  --warning: #B54708;
-  --destructive: #C4001A;
-  --destructive-foreground: #ffffff;
-  --border: #E3E3E8;
+  --verified-green: #059669;
+  --success: #059669;
+  --warning: #C26400;
+  --destructive: #D70015;
+  --destructive-foreground: #FFFFFF;
+  --border: #D2D2D7;
+  --border-subtle: #E8E8ED;
   --input: #D2D2D7;
   --ring: #0071E3;
-  --radius: 12px;
-  --dur-fast: 150ms;
-  --dur-base: 250ms;
-  --dur-slow: 600ms;
+  --radius: 10px;
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --ease-apple: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --sidebar: #F5F5F7;
   --sidebar-foreground: #1D1D1F;
-  --sidebar-primary: #0066CC;
+  --sidebar-primary: #0071E3;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #E8E8ED;
-  --sidebar-accent-foreground: #0066CC;
-  --sidebar-border: #E3E3E8;
+  --sidebar-accent-foreground: #1D1D1F;
+  --sidebar-border: #E5E5EA;
   --sidebar-ring: #0071E3;
   --chart-1: #0071E3;
-  --chart-2: #067647;
+  --chart-2: #059669;
   --chart-3: #8944AB;
-  --chart-4: #B54708;
-  --chart-5: #64A9F0;
+  --chart-4: #C26400;
+  --chart-5: #2997FF;
 }
 
 .dark {
@@ -164,7 +175,7 @@
   }
   h1,
   h2 {
-    font-weight: 700;
+    font-weight: 600;
   }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
@@ -222,11 +233,107 @@
   }
 }
 
-/* Fonts for headings. */
+/* Fonts for headings with Apple optical tracking. */
 .font-display {
   font-family: var(--font-display);
   letter-spacing: -0.022em;
   font-optical-sizing: auto;
+}
+
+/* Apple-grade surfaces, glass chrome, tactile hover/press & dynamic loaders. */
+.apple-glass {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+}
+.dark .apple-glass {
+  background: rgba(22, 22, 23, 0.82);
+}
+
+.apple-glass-dark {
+  background: rgba(18, 18, 18, 0.82);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+  box-shadow: 0 0 0 1px rgb(40 40 40);
+}
+
+.apple-pill {
+  border-radius: 980px;
+  transition:
+    background-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    transform 120ms var(--ease-apple),
+    box-shadow var(--dur-fast) var(--ease-apple);
+}
+.apple-pill:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.apple-press {
+  transition:
+    transform 120ms var(--ease-apple),
+    background-color var(--dur-fast) var(--ease-apple),
+    border-color var(--dur-fast) var(--ease-apple),
+    color var(--dur-fast) var(--ease-apple),
+    opacity var(--dur-fast) var(--ease-apple);
+}
+.apple-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.apple-card {
+  border-radius: 20px;
+  transition:
+    transform var(--dur-base) var(--ease-apple),
+    border-color var(--dur-base) var(--ease-apple),
+    box-shadow var(--dur-base) var(--ease-apple);
+}
+.apple-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+  box-shadow: 0 12px 32px -18px rgb(0 0 0 / 0.14);
+}
+.apple-card-hover:active {
+  transform: translateY(0) scale(0.992);
+}
+
+.apple-chevron-link .apple-chevron {
+  transition: transform var(--dur-fast) var(--ease-apple);
+}
+.apple-chevron-link:hover .apple-chevron {
+  transform: translateX(3px);
+}
+
+@keyframes apple-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.apple-shimmer {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--muted) 92%, transparent) 25%,
+    color-mix(in srgb, var(--border-subtle) 90%, var(--background)) 50%,
+    color-mix(in srgb, var(--muted) 92%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: apple-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes apple-spin {
+  to { transform: rotate(360deg); }
+}
+.apple-spin {
+  animation: apple-spin 0.8s linear infinite;
+}
+
+/* Smooth fade-in for panel switches and live status updates. */
+@keyframes apple-panel-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.apple-panel-in {
+  animation: apple-panel-in 240ms var(--ease-apple) both;
 }
 
 /* Motion: one scale of timings, transforms and opacity only. */
@@ -253,10 +360,10 @@
 .bob { animation: bob 7s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .drift { animation: drift 18s ease-in-out infinite; }
 
-/* Hidden only after script marks it as below the screen, so it never hides without JavaScript. */
-[data-reveal="waiting"] { opacity: 0; transform: translateY(18px); }
+/* Never leave below-the-fold sections stuck invisible on mobile or automated captures. */
+[data-reveal="waiting"] { opacity: 1; transform: none; }
 [data-reveal="shown"] {
-  transition: opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-out);
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
   transition-delay: var(--delay, 0ms);
 }
 

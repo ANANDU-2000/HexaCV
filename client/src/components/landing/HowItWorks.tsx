@@ -1,38 +1,49 @@
-import { FileText, Search, Send, UserRound } from "lucide-react";
-import ScrollReveal from "./ScrollReveal";
-import { block, h2 } from "./styles";
+import { block } from "./styles";
 
 const STEPS = [
-  { icon: UserRound, title: "Create your profile", text: "Add your experience, education, skills and the kind of work you want." },
-  { icon: FileText, title: "Build your resume", text: "Upload or write it, then improve it line by line." },
-  { icon: Search, title: "Discover opportunities", text: "Browse jobs and see how your skills compare." },
-  { icon: Send, title: "Prepare and apply", text: "Practise, apply on the employer's site and track the outcome." },
+  {
+    num: "01",
+    title: "Understand your career",
+    text: "Upload your CV once. HexaCV reads your real skills, experience, target roles and salary expectations.",
+  },
+  {
+    num: "02",
+    title: "Find verified openings",
+    text: "Pull roles directly from public ATS boards and India listings, with duplicate filtering and caution flags.",
+  },
+  {
+    num: "03",
+    title: "Apply with control",
+    text: "Review grounded resume edits and send tailored applications through your own authorized Gmail.",
+  },
+  {
+    num: "04",
+    title: "Track what happens next",
+    text: "One table for queued emails, sent applications, recruiter replies, interviews and follow-up dates.",
+  },
 ];
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" aria-labelledby="how-title" className={block}>
-      <h2 id="how-title" className={h2}>How it works</h2>
-      <ol className="mt-10 grid list-none p-0 lg:grid-cols-4">
-        {STEPS.map(({ icon: Icon, title, text }, i) => (
-          <li key={title} className="relative pb-8 pl-16 last:pb-0 lg:pb-0 lg:pl-0 lg:pr-6">
-            {/* The line runs down on phones and across on wide screens. */}
-            {i < STEPS.length - 1 && (
-              <span aria-hidden className="absolute bottom-0 left-[1.35rem] top-12 w-px bg-border lg:bottom-auto lg:left-14 lg:right-2 lg:top-[1.4rem] lg:h-px lg:w-auto" />
-            )}
-            <ScrollReveal delay={i * 100}>
-              <span className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full bg-primary font-display text-lg font-semibold text-primary-foreground lg:static">
-                {i + 1}
-              </span>
-              <h3 className="flex items-center gap-2 pt-2 font-display text-lg font-semibold lg:pt-5">
-                <Icon className="h-4 w-4 text-primary" aria-hidden />
-                {title}
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">{text}</p>
-            </ScrollReveal>
-          </li>
-        ))}
-      </ol>
+    <section id="how-it-works" aria-labelledby="how-title" className="border-t border-border bg-background">
+      <div className={block}>
+        <div className="max-w-[60ch]">
+          <h2 id="how-title" className="font-display text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.025em] sm:text-[2.25rem]">
+            Your job search, handled.{" "}
+            <span className="font-normal text-muted-foreground">One profile, four calm steps.</span>
+          </h2>
+        </div>
+
+        <ol className="mt-10 grid list-none gap-0 divide-y divide-border border-y border-border p-0 md:grid-cols-4 md:divide-x md:divide-y-0">
+          {STEPS.map(({ num, title, text }) => (
+            <li key={num} className="py-6 md:px-6 md:first:pl-0 md:last:pr-0">
+              <span className="font-mono text-xs font-medium text-primary tabular-nums">{num}</span>
+              <h3 className="mt-2.5 text-[15px] font-semibold text-foreground">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

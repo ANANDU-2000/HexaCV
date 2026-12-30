@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ChevronDown, Layers, Menu, Moon, Sun, X } from "lucide-react";
+import { Layers, Menu, Moon, Sun, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
 import MobileNavigation from "./MobileNavigation";
-import { NAV_LINKS, RESOURCES } from "./navLinks";
+import { NAV_LINKS } from "./navLinks";
 
 export function SiteBrand({ onClick }: { onClick?: () => void }) {
   return (
-    <Link href="/" className="flex min-h-11 items-center gap-2.5 no-underline" onClick={onClick}>
-      <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius)] bg-primary" aria-hidden="true">
-        <Layers className="h-4 w-4 text-primary-foreground" strokeWidth={1.75} />
+    <Link href="/" className="apple-press flex min-h-10 items-center gap-2 no-underline" onClick={onClick}>
+      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground text-background" aria-hidden="true">
+        <Layers className="h-3.5 w-3.5" strokeWidth={2} />
       </div>
-      <span className="font-display text-lg font-semibold tracking-tight text-primary">HexaCV</span>
+      <span className="font-display text-[17px] font-semibold tracking-[-0.025em] text-foreground">HexaCV</span>
     </Link>
   );
 }
 
-/** The home-page section on screen, for the underline in the navigation. */
+/** Tracks home-page section visibility for active nav state. */
 function useSectionOnScreen(active: boolean) {
   const [id, setId] = useState("");
   useEffect(() => {
@@ -32,52 +32,9 @@ function useSectionOnScreen(active: boolean) {
   return id;
 }
 
-/** A button that opens a list of links; closes on Escape or when focus leaves. */
-function Resources() {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return (
-    <div
-      className="relative"
-      onBlur={e => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
-      onKeyDown={e => {
-        if (e.key !== "Escape") return;
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        aria-controls="resources-menu"
-        onClick={() => setOpen(v => !v)}
-        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        Resources
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {open && (
-        <ul id="resources-menu" className="rise-in absolute right-0 top-full w-64 list-none rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-float)]">
-          {RESOURCES.map(link => (
-            <li key={link.href}>
-              <a href={link.href} onClick={() => setOpen(false)} className="flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground no-underline hover:bg-muted">
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 type SiteHeaderProps = {
-  /** Marketing overlay vs in-flow sticky bar. Default solid so pages without hero padding stay usable. */
   variant?: "solid" | "scroll-blur";
-  /** Log in / Dashboard / Sign out. Login and Register hide this to avoid duplicating their CTAs. */
   showAuth?: boolean;
-  /** Shows a light and dark switch. */
   theme?: { dark: boolean; toggle: () => void };
 };
 
@@ -92,7 +49,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
 
   useEffect(() => {
     if (!overlay) return;
-    const onScroll = () => setScrolled(window.scrollY > 20);
+    const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -117,76 +74,87 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
 
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-3 focus:text-primary-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2.5 focus:text-primary-foreground">
         Skip to content
       </a>
       <header
-        className={`${overlay ? "fixed" : "sticky"} left-0 right-0 top-0 z-50 border-b transition-colors duration-300 ${
-          clear ? "border-transparent bg-transparent" : "border-border bg-background/95 backdrop-blur-md"
+        className={`${overlay ? "fixed" : "sticky"} left-0 right-0 top-0 z-50 border-b transition-all duration-300 ${
+          clear
+            ? "border-transparent bg-transparent"
+            : "apple-glass border-[color:var(--border-subtle)]"
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex h-[54px] max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
           <SiteBrand onClick={() => setMenuOpen(false)} />
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Main">
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Main">
             {NAV_LINKS.map(link => (
               <a
                 key={link.label}
                 href={link.href}
                 aria-current={current(link.href)}
-                className="relative inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground no-underline transition-colors after:absolute after:inset-x-0 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-accent after:transition-transform hover:text-foreground hover:after:scale-x-100 aria-[current]:text-foreground aria-[current]:after:scale-x-100"
+                className="apple-press relative inline-flex h-8 items-center text-[13px] font-medium tracking-[-0.01em] text-muted-foreground no-underline hover:text-foreground aria-[current]:text-foreground"
               >
                 {link.label}
               </a>
             ))}
-            <Resources />
           </nav>
 
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {theme && (
-              <button type="button" onClick={theme.toggle} aria-pressed={theme.dark} aria-label="Dark theme" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-muted">
-                {theme.dark ? <Sun className="h-5 w-5" aria-hidden /> : <Moon className="h-5 w-5" aria-hidden />}
+              <button
+                type="button"
+                onClick={theme.toggle}
+                aria-pressed={theme.dark}
+                aria-label="Toggle dark theme"
+                className="apple-press inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                {theme.dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
               </button>
             )}
             {showAuth && !isAuthenticated && (
               <>
-                <Button asChild variant="ghost" className="hidden min-h-11 lg:inline-flex">
-                  <Link href="/login">Sign in</Link>
-                </Button>
-                <Button asChild variant="accent" className="min-h-11 px-3 sm:px-4">
-                  <Link href="/register">
-                    <span className="hidden min-[420px]:inline">Get started free</span>
-                    <span className="min-[420px]:hidden">Start free</span>
-                  </Link>
+                <Link
+                  href="/login"
+                  className="apple-press hidden h-8 items-center rounded-full px-3 text-[13px] font-medium text-foreground/80 no-underline hover:bg-muted hover:text-foreground md:inline-flex"
+                >
+                  Sign in
+                </Link>
+                <Button asChild size="sm" className="apple-pill h-8 bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:bg-[var(--primary-hover)]">
+                  <Link href="/register">Start free</Link>
                 </Button>
               </>
             )}
             {showAuth && isAuthenticated && (
               <>
-                <Button asChild variant="outline" className="min-h-11">
+                <Button asChild variant="outline" size="sm" className="apple-pill h-8 px-3.5 text-[13px]">
                   <Link href="/dashboard">Dashboard</Link>
                 </Button>
-                <Button variant="ghost" className="hidden min-h-11 text-muted-foreground lg:inline-flex" onClick={() => logout()}>
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="apple-press hidden h-8 items-center rounded-full px-3 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
+                >
                   Sign out
-                </Button>
+                </button>
               </>
             )}
             <button
               ref={menuButton}
               type="button"
-              className="inline-flex min-h-11 min-w-11 items-center justify-center lg:hidden"
+              className="apple-press inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted md:hidden"
               aria-label="Menu"
               aria-expanded={menuOpen}
               aria-controls="mobile-nav"
               onClick={() => setMenuOpen(v => !v)}
             >
-              {menuOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+              {menuOpen ? <X className="h-4.5 w-4.5" aria-hidden /> : <Menu className="h-4.5 w-4.5" aria-hidden />}
             </button>
           </div>
         </div>
         {menuOpen && <MobileNavigation signedIn={isAuthenticated} showAuth={showAuth} onNavigate={() => setMenuOpen(false)} />}
       </header>
-      {overlay && <div className="h-16" aria-hidden="true" />}
+      {overlay && <div className="h-[54px]" aria-hidden="true" />}
     </>
   );
 }

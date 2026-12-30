@@ -94,7 +94,7 @@ function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
         Set it up once. It finds, writes and sends while you do something else.
       </h2>
       <Button asChild className="mt-4 h-12 w-full bg-card text-foreground hover:bg-card/90 sm:w-auto">
-        <Link href="/auto-apply">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
+        <Link href="/onboarding">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
       </Button>
     </section>
   );

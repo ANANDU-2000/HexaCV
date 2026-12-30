@@ -1,4 +1,5 @@
 import { ENV } from "./env";
+import { getConfigValue } from "../config/runtimeConfig";
 import { redact } from "./redact";
 
 export type Role = "system" | "user" | "assistant" | "tool" | "function";
@@ -219,15 +220,15 @@ const normalizeToolChoice = (
 };
 
 const assertApiKey = () => {
-  if (!ENV.openrouterApiKey) {
-    throw new Error("No AI key is configured. Set OPENROUTER_API_KEY.");
+  if (!(getConfigValue("OPENROUTER_API_KEY") || ENV.openrouterApiKey)) {
+    throw new Error("No AI key is configured. Add OPENROUTER_API_KEY in Admin → Config & Keys.");
   }
 };
 
 const openRouter = () => ({
-  apiKey: ENV.openrouterApiKey,
-  url: `${ENV.openrouterApiUrl.replace(/\/$/, "")}/chat/completions`,
-  defaultModel: ENV.openrouterModel,
+  apiKey: getConfigValue("OPENROUTER_API_KEY") || ENV.openrouterApiKey,
+  url: `${(getConfigValue("OPENROUTER_API_URL") || ENV.openrouterApiUrl).replace(/\/$/, "")}/chat/completions`,
+  defaultModel: getConfigValue("OPENROUTER_MODEL") || ENV.openrouterModel,
 });
 
 const normalizeResponseFormat = ({
@@ -348,6 +349,8 @@ const fetchWithBackoff = async (
     : new Error("LLM request failed after exhausting retries");
 };
 
+const DEFAULT_MAX_TOKENS = 4096;
+
 export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   assertApiKey();
 
@@ -385,9 +388,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   }
 
   const resolvedMaxTokens = max_tokens ?? maxTokens;
-  if (typeof resolvedMaxTokens === "number") {
-    payload.max_tokens = resolvedMaxTokens;
-  }
+  payload.max_tokens = typeof resolvedMaxTokens === "number" ? resolvedMaxTokens : DEFAULT_MAX_TOKENS;
 
   if (typeof temperature === "number") {
     payload.temperature = temperature;

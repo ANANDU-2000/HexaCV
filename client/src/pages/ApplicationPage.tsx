@@ -1,6 +1,7 @@
 /** One application: the CV for it, the email, sending or submitting, then tracking. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import CvPages from "@/components/CvPages";
+import FollowUpEmailCard from "@/components/automation/FollowUpEmailCard";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumePreview from "@/components/ResumePreview";
 import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
@@ -788,6 +789,10 @@ export default function ApplicationPage() {
                   </div>
                 )}
               </More>
+            )}
+
+            {app.delivery?.status === "sent" && !app.delivery.test && (
+              <FollowUpEmailCard applicationId={app.id} />
             )}
 
             <More title="Follow up and notes">

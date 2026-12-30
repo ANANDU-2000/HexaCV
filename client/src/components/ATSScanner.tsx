@@ -42,8 +42,9 @@ export default function ATSScanner({ resumes, activeResumeId, onSelectResume }: 
       const selectedResume = resumes.find((r) => r.id === selectedResumeId);
       if (!selectedResume) throw new Error("Resume not found");
 
+      const rawContent = JSON.stringify(selectedResume);
       const alignment = await calculateScoreMutation.mutateAsync({
-        resumeContent: selectedResume.content, jobDescription,
+        resumeContent: rawContent, jobDescription,
       });
       setScanResult({
         matchedKeywords: alignment.matchedKeywords || [],

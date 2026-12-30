@@ -43,11 +43,11 @@ export default function Jobs() {
   const earlyCareer = experience === "" || experience === "0";
   const maxYears = experience === "0" || experience === "5" ? Number(experience) : undefined;
   const statesPay = params.get("pay") === "1";
-  const techOnly = params.get("tech") !== "0";
+  const techOnly = params.get("tech") === "1";
   const sort = params.get("sort") === "newest" ? "newest" : "match";
   const page = Number(params.get("page")) || 1;
   /** Filters that differ from the starting view. */
-  const changed = [city, workMode, posted, experience, statesPay, !techOnly].filter(Boolean).length;
+  const changed = [city, workMode, posted, experience, statesPay, techOnly].filter(Boolean).length;
   const suffix = searchString ? `?${searchString}` : "";
 
   /** Changing a filter goes back to page one; paging keeps the filters. */
@@ -130,7 +130,7 @@ export default function Jobs() {
       <ToggleChip pressed={statesPay} onClick={() => set({ pay: statesPay ? null : "1" })}>
         Pay stated
       </ToggleChip>
-      <ToggleChip pressed={techOnly} onClick={() => set({ tech: techOnly ? "0" : null })}>
+      <ToggleChip pressed={techOnly} onClick={() => set({ tech: techOnly ? null : "1" })}>
         Tech roles
       </ToggleChip>
     </>

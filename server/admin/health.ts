@@ -1,34 +1,76 @@
 /** What is configured and what is failing. Reports yes or no, never a value. */
 import { isAiPaused } from "../apiKeyManager";
+import { getConfigValue, getEncryptionStatus } from "../config/runtimeConfig";
 import { countAdmins } from "../db";
+import { oauthConfig } from "../gmail/client";
 import { readIndex } from "../jobs/jobIndex";
 import { isJSearchConfigured } from "../jobs/providers";
 import { sourceHealth } from "../jobs/sourceHealth";
 import { getJobSettings, listSources } from "../jobs/sources";
+import { outlookConfig } from "../outlook/client";
 import { getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
+import { getStore } from "../store";
 import { getAiQuotaConfig, getGlobalSpendUsdToday } from "../usageTracker";
 
 export type HealthCheck = { name: string; state: "ok" | "warn" | "fail"; detail: string };
 
+export type DbBackendInfo = {
+  mode: "firestore" | "firestore-emulator" | "memory";
+  label: string;
+  projectId: string | null;
+  latencyMs: number | null;
+};
+
+export async function getDbBackendInfo(): Promise<DbBackendInfo> {
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT || null;
+  const started = Date.now();
+  try {
+    await getStore().get("config", "ai");
+  } catch {
+    return {
+      mode: process.env.DATA_STORE === "memory" ? "memory" : process.env.FIRESTORE_EMULATOR_HOST ? "firestore-emulator" : "firestore",
+      label: "Database unreachable",
+      projectId,
+      latencyMs: null,
+    };
+  }
+  const latencyMs = Date.now() - started;
+  if (process.env.DATA_STORE === "memory") {
+    return { mode: "memory", label: "Local Memory (dev)", projectId, latencyMs };
+  }
+  if (process.env.FIRESTORE_EMULATOR_HOST) {
+    return { mode: "firestore-emulator", label: "Firestore Emulator", projectId, latencyMs };
+  }
+  return { mode: "firestore", label: "Firestore Live", projectId, latencyMs };
+}
+
 export async function getHealth(): Promise<HealthCheck[]> {
-  const [index, settings, sources, admins, spend] = await Promise.all([
+  const [dbInfo, index, settings, sources, admins, spend] = await Promise.all([
+    getDbBackendInfo(),
     readIndex(),
     getJobSettings(),
     listSources(),
     countAdmins(),
     getGlobalSpendUsdToday(),
   ]);
+  const encryption = getEncryptionStatus();
   const ageHours = index.builtAt ? (Date.now() - Date.parse(index.builtAt)) / 3_600_000 : null;
   const troubled = sources.filter(s => ["failing", "check"].includes(sourceHealth(s, settings, index.entries).state));
   const ceiling = getAiQuotaConfig().dailySpendCeilingUsd;
   const mode = paymentMode();
   const checks: HealthCheck[] = [
-    process.env.DATA_STORE === "memory"
-      ? { name: "Database", state: "warn", detail: "In memory: nothing is kept after a restart." }
-      : { name: "Database", state: "ok", detail: "Firestore answered." },
-    process.env.OPENROUTER_API_KEY
-      ? { name: "AI provider", state: "ok", detail: "A key is set." }
-      : { name: "AI provider", state: "fail", detail: "No key. Set OPENROUTER_API_KEY." },
+    dbInfo.latencyMs === null
+      ? { name: "Database", state: "fail", detail: `${dbInfo.label} (${dbInfo.projectId ?? "no project id"}).` }
+      : dbInfo.mode === "memory"
+        ? { name: "Database", state: "warn", detail: `Local memory store (${dbInfo.latencyMs}ms). Saved to .data/ in dev only.` }
+        : { name: "Database", state: "ok", detail: `${dbInfo.label} (${dbInfo.projectId ?? "default"}) answered in ${dbInfo.latencyMs}ms.` },
+    encryption.ready
+      ? { name: "Config encryption", state: "ok", detail: encryption.detail }
+      : { name: "Config encryption", state: "warn", detail: encryption.detail },
+    getConfigValue("OPENROUTER_API_KEY")
+      ? { name: "AI provider", state: "ok", detail: `OpenRouter key loaded (${getConfigValue("OPENROUTER_MODEL") || "default model"}).` }
+      : { name: "AI provider", state: "fail", detail: "No key. Add OPENROUTER_API_KEY in Admin → Config & Keys." },
     isAiPaused()
       ? { name: "AI switch", state: "warn", detail: "AI is paused." }
       : { name: "AI switch", state: "ok", detail: "AI is on." },
@@ -45,9 +87,15 @@ export async function getHealth(): Promise<HealthCheck[]> {
     getRazorpayWebhookSecret()
       ? { name: "Payment webhook", state: "ok", detail: "Secret is set." }
       : { name: "Payment webhook", state: mode === "off" ? "warn" : "fail", detail: "No webhook secret, so events are refused." },
+    oauthConfig()
+      ? { name: "Gmail OAuth", state: "ok", detail: "Configured (gmail.send scope only)." }
+      : { name: "Gmail OAuth", state: "warn", detail: "Not configured. Add Google OAuth keys in Config & Keys." },
+    outlookConfig()
+      ? { name: "Outlook OAuth", state: "ok", detail: "Configured (Mail.Send scope only)." }
+      : { name: "Outlook OAuth", state: "warn", detail: "Optional. Add Entra ID keys when ready." },
     isJSearchConfigured()
       ? { name: "Job search API", state: "ok", detail: "JSearch key is set." }
-      : { name: "Job search API", state: "warn", detail: "No JSearch key: company boards only." },
+      : { name: "Job search API", state: "warn", detail: "No JSearch key: direct ATS company boards only." },
     ageHours === null
       ? { name: "Job refresh", state: "fail", detail: "Jobs have never been loaded." }
       : {

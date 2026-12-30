@@ -8,9 +8,12 @@ import { getPass, getPassView } from "./billing/plans";
 import { DEFAULT_PLANS } from "@shared/plans";
 import {
   appendCredit,
+  claimBuild,
   consumeBuildCredit,
+  createBuild,
   getUsage,
   releaseBuildCredit,
+  updateBuildStage,
 } from "./credits";
 import {
   adminRefundPaymentOrder,
@@ -253,6 +256,31 @@ describe("refunds", () => {
     vi.unstubAllGlobals();
     expect(await getPassView("u1")).toMatchObject({ tier: "free" });
   });
+
+  it("blocks concurrent admin refunds and releases the lock on API failure", async () => {
+    const stored = await findPaymentOrderByRazorpayOrderId("order_1");
+    const fetchSpy = vi.fn(async (url: string) => {
+      if (url.endsWith("/refund")) {
+        await new Promise(r => setTimeout(r, 30));
+        return new Response("gateway error", { status: 500 });
+      }
+      return new Response(JSON.stringify({ balance: 100_000 }));
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    const input = { paymentOrderId: stored!.id, reason: "test", adminUserId: "a1" };
+    const [first, second] = await Promise.allSettled([
+      adminRefundPaymentOrder(input),
+      adminRefundPaymentOrder(input),
+    ]);
+    vi.unstubAllGlobals();
+    const refundCalls = fetchSpy.mock.calls.filter(([url]) => String(url).endsWith("/refund"));
+    expect(refundCalls).toHaveLength(1);
+    const reasons = [first, second].map(r => (r.status === "rejected" ? String(r.reason?.message ?? r.reason) : ""));
+    expect(reasons.some(m => m.includes("already in progress"))).toBe(true);
+    // Lock cleared after failure so a retry can proceed.
+    const refreshed = await findPaymentOrderByRazorpayOrderId("order_1");
+    expect(refreshed?.refundLockUntil).toBeNull();
+  });
 });
 
 describe("credits", () => {
@@ -287,12 +315,23 @@ describe("credits", () => {
     await releaseBuildCredit("u1", "a");
     expect((await getUsage("u1")).remaining).toBe(60);
   });
+
+  it("prevents concurrent claims on the same build until it finishes", async () => {
+    const build = await createBuild({ userId: "u1", role: "SWE" });
+    const [c1, c2] = await Promise.all([
+      claimBuild(build.id, "u1"),
+      claimBuild(build.id, "u1"),
+    ]);
+    expect([c1, c2].filter(Boolean)).toHaveLength(1);
+    await updateBuildStage(build.id, "done");
+    expect(await claimBuild(build.id, "u1")).toBe(true);
+  });
 });
 
 describe("plans", () => {
   beforeEach(setKeys);
 
-  async function tierOrder(tier: "starter" | "pro" | "proPlus", orderId: string) {
+  async function tierOrder(tier: "starter" | "pro" | "proPlus" | "sprint90", orderId: string) {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ id: orderId }))));
     try {
       return await createRazorpayOrder({ userId: "u1", tier });
@@ -312,6 +351,12 @@ describe("plans", () => {
     await pay("order_p");
     expect(await daysLeft()).toBe(37);
     expect(await getPass("u1")).toMatchObject({ tier: "proPlus", sends: 225, sendsPerDay: 20 });
+
+    const sprint = await tierOrder("sprint90", "order_s90");
+    expect(sprint.amount).toBe(DEFAULT_PLANS.sprint90.pricePaise);
+    await pay("order_s90");
+    expect(await daysLeft()).toBe(127);
+    expect(await getPass("u1")).toMatchObject({ tier: "sprint90", sends: 825, sendsPerDay: 20 });
   });
 
   it("refuses a tier that isn't on sale and makes no order", async () => {

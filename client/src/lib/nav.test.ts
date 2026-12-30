@@ -5,8 +5,12 @@ describe("sectionFor", () => {
   it("keeps a page under its main section", () => {
     expect(sectionFor("/dashboard")).toBe("today");
     expect(menuFor(sectionFor("/saved"))).toBe("jobs");
-    expect(menuFor(sectionFor("/auto-apply?ticket=x"))).toBe("settings");
+    expect(menuFor(sectionFor("/auto-apply?ticket=x"))).toBe("autoApply");
     expect(menuFor(sectionFor("/applications/x1"))).toBe("applications");
+    expect(menuFor(sectionFor("/assistant"))).toBe("assistant");
+    expect(menuFor(sectionFor("/gaps"))).toBe("gaps");
+    expect(menuFor(sectionFor("/interview"))).toBe("interview");
+    expect(menuFor(sectionFor("/profile"))).toBe("profile");
     expect(sectionFor("/jobs/abc?city=Pune")).toBe("jobs");
     expect(sectionFor("/apply/new?job=abc")).toBe("applications");
     expect(sectionFor("/applications/x1")).toBe("applications");

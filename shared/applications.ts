@@ -92,6 +92,8 @@ export type Application = {
   appliedAt: string | null;
   /** When the person marked that the employer wrote back. */
   repliedAt?: string | null;
+  /** When a manual follow-up email was sent through the user's Gmail. */
+  followUpSentAt?: string | null;
   /** yyyy-mm-ddThh:mm in the person's own time, as they typed it. */
   interviewAt: string | null;
   /** Why it ended or what was offered, in their words. */

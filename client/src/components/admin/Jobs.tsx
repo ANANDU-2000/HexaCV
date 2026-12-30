@@ -15,7 +15,15 @@ const STATE = {
   off: { label: "Off", className: "text-muted-foreground" },
 };
 
-const TYPE_LABEL = { greenhouse: "Greenhouse", lever: "Lever", jsearch: "JSearch", technopark: "Technopark", infopark: "Infopark" };
+const TYPE_LABEL = {
+  greenhouse: "Greenhouse",
+  lever: "Lever",
+  ashby: "Ashby",
+  smartrecruiters: "SmartRecruiters",
+  jsearch: "JSearch",
+  technopark: "Technopark",
+  infopark: "Infopark",
+};
 
 function Sources() {
   const utils = trpc.useUtils();
@@ -106,6 +114,8 @@ function Sources() {
             <select aria-label="Source type" className={selectClass} value={type} onChange={e => setType(e.target.value as JobSourceType)}>
               <option value="greenhouse">Greenhouse board</option>
               <option value="lever">Lever board</option>
+              <option value="ashby">Ashby board</option>
+              <option value="smartrecruiters">SmartRecruiters board</option>
               <option value="jsearch">JSearch query</option>
             </select>
             <Input

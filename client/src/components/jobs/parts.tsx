@@ -4,9 +4,9 @@ import { getLoginUrl } from "@/const";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
-import type { JobMatch, JobSummary } from "@shared/jobs";
+import { isDirectAts, type JobMatch, type JobSummary } from "@shared/jobs";
 import { freshnessOf } from "@shared/freshness";
-import { Bookmark, Check, HelpCircle, X } from "lucide-react";
+import { AlertTriangle, Bookmark, Check, HelpCircle, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
 
@@ -124,11 +124,21 @@ export function JobCard({
           {job.company} · {job.location}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
+          {isDirectAts(job.source) && (
+            <Chip tone="have">
+              <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden /> Direct ATS
+            </Chip>
+          )}
           {job.workMode !== "unknown" && <Chip>{WORK_MODE_LABEL[job.workMode]}</Chip>}
           {LEVEL_LABEL[job.level] && <Chip>{LEVEL_LABEL[job.level]}</Chip>}
           {job.minYears !== null ? <Chip>{job.minYears}+ yrs</Chip> : <Chip tone="missing">Experience not stated</Chip>}
           {job.salary ? <Chip>{job.salary}</Chip> : <Chip tone="missing">Pay not stated</Chip>}
           {NOTABLE.includes(freshnessOf(job.postedAt).label) && <Chip>{freshnessOf(job.postedAt).label}</Chip>}
+          {!!job.cautionFlags?.length && (
+            <Chip tone="missing">
+              <AlertTriangle className="mr-1 h-3.5 w-3.5 text-warning" aria-hidden /> Verify employer
+            </Chip>
+          )}
         </div>
         {summary && <p className="mt-3 text-sm font-medium text-primary">{summary}</p>}
         {differs.map(check => (

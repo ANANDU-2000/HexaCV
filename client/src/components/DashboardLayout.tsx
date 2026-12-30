@@ -22,14 +22,14 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Layers
+  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Layers, Zap
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { SECTION_LABEL, menuFor, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
-import { ADMIN_TABS } from "./admin/tabs";
+import { ADMIN_GROUPS, ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 import { CAREER_TOOLS } from "@/lib/careerTools";
@@ -39,7 +39,7 @@ const menuItems = [
   { icon: Briefcase, label: "Find Jobs", path: "/jobs", menu: "jobs" },
   { icon: Send, label: "Applications", path: "/applications", menu: "applications" },
   { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
-  { icon: Settings, label: "Settings", path: "/dashboard/settings", menu: "settings" },
+  { icon: Zap, label: "Auto Apply", path: "/auto-apply", menu: "autoApply" },
   { icon: ShieldCheck, label: "Admin", path: "/admin", menu: "admin", adminOnly: true },
 ];
 
@@ -51,7 +51,7 @@ const adminMenuItems = ADMIN_TABS.map(tab => ({
 }));
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
-const DEFAULT_WIDTH = 240;
+const DEFAULT_WIDTH = 232;
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 480;
 
@@ -180,41 +180,98 @@ function DashboardLayoutContent({
           className="border-r border-sidebar-border"
           disableTransition={isResizing}
         >
-          <SidebarHeader className="h-16 justify-center">
-            <div className="flex items-center gap-3 px-2 transition-all w-full">
-              <button
-                onClick={toggleSidebar}
-                className="h-9 w-9 flex items-center justify-center hover:bg-sidebar-accent rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
-                aria-label="Toggle navigation"
-              >
-                <PanelLeft className="h-4 w-4 text-sidebar-foreground/70" />
-              </button>
+          <SidebarHeader className="h-14 justify-center border-b border-sidebar-border/70 px-3">
+            <div className="flex w-full items-center justify-between gap-2 transition-all">
               {!isCollapsed ? (
-                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="truncate py-1.5 font-display text-lg text-sidebar-foreground no-underline">
-                  {isAdminRoute ? "Admin" : "HexaCV"}
+                <Link href={isAdminRoute ? "/admin" : "/dashboard"} className="apple-press flex min-w-0 items-center gap-2.5 py-1 no-underline">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-foreground text-background" aria-hidden>
+                    <Layers className="h-3.5 w-3.5" strokeWidth={2} />
+                  </span>
+                  <span className="truncate font-display text-[15px] font-semibold tracking-[-0.02em] text-sidebar-foreground">
+                    {isAdminRoute ? "Admin" : "HexaCV"}
+                  </span>
                 </Link>
-              ) : null}
+              ) : (
+                <button
+                  onClick={toggleSidebar}
+                  className="apple-press mx-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Expand navigation"
+                >
+                  <Layers className="h-4 w-4" strokeWidth={2} />
+                </button>
+              )}
+              {!isCollapsed && (
+                <button
+                  onClick={toggleSidebar}
+                  className="apple-press flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Collapse navigation"
+                >
+                  <PanelLeft className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </SidebarHeader>
 
-          <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
+          <SidebarContent className="gap-0 pt-2">
+            {isAdminRoute ? (
+              <div className="space-y-4 px-2 py-1">
+                {ADMIN_GROUPS.map(group => {
+                  const groupItems = adminMenuItems.filter(
+                    item => ADMIN_TABS.find(t => t.id === item.tab)?.group === group
+                  );
+                  return (
+                    <div key={group}>
+                      {!isCollapsed && (
+                        <p className="mb-1 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                          {group}
+                        </p>
+                      )}
+                      <SidebarMenu className="space-y-0.5">
+                        {groupItems.map(item => {
+                          const isActive = item.tab === activeAdminTab;
+                          return (
+                            <SidebarMenuItem key={item.path}>
+                              <SidebarMenuButton
+                                isActive={isActive}
+                                onClick={() => setLocation(item.path)}
+                                tooltip={item.label}
+                                className={`apple-press h-9 rounded-xl px-2.5 text-[13.5px] ${
+                                  isActive
+                                    ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.06)] hover:bg-card"
+                                    : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent/70 hover:text-foreground"
+                                }`}
+                              >
+                                <item.icon
+                                  className={`h-4 w-4 ${isActive ? "text-primary" : "text-sidebar-foreground/55"}`}
+                                  strokeWidth={isActive ? 2 : 1.75}
+                                />
+                                <span>{item.label}</span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          );
+                        })}
+                      </SidebarMenu>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+            <SidebarMenu className="space-y-0.5 px-2">
               {visibleMenuItems.map(item => {
                 // Hide admin CRM if they are not an administrator
-                if (!isAdminRoute && (item as any).adminOnly && user?.role !== 'admin') return null;
-                const isActive = isAdminRoute
-                  ? "tab" in item && item.tab === activeAdminTab
-                  : "menu" in item && item.menu === menuFor(section) && !onTool;
+                if ((item as any).adminOnly && user?.role !== 'admin') return null;
+                const isActive = "menu" in item && item.menu === menuFor(section) && !onTool;
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
                       isActive={isActive}
                       onClick={() => setLocation(item.path)}
                       tooltip={item.label}
-                      className={`h-10 transition-all font-normal`}
+                      className={`apple-press h-9 rounded-xl px-2.5 text-[13.5px] ${isActive ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.06)] hover:bg-card" : "font-medium text-sidebar-foreground/80"}`}
                     >
                       <item.icon
-                        className={`h-4 w-4 ${isActive ? "text-sidebar-primary" : ""}`}
+                        className={`h-4 w-4 ${isActive ? "text-primary" : "text-sidebar-foreground/55"}`}
+                        strokeWidth={isActive ? 2 : 1.75}
                       />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
@@ -222,33 +279,41 @@ function DashboardLayoutContent({
                 );
               })}
             </SidebarMenu>
+            )}
             {!isAdminRoute && (
               <>
-                <SidebarGroupLabel className="mt-4 px-4 text-sidebar-foreground/60">Career tools</SidebarGroupLabel>
-                <SidebarMenu className="px-2 py-1">
-                  {CAREER_TOOLS.map(tool => (
-                    <SidebarMenuItem key={tool.href}>
-                      <SidebarMenuButton
-                        isActive={tool.section === section}
-                        onClick={() => setLocation(tool.href)}
-                        tooltip={tool.label}
-                        className="h-10 font-normal"
-                      >
-                        <tool.icon className={`h-4 w-4 ${tool.section === section ? "text-sidebar-primary" : ""}`} />
-                        <span>{tool.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                <SidebarGroupLabel className="mt-5 px-4 text-[11px] font-medium text-muted-foreground">Career growth</SidebarGroupLabel>
+                <SidebarMenu className="space-y-0.5 px-2">
+                  {CAREER_TOOLS.map(tool => {
+                    const active = tool.section === section;
+                    return (
+                      <SidebarMenuItem key={tool.href}>
+                        <SidebarMenuButton
+                          isActive={active}
+                          onClick={() => setLocation(tool.href)}
+                          tooltip={tool.label}
+                          className={`h-9 rounded-lg px-2.5 text-[13.5px] transition-colors ${active ? "bg-[color:var(--primary-soft)] font-medium text-[color:var(--primary-dark)] hover:bg-[color:var(--primary-soft)] hover:text-[color:var(--primary-dark)]" : "font-normal text-sidebar-foreground/85"}`}
+                        >
+                          <tool.icon className={`h-4 w-4 ${active ? "text-primary" : "text-sidebar-foreground/60"}`} strokeWidth={active ? 2 : 1.75} />
+                          <span>{tool.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
                 </SidebarMenu>
               </>
             )}
           </SidebarContent>
 
-          <SidebarFooter className="p-3 space-y-2">
+          <SidebarFooter className="space-y-1.5 border-t border-sidebar-border/70 p-2.5">
             {creditPillLabel && !isAdminRoute && (
-              <div className="group-data-[collapsible=icon]:hidden rounded-full border border-border bg-muted px-3 py-2 text-center text-xs font-semibold text-foreground">
-                {creditPillLabel}
-              </div>
+              <Link
+                href="/dashboard/billing"
+                className="group-data-[collapsible=icon]:hidden flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted"
+              >
+                <span className="tabular-nums">{creditPillLabel}</span>
+                <span className="text-[11px] text-primary">Plan</span>
+              </Link>
             )}
             {user || isAdminRoute ? (
               <DropdownMenu>
@@ -327,15 +392,15 @@ function DashboardLayoutContent({
               </Link>
             )}
             {creditPillLabel && (
-              <span className="mr-2 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground">
+              <Link href="/dashboard/billing" className="mr-2 rounded-md border border-border bg-muted px-2.5 py-1 text-[11px] font-medium tabular-nums text-foreground no-underline">
                 {creditPillLabel}
-              </span>
+              </Link>
             )}
           </div>
         )}
-        <main className={`flex-1 p-4 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
-          {/* One column for every page, so headings start at the same place. */}
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main className={`flex-1 px-4 py-5 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
+          {/* Balanced fluid container up to 1280px so desktop workspaces fill the screen cleanly. */}
+          <div className="mx-auto w-full max-w-[1280px]">{children}</div>
         </main>
       </SidebarInset>
 

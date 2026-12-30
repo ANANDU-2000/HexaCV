@@ -44,7 +44,7 @@ const MESSAGES: Record<string, string> = {
 
 const ACCOUNT_USES = [
   "Build a CV and tailor it to each job",
-  "Find early-career tech jobs and see how you fit",
+  "Find verified early-career jobs across India and see how you fit",
   "Track every application and practise interviews",
 ];
 

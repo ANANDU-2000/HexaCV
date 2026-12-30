@@ -5,14 +5,15 @@ import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
-import type { JobDetail } from "@shared/jobs";
+import { isDirectAts, type JobDetail } from "@shared/jobs";
+import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { Bookmark, Building2, CalendarDays, ExternalLink, GraduationCap, IndianRupee, MapPin, Sparkles, Briefcase } from "lucide-react";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
 const sourceName = (job: JobDetail) =>
-  job.publisher ?? (job.source === "jsearch" ? "Job search" : "Company careers page");
+  job.publisher ?? (job.source === "jsearch" ? "Job search" : isDirectAts(job.source) ? "Direct company ATS" : "Company careers page");
 
 const facts = (job: JobDetail) => [
   { icon: MapPin, term: "Work mode", value: WORK_MODE_LABEL[job.workMode] },
@@ -163,6 +164,30 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
           </>
         )}
       </section>
+
+      {!!job.cautionFlags?.length && (
+        <aside
+          aria-label="Verify this listing"
+          className="mt-4 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
+        >
+          <p className="flex items-center gap-2 font-semibold text-warning">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            Verify this employer before applying
+          </p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
+            {job.cautionFlags.map(flag => (
+              <li key={flag}>{flag}</li>
+            ))}
+          </ul>
+        </aside>
+      )}
+
+      {isDirectAts(job.source) && !job.cautionFlags?.length && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[color:var(--success)]" aria-hidden />
+          Sourced directly from {job.company}&apos;s public ATS board.
+        </p>
+      )}
 
       {user && (
         <p className="mt-4 flex flex-wrap gap-x-5">

@@ -43,6 +43,8 @@ export type BuildRecord = {
   role: string | null;
   region: string | null;
   errorMessage: string | null;
+  /** In-flight lock so two parallel calls on the same build cannot share one credit. */
+  activeUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -267,6 +269,26 @@ export async function createBuild(params: {
   return build;
 }
 
+export async function claimBuild(
+  buildId: string,
+  userId: string,
+  ttlMs = 3 * 60_000
+): Promise<boolean> {
+  if (!buildId || buildId.includes("/")) return false;
+  return getStore().transaction(async tx => {
+    const build = await tx.get<BuildRecord>("builds", buildId);
+    if (!build || build.userId !== userId) return false;
+    const now = Date.now();
+    if (build.activeUntil && build.activeUntil.getTime() > now) return false;
+    tx.set("builds", buildId, {
+      ...build,
+      activeUntil: new Date(now + ttlMs),
+      updatedAt: new Date(now),
+    });
+    return true;
+  });
+}
+
 export async function updateBuildStage(
   buildId: string,
   stage: BuildStage,
@@ -275,10 +297,12 @@ export async function updateBuildStage(
   const store = getStore();
   const existing = await store.get<BuildRecord>("builds", buildId);
   if (!existing) return null;
+  const finished = stage === "done" || stage === "failed";
   const build: BuildRecord = {
     ...existing,
     ...patch,
     stage,
+    ...(finished ? { activeUntil: null } : {}),
     updatedAt: new Date(),
   };
   await store.set("builds", buildId, build);

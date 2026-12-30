@@ -4,6 +4,7 @@ import { CITIES, type EmailBasis, type JobLevel, type JobSourceType, type WorkMo
 import { extractSkills } from "@shared/skills";
 import { workRestriction } from "@shared/workRules";
 import { applicationContact } from "../recipients";
+import { cautionFlagsFor } from "./caution";
 
 export const MAX_DESCRIPTION = 20_000;
 
@@ -54,6 +55,7 @@ export type NormalizedJob = {
   emailNote: string | null;
   closesAt: string | null;
   walkIn: boolean;
+  cautionFlags: string[];
   description: string;
 };
 
@@ -208,6 +210,7 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
   const cities = findCities(location);
   const walkIn = !!raw.walkIn || /\bwalk[- ]?in\b/i.test(title) || /\bwalk[- ]?in (drive|interviews?)\b/i.test(description);
   const contact = walkIn ? null : applicationContact(description, raw.contactEmail);
+  const applyEmail = contact?.email ?? null;
   return {
     id: hashOf(sourceId, raw.externalId),
     dedupeKey: hashOf(squash(company), squash(title), cities.join(",")),
@@ -227,11 +230,12 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
     source,
     publisher: raw.publisher?.trim() || null,
     applyUrl,
-    applyEmail: contact?.email ?? null,
+    applyEmail,
     emailBasis: contact?.basis ?? null,
     emailNote: contact?.note ?? null,
     closesAt: raw.closesAt ?? null,
     walkIn,
+    cautionFlags: cautionFlagsFor(title, description, applyEmail),
     workRule: workRestriction(description),
     description,
   };

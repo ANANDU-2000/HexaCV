@@ -31,15 +31,15 @@ export type SeoPage = {
 };
 
 export const HOME_META = {
-  title: "HexaCV | AI career growth platform for India",
+  title: "HexaCV | AI job search agent for India",
   description:
-    "Build your resume, find early-career tech jobs in India, see the skills each one asks for, practise interviews and track applications. Free to start.",
+    "Find matching jobs across tech, sales, HR, finance and marketing in India. Grounded resumes, authorized email Auto Apply and one-time UPI passes.",
 };
 
 export const HOME_FAQ: Faq[] = [
   {
     q: "What is HexaCV?",
-    a: "A career toolkit for early-career tech roles in India: a resume builder, job search with skill matching, a career assistant, interview practice and an application tracker.",
+    a: "An AI job-search agent for early-career graduates and professionals in India across tech, sales, HR, finance and marketing: grounded resume tailoring, job discovery with skill matching, interview practice, tracking and authorized Gmail Auto Apply.",
   },
   {
     q: "Is HexaCV free to use?",
@@ -135,7 +135,7 @@ export const SEO_PAGES: SeoPage[] = [
     heading: "ATS resume checker",
     intro:
       "Many employers use an applicant tracking system (ATS) to store and search applications. Compare your CV with a job description to see which of its keywords you cover and which you do not.",
-    cta: { label: "Check my CV", href: "/dashboard/ats", needsAccount: true },
+    cta: { label: "Check my CV", href: "/cv?tool=ats", needsAccount: true },
     sections: [
       {
         heading: "What the check shows",
@@ -321,7 +321,7 @@ export const SEO_PAGES: SeoPage[] = [
     heading: "Cover letter generator",
     intro:
       "A useful cover letter is short and specific: why this role, and the proof from your own work. Start from a draft and make it yours.",
-    cta: { label: "Draft a cover letter", href: "/dashboard/cover-letter", needsAccount: true },
+    cta: { label: "Draft a cover letter", href: "/cv?tool=cover-letter", needsAccount: true },
     sections: [
       {
         heading: "How it works",
@@ -400,7 +400,7 @@ export const SEO_PAGES: SeoPage[] = [
     path: "/guides/remote-jobs-india",
     title: "Remote Jobs for Freshers in India: A Guide | HexaCV",
     description:
-      "How to search for entry level remote developer jobs from India: read location rules, spot scams, show the right proof and keep track.",
+      "How to search for entry level remote jobs from India: read location rules, spot scams, show the right proof and keep track.",
     name: "Remote jobs in India",
     heading: "Remote jobs for freshers in India",
     intro:

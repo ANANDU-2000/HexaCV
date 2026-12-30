@@ -6,6 +6,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { extendPass, getPlans, shrinkPass, type Pass } from "../billing/plans";
 import { type PaidTier } from "../../shared/plans";
 import { ENV } from "../_core/env";
+import { getConfigBoolean, getConfigValue } from "../config/runtimeConfig";
 import { getStore } from "../store";
 
 export type PaymentOrderStatus = "pending" | "verified" | "failed" | "refunded";
@@ -25,21 +26,23 @@ export type PaymentOrder = {
   razorpayOrderId: string;
   razorpayPaymentId: string | null;
   status: PaymentOrderStatus;
+  /** Prevents concurrent admin refunds from hitting Razorpay twice. */
+  refundLockUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
 
 export function getRazorpayKeyId(): string {
-  return (process.env.RAZORPAY_KEY_ID || ENV.razorpayKeyId || "").trim();
+  return (getConfigValue("RAZORPAY_KEY_ID") || ENV.razorpayKeyId || "").trim();
 }
 
 export function getRazorpayKeySecret(): string {
-  return (process.env.RAZORPAY_KEY_SECRET || ENV.razorpayKeySecret || "").trim();
+  return (getConfigValue("RAZORPAY_KEY_SECRET") || ENV.razorpayKeySecret || "").trim();
 }
 
 export function getRazorpayWebhookSecret(): string {
   return (
-    process.env.RAZORPAY_WEBHOOK_SECRET || ENV.razorpayWebhookSecret || ""
+    getConfigValue("RAZORPAY_WEBHOOK_SECRET") || ENV.razorpayWebhookSecret || ""
   ).trim();
 }
 
@@ -103,8 +106,8 @@ function requireKeys(): { keyId: string; auth: string } {
     throw new Error("Payments are not configured");
   }
   // Real money only moves once someone turns it on deliberately.
-  if (keyId.startsWith("rzp_live_") && process.env.RAZORPAY_LIVE !== "true") {
-    throw new Error("Payments are not configured: live keys need RAZORPAY_LIVE=true");
+  if (keyId.startsWith("rzp_live_") && !getConfigBoolean("RAZORPAY_LIVE")) {
+    throw new Error("Payments are not configured: live keys need RAZORPAY_LIVE enabled in Admin.");
   }
   return {
     keyId,
@@ -230,7 +233,7 @@ export async function revokeRefundedOrder(
     if (order.status === "refunded") return { duplicate: true, order };
     const pass = await tx.get<Pass>("subscriptions", order.userId);
 
-    const updated: PaymentOrder = { ...order, status: "refunded", updatedAt: new Date() };
+    const updated: PaymentOrder = { ...order, status: "refunded", refundLockUntil: null, updatedAt: new Date() };
     // Only an order that was paid ever added anything.
     if (order.status === "verified" && pass) {
       tx.set("subscriptions", order.userId, shrinkPass(pass, order));
@@ -340,40 +343,68 @@ export async function adminRefundPaymentOrder(params: {
   reason: string;
   adminUserId: string;
 }): Promise<{ duplicate: boolean; order: PaymentOrder }> {
-  const order = await findPaymentOrderById(params.paymentOrderId);
-  if (!order) {
+  const initial = await findPaymentOrderById(params.paymentOrderId);
+  if (!initial) {
     throw new Error(`Unknown payment order: ${params.paymentOrderId}`);
   }
-  if (order.status === "refunded") {
-    return { duplicate: true, order };
+  const locked = await getStore().transaction(async tx => {
+    const current = await tx.get<PaymentOrder>(ORDERS, initial.razorpayOrderId);
+    if (!current) throw new Error(`Unknown payment order: ${params.paymentOrderId}`);
+    if (current.status === "refunded") return { duplicate: true as const, order: current };
+    if (current.status !== "verified" || !current.razorpayPaymentId) {
+      throw new Error(`Only verified orders can be refunded (status=${current.status})`);
+    }
+    const now = Date.now();
+    if (current.refundLockUntil && current.refundLockUntil.getTime() > now) {
+      throw new Error("A refund for this order is already in progress. Please wait a moment.");
+    }
+    const claimed: PaymentOrder = {
+      ...current,
+      refundLockUntil: new Date(now + 2 * 60_000),
+      updatedAt: new Date(now),
+    };
+    tx.set(ORDERS, current.razorpayOrderId, claimed);
+    return { duplicate: false as const, order: claimed };
+  });
+  if (locked.duplicate) {
+    return locked;
   }
-  if (order.status !== "verified" || !order.razorpayPaymentId) {
-    throw new Error(`Only verified orders can be refunded (status=${order.status})`);
-  }
+  const order = locked.order;
 
   const { auth } = requireKeys();
-  const res = await fetch(
-    `https://api.razorpay.com/v1/payments/${encodeURIComponent(order.razorpayPaymentId)}/refund`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount: order.amountPaise,
-        notes: {
-          reason: params.reason.slice(0, 500),
-          adminUserId: params.adminUserId,
-          paymentOrderId: order.id,
+  try {
+    const res = await fetch(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(order.razorpayPaymentId!)}/refund`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/json",
+          "X-Razorpay-Idempotency": `refund_${order.id}`,
         },
-      }),
+        body: JSON.stringify({
+          amount: order.amountPaise,
+          notes: {
+            reason: params.reason.slice(0, 500),
+            adminUserId: params.adminUserId,
+            paymentOrderId: order.id,
+          },
+        }),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => res.statusText);
+      const short = await balanceShortfall(auth, order.amountPaise);
+      throw new Error(short ?? `Razorpay refund API ${res.status}: ${errText}`);
     }
-  );
-  if (!res.ok) {
-    const errText = await res.text().catch(() => res.statusText);
-    const short = await balanceShortfall(auth, order.amountPaise);
-    throw new Error(short ?? `Razorpay refund API ${res.status}: ${errText}`);
+  } catch (err) {
+    await getStore().transaction(async tx => {
+      const current = await tx.get<PaymentOrder>(ORDERS, order.razorpayOrderId);
+      if (current && current.status !== "refunded") {
+        tx.set(ORDERS, order.razorpayOrderId, { ...current, refundLockUntil: null, updatedAt: new Date() });
+      }
+    });
+    throw err;
   }
 
   const revoked = await revokeRefundedOrder(order.razorpayOrderId);

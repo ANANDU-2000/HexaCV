@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HexaCV Co-Pilot</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">H</span>
+      <div>
+        <h1>HexaCV Co-Pilot</h1>
+        <p>You review &amp; submit. Zero portal bots.</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="actions">
+      <button id="fillBtn" class="btn primary" type="button">Fill form on this page</button>
+      <button id="saveJobBtn" class="btn secondary" type="button">Save job to HexaCV</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <details class="section" open>
+      <summary>Your profile snapshot</summary>
+      <form id="profileForm" class="fields">
+        <label>Full name <input name="fullName" placeholder="Aarav Nair" /></label>
+        <label>Email <input name="email" type="email" placeholder="aarav@example.com" /></label>
+        <label>Phone <input name="phone" placeholder="+91 98765 43210" /></label>
+        <label>City / location <input name="city" placeholder="Bengaluru, India" /></label>
+        <div class="row2">
+          <label>Experience (yrs) <input name="yearsExperience" placeholder="1" /></label>
+          <label>Expected CTC <input name="expectedCtc" placeholder="6 LPA" /></label>
+        </div>
+        <label>Notice period <input name="noticePeriod" placeholder="Immediate / 30 days" /></label>
+        <label>Current / target role <input name="currentRole" placeholder="Business Analyst" /></label>
+        <label>LinkedIn URL <input name="linkedin" placeholder="https://linkedin.com/in/..." /></label>
+        <label>GitHub / Portfolio <input name="portfolio" placeholder="https://..." /></label>
+        <label>Default cover note <textarea name="coverLetter" rows="3" placeholder="Short, honest intro using only your real experience..."></textarea></label>
+        <label>HexaCV app URL <input name="appUrl" placeholder="https://hexacv.online" /></label>
+        <button class="btn outline" type="submit">Save profile locally</button>
+      </form>
+    </details>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

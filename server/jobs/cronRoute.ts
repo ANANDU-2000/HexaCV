@@ -4,6 +4,7 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
+import { getConfigValue, loadRuntimeConfig } from "../config/runtimeConfig";
 import { runIngestion } from "./ingest";
 
 function authorised(header: string | undefined, secret: string): boolean {
@@ -13,7 +14,8 @@ function authorised(header: string | undefined, secret: string): boolean {
 }
 
 export async function handleJobRefresh(req: Request, res: Response): Promise<void> {
-  const secret = process.env.CRON_SECRET;
+  await loadRuntimeConfig();
+  const secret = getConfigValue("CRON_SECRET");
   if (!secret) {
     res.status(503).json({ error: "Scheduled refresh is not configured" });
     return;

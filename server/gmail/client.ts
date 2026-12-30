@@ -1,4 +1,5 @@
 /** The few Google endpoints used: consent, tokens, send and revoke. */
+import { getConfigValue } from "../config/runtimeConfig";
 import { buildMime, type Mail } from "./mime";
 
 export const SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
@@ -9,7 +10,9 @@ export type GmailDeps = { fetch: typeof fetch };
 const live: GmailDeps = { fetch: (...args) => fetch(...args) };
 
 export function oauthConfig() {
-  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_REDIRECT_URI: redirectUri } = process.env;
+  const clientId = getConfigValue("GOOGLE_CLIENT_ID");
+  const clientSecret = getConfigValue("GOOGLE_CLIENT_SECRET");
+  const redirectUri = getConfigValue("GOOGLE_REDIRECT_URI");
   return clientId && clientSecret && redirectUri ? { clientId, clientSecret, redirectUri } : null;
 }
 
