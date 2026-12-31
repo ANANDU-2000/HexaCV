@@ -56,6 +56,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Video is played in ranges, which a cached copy can't answer
+  if (event.request.destination === 'video') {
+    return;
+  }
+
   // 2. Handle navigation requests (index.html/pages) using a Network-First strategy
   if (event.request.mode === 'navigate') {
     event.respondWith(

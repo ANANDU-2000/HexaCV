@@ -149,3 +149,14 @@ export type LeftOut = {
 };
 
 export type ActivityEntry = { id: string; userId: string; at: string; action: string; detail: string };
+/** Minutes between one person's emails, less when their hours are too short to fit them all. */
+export function sendGap({ startTime, endTime }: { startTime: string; endTime: string }, perDay: number): number {
+  const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+  return Math.max(5, Math.min(20, Math.floor((minutes(endTime) - minutes(startTime)) / Math.max(1, perDay) / 5) * 5));
+}
+
+/** "HH:mm" as people say it, such as "9 am". */
+export const clock = (value: string) => {
+  const [h, m] = value.split(":").map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
+};

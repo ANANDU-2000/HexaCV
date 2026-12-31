@@ -175,6 +175,32 @@ describe("automatic sending", () => {
     expect(item.scheduledAt).toBe("2027-01-05T03:30:00.000Z");
   });
 
+  it("moves one email to a time the person picks, inside their hours", async () => {
+    await post("Acme");
+    // The router reads the real clock, so the times here are taken from it.
+    await run(new Date());
+    const [item] = await items();
+    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const at = `${day}T06:00:00.000Z`;
+    await expect(caller().automation.reschedule({ id: item.id, at })).resolves.toEqual({ scheduledAt: at });
+    expect((await items())[0].scheduledAt).toBe(at);
+    await expect(caller().automation.reschedule({ id: item.id, at: `${day}T20:00:00.000Z` })).rejects.toThrow(/Pick a time in those hours/);
+    await expect(caller().automation.reschedule({ id: item.id, at: "2020-01-01T06:00:00.000Z" })).rejects.toThrow(/later than now/);
+  });
+
+  it("gives waiting emails new times when the hours change", async () => {
+    await post("Acme");
+    await post("Globex");
+    await run(new Date());
+    const rule = (await caller().automation.overview()).rule;
+    const { status: _s, consentAt: _c, confirmedAt: _f, note: _n, updatedAt: _u, ...rules } = rule;
+    await caller().automation.save({ ...rules, startTime: "20:00", endTime: "22:00" });
+    const times = (await items()).map(i => i.scheduledAt.slice(11, 16)).sort();
+    expect(times).toHaveLength(2);
+    expect(new Set(times).size).toBe(2);
+    expect(times.every(t => t >= "14:30" && t < "16:30")).toBe(true);
+  });
+
   it("sends nothing while paused, and stop cancels what is waiting", async () => {
     await post("Acme");
     await run(MORNING);

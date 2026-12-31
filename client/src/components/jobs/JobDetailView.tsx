@@ -1,5 +1,6 @@
 /** One job: the facts at a glance, the actions, how it fits, and the listing. */
 import { useAuth } from "@/_core/hooks/useAuth";
+import { jobDomain } from "@shared/brand";
 import { Chip, CompanyTile, FitBadge, MatchChecks, WORK_MODE_LABEL, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
@@ -74,7 +75,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
         <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm font-medium text-warning">The employer no longer lists this job.</p>
       )}
       <div className="flex items-start gap-3.5">
-        <CompanyTile name={job.company} className="size-12" />
+        <CompanyTile name={job.company} domain={jobDomain(job)} className="size-12" />
         <div className="min-w-0">
           <Heading className="break-words text-2xl font-bold leading-tight tracking-tight">{job.title}</Heading>
           <p className="mt-1 text-muted-foreground">

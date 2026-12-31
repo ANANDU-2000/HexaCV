@@ -66,12 +66,25 @@ function marketingRoutes({ HOME_FAQ, HOME_META, SEO_PAGES }: Marketing): RouteSp
       ...HOME_META,
       jsonLd: {
         "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: HOME_FAQ.map(item => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
+        "@graph": [
+          {
+            "@type": "FAQPage",
+            mainEntity: HOME_FAQ.map(item => ({
+              "@type": "Question",
+              name: item.q,
+              acceptedAnswer: { "@type": "Answer", text: item.a },
+            })),
+          },
+          {
+            "@type": "VideoObject",
+            name: "How HexaCV auto applies for jobs",
+            description: "Applied to 200 jobs and no interview? See how HexaCV finds jobs that fit, writes a CV and email for each one and sends them from your own Gmail. Example data.",
+            thumbnailUrl: `${SITE_URL}/video/hexacv-tour.jpg`,
+            contentUrl: `${SITE_URL}/video/hexacv-tour.mp4`,
+            uploadDate: "2027-01-01T00:00:00+05:30",
+            duration: "PT39S",
+          },
+        ],
       },
     },
     ...SEO_PAGES.map(page => ({

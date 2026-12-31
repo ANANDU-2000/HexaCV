@@ -1,0 +1,118 @@
+/** The product video: the real app with a made-up person. Its four chapters are the "how it works". */
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const CHAPTERS = [
+  { at: 0, end: 14.8, title: "200 jobs, no reply", text: "The same CV everywhere gets lost." },
+  { at: 14.8, end: 22.8, title: "Give your CV to Hexa", text: "Once. It finds jobs that fit and skips the rest." },
+  { at: 22.8, end: 26.8, title: "It writes for each job", text: "A new CV and email, only from your facts." },
+  { at: 26.8, end: 39.4, title: "It sends, you prepare", text: "At your hours, or when you press Send." },
+];
+
+/** What the voice says, for people who read instead of listen. Same words as scripts/video/script.json. */
+export const SPOKEN =
+  "You applied to two hundred jobs. Not one interview call. It's not only you. In Indeed's fresher hiring report, sixty-one percent said they rarely hear back. One CV, sent to every job, gets lost in the pile. So give your CV to Hexa. Just once. Hexa finds the jobs that fit you, and skips the ones that don't. Every job gets its own CV, and its own email. It goes from your own Gmail, at the hour you pick. Or right now. You prepare for the interview. So when a company calls, you're ready. HexaCV. Start free today.";
+
+export default function ProductVideo() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState(false);
+
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A browser may refuse, as in battery saver. The play button is there for that.
+    video.current?.play().catch(() => {});
+  }, []);
+
+  const toggle = () => {
+    const el = video.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {});
+    else el.pause();
+  };
+  /** Browsers only autoplay a silent video, so the voice starts on a press, from the first word. */
+  const toggleSound = () => {
+    const el = video.current;
+    if (!el) return;
+    el.muted = sound;
+    if (!sound) {
+      el.currentTime = 0;
+      el.play().catch(() => {});
+    }
+    setSound(!sound);
+  };
+  const jump = (at: number) => {
+    const el = video.current;
+    if (!el) return;
+    el.currentTime = at ? at + 0.3 : 0;
+    el.play().catch(() => {});
+  };
+
+  return (
+    <div id="how-it-works" className="grid scroll-mt-20 gap-5 lg:grid-cols-[minmax(0,2.35fr)_minmax(0,1fr)] lg:gap-8">
+      <figure className="relative m-0 overflow-hidden rounded-2xl border-[3px] border-coal bg-coal md:rounded-3xl">
+        <video
+          ref={video}
+          className="block aspect-video w-full"
+          poster="/video/hexacv-tour.jpg"
+          width={1280}
+          height={720}
+          muted={!sound}
+          loop={!sound}
+          playsInline
+          preload="metadata"
+          aria-label="Forty second tour of HexaCV. The words are written under the video."
+          onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+        >
+          <source src="/video/hexacv-tour.mp4" type="video/mp4" />
+        </video>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? "Pause the video" : "Play the video"}
+          className="absolute bottom-3 left-3 grid size-11 place-items-center rounded-full border-2 border-coal bg-white text-coal outline-none hover:bg-sun focus-visible:ring-4 focus-visible:ring-sun"
+        >
+          {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
+        </button>
+        <button
+          type="button"
+          onClick={toggleSound}
+          aria-label={sound ? "Sound off" : "Play with sound"}
+          className="absolute bottom-3 left-[4.25rem] flex h-11 items-center gap-2 rounded-full border-2 border-coal bg-sun px-4 text-[15px] font-bold text-coal outline-none hover:bg-white focus-visible:ring-4 focus-visible:ring-white"
+        >
+          {sound ? <VolumeX className="size-5" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
+          <span className="sm:hidden">{sound ? "Off" : "Sound"}</span>
+          <span className="hidden sm:inline">{sound ? "Sound off" : "Play with sound"}</span>
+        </button>
+      </figure>
+      <ol className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1 p-0 lg:flex lg:flex-col lg:justify-between lg:gap-0">
+        {CHAPTERS.map(({ at, end, title, text }) => {
+          const on = time >= at && time < end;
+          return (
+            <li key={at} className="lg:flex-1">
+              <button
+                type="button"
+                onClick={() => jump(at)}
+                aria-current={on || undefined}
+                className="group grid min-h-14 w-full content-start gap-1 rounded-md pt-1 text-left text-white outline-none focus-visible:ring-4 focus-visible:ring-sun"
+              >
+                <span className="block h-[3px] overflow-hidden rounded bg-white/30" aria-hidden>
+                  <span
+                    className="block h-full origin-left bg-sun transition-transform duration-300 ease-linear"
+                    style={{ transform: `scaleX(${time >= end ? 1 : on ? (time - at) / (end - at) : 0})` }}
+                  />
+                </span>
+                <span className={cn("loud mt-1.5 text-base leading-tight group-hover:text-sun sm:text-lg lg:text-xl", on ? "font-extrabold" : "font-semibold")}>{title}</span>
+                <span className="hidden text-[15px] leading-snug text-white sm:block">{text}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

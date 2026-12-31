@@ -1,0 +1,34 @@
+{
+  "en": {
+    "voice": "af_heart", "lang": "en-us", "speed": 1.0,
+    "lines": [
+      { "say": "You applied to two hundred jobs. Not one interview call.", "wide": "{n} jobs applied. / |Not one / interview.", "tall": "{n} jobs / applied. / |Not one / interview." },
+      { "say": "It's not only you. In Indeed's fresher hiring report, sixty-one percent said they rarely hear back.", "open": "It's not / |only you.", "wide": "rarely hear back / |after applying.", "tall": "rarely hear back / |after applying." },
+      { "say": "One CV, sent to every job, gets lost in the pile.", "wide": "Same CV, / every job. / |Lost in / the pile.", "tall": "Same CV, / every job. / |Lost in the pile." },
+      { "say": "So give your CV to Hexa. Just once.", "wide": "Give your CV / |to Hexa. / Once.", "tall": "Give your CV / |to Hexa. / Once." },
+      { "say": "Hexa finds the jobs that fit you, and skips the ones that don't.", "wide": "Finds jobs that fit. |Skips the rest.", "tall": "Finds jobs that fit. / |Skips the rest." },
+      { "say": "Every job gets its own CV, and its own email.", "wide": "Every job gets |its own CV and email.", "tall": "Every job gets / |its own CV / and its own email." },
+      { "say": "It goes from your own Gmail, at the hour you pick. Or right now.", "wide": "Goes at your hour, |or right now.", "tall": "Goes at your hour, / |or right now." },
+      { "say": "You prepare for the interview. So when a company calls, you're ready.", "wide": "When they call, / |you're / ready.", "tall": "When they call, / |you're ready." },
+      { "say": "Hexa C V. Start free today.", "wide": "Auto apply / |while you sleep.", "tall": "Auto apply / |while you / sleep." }
+    ],
+    "cards": ["Applied. No reply.", "Seen. No reply.", "Applied 21 days ago", "Position closed", "No reply yet"],
+    "source": "Indeed Fresher Hiring Report 2026, India", "foot": "Example data. Interviews are not guaranteed."
+  },
+  "hi": {
+    "voice": "hf_alpha", "lang": "hi", "speed": 1.05,
+    "lines": [
+      { "say": "दो सौ जॉब्स में अप्लाई किया। एक भी इंटरव्यू कॉल नहीं।", "wide": "{n} jobs apply kiye. / |Ek bhi / interview nahi.", "tall": "{n} jobs / apply kiye. / |Ek bhi / interview nahi." },
+      { "say": "आप अकेले नहीं हैं। इनडीड की फ्रेशर रिपोर्ट में, सौ में से इकसठ लोगों ने कहा, जवाब कम ही आता है।", "open": "Aap akele / |nahi hain.", "wide": "ko apply ke baad / |reply kam hi aata hai.", "tall": "ko apply ke baad / |reply kam hi / aata hai." },
+      { "say": "हर जॉब के लिए वही एक सीवी, भीड़ में खो जाता है।", "wide": "Har job, / wahi CV. / |Bheed mein / kho gaya.", "tall": "Har job, wahi CV. / |Bheed mein / kho gaya." },
+      { "say": "तो अपना सीवी हेक्सा को दो। बस एक बार।", "wide": "Apna CV / |Hexa ko do. / Ek baar.", "tall": "Apna CV / |Hexa ko do. / Ek baar." },
+      { "say": "हेक्सा वही जॉब्स ढूँढता है जो आपके लायक हैं। बाकी छोड़ देता है।", "wide": "Jo job fit hai, wahi. |Baaki skip.", "tall": "Jo job fit hai, / wahi. |Baaki skip." },
+      { "say": "हर जॉब के लिए नया सीवी, और नया ईमेल।", "wide": "Har job ke liye |naya CV, naya email.", "tall": "Har job ke liye / |naya CV, / naya email." },
+      { "say": "आपके अपने जीमेल से, आपके चुने हुए टाइम पर। या अभी, इसी वक्त।", "wide": "Aapke time par, |ya abhi.", "tall": "Aapke time par, / |ya abhi." },
+      { "say": "आप इंटरव्यू की तैयारी करो। कॉल आए, तो आप तैयार हो।", "wide": "Call aaye, / |to aap / taiyaar.", "tall": "Call aaye, / |to aap taiyaar." },
+      { "say": "हेक्सा सी वी। आज ही फ्री में शुरू करो।", "wide": "Aap so jao. / |Hexa apply karega.", "tall": "Aap so jao. / |Hexa apply / karega." }
+    ],
+    "cards": ["Applied. No reply.", "Seen. No reply.", "Applied 21 days ago", "Position closed", "No reply yet"],
+    "source": "Indeed Fresher Hiring Report 2026, India", "foot": "Example data. Interview ki guarantee nahi."
+  }
+}

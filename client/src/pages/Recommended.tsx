@@ -6,6 +6,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import Page, { hint } from "@/components/career/Page";
 import JobTabs from "@/components/jobs/JobTabs";
+import { companyDomain } from "@shared/brand";
 import { Chip, CompanyTile } from "@/components/jobs/parts";
 import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
@@ -90,7 +91,7 @@ function Matched({ jobs }: { jobs: Jobs["matched"] }) {
       {jobs.map(job => (
         <li key={job.jobId ?? job.postId} className="grid gap-x-8 gap-y-3 rounded-2xl border border-border bg-card p-4 hover:border-input lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem]">
           <div className="flex min-w-0 gap-3">
-            <CompanyTile name={job.company} />
+            <CompanyTile name={job.company} domain={companyDomain({ company: job.company, email: job.to, url: job.applyUrl })} />
             <div className="min-w-0">
             <h2 className="text-base font-semibold">
               <Link href={linkTo(job)} className="inline-flex min-h-11 items-center text-foreground no-underline hover:underline lg:min-h-0">

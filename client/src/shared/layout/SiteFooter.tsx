@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import Brand from "@/shared/ui/Brand";
 import { openConsentBanner, analyticsAvailable } from "@/lib/analytics";
-import { RESOURCES } from "./navLinks";
+import { GUIDES } from "./navLinks";
 
 type Item = { label: string; href: string; external?: boolean };
 
@@ -10,8 +10,8 @@ const GROUPS: { title: string; links: Item[] }[] = [
     title: "Product",
     links: [
       { label: "Find jobs", href: "/jobs" },
+      { label: "Auto Apply", href: "/auto-apply-jobs" },
       { label: "AI resume builder", href: "/ai-resume-builder" },
-      { label: "Auto Apply", href: "/auto-apply" },
       { label: "Application tracker", href: "/job-application-tracker" },
       { label: "Hiring snapshot", href: "/market" },
       { label: "Career assistant", href: "/assistant" },
@@ -20,8 +20,8 @@ const GROUPS: { title: string; links: Item[] }[] = [
     ],
   },
   {
-    title: "Guides & resources",
-    links: RESOURCES.filter(r => r.href !== "/ai-resume-builder" && r.href !== "/job-application-tracker"),
+    title: "Guides",
+    links: GUIDES.filter(guide => !["/auto-apply-jobs", "/ai-resume-builder", "/job-application-tracker"].includes(guide.href)),
   },
   {
     title: "Compare",
@@ -52,13 +52,13 @@ export default function SiteFooter() {
   return (
     <footer aria-label="Site footer" className="border-t border-border-subtle bg-surface-warm text-foreground">
       <div className="mx-auto max-w-[1200px] px-5 py-12 sm:px-8">
-        <div className="grid gap-10 border-b border-border pb-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-b border-border pb-10 sm:gap-10 [&>:first-child]:max-sm:col-span-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" aria-label="HexaCV home" className="hx-press inline-flex min-h-11 items-center no-underline">
               <Brand />
             </Link>
             <p className="mt-3 max-w-[26ch] text-sm leading-relaxed text-muted-foreground">
-              Find suitable work, prepare honest applications and keep every step in one place.
+              Finds jobs that fit, writes a CV for each one and applies by email from your Gmail.
             </p>
           </div>
           {GROUPS.map(group => (
@@ -87,7 +87,7 @@ export default function SiteFooter() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-5 text-[13px] text-muted-foreground">
           <p>Copyright © {new Date().getFullYear()} HexaStack Solutions. All rights reserved.</p>
-          <p>Built for early-career candidates across India.</p>
+          <p>Built for job seekers across India.</p>
         </div>
       </div>
     </footer>

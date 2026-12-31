@@ -22,7 +22,11 @@ import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentA
 import { sendReport, withoutAddresses } from "./report";
 import { cancelItem, setDelivery } from "./send";
 import { getSettings, saveSettings } from "./settings";
-import { isTimezone, nextSendTime } from "./time";
+import { freeSlot, replan, reschedule } from "./schedule";
+import { sendAllowance } from "./sendCredits";
+import { companyDomain, siteOf } from "@shared/brand";
+import { listPosts } from "../hiring/posts";
+import { isTimezone } from "./time";
 import { usage } from "./usage";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:30.");
@@ -97,18 +101,31 @@ export const automationRouter = router({
   overview: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.user.id;
     const now = new Date();
-    const [rule, settings, gmail, items, activity, index] = await Promise.all([
+    const [rule, settings, gmail, items, activity, index, posts] = await Promise.all([
       getRule(userId),
       getSettings(),
       connectionStatus(userId),
       listItems(userId),
       recentActivity(userId),
       readIndex(),
+      listPosts(userId),
     ]);
-    const [{ matched: candidates, leftOut }, allowed] = await Promise.all([
+    const [{ matched: candidates, leftOut }, allowed, plan] = await Promise.all([
       reviewJobs(userId, settings, now),
       planAllows(userId, settings),
+      sendAllowance(userId, settings),
     ]);
+    const entries = new Map(index.entries.map(e => [e.id, e]));
+    const links = new Map(posts.map(p => [p.id, p.sourceUrl]));
+    /** Whose logo to show, and which job site it came from. */
+    const brand = (from: { jobId: string | null; postId: string | null; company: string; email?: string | null; url?: string | null }) => {
+      const entry = from.jobId ? entries.get(from.jobId) : undefined;
+      return {
+        location: entry?.location ?? null,
+        domain: companyDomain({ company: from.company, email: from.email, url: from.url ?? entry?.applyUrl }),
+        site: from.postId ? siteOf(links.get(from.postId)) : siteOf(from.url ?? entry?.applyUrl, entry?.publisher),
+      };
+    };
     const test = rule.safeMode || settings.forceSafeMode;
     const used = usage(items.filter(i => i.test === test), now, rule.timezone);
     const count = (status: QueueItem["status"]) => items.filter(i => i.status === status).length;
@@ -144,9 +161,14 @@ export const automationRouter = router({
         failed: count("failed") + count("check"),
       },
       used: { today: used.today, week: used.week, month: used.month },
-      items: items.slice(0, 50),
+      /** What the pass still allows; null when it sets no limit. */
+      plan: {
+        perDay: Number.isFinite(plan.perDay) ? plan.perDay : null,
+        left: Number.isFinite(plan.left) ? plan.left : null,
+      },
+      items: items.slice(0, 50).map(item => ({ ...item, ...brand({ ...item, email: item.to }) })),
       // Suitable jobs that must be applied to on a website.
-      byHand: candidates.filter(c => !c.to).slice(0, 10),
+      byHand: candidates.filter(c => !c.to).slice(0, 10).map(c => ({ ...c, ...brand({ ...c, url: c.applyUrl }) })),
       activity,
     };
   }),
@@ -257,6 +279,9 @@ export const automationRouter = router({
       monthlyLimit: Math.min(input.monthlyLimit ?? rule.monthlyLimit, settings.maxMonthlyLimit),
       ...(goingLive && { status: "off", consentAt: null, note: "Activate again to send to employers." }),
     });
+    const next = await getRule(ctx.user.id);
+    const replanned = (["startTime", "endTime", "timezone", "dailyLimit"] as const).some(key => next[key] !== rule[key]);
+    if (replanned && !goingLive) await replan(next, settings, new Date());
     return { success: true, needsActivation: goingLive };
   }),
 
@@ -307,7 +332,7 @@ export const automationRouter = router({
     const rule = await getRule(ctx.user.id);
     const moved = await moveItem(input.id, ["confirm"], {
       status: "scheduled",
-      scheduledAt: nextSendTime(new Date(), rule).toISOString(),
+      scheduledAt: await freeSlot(rule, await getSettings(), item, new Date()),
     });
     if (moved) {
       await setDelivery(moved, "scheduled");
@@ -322,15 +347,24 @@ export const automationRouter = router({
     return { success: true };
   }),
 
+  /** Moves one waiting email to another time. */
+  reschedule: protectedProcedure.input(itemId.extend({ at: z.string().datetime() })).mutation(({ input, ctx }) =>
+    run(async () => {
+      const item = await ownItem(ctx.user.id, input.id);
+      const { scheduledAt } = await reschedule(item, await getRule(ctx.user.id), new Date(input.at), new Date());
+      return { scheduledAt };
+    })
+  ),
+
   /** For an email Gmail did not take. Goes back in the queue. */
   retry: protectedProcedure.input(itemId).mutation(async ({ input, ctx }) => {
-    await ownItem(ctx.user.id, input.id);
+    const item = await ownItem(ctx.user.id, input.id);
     const rule = await getRule(ctx.user.id);
     const moved = await moveItem(input.id, ["failed"], {
       status: "scheduled",
       attempts: 0,
       error: null,
-      scheduledAt: nextSendTime(new Date(), rule).toISOString(),
+      scheduledAt: await freeSlot(rule, await getSettings(), item, new Date()),
     });
     if (!moved) fail("Only a failed email can be tried again.");
     else await setDelivery(moved, "scheduled");
@@ -339,7 +373,7 @@ export const automationRouter = router({
 
   /** When it is unclear whether an email went, the person looks and says. */
   resolve: protectedProcedure.input(itemId.extend({ sent: z.boolean() })).mutation(async ({ input, ctx }) => {
-    await ownItem(ctx.user.id, input.id);
+    const item = await ownItem(ctx.user.id, input.id);
     const rule = await getRule(ctx.user.id);
     const now = new Date();
     const moved = await moveItem(
@@ -347,7 +381,7 @@ export const automationRouter = router({
       ["check"],
       input.sent
         ? { status: "sent", sentAt: now.toISOString(), error: null }
-        : { status: "scheduled", attempts: 0, error: null, scheduledAt: nextSendTime(now, rule).toISOString() }
+        : { status: "scheduled", attempts: 0, error: null, scheduledAt: await freeSlot(rule, await getSettings(), item, now) }
     );
     if (!moved) fail("That email doesn't need checking.");
     else await setDelivery(moved, moved.status === "sent" ? "sent" : "scheduled");

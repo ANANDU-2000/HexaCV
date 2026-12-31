@@ -1,0 +1,127 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,300..900&family=Figtree:wght@400..700&display=block">
+<style>
+:root{--ink:#10201A;--green:#0B7F50;--hex:#35D08D;--sun:#FFC53D;--mint:#DDF3E6}
+*{box-sizing:border-box;margin:0}body{background:#000;overflow:hidden}
+#stage{position:relative;overflow:hidden;font-family:Archivo;color:var(--ink)}
+.layer{position:absolute;inset:0;overflow:hidden}
+.cap{position:absolute;letter-spacing:-.025em;line-height:1.02;font-stretch:108%}
+.cap .l{font-weight:300}.cap .b{font-weight:800}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.04em .02em .14em 0;margin-bottom:-.1em}.w>i{display:inline-block;font-style:normal}
+.frame{position:absolute;background:#fff;border:3px solid var(--ink);border-radius:22px;overflow:hidden}
+.bar{height:38px;border-bottom:3px solid var(--ink);display:flex;align-items:center;gap:8px;padding:0 18px;font:600 15px Figtree;background:#fff;position:relative;z-index:3}
+.bar b{width:11px;height:11px;border-radius:9px;background:var(--ink)}.bar span{margin-left:12px}
+.view{position:absolute;left:0;right:0;bottom:0;top:38px;overflow:hidden}
+.view>div{position:absolute;left:0;top:0;transform-origin:0 0;width:1280px}
+.view img{display:block;width:1280px}
+.ring{position:absolute;border:4px solid var(--sun);border-radius:14px;box-shadow:0 0 0 2px var(--ink)}
+.cover{position:absolute;background:#fff}
+svg{overflow:visible;position:absolute}
+.note{position:absolute;width:248px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:11px 13px;display:grid;grid-template-columns:40px 1fr;gap:0 11px;align-items:center;font:600 16px/1.25 Figtree}
+.note i{grid-row:span 2;width:40px;height:40px;border-radius:10px}.note u{text-decoration:none;color:#A33A1C;font-size:15px}
+.paper{position:absolute;width:210px;height:270px;background:#fff;border:3px solid var(--ink);border-radius:8px;padding:20px}
+.paper b{display:block;font:800 20px Archivo;height:22px}.paper s{display:block;height:8px;border-radius:5px;background:#CFD8D3;margin-top:13px}
+.foot{position:absolute;font:500 17px Figtree}
+</style>
+<div id="stage"></div>
+<script src="cast.js"></script><script src="words.js"></script>
+<script>
+const Q=new URLSearchParams(location.search),TALL=Q.has("tall"),LANG=Q.get("lang")||"en";
+const SAY=WORDS[LANG],TIME=TIMES[LANG];
+const W=TALL?720:1280,H=TALL?1280:720;
+const S=document.getElementById("stage");S.style.width=W+"px";S.style.height=H+"px";
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),seg=(t,a,b)=>cl((t-a)/(b-a));
+const out=p=>1-Math.pow(1-p,4),io=p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+const back=p=>1+2.2*Math.pow(p-1,3)+1.2*Math.pow(p-1,2);
+const mix=(a,b,p)=>a+(b-a)*p;
+/* words: "light words|bold words", / breaks the line. Words too wide for their place get smaller. */
+const pen=document.createElement("canvas").getContext("2d");
+const fit=(txt,size,width)=>{pen.font="800 100px Archivo";const most=Math.max(...txt.replace("|","").split("/").map(l=>pen.measureText(l.trim()).width*1.07));return Math.min(size,width/most*100)};
+const line=i=>SAY.lines[i][TALL?"tall":"wide"];
+const cap=(txt,x,y,size,t,t0,color="var(--ink)",width=W-2*x,align="left")=>{
+  size=fit(txt,size,width);
+  const [l,b]=txt.split("|");let i=0;
+  const words=(s,c)=>s?s.trim().split(/\s+/).map(w=>{if(w==="/")return "<br>";const p=out(seg(t,t0+i*.07,t0+i*.07+.5));i++;return `<span class="w ${c}"><i style="transform:translateY(${(1-p)*110}%)">${w}</i></span> `}).join(""):"";
+  return `<div class="cap" style="left:${x}px;top:${y}px;width:${width}px;font-size:${size}px;color:${color};text-align:${align}">${words(l,"l")}${b?words(b,"b"):""}</div>`;
+};
+const INK="#10201A";
+/* The site's own characters (cast.js), with their small movements driven by the clock. */
+const art=(name,x,y,w,t,rot=0)=>{
+  const wave=Math.sin(t*9)*(t%2.2<1.2?11:0);
+  const svg=CAST[name].replace("<svg ",`<svg style="position:static;display:block;width:100%" `)
+    .replace('class="hx-blink"',`style="transform-origin:100px 88px;transform:scaleY(${(t%2.7)>2.58?.1:1})"`)
+    .replace('class="hx-wave"',`style="transform-origin:128px 164px;transform:rotate(${-wave}deg)"`)
+    .replace('class="hx-hover"',`style="transform:translate(${Math.sin(t*3)*3}px,${Math.cos(t*3)*4}px)"`)
+    .replace('class="hx-ring"',`style="opacity:${t%1.2<.6?1:.25}"`);
+  return `<div style="position:absolute;left:${x}px;top:${y+Math.sin(t*3)*3}px;width:${w}px;transform:rotate(${rot}deg)">${svg}</div>`;
+};
+const hexa=(x,y,s,t,pose="hexa")=>art(pose,x,y,196*s,t);
+const HEXP=(cx,cy,r)=>{let p=[];for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-90);p.push(`${cx+r*Math.cos(a)}px ${cy+r*Math.sin(a)}px`)}return `polygon(${p.join(",")})`};
+const layer=(html,bg,p,cx,cy)=>`<div class="layer" style="background:${bg};${p<1?`clip-path:${HEXP(cx,cy,io(p)*Math.hypot(W,H)*1.2)}`:""}">${html}</div>`;
+/* camera: [time, x, y, zoom], app pixels at the top left of the view */
+const cam=(t,keys)=>{let k=keys[0];for(let i=1;i<keys.length;i++){const [a,b]=[keys[i-1],keys[i]];if(t>=b[0]){k=b;continue}if(t>a[0]){const p=io(seg(t,a[0],b[0]));return [0,mix(a[1],b[1],p),mix(a[2],b[2],p),mix(a[3],b[3],p)]}break}return k};
+const frame=(img,c,over="",rise=0)=>{const f=TALL?{x:36,y:372,w:648,h:760}:{x:70,y:150,w:1010,h:620};
+  return `<div class="frame" style="left:${f.x}px;top:${f.y+rise}px;width:${f.w}px;height:${f.h}px"><div class="bar"><b></b><b></b><b></b><span>hexacv.online</span></div><div class="view"><div style="transform:scale(${c[3]}) translate(${-c[1]}px,${-c[2]}px)"><img src="${img}">${over}</div></div></div>`};
+const cursor=(x,y)=>`<svg style="left:${x}px;top:${y}px" width="34" height="42" viewBox="0 0 34 42"><path d="M3 3v29l8-7 6 13 6-3-6-12h11z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
+const ring=(x,y,w,h,p)=>p>0?`<div class="ring" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;opacity:${p};transform:scale(${mix(1.08,1,out(p))})"></div>`:"";
+const C=TALL?{x:40,y:120,s:78}:{x:70,y:36,s:70};
+const room=(t,day)=>{const wx=TALL?410:850,wy=TALL?(day?450:380):70;return `
+ <svg style="left:${wx}px;top:${wy}px" width="260" height="280" viewBox="0 0 260 280"><g stroke="${INK}" stroke-width="6"><rect width="260" height="280" rx="16" fill="${day?"#BFE8F5":"#1B3A5C"}"/>${day?`<circle cx="130" cy="${mix(260,120,out(seg(t,23,25)))}" r="46" fill="#FFC53D"/>`:`<circle cx="182" cy="78" r="30" fill="#FFF3CF"/><g fill="#fff" stroke="none"><circle cx="60" cy="60" r="4"/><circle cx="96" cy="112" r="3"/><circle cx="40" cy="190" r="3"/><circle cx="200" cy="200" r="4"/></g>`}<path d="M130 0v280M0 140h260"/></g></svg>`};
+const JOBS=["Data Analyst","MIS Executive","Business Analyst","Junior Analyst","Trainee, Reports"],TINT=["#CFD8D3","#C9D5DE","#DDD3C4","#D3CFE0","#D6DCCB"];
+const note=(x,y,i,t,t0,rot)=>t<t0?"":`<div class="note" style="left:${x}px;top:${y}px;transform:rotate(${rot}deg) scale(${back(seg(t,t0,t0+.4))})"><i style="background:${TINT[i]}"></i>${JOBS[i]}<u>${SAY.cards[i]}</u></div>`;
+const paper=(x,y,rot,name)=>`<div class="paper" style="left:${x}px;top:${y}px;transform:rotate(${rot}deg)">${name?`<b>${name}</b>`:'<b style="width:62%;height:15px;margin-bottom:7px;border-radius:6px;background:#9FAEA6"></b>'}${[90,100,72,95,60,86].map(w=>`<s style="width:${w}%"></s>`).join("")}</div>`;
+let P=1;
+const scenes=[
+ t=>{const a=TALL?{x:40,y:672,w:640}:{x:660,y:226,w:530};
+   const f=TALL?[[24,560],[430,770],[16,730],[440,900],[20,900]]:[[590,372],[1010,300],[540,474],[1016,432],[590,578]];
+   const n=Math.round(12+188*io(seg(t,.35,2.5)));
+   return layer(room(t,false)+`<div style="position:absolute;left:0;right:0;bottom:0;height:${TALL?90:64}px;background:#0B7F50;border-top:6px solid ${INK}"></div>`+art("tired",a.x,a.y,a.w,t)
+   +f.map(([x,y],i)=>note(x,y,i,t,.9+i*.5,[-5,4,3,-4,-3][i])).join("")
+   +cap(line(0).replace("{n}",n),C.x,TALL?66:96,TALL?66:80,t,.1,"#fff",TALL?640:700),"#123B4A",1,0,0)},
+ t=>{const n=Math.round(61*io(seg(t,2,3.6))),g=TALL?{x:52,y:640,s:57}:{x:820,y:128,s:39};
+   let dots="";for(let i=0;i<100;i++){const on=i<n;dots+=`<i style="position:absolute;left:${g.x+i%10*g.s}px;top:${g.y+Math.floor(i/10)*g.s}px;width:${g.s*.76}px;height:${g.s*.76}px;border-radius:50%;border:3px solid ${INK};background:${on?INK:"#fff"}"></i>`}
+   return layer((t<1.95?cap(SAY.lines[1].open,C.x,TALL?130:170,TALL?112:128,t,.15,"var(--ink)",TALL?640:700):`<div class="cap" style="left:${C.x-8}px;top:${TALL?90:70}px;font-size:270px;line-height:1"><span class="b">${n}%</span></div>`
+   +cap(line(1),C.x,TALL?385:360,TALL?76:78,t,3.5,"var(--ink)",TALL?640:700))+dots
+   +`<div class="foot" style="left:${C.x}px;top:${TALL?1235:640}px;font-size:${TALL?20:19}px">${SAY.source}</div>`,"#FFC53D",P,W*.7,H*.6)},
+ t=>{const d=TALL?{x:140,y:430,w:440}:{x:770,y:24,w:390},h=TALL?{x:255,y:920}:{x:860,y:448};
+   let pile="";for(let i=0;i<11;i++){const p=io(seg(t,.35+i*.2,.8+i*.2));if(!p)continue;const k=Math.sin(i*37.7),m=Math.cos(i*21.3);const side=i%2?1:-1,to=h.x+(i?k*(TALL?170:190):0);pile+=paper(mix(side>0?W+60:(TALL?-300:470),to,p),h.y-(i?i*3:0)+m*22-Math.sin(p*Math.PI)*60,i?m*17+side*(1-p)*40:-5,i?"":"Asha Menon")}
+   return layer(art("dev",d.x,d.y,d.w,t)+pile+cap(line(2),C.x,TALL?96:130,TALL?84:88,t,.15,"var(--ink)",TALL?640:640),"#DCE9EF",P,W*.3,H*.4)},
+ t=>{const p=seg(t,4.3,5.300),cy=TALL?560:210,hx=TALL?210:760,hs=TALL?1.9:1.75,got=t>5.3;
+   const px=mix(TALL?-200:-200,hx+(TALL?20:10),io(p)),py=mix(H+40,cy+130,io(p))-Math.sin(p*3.14)*60,sc=mix(1,.5,seg(t,5.0,5.4));
+   return layer(hexa(hx,cy-40,hs,t)
+    +`<div style="position:absolute;left:${px}px;top:${py}px;width:190px;height:250px;background:#fff;border:4px solid ${INK};border-radius:12px;transform:rotate(${mix(-24,-6,p)}deg) scale(${sc});padding:20px;opacity:${1-seg(t,5.35,5.5)}"><b style="font:800 21px Archivo">Asha Menon</b>${[90,100,70,95,60,88,40].map(w=>`<div style="height:9px;border-radius:5px;background:#c9d6cf;width:${w}%;margin-top:13px"></div>`).join("")}</div>`
+    +cap(line(3),C.x,TALL?120:200,TALL?96:96,t,4.35,"#fff",TALL?640:640),"#0B7F50",P,W/2,H*.7)},
+ t=>{const c=cam(t,TALL?[[7,258,8,1],[13,258,8,1]]:[[7,0,0,.79],[8.2,0,0,.79],[9.4,250,296,1.5],[13,250,296,1.5]]);
+   const o=ring(259,369,654,217,seg(t,9.4,9.7)*(1-seg(t,10.9,11.1)))+ring(258,586,636,34,seg(t,11.1,11.4));
+   return layer(cap(line(4),C.x,C.y+12,TALL?72:62,t,7.2)+frame("home.jpg",c,o,(1-out(seg(t,6.9,7.6)))*400)
+   +(TALL?hexa(530,1050,.85,t):hexa(1052,410,1.1,t)),"#DDF3E6",P,W*.75,H*.5)},
+ t=>{const c=cam(t,TALL?[[13,268,400,1],[14.6,268,470,1],[15.4,300,520,1.18],[16,262,1560,1.02],[18,262,1600,1.02]]:[[13,0,330,.79],[14,240,420,1.38],[15.4,240,520,1.38],[16.3,240,1580,1.42],[18,240,1620,1.42]]);
+   return layer(cap(line(5),C.x,C.y+(TALL?-10:14),TALL?68:58,t,13.2)+frame("app.jpg",c,"",(1-out(seg(t,12.9,13.6)))*400)
+   +(TALL?hexa(530,1050,.85,t,"hexaSending"):hexa(1052,410,1.1,t,"hexaSending")),"#FFC53D",P,W*.3,H*.6)},
+ t=>{const step=t<19.9?"home-open.jpg":t<21.5?"home-sending.jpg":"home-done.jpg";
+   const c=cam(t,TALL?[[18,258,250,1],[21.5,258,250,1],[22.3,258,8,1]]:[[18,244,300,1.36],[21.5,244,300,1.36],[22.3,240,8,1.2]]);
+   const mx=mix(880,744,io(seg(t,18.8,19.5))),my=mix(720,638,io(seg(t,18.8,19.5))),fly=io(seg(t,20,21.3)),x=mix(312,820,fly);
+   const over=t<19.9?ring(688,611,101,50,seg(t,19.45,19.55))+cursor(mx,my-(t>19.6&&t<19.75?4:0))
+     :t<21.5?`<svg style="left:${x}px;top:${456-Math.sin(fly*3.14)*14}px" width="42" height="32" viewBox="0 0 36 28"><g fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"><rect x="2" y="3" width="32" height="22" rx="4"/><path d="m3 6 15 11L33 6" fill="none"/></g></svg>`
+     :ring(259,369,654,79,seg(t,21.6,21.8)*(1-seg(t,22.6,22.9)));
+   const dev=out(seg(t,21.4,21.9));
+   return layer(cap(line(6),C.x,C.y+(TALL?6:14),TALL?72:58,t,18.2,"#fff")+frame(step,c,over,(1-out(seg(t,17.9,18.6)))*400)
+   +(dev<1?hexa(TALL?530:1052,(TALL?1050:410)+dev*420,TALL?.85:1.1,t,t>19.7?"hexaSending":"hexa"):"")
+   +(dev?art("dev",TALL?470:990,(TALL?1050:408)+(1-dev)*420,TALL?210:284,t):""),"#0B7F50",P,W*.8,H*.8)},
+ t=>{const a=TALL?{x:50,y:620,w:640}:{x:660,y:232,w:476};
+   return layer(room(t,true)+art("call",a.x,a.y,a.w,t,t%1.2<.6?Math.sin(t*40)*.4:0)
+   +hexa(TALL?20:480,TALL?1030:470,TALL?1:1.02,t)
+   +cap(line(7),C.x,TALL?110:110,TALL?96:92,t,23.3,"var(--ink)",TALL?640:620),"#FFE9AE",P,W*.6,H*.45)},
+ t=>{const p=out(seg(t,27.2,27.9));
+   return layer(`<svg style="left:${TALL?W/2-65:C.x}px;top:${TALL?400:90}px;transform:scale(${back(seg(t,27.1,27.7))})" width="130" height="130" viewBox="0 0 48 48"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><path fill="#fff" d="M0 0h48v48H0z"/><path d="M16 14v20M32 14v20M16 27.5 48 17.5" fill="none" stroke="#000" stroke-width="5.200"/></mask><path d="M24 43.5 7.1 33.75v-19.5L24 4.5l16.900 9.750v19.500z" stroke-width="5" stroke-linejoin="round" fill="#fff" stroke="#fff" mask="url(#m)"/></svg>`
+   +cap(line(8),C.x,TALL?545:240,TALL?96:96,t,27.4,"#fff",TALL?640:780,TALL?"center":"left")
+   +`<div style="position:absolute;${TALL?"left:0;right:0;margin:auto;width:360px":`left:${C.x}px;width:340px`};top:${TALL?880:480}px;height:76px;border-radius:40px;background:#FFC53D;border:4px solid ${INK};display:grid;place-items:center;font:800 28px Archivo;transform:translateY(${(1-p)*60}px);opacity:${p}">hexacv.online</div>`
+   +`<div class="foot" style="${TALL?"left:0;right:0;text-align:center":`left:${C.x}px`};top:${TALL?985:592}px;color:#fff;opacity:${p}">${SAY.foot}</div>`
+   +art("five",TALL?130:800,(TALL?50:385)+(1-out(seg(t,27.3,28)))*60,TALL?460:450,t),"#0B7F50",P,W*.5,H*.5)},
+];
+/* Each scene from the real screens keeps its own clock; it is stretched to last as long as its line is spoken. */
+const CLOCK=[null,null,null,[4,7],[7,13],[13,18],[18,23],[23,27],[27,30]];
+const clock=(i,d)=>{const c=CLOCK[i],long=(TIME.starts[i+1]??TIME.end)-TIME.starts[i];if(!c)return d;return c[0]+(d<.3?d:.3+(d-.3)*(c[1]-c[0]-.3)/(long-.3))};
+window.draw=t=>{let h="";scenes.forEach((s,i)=>{const from=TIME.starts[i],to=TIME.starts[i+1]??99;if(t<from-(i?.35:0)||t>=to+.26)return;P=i?seg(t,from-.35,from+.25):1;h+=s(clock(i,t-from))});S.innerHTML=h};
+window.ready=(async()=>{await Promise.all(["home.jpg","app.jpg","home-open.jpg","home-sending.jpg","home-done.jpg"].map(async s=>{const i=new Image;i.src=s;await i.decode()}));await Promise.all(["300 60px Archivo","800 60px Archivo","600 15px Figtree"].map(f=>document.fonts.load(f)));draw(0)})();
+</script>

@@ -8,6 +8,8 @@ import { FIT_LABEL, fitOf, type Fit } from "@/lib/fit";
 import { isDirectAts, type JobMatch, type JobSummary } from "@shared/jobs";
 import { freshnessOf } from "@shared/freshness";
 import { AlertTriangle, Bookmark, Check, CircleSlash2, HelpCircle, X } from "lucide-react";
+import { CompanyTile } from "@/shared/ui/Logo";
+import { jobDomain } from "@shared/brand";
 import { EmptyArt } from "@/shared/ui/Illustrations";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -116,14 +118,7 @@ export function FitBadge({ match, className }: { match: JobMatch; className?: st
   );
 }
 
-/** The company's first letter. We hold no logos, and don't borrow them. */
-export function CompanyTile({ name, className }: { name: string; className?: string }) {
-  return (
-    <span aria-hidden className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-lg font-bold text-foreground", className)}>
-      {name.trim().charAt(0).toUpperCase() || "?"}
-    </span>
-  );
-}
+export { CompanyTile } from "@/shared/ui/Logo";
 
 /** What the listing says, in one line. Silence about pay or experience is left to the job itself. */
 const rowFacts = (job: JobSummary) =>
@@ -165,7 +160,7 @@ export function JobCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <CompanyTile name={job.company} className={selected ? "bg-card" : undefined} />
+        <CompanyTile name={job.company} domain={jobDomain(job)} />
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold leading-snug">
             {/* The link covers the card; the buttons sit above it. */}

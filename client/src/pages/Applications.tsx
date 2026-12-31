@@ -2,6 +2,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import DashboardLayout from "@/components/DashboardLayout";
+import { companyDomain } from "@shared/brand";
 import { CompanyTile, SignInPrompt, ago, selectClass } from "@/components/jobs/parts";
 import { track } from "@/lib/analytics";
 import { APPLICATION_SORTS, sortApplications, type ApplicationSort } from "@/lib/lists";
@@ -521,7 +522,7 @@ export default function Applications() {
                         >
                           <div className={cn("grid items-center gap-x-4 gap-y-3", columns)}>
                             <div className="flex min-w-0 items-start gap-3">
-                              <CompanyTile name={app.company} />
+                              <CompanyTile name={app.company} domain={companyDomain({ company: app.company, email: app.delivery?.to })} />
                               <div className="min-w-0">
                                 <Link
                                   href={`/applications/${app.id}`}

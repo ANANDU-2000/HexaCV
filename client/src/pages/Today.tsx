@@ -6,6 +6,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import AgentHome from "@/components/automation/AgentHome";
 import { setupSteps } from "@/lib/setup";
 import { CAREER_TOOLS } from "@/lib/careerTools";
+import { companyDomain, jobDomain } from "@shared/brand";
 import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
 import { trpc } from "@/lib/trpc";
@@ -38,10 +39,8 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
   );
 }
 
-/** The CV and the tools, one tap from Home. */
-function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
+function CvCard({ resume }: { resume?: { id: string; title: string } }) {
   return (
-    <aside aria-label="Shortcuts" className="space-y-6">
       <section>
         <h2 className="type-title">Your CV</h2>
         <div className="mt-2 rounded-2xl border border-border bg-card p-4">
@@ -61,6 +60,14 @@ function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
           </div>
         </div>
       </section>
+  );
+}
+
+/** The CV and the tools, one tap from Home. */
+function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
+  return (
+    <aside aria-label="Shortcuts" className="space-y-6">
+      <CvCard resume={resume} />
       <section>
         <h2 className="type-title">Career tools</h2>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -105,10 +112,10 @@ function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
   );
 }
 
-function Row({ href, title, detail, note, company, badge }: { href: string; title: string; detail: string; note?: string; company?: string; badge?: React.ReactNode }) {
+function Row({ href, title, detail, note, company, domain, badge }: { href: string; title: string; detail: string; note?: string; company?: string; domain?: string | null; badge?: React.ReactNode }) {
   return (
     <Link href={href} className="flex min-h-16 items-center gap-3 px-4 py-3 text-foreground no-underline hover:bg-muted">
-      {company && <CompanyTile name={company} />}
+      {company && <CompanyTile name={company} domain={domain} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{title}</span>
         <span className="block truncate text-sm text-muted-foreground">{detail}</span>
@@ -126,7 +133,15 @@ export default function Today() {
   const applications = trpc.applications.list.useQuery(undefined, enabled);
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
   const jobs = trpc.jobs.search.useQuery({ earlyCareer: true, techOnly: true, sort: "match" }, enabled);
-  const agent = trpc.automation.overview.useQuery(undefined, { ...enabled, refetchInterval: 60_000 });
+  const agent = trpc.automation.overview.useQuery(undefined, {
+    ...enabled,
+    // Quicker while an email is leaving or about to, so the row is seen to move.
+    refetchInterval: ({ state }) => {
+      const items = state.data?.items ?? [];
+      if (items.some(i => i.status === "sending")) return 10_000;
+      return items.some(i => i.status === "scheduled" && Date.parse(i.scheduledAt) - Date.now() < 5 * 60_000) ? 25_000 : 60_000;
+    },
+  });
   useEffect(() => {
     document.title = "Home | HexaCV";
   }, []);
@@ -155,17 +170,23 @@ export default function Today() {
   );
   const waiting = needsAttention(apps).filter(({ app, kind }) => !(kind === "ready" && queued.has(app.id)));
   const firstName = user.name?.split(" ")[0] ?? "";
+  const followUpRows = waiting.slice(0, 5).map(({ app, kind }) => ({
+    id: app.id,
+    node: (
+      <Row
+        key={app.id}
+        href={`/applications/${app.id}`}
+        company={app.company}
+        domain={companyDomain({ company: app.company, email: app.delivery?.to })}
+        title={app.title}
+        detail={app.company}
+        note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
+      />
+    ),
+  }));
   const followUps = waiting.length > 0 && (
     <Section title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
-      {waiting.slice(0, 5).map(({ app, kind }) => (
-        <Row
-          key={app.id}
-          href={`/applications/${app.id}`}
-          title={app.title}
-          detail={app.company}
-          note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
-        />
-      ))}
+      {followUpRows.map(row => row.node)}
     </Section>
   );
 
@@ -181,15 +202,7 @@ export default function Today() {
   }
 
   if (overview && overview.rule.status !== "off") {
-    return (
-      <div className={columns}>
-        <div className="min-w-0 space-y-6">
-          <AgentHome data={overview} name={firstName} />
-          {followUps}
-        </div>
-        {shortcuts}
-      </div>
-    );
+    return <AgentHome data={overview} name={firstName} extra={followUpRows} cv={<CvCard resume={resumes.data?.[0]} />} />;
   }
 
   return (
@@ -232,6 +245,7 @@ export default function Today() {
             <Row
               key={job.id}
               company={job.company}
+              domain={jobDomain(job)}
               badge={match && <FitBadge match={match} />}
               href={`/jobs/${job.id}`}
               title={job.title}

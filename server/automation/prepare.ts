@@ -23,7 +23,8 @@ import { getJob } from "../jobs/search";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { APPLIED, findCandidates, type Candidate } from "./match";
 import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
-import { nextSendTime } from "./time";
+import { dayLimit, takenTimes } from "./schedule";
+import { nextFreeSlot } from "./time";
 import { usage } from "./usage";
 import { NO_SENDS_LEFT, sendAllowance } from "./sendCredits";
 
@@ -58,6 +59,8 @@ async function prepareOne(
   test: boolean,
   now: Date,
   deps: PrepareDeps,
+  /** The time this email gets, given what else is waiting. */
+  slot: () => Date,
   /** Prepared and then left for the person's yes. */
   ask = false,
   /** Room for another question. */
@@ -92,7 +95,7 @@ async function prepareOne(
   renderCvPdf(cvSections(app), app.templateId);
   const email = app.email ?? (await deps.compose(userId, app, settings.emailInstructions));
 
-  const scheduledAt = nextSendTime(new Date(now.getTime() + settings.delayMinutes * 60_000), rule).toISOString();
+  const scheduledAt = slot().toISOString();
   const stamp = now.toISOString();
   const added = await addItem({
     id,
@@ -180,6 +183,10 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
     for (const app of await listApplications(userId)) if (APPLIED.includes(app.status)) taken.add(roleKey(app));
   }
 
+  const times = takenTimes(items, test);
+  const perDay = Math.max(1, await dayLimit(rule, settings, test));
+  const slot = () => nextFreeSlot(new Date(now.getTime() + settings.delayMinutes * 60_000), rule, times, perDay);
+
   let added = 0;
   let note = monthNote;
   for (const candidate of await findCandidates(userId, settings, now)) {
@@ -189,11 +196,14 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
     const ask = !test && !!candidate.confirm;
     if (ask ? asking >= MAX_ASKING : room <= 0) continue;
     try {
-      const outcome = await prepareOne(rule, settings, candidate, test, now, deps, ask, asking < MAX_ASKING);
+      const outcome = await prepareOne(rule, settings, candidate, test, now, deps, slot, ask, asking < MAX_ASKING);
       if (outcome) {
         added++;
         if (outcome === "asked") asking++;
-        else room--;
+        else {
+          room--;
+          times.push(slot());
+        }
         recently.add(candidate.to.toLowerCase());
         taken.add(roleKey(candidate));
       }

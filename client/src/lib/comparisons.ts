@@ -42,10 +42,10 @@ export const COMPARISONS: ComparisonPageData[] = [
       "Compare HexaCV and Arya by Mentoria on INR pricing, billing model, grounded resume tailoring, recruiter emails, and India job coverage.",
     heading: "HexaCV vs Arya by Mentoria",
     intro:
-      "Both HexaCV and Arya focus on Indian job seekers. This comparison sticks to publicly listed pricing and product features checked on 30 December 2026.",
-    checkedDate: "30 December 2026",
+      "Both HexaCV and Arya focus on Indian job seekers. This comparison sticks to publicly listed pricing and product features checked on 31 December 2026.",
+    checkedDate: "31 December 2026",
     rows: [
-      { feature: "Pricing & passes", hexacv: HEXACV_PRICE_SUMMARY, competitor: "Free (15 apps); ₹299/7d, ₹849/30d, ₹2,899/90d" },
+      { feature: "Pricing & passes", hexacv: HEXACV_PRICE_SUMMARY, competitor: "Free (10 apps); ₹299/7d, ₹849/30d, ₹2,899/90d" },
       { feature: "30-day mid tier", hexacv: `${rupees(pro.pricePaise)} (${pro.sends} email sends + ${pro.credits} AI credits)`, competitor: "₹849 (300 applications listed)" },
       { feature: "90-day sprint", hexacv: `${rupees(sprint90.pricePaise)} (${sprint90.sends} sends + ${sprint90.credits} AI credits)`, competitor: "₹2,899 (1,350 applications listed)" },
       { feature: "Auto-renewal", hexacv: "One-time UPI/card passes; never auto-renews", competitor: "Validity-period plans (check terms before paying)" },
@@ -92,7 +92,7 @@ export const COMPARISONS: ComparisonPageData[] = [
       { feature: "Pricing (India INR)", hexacv: HEXACV_PRICE_SUMMARY, competitor: "7d trial; ₹599/mo (200), ₹999 (500), ₹1,799 (1k), ₹2,999 (2k)" },
       { feature: "AI resume tailoring", hexacv: "Included inside every pass (with grounding check)", competitor: "Extra paid add-on on top of base plan" },
       { feature: "Billing model", hexacv: "One-time pass; never renews by itself", competitor: "Monthly recurring subscription" },
-      { feature: "Refund policy", hexacv: "Full refund within 7 days if ≤2 credits used (see Refund Policy)", competitor: "Listed as non-refundable except where required by law" },
+      { feature: "Refund policy", hexacv: "Full refund within 7 days if no credit is used (see Refund Policy)", competitor: "Listed as non-refundable except where required by law" },
       { feature: "Application channel", hexacv: "Authorized Gmail Auto Apply (verified email jobs) + manual apply", competitor: "Chrome extension Co-Pilot & Auto-Pilot across portals" },
       { feature: "Chrome autofill extension", hexacv: "Planned (not yet released)", competitor: "Available today" },
       { feature: "Send accounting", hexacv: "Charged only when Gmail accepts; unused sends carry over", competitor: "Monthly application quotas" },

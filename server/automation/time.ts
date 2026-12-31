@@ -1,4 +1,6 @@
 /** Sending hours in the person's own time zone. */
+import { sendGap } from "@shared/automation";
+
 type Window = { startTime: string; endTime: string; timezone: string };
 
 export function isTimezone(value: string): boolean {
@@ -44,4 +46,27 @@ export function nextSendTime(from: Date, window: Window, afterDay?: string): Dat
     if (inWindow(at, window) && (!afterDay || localParts(at, window.timezone).day > afterDay)) return at;
   }
   return new Date(from.getTime() + 86_400_000);
+}
+
+/**
+ * The first time from `from` that is inside sending hours, apart from every time
+ * in `taken`, and on a day with room left. This is the time the person is shown.
+ */
+export function nextFreeSlot(from: Date, window: Window, taken: Date[], perDay: number): Date {
+  const gap = sendGap(window, perDay) * 60_000;
+  const dayOf = (at: Date) => localParts(at, window.timezone).day;
+  const perDayTaken = new Map<string, number>();
+  for (const at of taken) perDayTaken.set(dayOf(at), (perDayTaken.get(dayOf(at)) ?? 0) + 1);
+
+  let at = nextSendTime(new Date(Math.ceil(from.getTime() / STEP) * STEP), window);
+  for (let tries = 0; tries < 500; tries++) {
+    if ((perDayTaken.get(dayOf(at)) ?? 0) >= perDay) {
+      at = nextSendTime(new Date(at.getTime() + STEP), window, dayOf(at));
+      continue;
+    }
+    const near = taken.find(t => Math.abs(t.getTime() - at.getTime()) < gap);
+    if (!near) return at;
+    at = nextSendTime(new Date(Math.ceil((near.getTime() + gap) / STEP) * STEP), window);
+  }
+  return at;
 }

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
+import Compare from "@/components/landing/Compare";
 import FAQSection from "@/components/landing/FAQSection";
 import FinalCTA from "@/components/landing/FinalCTA";
 import HeroSection from "@/components/landing/HeroSection";
-import HowItWorks from "@/components/landing/HowItWorks";
+import LiveJobs from "@/components/landing/LiveJobs";
 import PricingSection from "@/components/landing/PricingSection";
-import ProductShowcase from "@/components/landing/ProductShowcase";
-import ToolSections from "@/components/landing/ToolSections";
-import ValueStrip from "@/components/landing/ValueStrip";
+import Reviews from "@/components/landing/Reviews";
+import TwoWays from "@/components/landing/TwoWays";
 import { HOME_META } from "@/lib/marketing";
 import SiteFooter from "@/shared/layout/SiteFooter";
 import SiteHeader from "@/shared/layout/SiteHeader";
@@ -35,13 +35,13 @@ export default function Landing() {
 
   return (
     <div className={`${theme.dark ? "dark" : ""} min-h-screen bg-background font-sans text-foreground`}>
-      <SiteHeader variant="scroll-blur" theme={theme} />
+      <SiteHeader theme={theme} />
       <main id="main">
         <HeroSection />
-        <ValueStrip />
-        <ToolSections />
-        <HowItWorks />
-        <ProductShowcase />
+        <Compare />
+        <TwoWays />
+        <LiveJobs />
+        <Reviews />
         <PricingSection />
         <FAQSection />
         <FinalCTA />
