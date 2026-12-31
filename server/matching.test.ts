@@ -43,6 +43,12 @@ describe("hard eligibility", () => {
     expect(ruledOut(job(), { ...fresher, states: ["Karnataka"] })).toEqual([]);
   });
 
+  it("reads no chosen work mode as any, so remote jobs elsewhere stay in", () => {
+    const remote = job({ workMode: "remote" });
+    expect(ruledOut(remote, fresher)).toEqual([]);
+    expect(ruledOut(remote, { ...fresher, workModes: ["onsite"] })).toEqual(["Location", "Work mode"]);
+  });
+
   it("does not rule out what the listing does not say", () => {
     expect(ruledOut(job({ cities: [], workMode: "unknown" }), { ...fresher, minSalaryLpa: 6 })).toEqual([]);
   });

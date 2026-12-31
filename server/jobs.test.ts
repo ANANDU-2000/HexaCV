@@ -232,6 +232,14 @@ describe("search and matching", () => {
     );
     expect(ranked.items[0].job.title).toBe("Python Developer");
     expect((await searchJobs({ q: "django" }, null)).total).toBe(1);
+
+    // Suggestions come from the person's own field, tech or not.
+    const suggested = async (over: Parameters<typeof profile>[0]) =>
+      (await searchJobs({ suggested: true, sort: "match" }, profile({ yearsExperience: 0, ...over }))).items.map(i => i.job.title);
+    expect(await suggested({ skills: [], targetRoles: ["Sales Associate"] })).toEqual(["Sales Associate"]);
+    expect(await suggested({ skills: ["python", "django"], targetRoles: ["Python Developer"] })).toContain("Python Developer");
+    expect(await suggested({ skills: [], targetRoles: ["Software Engineer"] })).not.toContain("Senior Software Engineer");
+    expect(await suggested({ skills: [], targetRoles: ["Accountant"] })).toEqual([]);
   });
 
   it("separates eligibility from skills and says when it can't tell", () => {

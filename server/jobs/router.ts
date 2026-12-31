@@ -50,6 +50,7 @@ export const jobsRouter = router({
         maxYears: z.number().int().min(0).max(30).optional(),
         statesPay: z.boolean().optional(),
         postedWithinDays: z.number().int().min(1).max(90).optional(),
+        suggested: z.boolean().optional(),
         sort: z.enum(["newest", "match"]).optional(),
         page: z.number().int().min(1).max(500).optional(),
       })

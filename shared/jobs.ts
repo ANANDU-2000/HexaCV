@@ -80,6 +80,7 @@ export type CareerProfile = {
   /** Null until the person says. */
   yearsExperience: number | null;
   cities: string[];
+  /** Empty means any. */
   workModes: Array<(typeof WORK_MODES)[number]>;
   targetRoles: string[];
   /** Highest qualification; "" until the person says. */
