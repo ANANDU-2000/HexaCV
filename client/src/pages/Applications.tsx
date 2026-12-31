@@ -2,8 +2,9 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import DashboardLayout from "@/components/DashboardLayout";
-import { CompanyTile, SignInPrompt, ago } from "@/components/jobs/parts";
+import { CompanyTile, SignInPrompt, ago, selectClass } from "@/components/jobs/parts";
 import { track } from "@/lib/analytics";
+import { APPLICATION_SORTS, sortApplications, type ApplicationSort } from "@/lib/lists";
 import { queueGroups } from "@/lib/queue";
 import { APPLICATION_VIEWS, inView, localToday, nextStep, type ApplicationView } from "@/lib/today";
 import { applicationStats } from "@shared/applicationStats";
@@ -261,6 +262,7 @@ export default function Applications() {
   }, []);
 
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<ApplicationSort>("changed");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const all = query.data ?? [];
   const queueItems = automation.data?.items ?? [];
@@ -272,7 +274,8 @@ export default function Applications() {
 
   const words = view !== "queue" ? search.trim().toLowerCase() : "";
   const inChosen = view === "queue" ? [] : all.filter(a => inView(a, view));
-  const shown = words ? inChosen.filter(a => `${a.title} ${a.company}`.toLowerCase().includes(words)) : inChosen;
+  const found = words ? inChosen.filter(a => `${a.title} ${a.company}`.toLowerCase().includes(words)) : inChosen;
+  const shown = sortApplications(found, sort);
   const stats = applicationStats(all, localToday());
   const selectedApp = shown.find(a => a.id === selectedId) ?? null;
 
@@ -318,7 +321,12 @@ export default function Applications() {
         </div>
 
         {!user && <SignInPrompt title="Keep track of what you sent" body="Log in to prepare, queue and track applications." />}
-        {query.isError && <p className="text-sm text-destructive">{query.error.message}</p>}
+        {query.isError && (
+          <div role="alert">
+            <p className="text-sm text-destructive">{query.error.message}</p>
+            <Button variant="outline" className="mt-3" onClick={() => query.refetch()}>Try again</Button>
+          </div>
+        )}
 
         {user && (
           <nav aria-label="Application views" className="flex gap-5 overflow-x-auto border-b border-border">
@@ -418,7 +426,8 @@ export default function Applications() {
             {query.isLoading && <Skeleton className="h-44 rounded-xl" />}
 
             {all.length > 0 && (
-              <div className="relative max-w-sm">
+              <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-60">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input
                   type="search"
@@ -428,6 +437,15 @@ export default function Applications() {
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                 />
+              </div>
+              <label className="flex min-w-0 basis-full items-center gap-2 text-sm sm:basis-auto">
+                <span className="shrink-0 text-muted-foreground">Sort by</span>
+                <select className={cn(selectClass, "min-w-0 flex-1")} value={sort} onChange={e => setSort(e.target.value as ApplicationSort)}>
+                  {APPLICATION_SORTS.map(({ id, label }) => (
+                    <option key={id} value={id}>{label}</option>
+                  ))}
+                </select>
+              </label>
               </div>
             )}
 

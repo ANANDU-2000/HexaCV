@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import { DEFAULT_PLANS, isPaidTier } from "@shared/plans";
+import { getLoginUrl } from "@/const";
 import SupportEmail, { SUPPORT_EMAIL } from "@/components/SupportEmail";
 import { trpc } from "@/lib/trpc";
 import LegalPageShell from "@/shared/layout/LegalPageShell";
@@ -18,6 +19,7 @@ const secondary =
 export function PaymentSuccess() {
   const status = trpc.billing.status.useQuery(undefined, { retry: false });
   const usage = status.data;
+  const signedOut = status.error?.data?.code === "UNAUTHORIZED";
   const tierName = usage?.tier && isPaidTier(usage.tier) ? DEFAULT_PLANS[usage.tier].name : null;
   const paid = Boolean(tierName || usage?.plan === "pro");
 
@@ -28,10 +30,20 @@ export function PaymentSuccess() {
           ? `${usage.remaining} AI credits are ready${usage.sends ? ` and up to ${Math.max(0, usage.sends.total - usage.sends.sent)} Auto Apply emails remain` : ""}. Your pass runs until ${new Date(usage.until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}.`
           : status.isLoading
             ? "Checking your account…"
-            : "There's no active paid pass on this account. If you just paid, check Plan and billing in a few minutes."}
+            : signedOut
+              ? "Log in to the account you paid with to see its plan."
+            : status.isError
+              ? "We couldn't read your account just now. If you paid, your pass is not affected. Try again in a moment."
+              : "There's no active paid pass on this account. If you just paid, check Plan and billing in a few minutes."}
       </p>
       <Actions>
-        <Link href="/jobs" className={primary}>Find jobs</Link>
+        {signedOut && <Link href={getLoginUrl("/dashboard/billing")} className={primary}>Log in</Link>}
+        {status.isError && !signedOut && (
+          <button type="button" className={primary} disabled={status.isFetching} onClick={() => status.refetch()}>
+            {status.isFetching ? "Checking…" : "Try again"}
+          </button>
+        )}
+        <Link href="/jobs" className={status.isError ? secondary : primary}>Find jobs</Link>
         <Link href="/dashboard/billing" className={secondary}>Plan and billing</Link>
       </Actions>
     </LegalPageShell>

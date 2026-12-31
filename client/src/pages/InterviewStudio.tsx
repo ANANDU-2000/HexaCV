@@ -4,6 +4,7 @@ import Page, { bar, hint } from "@/components/career/Page";
 import { InterviewArt } from "@/shared/ui/Illustrations";
 import { cn } from "@/lib/utils";
 import { answerShape, firstOpenQuestion } from "@/lib/careerFlow";
+import { answersToRetry } from "@/lib/lists";
 import { trpc } from "@/lib/trpc";
 import { WithAside } from "@/shared/layout/AppPage";
 import { Confirm } from "@/shared/ui/confirm";
@@ -131,13 +132,13 @@ function Question({
   );
 }
 
-/** One question at a time, starting where the person left off. */
-function Practice({ set }: { set: Interview }) {
-  const [at, setAt] = useState(() => firstOpenQuestion(set));
+/** One question at a time, starting where the person left off or at the one they chose. */
+function Practice({ set, startAt }: { set: Interview; startAt: number | null }) {
+  const [at, setAt] = useState(() => startAt ?? firstOpenQuestion(set));
   const total = set.questions.length;
   const answered = set.questions.filter(q => q.feedback).length;
   return (
-    <section aria-label={`${set.topic} practice`} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+    <section id="practice" aria-label={`${set.topic} practice`} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
         <h2 className="font-semibold" aria-live="polite">
           {set.topic}: question {at + 1} of {total}
@@ -200,13 +201,19 @@ export default function InterviewStudio() {
   const [topic, setTopic] = useState<InterviewTopic>("Python");
   const [picking, setPicking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  /** The question to open the set at, when one was chosen from the list of answers to retry. */
+  const [startAt, setStartAt] = useState<number | null>(null);
+  const open = (id: string, at: number | null = null) => {
+    setOpenId(id);
+    setStartAt(at);
+    setPicking(false);
+  };
   const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user }).data;
   const list = trpc.interview.list.useQuery(undefined, { enabled: !!user });
   const onError = (error: { message: string }) => toast.error(error.message);
   const start = trpc.interview.start.useMutation({
     onSuccess: set => {
-      setOpenId(set.id);
-      setPicking(false);
+      open(set.id);
       void utils.credits.invalidate();
       return utils.interview.list.invalidate();
     },
@@ -224,6 +231,8 @@ export default function InterviewStudio() {
 
   // The one chosen, or the newest.
   const current = sets.find(s => s.id === openId) ?? sets[0];
+
+  const retry = answersToRetry(sets);
 
   const years = profile?.yearsExperience;
   const level = years == null ? null : years === 0 ? "no full-time experience yet" : `${years} ${years === 1 ? "year" : "years"} of experience`;
@@ -296,17 +305,14 @@ export default function InterviewStudio() {
           <ul className="mt-3 divide-y divide-border border-y border-border">
             {sets.map(set => {
               const done = set.questions.filter(q => q.feedback).length;
-              const open = set.id === current?.id;
+              const isOpen = set.id === current?.id;
               return (
                 <li key={set.id} className="flex items-center gap-1">
                   <button
                     type="button"
-                    aria-current={open ? "true" : undefined}
-                    onClick={() => {
-                      setOpenId(set.id);
-                      setPicking(false);
-                    }}
-                    className={`min-h-14 min-w-0 flex-1 border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${open ? "border-primary bg-primary-soft" : "border-transparent hover:bg-muted"}`}
+                    aria-current={isOpen ? "true" : undefined}
+                    onClick={() => open(set.id)}
+                    className={`min-h-14 min-w-0 flex-1 border-l-2 py-2 pl-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isOpen ? "border-primary bg-primary-soft" : "border-transparent hover:bg-muted"}`}
                   >
                     <span className="block font-medium">{set.topic}</span>
                     <span className="block text-muted-foreground">
@@ -343,6 +349,32 @@ export default function InterviewStudio() {
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+      {retry.length > 0 && (
+        <section>
+          <h2 className="type-title">Worth another go</h2>
+          <p className={`mt-1 ${hint}`}>Your lowest rated answers with a try left.</p>
+          <ul className="mt-3 divide-y divide-border border-y border-border text-sm">
+            {retry.map(item => (
+              <li key={`${item.setId}-${item.index}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    open(item.setId, item.index);
+                    document.getElementById("practice")?.scrollIntoView({ block: "start" });
+                  }}
+                  className="w-full rounded-lg py-3 text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="line-clamp-2 font-medium">{item.question}</span>
+                  <span className="mt-0.5 block text-muted-foreground">
+                    {item.topic}, rated {item.rating} of 5
+                  </span>
+                  {item.improve && <span className="mt-1 line-clamp-2 text-muted-foreground">{item.improve}</span>}
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -410,7 +442,7 @@ export default function InterviewStudio() {
           </div>
         )}
         {list.data && (picking || !current) && picker}
-        {current && !picking && <Practice key={current.id} set={current} />}
+        {current && !picking && <Practice key={`${current.id}-${startAt}`} set={current} startAt={startAt} />}
       </WithAside>
     </Page>
   );
