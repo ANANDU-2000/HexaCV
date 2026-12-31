@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 /**
- * Fades a block in the first time it scrolls into view. Content is visible in the
- * prerendered page; only blocks still below the screen are hidden, after mount.
+ * Settles a block into place the first time it scrolls into view. It moves but never
+ * hides, so the words can be read even if the movement doesn't run.
  */
 export default function ScrollReveal({
   children,

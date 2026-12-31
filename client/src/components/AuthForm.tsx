@@ -9,7 +9,7 @@ import {
   updateProfile,
   type Auth,
 } from "firebase/auth";
-import { Check } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation } from "wouter";
@@ -21,6 +21,7 @@ import { getFirebaseAuth, isAuthConfigured } from "@/lib/firebase";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
+import { SignInArt } from "@/shared/ui/Illustrations";
 import { Label } from "@/shared/ui/label";
 import MinimalHeader from "@/shared/layout/MinimalHeader";
 
@@ -73,6 +74,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const finished = useRef(false);
 
@@ -172,9 +174,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       <div className="grid flex-1 lg:grid-cols-2">
       {/* What the account is for, beside the form on wide screens. */}
       <aside className="hidden flex-col justify-center dark relative isolate overflow-hidden bg-background px-12 py-16 text-foreground lg:flex xl:px-20">
-        <svg viewBox="0 0 600 900" preserveAspectRatio="none" className="absolute inset-0 -z-10 h-full w-full" aria-hidden focusable="false">
-          <path d="M0 860 600 640" fill="none" stroke="var(--primary)" strokeWidth="26" vectorEffect="non-scaling-stroke" opacity=".22" />
-        </svg>
+        <SignInArt className="mb-10" />
         <p className="type-section max-w-md">One place for your whole job search.</p>
         <ul className="mt-8 max-w-md space-y-4 text-lg text-foreground/90">
           {ACCOUNT_USES.map(line => (
@@ -258,18 +258,32 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   </button>
                 )}
               </div>
-              <Input
-                id="auth-password"
-                type="password"
-                autoComplete={isSignUp ? "new-password" : "current-password"}
-                required
-                minLength={isSignUp ? 8 : undefined}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                className="min-h-11"
-              />
+              <div className="relative">
+                <Input
+                  id="auth-password"
+                  type={shown ? "text" : "password"}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  minLength={isSignUp ? 8 : undefined}
+                  aria-describedby={isSignUp ? "auth-password-hint" : undefined}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  className="min-h-11 pr-12"
+                />
+                <button
+                  type="button"
+                  aria-label="Show password"
+                  aria-pressed={shown}
+                  onClick={() => setShown(value => !value)}
+                  className="absolute inset-y-0 right-0 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {shown ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+                </button>
+              </div>
               {isSignUp && (
-                <p className="text-xs text-muted-foreground">
+                <p id="auth-password-hint" className="text-xs text-muted-foreground">
                   At least 8 characters.
                 </p>
               )}

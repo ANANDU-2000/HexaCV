@@ -2,7 +2,7 @@
  * HexaCV's own drawings. One recipe: charcoal outline, pale mint fill and a single
  * green line that climbs, as in the mark. Decorative, so hidden from screen readers.
  */
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const soft = "var(--primary-soft)";
@@ -28,6 +28,34 @@ function Art({ children, className }: { children: ReactNode; className?: string 
 }
 
 const Climb = ({ d }: { d: string }) => <path d={d} pathLength={1} className="hx-draw" stroke={green} strokeWidth="4" />;
+
+/** A CV, the job it was sent for and the reply, on one climbing line. For the dark sign-in panel. */
+export function SignInArt({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 360 200"
+      className={cn("h-auto w-full max-w-[22.5rem] text-foreground", className)}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      <path d="M8 176 352 36" pathLength={1} className="hx-draw" stroke={green} strokeWidth="6" />
+      <rect x="22" y="78" width="84" height="112" rx="8" fill={paper} />
+      <path d="M36 96h34" strokeWidth="4" />
+      <path d="M36 110h56M36 128h56M36 138h46M36 156h56M36 166h38" opacity=".55" />
+      <rect x="136" y="62" width="106" height="72" rx="10" fill={paper} />
+      <rect x="148" y="74" width="20" height="20" rx="5" fill={soft} stroke="none" />
+      <path d="M178 80h46M178 90h30" />
+      <path d="M148 108h30M186 108h22M148 120h44" opacity=".55" />
+      <path d="M270 14h64a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8h-42l-14 12V66h-8a8 8 0 0 1-8-8V22a8 8 0 0 1 8-8z" fill={soft} />
+      <path d="m284 40 11 11 24-24" pathLength={1} className="hx-draw" style={{ "--delay": "700ms" } as CSSProperties} stroke={green} strokeWidth="5" />
+    </svg>
+  );
+}
 
 /** Listings, one of them picked out. */
 export function FindArt({ className }: { className?: string }) {

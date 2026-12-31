@@ -160,8 +160,8 @@ export function JobCard({
   return (
     <div
       className={cn(
-        "relative rounded-2xl border bg-card p-4 transition-colors",
-        selected ? "border-primary bg-highlight-wash ring-1 ring-primary" : "border-border hover:border-input hover:bg-muted/50"
+        "relative rounded-2xl border bg-card p-4 transition-[background-color,border-color,box-shadow]",
+        selected ? "border-primary bg-highlight-wash ring-1 ring-primary" : "border-border hover:border-input hover:shadow-float"
       )}
     >
       <div className="flex items-start gap-3">

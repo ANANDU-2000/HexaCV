@@ -1,3 +1,4 @@
+import Brand from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/button";
 import { Component, ReactNode } from "react";
 
@@ -25,6 +26,7 @@ class ErrorBoundary extends Component<Props, State> {
       return (
         <main className="flex min-h-screen items-center bg-background px-4 text-foreground sm:px-8">
           <div className="mx-auto w-full max-w-xl">
+            <Brand className="mb-10" />
             <h1 className="type-page">This page stopped working</h1>
             <p className="mt-3 text-muted-foreground">
               Work saved before this is safe. Reload to carry on, or go to the start page if it happens again.
