@@ -8,6 +8,7 @@ import { Briefcase, FileText, Home, Mic, Send } from "lucide-react";
 import { MatchChecks, Chip, skillSummary } from "@/components/jobs/parts";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import type { JobMatch } from "@shared/jobs";
+import Brand from "@/shared/ui/Brand";
 import { InterviewDemo, TrackerDemo } from "./demos";
 
 // The CV sheet brings the export templates with it, so it loads when its tab is opened.
@@ -152,7 +153,7 @@ export default function ProductView() {
       >
         {/* A column beside the page on a computer, a bar beneath it on a phone: as in the app. */}
         <div className="order-2 border-t border-border bg-sidebar md:order-1 md:border-r md:border-t-0 md:p-3">
-          <p className="hidden px-3 pb-3 pt-2 text-lg font-semibold tracking-tight md:block" aria-hidden>HexaCV</p>
+          <div className="hidden px-3 pb-4 pt-2 md:block" aria-hidden><Brand /></div>
           <Tabs.List aria-label="Parts of HexaCV" className="grid grid-cols-5 md:grid-cols-1 md:gap-1">
             {VIEWS.map(({ id, label, icon: Icon }) => (
               <Tabs.Trigger

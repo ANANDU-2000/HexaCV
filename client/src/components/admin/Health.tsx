@@ -7,8 +7,8 @@ import { DynamicLoader, SpinnerRing } from "@/shared/ui/DynamicLoader";
 import { Card, muted, State } from "./parts";
 
 const MARK = {
-  ok: { icon: CheckCircle2, label: "OK", cls: "text-[color:var(--verified-green)]", badge: "bg-[#E6F7EF] text-[#059669]" },
-  warn: { icon: CircleAlert, label: "Check", cls: "text-[color:var(--warning)]", badge: "bg-[#FFF4E5] text-[#C26400]" },
+  ok: { icon: CheckCircle2, label: "OK", cls: "text-[color:var(--verified-green)]", badge: "bg-success-soft text-success" },
+  warn: { icon: CircleAlert, label: "Check", cls: "text-[color:var(--warning)]", badge: "bg-warning-soft text-warning" },
   fail: { icon: CircleX, label: "Action needed", cls: "text-destructive", badge: "bg-destructive/10 text-destructive" },
 };
 
@@ -24,18 +24,18 @@ export default function Health() {
   return (
     <div className="space-y-5">
       {dbStatus.data && (
-        <div className="apple-card flex flex-wrap items-center justify-between gap-4 border border-border-subtle bg-card p-5">
+        <div className="hx-card flex flex-wrap items-center justify-between gap-4 border border-border-subtle bg-card p-5">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F2FF] text-primary" aria-hidden>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-info-soft text-primary" aria-hidden>
               <Database className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-[12px] font-medium text-muted-foreground">Active backend connection</p>
+              <p className="text-xs font-medium text-muted-foreground">Active backend connection</p>
               <p className="text-[16px] font-semibold tracking-[-0.015em] text-foreground">{dbStatus.data.label}</p>
             </div>
           </div>
           <div className="flex items-center gap-4 text-[13px] tabular-nums">
-            <span className="rounded-full bg-muted px-3 py-1 font-mono text-[12px] text-foreground/80">
+            <span className="rounded-full bg-muted px-3 py-1 font-mono text-xs text-foreground/80">
               {dbStatus.data.projectId ?? "default"}
             </span>
             <span className="font-semibold text-[color:var(--verified-green)]">
@@ -52,7 +52,7 @@ export default function Health() {
           <Button
             variant="outline"
             size="sm"
-            className="apple-pill h-8 px-3.5 text-[12.5px]"
+            className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
             onClick={() => {
               void health.refetch();
               void dbStatus.refetch();
@@ -83,7 +83,7 @@ export default function Health() {
                       <p className={`${muted} break-words`}>{check.detail}</p>
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${mark.badge}`}>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${mark.badge}`}>
                     {mark.label}
                   </span>
                 </li>
@@ -99,7 +99,7 @@ export default function Health() {
         action={
           <Link
             href="/admin?tab=config"
-            className="apple-pill inline-flex h-8 items-center gap-1.5 bg-primary px-3.5 text-[12.5px] font-medium text-primary-foreground no-underline hover:bg-[var(--primary-hover)]"
+            className="rounded-lg inline-flex h-9 pointer-coarse:h-11 items-center gap-1.5 bg-primary px-3.5 text-[13px] font-medium text-primary-foreground no-underline hover:bg-[var(--primary-hover)]"
           >
             <KeyRound className="h-3.5 w-3.5" aria-hidden />
             Open Config &amp; Keys
@@ -116,7 +116,7 @@ export default function Health() {
                 <li key={key.keyName} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div className="min-w-0">
                     <p className="text-[14px] font-semibold text-foreground">{key.label}</p>
-                    <p className="break-all font-mono text-[11.5px] text-muted-foreground">
+                    <p className="break-all font-mono text-xs text-muted-foreground">
                       {key.keyName} · {key.isConfigured ? "configured" : "not set"}
                     </p>
                   </div>
@@ -124,7 +124,7 @@ export default function Health() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="apple-pill h-8 px-3 text-[12.5px]"
+                      className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
                       disabled={test.isPending}
                       onClick={() => test.mutate({ keyName: key.keyName })}
                     >

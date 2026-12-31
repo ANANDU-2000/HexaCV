@@ -17,7 +17,7 @@ export default function JobTabs({ active }: { active: (typeof TABS)[number]["id"
           href={tab.href}
           aria-current={tab.id === active ? "page" : undefined}
           className={cn(
-            "-mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 text-sm font-medium no-underline",
+            "-mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 text-[15px] font-semibold no-underline",
             tab.id === active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
           )}
         >

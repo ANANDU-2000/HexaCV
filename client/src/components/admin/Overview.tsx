@@ -50,7 +50,7 @@ export default function Overview() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRange(r.id)}
-                className={`apple-pill h-8 px-3.5 text-[12.5px] font-medium ${
+                className={`rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] font-medium ${
                   active
                     ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
                     : "text-muted-foreground hover:text-foreground"
@@ -62,12 +62,12 @@ export default function Overview() {
           })}
         </div>
         {range === "custom" && (
-          <div className="apple-panel-in flex flex-wrap items-end gap-2">
-            <label className="text-[11.5px] font-medium text-muted-foreground">
+          <div className="hx-panel-in flex flex-wrap items-end gap-2">
+            <label className="text-xs font-medium text-muted-foreground">
               From
               <Input type="date" value={start} max={end} onChange={e => setStart(e.target.value)} className="mt-1 h-9 rounded-xl" />
             </label>
-            <label className="text-[11.5px] font-medium text-muted-foreground">
+            <label className="text-xs font-medium text-muted-foreground">
               To
               <Input type="date" value={end} min={start} onChange={e => setEnd(e.target.value)} className="mt-1 h-9 rounded-xl" />
             </label>
@@ -117,9 +117,9 @@ export default function Overview() {
                       const pct = Math.round((step.users / top) * 100);
                       return (
                         <li key={step.step}>
-                          <div className="flex justify-between gap-3 text-[13.5px]">
+                          <div className="flex justify-between gap-3 text-sm">
                             <span className="font-medium text-foreground">{step.step}</span>
-                            <span className="font-mono text-[12.5px] text-muted-foreground tabular-nums">
+                            <span className="font-mono text-[13px] text-muted-foreground tabular-nums">
                               {step.users} · {pct}%
                             </span>
                           </div>

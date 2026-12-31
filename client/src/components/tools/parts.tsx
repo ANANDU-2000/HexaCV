@@ -2,13 +2,13 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
 import { trpc } from "@/lib/trpc";
-import { PageHead } from "@/shared/layout/AppPage";
+import { TailorArt } from "@/shared/ui/Illustrations";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Textarea } from "@/shared/ui/textarea";
-import { AlertCircle, ArrowLeft, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, HelpCircle, XCircle } from "lucide-react";
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 
@@ -52,12 +52,8 @@ export function ToolDesk({ title, intro, fields, action, pending, pendingText, o
 
   return (
     <>
-      <Link href="/cv" className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> My CV
-      </Link>
-      <div className="mt-2">
-        <PageHead title={title} intro={intro} />
-      </div>
+      <h2 className="type-title">{title}</h2>
+      <p className="mt-1 max-w-[65ch] text-muted-foreground">{intro}</p>
       {!user ? (
         !loading && (
           <div className="mt-8">
@@ -65,9 +61,9 @@ export function ToolDesk({ title, intro, fields, action, pending, pendingText, o
           </div>
         )
       ) : (
-        <div className="mt-8 grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="mt-6 grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
           <form
-            className="space-y-4"
+            className="space-y-4 rounded-2xl border border-border bg-card p-5"
             onSubmit={(event: FormEvent) => {
               event.preventDefault();
               if (!pending) onRun();
@@ -79,7 +75,7 @@ export function ToolDesk({ title, intro, fields, action, pending, pendingText, o
             </Button>
             {note && <p className="text-sm text-muted-foreground">{note}</p>}
           </form>
-          <div ref={area} tabIndex={-1} aria-live="polite" className="min-w-0 scroll-mt-4 outline-none">
+          <div ref={area} tabIndex={-1} aria-live="polite" className="min-w-0 scroll-mt-4 outline-none [overflow-wrap:anywhere]">
             {pending ? (
               <div role="status">
                 <p className="font-medium">{pendingText}</p>
@@ -91,7 +87,8 @@ export function ToolDesk({ title, intro, fields, action, pending, pendingText, o
               </div>
             ) : (
               result || (
-                <div className="flex min-h-40 items-center rounded-xl bg-muted p-6 lg:min-h-80 lg:p-10">
+                <div className="flex min-h-48 flex-col items-center justify-center gap-4 rounded-2xl bg-highlight-wash p-6 text-center lg:min-h-96 lg:p-10">
+                  <TailorArt />
                   <p className="max-w-[44ch] text-muted-foreground">{empty}</p>
                 </div>
               )
@@ -164,7 +161,7 @@ export function TextField({ name, value, onChange, placeholder, maxLength, hint 
 export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-t border-border py-6">
-      <h2 className="type-title">{title}</h2>
+      <h3 className="type-title">{title}</h3>
       <div className="mt-3">{children}</div>
     </section>
   );

@@ -31,7 +31,7 @@ export function Section({ title, note, id, className, children }: { title: React
 /** Work on the left, 320px of facts on the right; the facts follow the work on a phone. */
 export function WithAside({ aside, children }: { aside: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">{children}</div>
       <aside className="min-w-0 space-y-8">{aside}</aside>
     </div>

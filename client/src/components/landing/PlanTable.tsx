@@ -26,34 +26,32 @@ export function usePlanOffers() {
   return { free: plans.data?.free ?? DEFAULT_PLANS.free, offers: loading ? [] : offersFrom(plans.data), loading, failed: plans.isError };
 }
 
-const cell = "flex flex-col bg-card p-6";
+const cell = "flex flex-col bg-card p-5";
 
-export default function PlanTable() {
+export default function PlanTable({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
   const { free, offers, loading, failed } = usePlanOffers();
   return (
     <div>
       <div
-        className={`grid gap-px overflow-hidden rounded-xl border border-border bg-border ${
-          loading || offers.length === 3 ? "sm:grid-cols-2 lg:grid-cols-4" : offers.length === 1 ? "sm:grid-cols-2" : offers.length === 2 ? "lg:grid-cols-3" : ""
-        }`}
+        className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]"
       >
         <section aria-label="Free plan" className={cell}>
-          <h3 className="type-title">Free</h3>
-          <p className="mt-3 text-4xl font-medium tracking-[-0.03em]">₹0</p>
+          <Heading className="type-title">Free</Heading>
+          <p className="mt-3 text-[2rem] font-bold tracking-[-0.03em] tabular-nums">₹0</p>
           <p className="mt-1 text-sm text-muted-foreground">No time limit</p>
           <ul className="mb-6 mt-5 list-none space-y-2 text-sm">
             <li>{free.creditsPerMonth} credits every month</li>
             <li>Everything listed below</li>
           </ul>
-          <Button asChild variant="outline" className="mt-auto h-11 md:h-11">
+          <Button asChild variant="outline" className="mt-auto h-11">
             <Link href="/register">Create a free account</Link>
           </Button>
         </section>
         {offers.map(plan => (
           <section key={plan.tier} aria-label={`${plan.name} pass`} className={cell}>
-            <h3 className="type-title">{plan.name}</h3>
+            <Heading className="type-title">{plan.name}</Heading>
             <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-4xl font-medium tracking-[-0.03em]">{rupees(plan.pricePaise)}</span>
+              <span className="text-[2rem] font-bold tracking-[-0.03em] tabular-nums">{rupees(plan.pricePaise)}</span>
               <span className="text-sm text-muted-foreground">for {plan.days} days</span>
             </p>
             <p className="mt-1 text-sm text-muted-foreground">{NOTE[plan.tier]}</p>
@@ -62,13 +60,13 @@ export default function PlanTable() {
               {plan.hasSends && <li>Up to {plan.sends} Auto Apply emails, {plan.sendsPerDay} a day at most</li>}
               {plan.hasSends && <li>A tailored CV and email for each one</li>}
             </ul>
-            <Button asChild variant={plan.tier === "pro" ? "default" : "outline"} className="mt-auto h-11 md:h-11">
+            <Button asChild variant={plan.tier === "pro" ? "default" : "outline"} className="mt-auto h-11">
               <Link href={`/dashboard/billing?tier=${plan.tier}`}>Get {plan.name}</Link>
             </Button>
           </section>
         ))}
         {loading &&
-          [0, 1, 2].map(i => (
+          [0, 1, 2, 3].map(i => (
             <div key={i} className={`${cell} min-h-72`} aria-hidden>
               <Skeleton className="h-6 w-20" />
               <Skeleton className="mt-4 h-9 w-28" />

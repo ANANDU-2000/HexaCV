@@ -5,6 +5,7 @@ import JobTabs from "@/components/jobs/JobTabs";
 import { trpc } from "@/lib/trpc";
 import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
+import { FindArt } from "@/shared/ui/Illustrations";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,7 +37,8 @@ export default function SavedJobs() {
         )}
         {saved.data?.length === 0 && (
           <div className="border-t border-border py-8">
-            <h2 className="type-title">Nothing saved yet</h2>
+            <FindArt className="-ml-2 mb-3" />
+            <h2 className="text-xl font-bold tracking-tight">Nothing saved yet</h2>
             <p className="mt-1 text-muted-foreground">Use the bookmark on a job to keep it here.</p>
             <Button asChild className="mt-5 h-11">
               <Link href="/jobs">Browse jobs</Link>
@@ -44,9 +46,9 @@ export default function SavedJobs() {
           </div>
         )}
         {!!saved.data?.length && (
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className="space-y-3">
             {saved.data.map(job => (
-              <li key={job.jobId} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+              <li key={job.jobId} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold">
                     <Link href={`/jobs/${job.jobId}`} className="inline-flex min-h-11 items-center text-foreground no-underline hover:underline md:min-h-0">

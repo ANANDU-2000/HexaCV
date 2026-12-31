@@ -1,8 +1,7 @@
-/** Shared landing-page classes — Notion calm paper + Attio hairline rails. */
-export const wrap = "mx-auto w-full max-w-[1160px] px-5 sm:px-8";
-export const block = `${wrap} py-14 md:py-20`;
-export const h2 = "font-display text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.025em] text-balance sm:text-[2.25rem]";
-export const lead = "mt-3 max-w-[60ch] text-[15px] leading-relaxed text-muted-foreground sm:text-[17px]";
+/** Classes the public pages share. */
+export const wrap = "mx-auto w-full max-w-[1200px] px-4 sm:px-8";
+export const block = `${wrap} py-16 md:py-24`;
+export const h2 = "type-section";
+export const lead = "type-lead mt-4 max-w-[58ch]";
 export const textLink =
-  "inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline";
-export const press = "transition-colors duration-150";
+  "inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-primary underline-offset-4 hover:underline";

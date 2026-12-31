@@ -1,6 +1,6 @@
 /** One job: the facts at a glance, the actions, how it fits, and the listing. */
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Chip, MatchChecks, WORK_MODE_LABEL, listedWhen, skillSummary } from "@/components/jobs/parts";
+import { Chip, CompanyTile, FitBadge, MatchChecks, WORK_MODE_LABEL, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { getLoginUrl } from "@/const";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -73,15 +73,20 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
       {job.status === "closed" && (
         <p className="mb-4 rounded-lg bg-warning-soft p-3 text-sm font-medium text-warning">The employer no longer lists this job.</p>
       )}
-      <Heading className="break-words text-2xl font-semibold leading-tight tracking-tight">{job.title}</Heading>
-      <p className="mt-1 text-muted-foreground">
-        {job.company}, {job.location}
-      </p>
+      <div className="flex items-start gap-3.5">
+        <CompanyTile name={job.company} className="size-12" />
+        <div className="min-w-0">
+          <Heading className="break-words text-2xl font-bold leading-tight tracking-tight">{job.title}</Heading>
+          <p className="mt-1 text-muted-foreground">
+            {job.company}, {job.location}. {listedWhen(job)}
+          </p>
+        </div>
+      </div>
 
       {/* Prepare, apply and save stay together, above the facts. */}
       <div className="mt-5 flex flex-wrap gap-2">
         {(open || data.applicationId) && (
-          <Button asChild variant="accent" className="h-11 basis-full sm:basis-auto">
+          <Button asChild variant="accent" className={`h-11 basis-full sm:basis-auto ${Heading === "h1" ? "max-md:hidden" : ""}`}>
             <Link href={data.applicationId ? `/applications/${data.applicationId}` : `/apply/new?job=${id}`}>
               {data.applicationId ? "Open my application" : "Prepare and apply"}
             </Link>
@@ -102,7 +107,7 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
             aria-pressed={data.saved}
             onClick={() => (data.saved ? unsave : save).mutate({ id })}
           >
-            <Bookmark className={`h-4 w-4 ${data.saved ? "fill-current" : ""}`} />
+            <Bookmark className={`h-4 w-4 ${data.saved ? "hx-pop fill-current" : ""}`} />
             {data.saved ? "Saved" : "Save"}
           </Button>
         ) : (
@@ -114,20 +119,28 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
         )}
       </div>
 
-      <section className="mt-6">
-        <Sub className="sr-only">At a glance</Sub>
-        <dl className="border-t border-border text-sm">
-          {facts(job).map(([term, value]) => (
-            <div key={term} className="flex gap-4 border-b border-border py-2.5">
-              <dt className="w-28 shrink-0 text-muted-foreground">{term}</dt>
-              <dd className="min-w-0 break-words font-medium">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {!!job.cautionFlags?.length && (
+        <aside
+          aria-label="Verify this listing"
+          className="mt-4 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
+        >
+          <p className="flex items-center gap-2 font-semibold text-warning">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            Verify this employer before applying
+          </p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
+            {job.cautionFlags.map(flag => (
+              <li key={flag}>{flag}</li>
+            ))}
+          </ul>
+        </aside>
+      )}
 
-      <section className={part}>
-        <Sub className="type-title">How it fits</Sub>
+      <section className="mt-6 rounded-2xl bg-highlight-wash p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Sub className="type-title">Why it fits, or doesn't</Sub>
+          {match && <FitBadge match={match} />}
+        </div>
         {match ? (
           <>
             <div className="mt-3">
@@ -145,12 +158,12 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
               ))}
             </div>
             {match.missing.length > 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-2 text-[13px] text-muted-foreground">
                 Dashed skills aren't on your profile. Add one only if you really have it.
               </p>
             )}
             {explain.data ? (
-              <p className="mt-4 whitespace-pre-line rounded-lg bg-muted p-4 text-sm leading-relaxed">
+              <p className="mt-4 whitespace-pre-line rounded-xl border border-border bg-card p-4 text-sm leading-relaxed">
                 {explain.data.explanation}
               </p>
             ) : (
@@ -178,25 +191,8 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
         )}
       </section>
 
-      {!!job.cautionFlags?.length && (
-        <aside
-          aria-label="Verify this listing"
-          className="mt-4 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
-        >
-          <p className="flex items-center gap-2 font-semibold text-warning">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-            Verify this employer before applying
-          </p>
-          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
-            {job.cautionFlags.map(flag => (
-              <li key={flag}>{flag}</li>
-            ))}
-          </ul>
-        </aside>
-      )}
-
       {isDirectAts(job.source) && !job.cautionFlags?.length && (
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[color:var(--success)]" aria-hidden />
           Sourced directly from {job.company}&apos;s public ATS board.
         </p>
@@ -214,11 +210,37 @@ export default function JobDetailView({ id, heading: Heading }: { id: string; he
       )}
 
       <section className={part}>
+        <Sub className="type-title">At a glance</Sub>
+        <dl className="mt-3 grid text-[15px]">
+          {facts(job).map(([term, value]) => (
+            <div key={term} className="flex gap-3 border-b border-border-subtle py-2.5">
+              <dt className="w-28 shrink-0 text-muted-foreground">{term}</dt>
+              <dd className="min-w-0 break-words font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className={part}>
         <Sub className="type-title">About the job</Sub>
         <p className="mt-3 max-w-[70ch] whitespace-pre-line break-words text-base leading-relaxed">
           {job.description || "The listing has no description. Open the employer's page for details."}
         </p>
       </section>
+
+      {/* On a phone the page is long, so the main action stays within reach above the menu. */}
+      {Heading === "h1" && (open || data.applicationId) && (
+        <>
+          <div className="h-20 md:hidden" aria-hidden />
+          <div className="fixed inset-x-0 bottom-16 z-40 border-t border-border bg-card p-3 md:hidden">
+            <Button asChild className="h-12 w-full text-base">
+              <Link href={data.applicationId ? `/applications/${data.applicationId}` : `/apply/new?job=${id}`}>
+                {data.applicationId ? "Open my application" : "Prepare and apply"}
+              </Link>
+            </Button>
+          </div>
+        </>
+      )}
     </article>
   );
 }

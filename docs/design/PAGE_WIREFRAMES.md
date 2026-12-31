@@ -1,5 +1,7 @@
 # Page wireframes
 
+> Replaced on 30 December 2026 by [HEXACV_PAGE_REDESIGN_REPORT.md](HEXACV_PAGE_REDESIGN_REPORT.md). Kept for its history.
+
 Written before any page was changed. Each existing page has a specification; dialogs, tabs and states belong to
 the page that owns them, so nothing here is an invented page. The layout frames and components are defined in
 [HEXACV_DESIGN_SYSTEM.md](HEXACV_DESIGN_SYSTEM.md). "Data dependencies" were read from the source, not from memory.

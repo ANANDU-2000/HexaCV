@@ -38,10 +38,10 @@ type ConfigEntry = {
 };
 
 const SOURCE_BADGE: Record<ConfigEntry["source"], { label: string; cls: string }> = {
-  db: { label: "Firestore DB", cls: "bg-[#E6F7EF] text-[#059669] dark:bg-[#059669]/20 dark:text-[#34D399]" },
-  env: { label: "Server ENV", cls: "bg-[#E8F2FF] text-[#0071E3] dark:bg-[#0071E3]/20 dark:text-[#2997FF]" },
+  db: { label: "Firestore DB", cls: "bg-success-soft text-success" },
+  env: { label: "Server ENV", cls: "bg-info-soft text-info" },
   default: { label: "Default", cls: "bg-muted text-muted-foreground" },
-  none: { label: "Not set", cls: "bg-[#FFF4E5] text-[#C26400] dark:bg-[#C26400]/20 dark:text-[#FBBF24]" },
+  none: { label: "Not set", cls: "bg-warning-soft text-warning" },
 };
 
 const TESTABLE = new Set([
@@ -114,24 +114,24 @@ function ConfigRow({
             <span className="text-[14.5px] font-semibold tracking-[-0.01em] text-foreground">
               {entry.label}
             </span>
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
               {badge.label}
             </span>
             {entry.isSecret && entry.maskedHint && (
-              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11.5px] text-muted-foreground">
+              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
                 {entry.maskedHint}
               </span>
             )}
             {!entry.isSecret && !isBoolean && (
-              <span className="max-w-[320px] truncate rounded-md bg-muted px-2 py-0.5 font-mono text-[11.5px] text-foreground/80">
+              <span className="max-w-[320px] truncate rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-foreground/80">
                 {entry.value || "—"}
               </span>
             )}
           </div>
 
-          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{entry.description}</p>
+          <p className="text-[13px] leading-relaxed text-muted-foreground">{entry.description}</p>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-mono">{entry.keyName}</span>
             {entry.updatedAt && (
               <span>
@@ -161,7 +161,7 @@ function ConfigRow({
               aria-label={entry.label}
               disabled={save.isPending}
               onClick={() => save.mutate({ keyName: entry.keyName, value: boolOn ? "false" : "true" })}
-              className={`apple-press relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
+              className={`hx-press relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
                 boolOn ? "bg-[color:var(--verified-green)]" : "bg-border"
               }`}
             >
@@ -179,7 +179,7 @@ function ConfigRow({
                   variant="outline"
                   size="sm"
                   disabled={testing}
-                  className="apple-pill h-8 px-3 text-[12.5px]"
+                  className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
                   onClick={() => test.mutate({ keyName: entry.keyName })}
                 >
                   {testing ? (
@@ -202,7 +202,7 @@ function ConfigRow({
                   size="sm"
                   disabled={clear.isPending}
                   title="Remove DB override and fall back to server env/default"
-                  className="apple-pill h-8 px-3 text-[12.5px] text-muted-foreground hover:text-foreground"
+                  className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] text-muted-foreground hover:text-foreground"
                   onClick={() => clear.mutate({ keyName: entry.keyName })}
                 >
                   <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
@@ -213,7 +213,7 @@ function ConfigRow({
                 type="button"
                 variant={editing ? "ghost" : "default"}
                 size="sm"
-                className={`apple-pill h-8 px-3.5 text-[12.5px] ${
+                className={`rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] ${
                   editing ? "" : "bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]"
                 }`}
                 onClick={() => {
@@ -230,13 +230,13 @@ function ConfigRow({
 
       {editing && !isBoolean && (
         <form
-          className="apple-panel-in mt-3 flex flex-wrap items-end gap-2.5 rounded-2xl border border-border-subtle bg-muted/60 p-3.5"
+          className="hx-panel-in mt-3 flex flex-wrap items-end gap-2.5 rounded-2xl border border-border-subtle bg-muted/60 p-3.5"
           onSubmit={e => {
             e.preventDefault();
             save.mutate({ keyName: entry.keyName, value: draft });
           }}
         >
-          <label className="min-w-0 flex-1 basis-64 text-[12px] font-medium text-muted-foreground">
+          <label className="min-w-0 flex-1 basis-64 text-xs font-medium text-muted-foreground">
             {entry.isSecret
               ? `New ${entry.label} (write-only, encrypted with AES-256-GCM)`
               : `Value for ${entry.label}`}
@@ -256,7 +256,7 @@ function ConfigRow({
             type="submit"
             size="sm"
             disabled={save.isPending || (entry.isSecret && (!encryptionReady || !draft.trim()))}
-            className="apple-pill h-9 bg-primary px-4 text-[13px] text-primary-foreground hover:bg-[var(--primary-hover)]"
+            className="rounded-lg h-9 pointer-coarse:h-11 bg-primary px-4 text-[13px] text-primary-foreground hover:bg-[var(--primary-hover)]"
           >
             {save.isPending ? (
               <>
@@ -310,58 +310,58 @@ export default function ConfigVault() {
     <div className="space-y-5">
       {/* Status strip: DB connection + Encryption + Summary */}
       <div className="grid gap-3 md:grid-cols-3">
-        <div className="apple-card flex items-start gap-3 border border-border-subtle bg-card p-4">
+        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
           <div
             className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
               db.mode === "firestore"
-                ? "bg-[#E6F7EF] text-[#059669]"
+                ? "bg-success-soft text-success"
                 : db.mode === "firestore-emulator"
-                  ? "bg-[#E8F2FF] text-[#0071E3]"
-                  : "bg-[#FFF4E5] text-[#C26400]"
+                  ? "bg-info-soft text-info"
+                  : "bg-warning-soft text-warning"
             }`}
             aria-hidden
           >
             <Database className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-muted-foreground">Database backend</p>
+            <p className="text-xs font-medium text-muted-foreground">Database backend</p>
             <p className="truncate text-[14.5px] font-semibold text-foreground">{db.label}</p>
-            <p className="text-[11.5px] text-muted-foreground tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {db.projectId ?? "default"} · {db.latencyMs === null ? "unreachable" : `${db.latencyMs}ms round-trip`}
             </p>
           </div>
         </div>
 
-        <div className="apple-card flex items-start gap-3 border border-border-subtle bg-card p-4">
+        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
           <div
             className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-              encryption.ready ? "bg-[#E6F7EF] text-[#059669]" : "bg-[#FFF4E5] text-[#C26400]"
+              encryption.ready ? "bg-success-soft text-success" : "bg-warning-soft text-warning"
             }`}
             aria-hidden
           >
             {encryption.ready ? <ShieldCheck className="h-4.5 w-4.5" /> : <ShieldAlert className="h-4.5 w-4.5" />}
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-muted-foreground">Secret vault encryption</p>
+            <p className="text-xs font-medium text-muted-foreground">Secret vault encryption</p>
             <p className="text-[14.5px] font-semibold text-foreground">
               {encryption.ready ? "AES-256-GCM active" : "Master key required"}
             </p>
-            <p className="truncate text-[11.5px] text-muted-foreground">
+            <p className="truncate text-xs text-muted-foreground">
               {encryption.ready ? "Write-only · zero plaintext API" : "Set TOKEN_ENCRYPTION_KEY in host"}
             </p>
           </div>
         </div>
 
-        <div className="apple-card flex items-start gap-3 border border-border-subtle bg-card p-4">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F2FF] text-[#0071E3]" aria-hidden>
+        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info" aria-hidden>
             <KeyRound className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[12px] font-medium text-muted-foreground">Live coverage</p>
+            <p className="text-xs font-medium text-muted-foreground">Live coverage</p>
             <p className="text-[14.5px] font-semibold text-foreground tabular-nums">
               {configuredCount} of {entries.length} configured
             </p>
-            <p className="text-[11.5px] text-muted-foreground tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {dbOverrides} overridden in database
             </p>
           </div>
@@ -377,7 +377,7 @@ export default function ConfigVault() {
             type="button"
             variant="outline"
             size="sm"
-            className="apple-pill h-8 px-3 text-[12.5px]"
+            className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
             onClick={() => void query.refetch()}
           >
             {query.isFetching ? <SpinnerRing size={13} className="mr-1.5" /> : null}
@@ -395,7 +395,7 @@ export default function ConfigVault() {
                 type="button"
                 aria-selected={active}
                 onClick={() => setCategory(cat)}
-                className={`apple-press relative shrink-0 pb-2.5 text-[13px] font-medium ${
+                className={`hx-press relative shrink-0 min-h-9 pointer-coarse:min-h-11 text-[13px] font-medium ${
                   active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -417,7 +417,7 @@ export default function ConfigVault() {
           ))}
         </ul>
 
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-[12px] text-muted-foreground">
+        <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-xs text-muted-foreground">
           <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[color:var(--verified-green)]" aria-hidden />
           <p>
             <strong className="font-medium text-foreground">Bootstrap-only variables stay on the host:</strong>{" "}

@@ -9,10 +9,13 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { Check, CheckCircle2, Mail, ShieldCheck, Upload } from "lucide-react";
+import { Check, Mail, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
+import {
+  RESUME_FILE_ACCEPT,
+  useResumeUpload,
+} from "@/_core/hooks/useResumeUpload";
 import { onError } from "@/components/automation/ItemActions";
 import DashboardLayout from "@/components/DashboardLayout";
 import { ToggleChip, selectClass } from "@/components/jobs/parts";
@@ -34,15 +37,67 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { resumeSections } from "@shared/applications";
+import { cn } from "@/lib/utils";
+import { PageHead } from "@/shared/layout/AppPage";
+import {
+  FindArt,
+  GrowthArt,
+  ProgressArt,
+  TailorArt,
+} from "@/shared/ui/Illustrations";
 import { CITIES, EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
 import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
 import type { ParsedResume } from "@shared/types";
 
 const STEPS = [
-  { id: 1, title: "Your CV", short: "CV" },
-  { id: 2, title: "Confirm profile", short: "Profile" },
-  { id: 3, title: "Job preferences", short: "Roles" },
-  { id: 4, title: "Application channel", short: "Channel" },
+  {
+    id: 1,
+    title: "Your CV",
+    short: "CV",
+    Art: TailorArt,
+    aside: "What HexaCV reads",
+    facts: [
+      "PDF, Word or text, up to 10 MB",
+      "Your work, skills and education",
+      "Nothing is added that you didn't write",
+    ],
+  },
+  {
+    id: 2,
+    title: "Your details",
+    short: "Details",
+    Art: ProgressArt,
+    aside: "Why we ask",
+    facts: [
+      "Years and skills are compared with each listing",
+      "Leave out skills you couldn't talk about",
+      "You can change these in Career profile",
+    ],
+  },
+  {
+    id: 3,
+    title: "The job you want",
+    short: "Job",
+    Art: FindArt,
+    aside: "What this changes",
+    facts: [
+      "Which listings appear first",
+      "The reasons shown beside each job",
+      "Nothing is hidden: you can still search every listing",
+    ],
+  },
+  {
+    id: 4,
+    title: "How you apply",
+    short: "Apply",
+    Art: GrowthArt,
+    aside: "You stay in charge",
+    facts: [
+      "Auto Apply is off until you turn it on",
+      "It sends email. It never submits a website form",
+      "Every application is kept in your tracker",
+    ],
+  },
 ] as const;
 
 type StepNum = (typeof STEPS)[number]["id"];
@@ -62,8 +117,13 @@ function OnboardingFlow() {
   const [, navigate] = useLocation();
 
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
-  const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
-  const overview = trpc.automation.overview.useQuery(undefined, { enabled: !!user });
+  const profile = trpc.profile.get.useQuery(undefined, {
+    enabled: !!user,
+    refetchOnWindowFocus: false,
+  });
+  const overview = trpc.automation.overview.useQuery(undefined, {
+    enabled: !!user,
+  });
 
   const [step, setStep] = useState<StepNum>(1);
   const [draft, setDraft] = useState<EntryDraft | null>(() => loadEntryDraft());
@@ -84,8 +144,13 @@ function OnboardingFlow() {
   const { parseFile, parsing, phase, error: uploadError } = useResumeUpload();
   const createResume = trpc.resume.create.useMutation({ onError });
   const saveProfile = trpc.profile.save.useMutation({ onError });
-  const confirmProfile = trpc.automation.confirmProfile.useMutation({ onError });
-  const connectGmail = trpc.gmail.connect.useMutation({ onSuccess: r => window.location.assign(r.url), onError });
+  const confirmProfile = trpc.automation.confirmProfile.useMutation({
+    onError,
+  });
+  const connectGmail = trpc.gmail.connect.useMutation({
+    onSuccess: r => window.location.assign(r.url),
+    onError,
+  });
   const finishGmail = trpc.gmail.finish.useMutation({
     onSuccess: () => {
       toast.success("Gmail connected.");
@@ -99,6 +164,15 @@ function OnboardingFlow() {
     document.title = "Get started | HexaCV";
   }, []);
 
+  // A new step starts at its heading, for keyboards, screen readers and long phone pages.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    heading.current?.focus();
+  }, [step]);
+
   // Handle Google OAuth return to /onboarding?ticket=...
   const handledOAuth = useRef(false);
   useEffect(() => {
@@ -108,7 +182,12 @@ function OnboardingFlow() {
     if (!user || handledOAuth.current || (!ticket && !result)) return;
     handledOAuth.current = true;
     if (ticket) finishGmail.mutate({ ticket });
-    else toast.error(result === "cancelled" ? "Gmail wasn't connected." : "Gmail couldn't be connected. Try again.");
+    else
+      toast.error(
+        result === "cancelled"
+          ? "Gmail wasn't connected."
+          : "Gmail couldn't be connected. Try again."
+      );
     navigate("/onboarding", { replace: true });
     setStep(4);
   }, [user, search]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -120,7 +199,9 @@ function OnboardingFlow() {
     if (resumes.isLoading) return;
     syncedDraft.current = true;
     setSavingDraft(true);
-    const built = buildResumeFromParsed(draft.parsed as ParsedResume, { isAuthenticated: true });
+    const built = buildResumeFromParsed(draft.parsed as ParsedResume, {
+      isAuthenticated: true,
+    });
     void createResume
       .mutateAsync({
         title: built.title,
@@ -131,7 +212,11 @@ function OnboardingFlow() {
         clearEntryDraft();
         setDraft(null);
         setSelectedResumeId(created.id);
-        await Promise.all([utils.resume.list.invalidate(), utils.profile.invalidate(), utils.automation.invalidate()]);
+        await Promise.all([
+          utils.resume.list.invalidate(),
+          utils.profile.invalidate(),
+          utils.automation.invalidate(),
+        ]);
         toast.success("Your CV draft was saved to your account.");
         setStep(2);
       })
@@ -145,13 +230,18 @@ function OnboardingFlow() {
   useEffect(() => {
     if (hydrated) return;
     const base: CareerProfile = profile.data ?? EMPTY_PROFILE;
-    const cv = resumes.data?.find(r => r.id === (selectedResumeId || resumes.data?.[0]?.id));
+    const cv = resumes.data?.find(
+      r => r.id === (selectedResumeId || resumes.data?.[0]?.id)
+    );
     const parsedFromDraft = draft?.parsed;
 
     if (user && (profile.isLoading || resumes.isLoading)) return;
     if (!user && !parsedFromDraft) return;
 
-    const filled = (cv ? fillBlanks(base, suggestProfile(resumeSections(cv.content))) : null) ?? base;
+    const filled =
+      (cv
+        ? fillBlanks(base, suggestProfile(resumeSections(cv.content)))
+        : null) ?? base;
 
     const summaryName =
       (parsedFromDraft ? summarizeParsed(parsedFromDraft).name : undefined) ??
@@ -173,7 +263,16 @@ function OnboardingFlow() {
         setStep(2);
       }
     }
-  }, [hydrated, user, profile.data, profile.isLoading, resumes.data, resumes.isLoading, draft, selectedResumeId]);
+  }, [
+    hydrated,
+    user,
+    profile.data,
+    profile.isLoading,
+    resumes.data,
+    resumes.isLoading,
+    draft,
+    selectedResumeId,
+  ]);
 
   const handleFile = async (file: File) => {
     const parsed = await parseFile(file);
@@ -203,7 +302,11 @@ function OnboardingFlow() {
       setDraft(null);
       setSelectedResumeId(created.id);
       setHydrated(false);
-      await Promise.all([utils.resume.list.invalidate(), utils.profile.invalidate(), utils.automation.invalidate()]);
+      await Promise.all([
+        utils.resume.list.invalidate(),
+        utils.profile.invalidate(),
+        utils.automation.invalidate(),
+      ]);
       toast.success("CV saved. Check the details we found.");
     }
     setStep(2);
@@ -228,18 +331,34 @@ function OnboardingFlow() {
       window.location.assign(getLoginUrl("/onboarding"));
       return;
     }
-    const targetRoles = rolesText.split(",").map(r => r.trim().slice(0, 60)).filter(Boolean).slice(0, 5);
+    const targetRoles = rolesText
+      .split(",")
+      .map(r => r.trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 5);
     if (!targetRoles.length) {
       toast.error("Add at least one target role.");
       return;
     }
-    const skills = skillsText.split(",").map(s => s.trim().slice(0, 50)).filter(Boolean).slice(0, 40);
+    const skills = skillsText
+      .split(",")
+      .map(s => s.trim().slice(0, 50))
+      .filter(Boolean)
+      .slice(0, 40);
     const currentModes = profile.data?.workModes ?? [];
-    const baseModes = currentModes.length ? currentModes : remote ? [] : (["hybrid", "onsite"] as const);
+    const baseModes = currentModes.length
+      ? currentModes
+      : remote
+        ? []
+        : (["hybrid", "onsite"] as const);
     const workModes = remote
-      ? baseModes.length ? Array.from(new Set([...baseModes, "remote" as const])) : []
+      ? baseModes.length
+        ? Array.from(new Set([...baseModes, "remote" as const]))
+        : []
       : baseModes.filter(m => m !== "remote");
-    const parsedSalary = minSalary.trim() ? Number(minSalary.replace(/[^\d.]/g, "")) : null;
+    const parsedSalary = minSalary.trim()
+      ? Number(minSalary.replace(/[^\d.]/g, ""))
+      : null;
 
     await saveProfile.mutateAsync({
       ...(profile.data ? { ...profile.data } : EMPTY_PROFILE),
@@ -247,19 +366,26 @@ function OnboardingFlow() {
       cities: cities as (typeof CITIES)[number][],
       workModes: [...workModes],
       yearsExperience: years ?? 0,
-      minSalaryLpa: parsedSalary && Number.isFinite(parsedSalary) && parsedSalary > 0 ? parsedSalary : null,
+      minSalaryLpa:
+        parsedSalary && Number.isFinite(parsedSalary) && parsedSalary > 0
+          ? parsedSalary
+          : null,
       skills: skills.length ? skills : (profile.data?.skills ?? []),
     });
     await confirmProfile.mutateAsync();
-    await Promise.all([utils.profile.invalidate(), utils.automation.invalidate(), utils.jobs.invalidate()]);
+    await Promise.all([
+      utils.profile.invalidate(),
+      utils.automation.invalidate(),
+      utils.jobs.invalidate(),
+    ]);
     toast.success("Preferences saved.");
     setStep(4);
   };
 
   if (authLoading || savingDraft) {
     return (
-      <div className="max-w-2xl space-y-4">
-        <h1 className="font-display text-3xl">Setting up your profile…</h1>
+      <div className="max-w-2xl space-y-4" role="status">
+        <h1 className="type-page">Setting up your profile…</h1>
         <Skeleton className="h-48 rounded-2xl" />
       </div>
     );
@@ -268,39 +394,64 @@ function OnboardingFlow() {
   const gmail = overview.data?.gmail;
   const gmailConnected = gmail?.status === "connected";
 
-  return (
-    <div className="max-w-2xl space-y-6 pb-8">
-      <header>
-        <h1 className="font-display text-3xl">Set up HexaCV</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          One profile. Four short steps. Nothing is sent to an employer without your approval.
-        </p>
-      </header>
+  const current = STEPS[step - 1];
+  const hasCv = !!user && (resumes.data?.length ?? 0) > 0;
 
-      {/* Linear step indicator */}
-      <ol className="grid grid-cols-4 gap-1.5 list-none p-0 sm:gap-2" aria-label="Onboarding progress">
+  return (
+    <div className="pb-8">
+      <PageHead
+        title="Set up HexaCV"
+        intro="Four short steps. Nothing goes to an employer without your approval."
+      />
+
+      <ol
+        className="mt-6 grid grid-cols-4 overflow-hidden rounded-xl border border-border bg-card"
+        aria-label="Setup steps"
+      >
         {STEPS.map(item => {
           const done = step > item.id;
           const active = step === item.id;
           return (
-            <li key={item.id} className="min-w-0">
+            <li
+              key={item.id}
+              className="min-w-0 border-l border-border first:border-l-0"
+            >
               <button
                 type="button"
                 onClick={() => (done ? setStep(item.id) : undefined)}
                 disabled={!done && !active}
-                className={`flex w-full min-w-0 flex-col items-start overflow-hidden rounded-xl border px-2.5 py-2 text-left transition-colors sm:px-3 sm:py-2.5 ${
+                aria-current={active ? "step" : undefined}
+                className={cn(
+                  "flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:justify-start sm:gap-3 sm:px-4",
                   active
-                    ? "border-primary bg-primary/5 text-foreground"
+                    ? "bg-primary-soft text-primary-dark"
                     : done
-                      ? "border-border bg-card text-foreground hover:bg-muted"
-                      : "border-border bg-muted/40 text-muted-foreground"
-                }`}
+                      ? "hover:bg-muted"
+                      : "text-muted-foreground"
+                )}
               >
-                <span className="flex items-center gap-1.5 text-xs font-semibold">
-                  {done ? <Check className="h-3.5 w-3.5 text-[color:var(--success)]" aria-hidden /> : `0${item.id}`}
+                <span
+                  className={cn(
+                    "grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : done
+                        ? "bg-primary-soft text-primary-dark"
+                        : "bg-muted"
+                  )}
+                >
+                  {done ? (
+                    <Check className="hx-pop size-4" aria-label="Done" />
+                  ) : (
+                    item.id
+                  )}
                 </span>
-                <span className="mt-0.5 w-full truncate text-xs font-medium sm:hidden">{item.short}</span>
-                <span className="mt-0.5 hidden w-full truncate text-xs font-medium sm:block">{item.title}</span>
+                <span className="text-sm font-semibold sm:hidden">
+                  {item.short}
+                </span>
+                <span className="hidden min-w-0 truncate text-left text-sm font-semibold sm:block">
+                  {item.title}
+                </span>
               </button>
             </li>
           );
@@ -309,280 +460,413 @@ function OnboardingFlow() {
 
       <ParseLoader open={parsing} phase={phase} />
 
-      {/* STEP 1 — CV */}
-      {step === 1 && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
-          <div>
-            <h2 className="font-display text-xl">1. Upload your CV</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              We extract your experience and skills once. No account required to start.
-            </p>
-          </div>
-
-          {user && (resumes.data?.length ?? 0) > 0 && (
-            <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-4">
-              <Label htmlFor="onb-cv">Use an existing saved CV</Label>
-              <select
-                id="onb-cv"
-                className={`${selectClass} w-full`}
-                value={selectedResumeId}
-                onChange={e => setSelectedResumeId(e.target.value)}
-              >
-                {resumes.data!.map(cv => (
-                  <option key={cv.id} value={cv.id}>{cv.title}</option>
-                ))}
-              </select>
-              <Button className="mt-2 h-11 w-full sm:w-auto" onClick={() => setStep(2)}>
-                Continue with this CV
-              </Button>
-            </div>
-          )}
-
-          {draft && !user && (
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-              <p className="font-semibold text-foreground">
-                Draft ready: {draft.name || draft.filename || "Your CV"}
-              </p>
-              {!!draft.sectionsFound?.length && (
-                <p className="mt-0.5 text-muted-foreground">Found: {draft.sectionsFound.join(", ")}</p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button className="h-11" asChild>
-                  <a href={getLoginUrl("/onboarding")}>Sign in to save &amp; continue</a>
-                </Button>
-                <Button variant="outline" className="h-11" asChild>
-                  <Link href="/cv/view?from=draft">Preview draft first</Link>
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button
-              variant={user && (resumes.data?.length ?? 0) > 0 ? "outline" : "accent"}
-              className="h-12 flex-1"
-              disabled={parsing || createResume.isPending}
-              onClick={() => fileInput.current?.click()}
-            >
-              <Upload className="mr-2 h-4 w-4" aria-hidden />
-              {parsing ? "Reading your CV…" : "Upload PDF or Word CV"}
-            </Button>
-            <Button asChild variant="outline" className="h-12">
-              <Link href="/builder/scratch">Write from scratch</Link>
-            </Button>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            accept={RESUME_FILE_ACCEPT}
-            className="hidden"
-            onChange={e => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void handleFile(file);
-            }}
-          />
-          {uploadError && <p role="alert" className="text-sm text-destructive">{uploadError}</p>}
-          <p className="text-xs text-muted-foreground">
-            Prefer LinkedIn text? <Link href="/builder/linkedin" className="text-primary underline">Paste your LinkedIn profile</Link>.
-          </p>
-        </section>
-      )}
-
-      {/* STEP 2 — Confirm Profile */}
-      {step === 2 && (
-        <form onSubmit={handleConfirmProfile} className="space-y-4 rounded-2xl border border-border bg-card p-6">
-          <div>
-            <h2 className="font-display text-xl">2. Confirm your profile</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Check what we read from your CV. Fix anything that doesn't look right.
-            </p>
-          </div>
-
-          {!user && (
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
-              <p className="font-medium text-foreground">Save your draft to continue</p>
-              <p className="mt-1 text-muted-foreground">
-                Your uploaded CV stays safely in this browser until you sign in.
-              </p>
-              <Button asChild className="mt-3 h-11">
-                <a href={getLoginUrl("/onboarding")}>Sign in or create free account</a>
-              </Button>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="onb-name">Full name</Label>
-            <Input id="onb-name" className="h-11" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your name" />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="onb-years">Years of full-time experience</Label>
-            <select
-              id="onb-years"
-              className={`${selectClass} w-full`}
-              value={years ?? ""}
-              onChange={e => setYears(e.target.value === "" ? null : Number(e.target.value))}
-            >
-              <option value="">Choose experience</option>
-              <option value="0">None yet (fresher / student)</option>
-              {Array.from({ length: 15 }, (_, i) => i + 1).map(n => (
-                <option key={n} value={n}>{n} {n === 1 ? "year" : "years"}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="onb-skills">Key skills (separate with commas)</Label>
-            <Input
-              id="onb-skills"
-              className="h-11"
-              value={skillsText}
-              onChange={e => setSkillsText(e.target.value)}
-              placeholder="Excel, SQL, React, Sales, Tally, Digital Marketing…"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button type="submit" variant="accent" className="h-12 px-6">
-              Looks right — continue
-            </Button>
-            <Button type="button" variant="outline" className="h-12" onClick={() => setStep(1)}>
-              Back
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {/* STEP 3 — Preferences */}
-      {step === 3 && (
-        <form onSubmit={handleSavePreferences} className="space-y-4 rounded-2xl border border-border bg-card p-6">
-          <div>
-            <h2 className="font-display text-xl">3. Job preferences</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tell HexaCV which openings to match — across tech, sales, HR, finance or marketing.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="onb-roles">Target roles (up to 5, comma-separated)</Label>
-            <Input
-              id="onb-roles"
-              className="h-11"
-              value={rolesText}
-              onChange={e => setRolesText(e.target.value)}
-              placeholder="Business Analyst, Sales Executive, Frontend Developer, HR Associate"
-            />
-          </div>
-
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">Preferred cities &amp; work mode</legend>
-            <div className="flex flex-wrap gap-2">
-              {CITIES.map(city => (
-                <ToggleChip
-                  key={city}
-                  pressed={cities.includes(city)}
-                  onClick={() => setCities(list => (list.includes(city) ? list.filter(c => c !== city) : [...list, city]))}
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div key={step} className="hx-panel-in min-w-0">
+          {/* STEP 1 — CV */}
+          {step === 1 && (
+            <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
+              <div>
+                <h2
+                  className="type-title outline-none"
+                  ref={heading}
+                  tabIndex={-1}
                 >
-                  {city}
-                </ToggleChip>
-              ))}
-              <ToggleChip pressed={remote} onClick={() => setRemote(v => !v)}>
-                Remote jobs too
-              </ToggleChip>
-            </div>
-          </fieldset>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="onb-salary">Minimum expected annual salary in LPA (optional)</Label>
-            <Input
-              id="onb-salary"
-              className="h-11"
-              inputMode="decimal"
-              value={minSalary}
-              onChange={e => setMinSalary(e.target.value)}
-              placeholder="e.g. 4.5"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button type="submit" variant="accent" className="h-12 px-6" disabled={saveProfile.isPending || confirmProfile.isPending}>
-              {saveProfile.isPending ? "Saving…" : "Save preferences"}
-            </Button>
-            <Button type="button" variant="outline" className="h-12" onClick={() => setStep(2)}>
-              Back
-            </Button>
-          </div>
-        </form>
-      )}
-
-      {/* STEP 4 — Channel selection */}
-      {step === 4 && (
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-6">
-          <div>
-            <h2 className="font-display text-xl">4. Choose how you apply</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pick one or switch anytime. Auto Apply stays off until you explicitly activate it.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="flex items-start gap-3">
-              <Mail className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-foreground">Authorized Gmail Auto Apply</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {gmailConnected
-                    ? `Connected as ${gmail?.email}. HexaCV asks only to send email — never to read your inbox.`
-                    : "Emails go from your own Gmail only to verified application addresses. HexaCV asks only to send — never to read your inbox."}
+                  Start with your CV
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  HexaCV reads it once and fills in the rest. You don't need an
+                  account to start.
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {gmailConnected ? (
-                    <Button asChild variant="accent" className="h-11">
-                      <Link href="/auto-apply">Configure limits &amp; activate</Link>
-                    </Button>
-                  ) : gmail?.available ? (
-                    <Button className="h-11" disabled={connectGmail.isPending} onClick={() => connectGmail.mutate()}>
-                      Connect Gmail
-                    </Button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                      Gmail sending isn't configured on this server yet.
-                    </span>
+              </div>
+
+              {hasCv && (
+                <div className="flex flex-col gap-2 rounded-xl bg-muted p-4">
+                  <Label htmlFor="onb-cv">Use a CV you saved</Label>
+                  <select
+                    id="onb-cv"
+                    className={cn(selectClass, "w-full")}
+                    value={selectedResumeId}
+                    onChange={e => setSelectedResumeId(e.target.value)}
+                  >
+                    {resumes.data!.map(cv => (
+                      <option key={cv.id} value={cv.id}>
+                        {cv.title}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    className="mt-2 h-11 w-full sm:w-auto"
+                    onClick={() => setStep(2)}
+                  >
+                    Continue with this CV
+                  </Button>
+                </div>
+              )}
+
+              {draft && !user && (
+                <div className="rounded-xl bg-highlight-wash p-4 text-[15px]">
+                  <p className="font-semibold text-foreground">
+                    Draft ready: {draft.name || draft.filename || "Your CV"}
+                  </p>
+                  {!!draft.sectionsFound?.length && (
+                    <p className="mt-0.5 text-muted-foreground">
+                      Found: {draft.sectionsFound.join(", ")}
+                    </p>
                   )}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button className="h-11" asChild>
+                      <a href={getLoginUrl("/onboarding")}>
+                        Log in and continue
+                      </a>
+                    </Button>
+                    <Button variant="outline" className="h-11" asChild>
+                      <Link href="/cv/view?from=draft">Preview it first</Link>
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          <div className="rounded-xl border border-border p-4">
-            <div className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--success)]" aria-hidden />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-foreground">Review &amp; apply manually (free)</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Browse matching openings, inspect grounded CV tailoring and track every application. You can turn on Gmail Auto Apply later.
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-input bg-highlight-wash px-5 py-8 text-center">
+                <p className="font-semibold">
+                  {hasCv ? "Or bring a newer one" : "Bring the CV you have"}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button asChild variant="outline" className="h-11">
-                    <Link href="/jobs">Browse matching jobs</Link>
-                  </Button>
-                  <Button asChild variant="ghost" className="h-11">
-                    <Link href="/dashboard">Go to Home</Link>
+                <Button
+                  variant={hasCv ? "outline" : "accent"}
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  disabled={parsing || createResume.isPending}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <Upload aria-hidden />
+                  {parsing ? "Reading your CV…" : "Upload a CV"}
+                </Button>
+                <p className="text-sm text-muted-foreground">
+                  PDF, Word or text
+                </p>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                accept={RESUME_FILE_ACCEPT}
+                className="hidden"
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void handleFile(file);
+                }}
+              />
+              {uploadError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {uploadError}
+                </p>
+              )}
+              <p className="text-[15px] text-muted-foreground">
+                No CV yet?{" "}
+                <Link
+                  href="/builder/scratch"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  Write one
+                </Link>{" "}
+                or{" "}
+                <Link
+                  href="/builder/linkedin"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  paste your LinkedIn profile
+                </Link>
+                .
+              </p>
+            </section>
+          )}
+
+          {/* STEP 2 — Confirm Profile */}
+          {step === 2 && (
+            <form
+              onSubmit={handleConfirmProfile}
+              className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
+            >
+              <div>
+                <h2
+                  className="type-title outline-none"
+                  ref={heading}
+                  tabIndex={-1}
+                >
+                  Check your details
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  This is what we read from your CV. Fix anything that's wrong.
+                </p>
+              </div>
+
+              {!user && (
+                <div className="rounded-xl bg-highlight-wash p-4 text-[15px]">
+                  <p className="font-medium text-foreground">
+                    Log in to keep going
+                  </p>
+                  <p className="mt-1 text-muted-foreground">
+                    Your CV stays in this browser until you do.
+                  </p>
+                  <Button asChild className="mt-3 h-11">
+                    <a href={getLoginUrl("/onboarding")}>Log in or sign up</a>
                   </Button>
                 </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="button" variant="ghost" className="h-11" onClick={() => setStep(3)}>
-              Back to preferences
-            </Button>
-          </div>
-        </section>
-      )}
+              {fullName && (
+                <p className="rounded-xl bg-muted px-4 py-3 text-[15px]">
+                  Name on your CV:{" "}
+                  <strong className="font-semibold">{fullName}</strong>
+                  <span className="block text-sm text-muted-foreground">
+                    You can change it in the CV editor.
+                  </span>
+                </p>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="onb-years">Years of full-time experience</Label>
+                <select
+                  id="onb-years"
+                  className={cn(selectClass, "w-full")}
+                  value={years ?? ""}
+                  onChange={e =>
+                    setYears(
+                      e.target.value === "" ? null : Number(e.target.value)
+                    )
+                  }
+                >
+                  <option value="">Choose experience</option>
+                  <option value="0">None yet (fresher / student)</option>
+                  {Array.from({ length: 15 }, (_, i) => i + 1).map(n => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? "year" : "years"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="onb-skills">
+                  Key skills (separate with commas)
+                </Label>
+                <Input
+                  id="onb-skills"
+                  className="h-11"
+                  value={skillsText}
+                  onChange={e => setSkillsText(e.target.value)}
+                  placeholder="Excel, SQL, React, Sales, Tally, Digital Marketing…"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button type="submit" size="lg">
+                  This is right
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setStep(1)}
+                >
+                  Back
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {/* STEP 3 — Preferences */}
+          {step === 3 && (
+            <form
+              onSubmit={handleSavePreferences}
+              className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
+            >
+              <div>
+                <h2
+                  className="type-title outline-none"
+                  ref={heading}
+                  tabIndex={-1}
+                >
+                  What are you looking for?
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  Any line of work: tech, sales, HR, finance or marketing.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="onb-roles">
+                  Roles you want (up to five, with commas between)
+                </Label>
+                <Input
+                  id="onb-roles"
+                  className="h-11"
+                  value={rolesText}
+                  onChange={e => setRolesText(e.target.value)}
+                  placeholder="Business Analyst, Sales Executive, Frontend Developer, HR Associate"
+                />
+              </div>
+
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">
+                  Cities you would work in
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  {CITIES.map(city => (
+                    <ToggleChip
+                      key={city}
+                      pressed={cities.includes(city)}
+                      onClick={() =>
+                        setCities(list =>
+                          list.includes(city)
+                            ? list.filter(c => c !== city)
+                            : [...list, city]
+                        )
+                      }
+                    >
+                      {city}
+                    </ToggleChip>
+                  ))}
+                  <ToggleChip
+                    pressed={remote}
+                    onClick={() => setRemote(v => !v)}
+                  >
+                    Remote jobs too
+                  </ToggleChip>
+                </div>
+              </fieldset>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="onb-salary">
+                  Lowest yearly pay you would take, in lakh rupees (optional)
+                </Label>
+                <Input
+                  id="onb-salary"
+                  className="h-11"
+                  inputMode="decimal"
+                  value={minSalary}
+                  onChange={e => setMinSalary(e.target.value)}
+                  placeholder="e.g. 4.5"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={saveProfile.isPending || confirmProfile.isPending}
+                >
+                  {saveProfile.isPending ? "Saving…" : "Save and continue"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setStep(2)}
+                >
+                  Back
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {/* STEP 4 — Channel selection */}
+          {step === 4 && (
+            <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
+              <div>
+                <h2
+                  className="type-title outline-none"
+                  ref={heading}
+                  tabIndex={-1}
+                >
+                  Choose how you apply
+                </h2>
+                <p className="mt-1 text-muted-foreground">
+                  Pick one now. You can switch at any time.
+                </p>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="flex flex-col rounded-xl border border-border p-5">
+                  <Search className="size-5 text-primary" aria-hidden />
+                  <h3 className="mt-3 font-semibold">Apply yourself</h3>
+                  <p className="mt-1 text-[15px] text-muted-foreground">
+                    Browse jobs that fit, check your CV for each one, and keep
+                    track of every application. Free.
+                  </p>
+                  <div className="mt-auto pt-5">
+                    <Button asChild className="w-full">
+                      <Link href="/jobs">Browse jobs</Link>
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex flex-col rounded-xl border border-border p-5">
+                  <Mail className="size-5 text-primary" aria-hidden />
+                  <h3 className="mt-3 font-semibold">Auto Apply by email</h3>
+                  <p className="mt-1 text-[15px] text-muted-foreground [overflow-wrap:anywhere]">
+                    {gmailConnected
+                      ? `Connected as ${gmail?.email}. HexaCV can send email and can't read your inbox.`
+                      : "Sends from your own Gmail, only to verified application addresses. It can send email and can't read your inbox."}
+                  </p>
+                  <div className="mt-auto pt-5">
+                    {gmailConnected ? (
+                      <Button asChild variant="outline" className="w-full">
+                        <Link href="/auto-apply">Set limits and turn on</Link>
+                      </Button>
+                    ) : gmail?.available ? (
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        disabled={connectGmail.isPending}
+                        onClick={() => connectGmail.mutate()}
+                      >
+                        Connect Gmail
+                      </Button>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        Gmail sending isn't available here yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep(3)}
+                >
+                  Back
+                </Button>
+                <Button asChild variant="ghost">
+                  <Link href="/dashboard">Go to Home</Link>
+                </Button>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <aside
+          className="rounded-2xl bg-highlight-wash p-6"
+          aria-labelledby="onb-aside"
+        >
+          <current.Art className="hidden lg:block" />
+          <h2 id="onb-aside" className="font-semibold lg:mt-5">
+            {current.aside}
+          </h2>
+          <ul className="mt-3 space-y-2.5 text-[15px]">
+            {current.facts.map(fact => (
+              <li key={fact} className="flex gap-2.5">
+                <Check
+                  className="mt-1 size-4 shrink-0 text-primary"
+                  aria-hidden
+                />
+                {fact}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
     </div>
   );
 }

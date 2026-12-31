@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import FAQSection from "@/components/landing/FAQSection";
-import FeaturesBento from "@/components/landing/FeaturesBento";
 import FinalCTA from "@/components/landing/FinalCTA";
 import HeroSection from "@/components/landing/HeroSection";
 import HowItWorks from "@/components/landing/HowItWorks";
 import PricingSection from "@/components/landing/PricingSection";
 import ProductShowcase from "@/components/landing/ProductShowcase";
-import TrustSection from "@/components/landing/TrustSection";
+import ToolSections from "@/components/landing/ToolSections";
+import ValueStrip from "@/components/landing/ValueStrip";
 import { HOME_META } from "@/lib/marketing";
 import SiteFooter from "@/shared/layout/SiteFooter";
 import SiteHeader from "@/shared/layout/SiteHeader";
@@ -38,9 +38,9 @@ export default function Landing() {
       <SiteHeader variant="scroll-blur" theme={theme} />
       <main id="main">
         <HeroSection />
+        <ValueStrip />
+        <ToolSections />
         <HowItWorks />
-        <FeaturesBento />
-        <TrustSection />
         <ProductShowcase />
         <PricingSection />
         <FAQSection />

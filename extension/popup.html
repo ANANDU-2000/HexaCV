@@ -3,47 +3,85 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HexaCV Co-Pilot</title>
+  <title>HexaCV</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
-  <header class="hdr">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">H</span>
-      <div>
-        <h1>HexaCV Co-Pilot</h1>
-        <p>You review &amp; submit. Zero portal bots.</p>
-      </div>
-    </div>
+  <header>
+    <h1><img src="icons/icon-48.png" width="24" height="24" alt="" /> HexaCV</h1>
+    <a id="openApp" href="https://hexacv.online/dashboard" target="_blank" rel="noopener">Open HexaCV</a>
   </header>
 
-  <main>
-    <section class="actions">
-      <button id="fillBtn" class="btn primary" type="button">Fill form on this page</button>
-      <button id="saveJobBtn" class="btn secondary" type="button">Save job to HexaCV</button>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
+  <main id="home" hidden>
+    <section class="site" aria-label="This page">
+      <span class="tile" id="siteTile" aria-hidden="true"></span>
+      <div>
+        <p id="siteName" class="strong"></p>
+        <p id="siteTitle" class="quiet"></p>
+      </div>
     </section>
 
-    <details class="section" open>
-      <summary>Your profile snapshot</summary>
-      <form id="profileForm" class="fields">
-        <label>Full name <input name="fullName" placeholder="Aarav Nair" /></label>
-        <label>Email <input name="email" type="email" placeholder="aarav@example.com" /></label>
-        <label>Phone <input name="phone" placeholder="+91 98765 43210" /></label>
-        <label>City / location <input name="city" placeholder="Bengaluru, India" /></label>
-        <div class="row2">
-          <label>Experience (yrs) <input name="yearsExperience" placeholder="1" /></label>
-          <label>Expected CTC <input name="expectedCtc" placeholder="6 LPA" /></label>
+    <button id="fillBtn" class="btn primary" type="button">Fill this form</button>
+    <button id="saveJobBtn" class="btn" type="button">Save this job to HexaCV</button>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section id="result" hidden tabindex="-1" aria-labelledby="resultTitle">
+      <div class="done">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 5 5L19 7" pathLength="1" /></svg>
+        <div>
+          <h2 id="resultTitle"></h2>
+          <p id="resultFields"></p>
         </div>
-        <label>Notice period <input name="noticePeriod" placeholder="Immediate / 30 days" /></label>
-        <label>Current / target role <input name="currentRole" placeholder="Business Analyst" /></label>
-        <label>LinkedIn URL <input name="linkedin" placeholder="https://linkedin.com/in/..." /></label>
-        <label>GitHub / Portfolio <input name="portfolio" placeholder="https://..." /></label>
-        <label>Default cover note <textarea name="coverLetter" rows="3" placeholder="Short, honest intro using only your real experience..."></textarea></label>
-        <label>HexaCV app URL <input name="appUrl" placeholder="https://hexacv.online" /></label>
-        <button class="btn outline" type="submit">Save profile locally</button>
-      </form>
-    </details>
+      </div>
+      <div id="leftBlock">
+        <h2 id="leftTitle"></h2>
+        <ul id="leftList"></ul>
+      </div>
+      <p class="reminder">Review every answer before you submit. HexaCV never submits for you.</p>
+    </section>
+
+    <section class="ready" aria-labelledby="readyTitle">
+      <div>
+        <h2 id="readyTitle"></h2>
+        <p id="readyNote" class="quiet"></p>
+      </div>
+      <button id="editBtn" class="link" type="button">Edit details</button>
+    </section>
+  </main>
+
+  <main id="setup" hidden>
+    <h2 id="setupTitle" class="title" tabindex="-1"></h2>
+    <p id="setupNote" class="quiet"></p>
+    <form id="profileForm">
+      <fieldset data-step="1">
+        <legend class="sr">About you</legend>
+        <label>Full name <input name="fullName" autocomplete="name" required /></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Phone <input name="phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" /></label>
+        <label>City <input name="city" placeholder="Bengaluru, India" /></label>
+      </fieldset>
+      <fieldset data-step="2">
+        <legend class="sr">Your work</legend>
+        <label>Current or target role <input name="currentRole" placeholder="Business analyst" /></label>
+        <div class="two">
+          <label>Years of experience <input name="yearsExperience" inputmode="decimal" placeholder="1" /></label>
+          <label>Notice period <input name="noticePeriod" placeholder="30 days" /></label>
+        </div>
+        <label>Expected pay <input name="expectedCtc" placeholder="6 LPA" /></label>
+        <label>LinkedIn <input name="linkedin" type="url" placeholder="https://linkedin.com/in/…" /></label>
+        <label>Website or portfolio <input name="portfolio" type="url" placeholder="https://…" /></label>
+        <label>CV you are using <input name="resumeName" placeholder="Asha-Rao-CV.pdf" aria-describedby="cvHint" /></label>
+        <p id="cvHint" class="quiet hint">Only a reminder. You attach the file yourself.</p>
+        <label>Cover note <textarea name="coverLetter" rows="3" placeholder="A short, true introduction"></textarea></label>
+        <label>HexaCV address <input name="appUrl" type="url" /></label>
+      </fieldset>
+      <p id="formError" role="alert"></p>
+      <div class="two">
+        <button id="backBtn" class="btn" type="button">Back</button>
+        <button id="nextBtn" class="btn primary" type="submit"></button>
+      </div>
+    </form>
+    <p class="quiet privacy">These details stay in this browser. HexaCV reads a form only when you press Fill this form.</p>
   </main>
 
   <script src="popup.js"></script>

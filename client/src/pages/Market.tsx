@@ -115,7 +115,7 @@ function Measure({ name, value, share, strong = false }: { name: string; value: 
         <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{value}</span>
       </span>
       <span className="mt-2 block h-1.5 rounded-full bg-muted" aria-hidden>
-        <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.round(share * 100)}%` }} />
+        <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round(share * 100)}%` }} />
       </span>
     </>
   );

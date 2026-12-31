@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Layers } from "lucide-react";
+import Brand from "@/shared/ui/Brand";
 import { openConsentBanner, analyticsAvailable } from "@/lib/analytics";
 import { RESOURCES } from "./navLinks";
 
@@ -9,9 +9,9 @@ const GROUPS: { title: string; links: Item[] }[] = [
   {
     title: "Product",
     links: [
-      { label: "Verified jobs", href: "/jobs" },
+      { label: "Find jobs", href: "/jobs" },
       { label: "AI resume builder", href: "/ai-resume-builder" },
-      { label: "Auto Apply & Gmail", href: "/auto-apply" },
+      { label: "Auto Apply", href: "/auto-apply" },
       { label: "Application tracker", href: "/job-application-tracker" },
       { label: "Hiring snapshot", href: "/market" },
       { label: "Career assistant", href: "/assistant" },
@@ -46,27 +46,24 @@ const GROUPS: { title: string; links: Item[] }[] = [
 ];
 
 const linkClass =
-  "flex min-h-7 items-center text-[12.5px] text-muted-foreground no-underline transition-colors hover:text-foreground";
+  "flex min-h-8 items-center text-sm pointer-coarse:min-h-11 text-muted-foreground no-underline transition-colors hover:text-foreground";
 
 export default function SiteFooter() {
   return (
     <footer aria-label="Site footer" className="border-t border-border-subtle bg-surface-warm text-foreground">
-      <div className="mx-auto max-w-[1080px] px-5 py-12 sm:px-8">
-        <div className="grid gap-10 border-b border-border/60 pb-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
+      <div className="mx-auto max-w-[1200px] px-5 py-12 sm:px-8">
+        <div className="grid gap-10 border-b border-border pb-10 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
           <div>
-            <Link href="/" className="apple-press inline-flex items-center gap-2 no-underline">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-foreground text-background" aria-hidden>
-                <Layers className="h-3.5 w-3.5" strokeWidth={2} />
-              </span>
-              <span className="font-display text-[15px] font-semibold tracking-[-0.02em] text-foreground">HexaCV</span>
+            <Link href="/" aria-label="HexaCV home" className="hx-press inline-flex min-h-11 items-center no-underline">
+              <Brand />
             </Link>
-            <p className="mt-3 max-w-[230px] text-[12.5px] leading-relaxed text-muted-foreground">
-              We find &amp; apply honestly through your own Gmail. You stay ready for the interview call.
+            <p className="mt-3 max-w-[26ch] text-sm leading-relaxed text-muted-foreground">
+              Find suitable work, prepare honest applications and keep every step in one place.
             </p>
           </div>
           {GROUPS.map(group => (
             <nav key={group.title} aria-label={group.title}>
-              <h2 className="mb-2.5 text-[12px] font-semibold tracking-[-0.01em] text-foreground">{group.title}</h2>
+              <h2 className="mb-2 text-sm font-semibold text-foreground">{group.title}</h2>
               <div className="space-y-0.5">
                 {group.links.map(link =>
                   link.external ? (
@@ -88,7 +85,7 @@ export default function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-5 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-5 text-[13px] text-muted-foreground">
           <p>Copyright © {new Date().getFullYear()} HexaStack Solutions. All rights reserved.</p>
           <p>Built for early-career candidates across India.</p>
         </div>

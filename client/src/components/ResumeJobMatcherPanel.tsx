@@ -7,8 +7,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelectResume }: CvToolProps) {
-  const [chosen, setChosen] = useState(activeResumeId);
-  const cvId = pickCv(chosen, resumes);
+  const cvId = pickCv(activeResumeId, resumes);
   const [job, setJob] = useState("");
   const [country, setCountry] = useState("");
   const [title, setTitle] = useState("");
@@ -42,7 +41,7 @@ export default function ResumeJobMatcherPanel({ resumes, activeResumeId, onSelec
             resumes={resumes}
             value={cvId}
             onChange={id => {
-              setChosen(id);
+              setResult(null); // it was about the other CV
               onSelectResume(id);
             }}
           />

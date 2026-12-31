@@ -10,7 +10,7 @@ import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { CITIES, EDUCATION_LABEL, EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATES, WORK_MODES, type CareerProfile } from "@shared/jobs";
 import { SKILL_NAMES, canonicalSkill } from "@shared/skills";
-import { X } from "lucide-react";
+import { CheckCircle2, CircleDashed, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -55,7 +55,40 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
     onError: error => toast.error(error.message),
   });
 
+  const parts: [string, boolean][] = [
+    ["Headline", !!form.headline.trim()],
+    ["Skills", form.skills.length > 0],
+    ["Experience", form.yearsExperience !== null],
+    ["Target roles", !!roles.trim()],
+    ["Where", form.cities.length > 0 || form.states.length > 0 || form.workModes.length > 0],
+  ];
+  const filled = parts.filter(([, done]) => done).length;
+
   return (
+    <>
+    <section aria-label="Profile progress" className="mt-6 rounded-2xl border border-border bg-highlight-wash p-5">
+      <p className="font-semibold">
+        {filled === parts.length ? "Everything matching needs is here" : `${filled} of ${parts.length} parts matching uses are filled in`}
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {parts.map(([name, done]) => {
+          const Icon = done ? CheckCircle2 : CircleDashed;
+          return (
+            <li key={name} className={done ? "flex items-center gap-1.5" : "flex items-center gap-1.5 text-muted-foreground"}>
+              <Icon className={done ? "size-4 text-primary" : "size-4"} aria-hidden /> {name}
+              <span className="sr-only">{done ? ", filled in" : ", empty"}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Education history, projects and links live in{" "}
+        <Link href="/cv" className="font-medium text-primary underline">
+          your CV
+        </Link>
+        .
+      </p>
+    </section>
     <form
       className="mt-8 [&_input]:scroll-mb-40 [&_select]:scroll-mb-40"
       onSubmit={event => {
@@ -106,7 +139,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
               key={name}
               type="button"
               onClick={() => update({ skills: form.skills.filter(s => s !== name) })}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-soft px-4 text-sm font-medium text-accent-ink hover:bg-destructive-soft hover:text-destructive"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary-soft px-4 text-sm font-medium text-primary-dark hover:bg-destructive-soft hover:text-destructive"
               aria-label={`Remove ${name}`}
             >
               {name} <X className="h-3.5 w-3.5" />
@@ -235,6 +268,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
         </Button>
       </div>
     </form>
+    </>
   );
 }
 

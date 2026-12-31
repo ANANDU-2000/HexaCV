@@ -171,24 +171,27 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       <MinimalHeader />
       <div className="grid flex-1 lg:grid-cols-2">
       {/* What the account is for, beside the form on wide screens. */}
-      <aside className="hidden flex-col justify-center bg-[#1D1D1F] px-12 py-16 text-white lg:flex xl:px-20">
-        <p className="max-w-md font-display text-4xl font-extrabold text-balance">One place for your whole job search.</p>
-        <ul className="mt-8 max-w-md space-y-4 text-lg text-white/85">
+      <aside className="hidden flex-col justify-center dark relative isolate overflow-hidden bg-background px-12 py-16 text-foreground lg:flex xl:px-20">
+        <svg viewBox="0 0 600 900" preserveAspectRatio="none" className="absolute inset-0 -z-10 h-full w-full" aria-hidden focusable="false">
+          <path d="M0 860 600 640" fill="none" stroke="var(--primary)" strokeWidth="26" vectorEffect="non-scaling-stroke" opacity=".22" />
+        </svg>
+        <p className="type-section max-w-md">One place for your whole job search.</p>
+        <ul className="mt-8 max-w-md space-y-4 text-lg text-foreground/90">
           {ACCOUNT_USES.map(line => (
             <li key={line} className="flex gap-3">
-              <Check aria-hidden className="mt-1 h-5 w-5 shrink-0" />
+              <Check aria-hidden className="mt-1 h-5 w-5 shrink-0 text-primary" />
               {line}
             </li>
           ))}
         </ul>
-        <p className="mt-10 text-sm text-white/70">Nothing is sent to an employer without you.</p>
+        <p className="mt-10 text-sm text-muted-foreground">Nothing is sent to an employer without you.</p>
       </aside>
       <main className="flex items-center justify-center px-4 py-10 sm:px-6">
-        <div className="w-full max-w-[440px] sm:rounded-lg sm:border sm:border-border sm:bg-card sm:px-7 sm:py-10">
-          <h1 className="mb-3 text-center font-display text-2xl font-semibold tracking-tight text-foreground">
+        <div className="w-full max-w-[400px]">
+          <h1 className="type-page mb-2">
             {isSignUp ? "Create your account" : "Welcome back"}
           </h1>
-          <p className="mb-7 text-center text-sm leading-relaxed text-muted-foreground">
+          <p className="mb-7 text-base text-muted-foreground">
             {isSignUp
               ? "Free to start. Drafts on this device move to your account."
               : "Drafts on this device move to your account when you log in."}
@@ -205,7 +208,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             variant="outline"
             disabled={busy}
             onClick={withGoogle}
-            className="min-h-11 w-full rounded-md border-border bg-card font-semibold text-foreground"
+            className="h-12 w-full text-base"
           >
             Continue with Google
           </Button>
@@ -249,7 +252,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                   <button
                     type="button"
                     onClick={resetPassword}
-                    className="-my-2 inline-flex min-h-9 items-center text-xs font-semibold text-primary hover:underline"
+                    className="-my-3 inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -274,7 +277,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             <Button
               type="submit"
               disabled={busy}
-              className="min-h-11 w-full rounded-full bg-accent-warm text-[15px] font-bold text-white hover:bg-accent-warm/90"
+              className="h-12 w-full text-base"
             >
               {isSignUp ? "Create account" : "Log in"}
             </Button>
@@ -283,7 +286,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           <Button
             type="button"
             variant="ghost"
-            className="mt-3 min-h-11 w-full rounded-md font-semibold text-foreground"
+            className="mt-3 h-12 w-full text-base"
             onClick={() => setLocation(guestHref(redirect))}
           >
             Continue as guest
@@ -295,7 +298,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             </p>
           )}
 
-          <p className="mt-6 text-center text-[13px] text-muted-foreground">
+          <p className="mt-6 text-center text-[15px] text-muted-foreground">
             {isSignUp ? "Already have an account? " : "Don't have an account? "}
             <Link
               href={`${isSignUp ? "/login" : "/register"}${window.location.search}`}
@@ -305,7 +308,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             </Link>
           </p>
 
-          <p className="mt-5 text-center text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-5 text-center text-[13px] leading-relaxed text-muted-foreground">
             By continuing, you agree to HexaCV&apos;s{" "}
             <Link href="/terms" className="underline">
               Terms

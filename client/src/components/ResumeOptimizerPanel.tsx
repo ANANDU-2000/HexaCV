@@ -36,8 +36,7 @@ async function copy(text: string) {
 }
 
 export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelectResume }: CvToolProps) {
-  const [chosen, setChosen] = useState(activeResumeId);
-  const cvId = pickCv(chosen, resumes);
+  const cvId = pickCv(activeResumeId, resumes);
   const [job, setJob] = useState("");
   const [country, setCountry] = useState("");
   const [title, setTitle] = useState("");
@@ -73,7 +72,7 @@ export default function ResumeOptimizerPanel({ resumes, activeResumeId, onSelect
             resumes={resumes}
             value={cvId}
             onChange={id => {
-              setChosen(id);
+              setResult(null); // it was about the other CV
               onSelectResume(id);
             }}
           />
@@ -127,15 +126,15 @@ function Suggestions({ result }: { result: any }) {
                     </Badge>
                   )}
                 </div>
-                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="border-l-2 border-border pl-3">
-                    <dt className="text-muted-foreground">Now</dt>
-                    <dd className="mt-1 break-words">{rewrite.currentText}</dd>
+                <dl className="mt-3 grid gap-px overflow-hidden rounded-xl border border-border bg-border text-sm sm:grid-cols-2">
+                  <div className="bg-card p-4">
+                    <dt className="font-medium text-muted-foreground">Your line now</dt>
+                    <dd className="mt-1.5 break-words leading-relaxed">{rewrite.currentText}</dd>
                   </div>
                   {rewrite.suggestedText && (
-                    <div className="border-l-2 border-success pl-3">
-                      <dt className="text-muted-foreground">Suggested</dt>
-                      <dd className="mt-1 break-words">{rewrite.suggestedText}</dd>
+                    <div className="bg-highlight-wash p-4">
+                      <dt className="font-medium text-primary-dark">Suggested</dt>
+                      <dd className="mt-1.5 break-words leading-relaxed">{rewrite.suggestedText}</dd>
                     </div>
                   )}
                 </dl>

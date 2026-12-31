@@ -1,18 +1,17 @@
+import { Link } from "wouter";
 import { HOME_FAQ } from "@/lib/marketing";
 import LandingFaq from "./LandingFaq";
 import { block, h2, textLink } from "./styles";
 
 export default function FAQSection() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="border-t border-border bg-background">
-      <div className={`${block} max-w-[760px]`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="faq-title" className={h2}>Honest answers</h2>
-          <a href="/contact" className={textLink}>Ask us something else →</a>
+    <section id="faq" aria-labelledby="faq-title" className="scroll-mt-16 border-t border-border bg-background">
+      <div className={`${block} grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]`}>
+        <div>
+          <h2 id="faq-title" className={h2}>Questions people ask first</h2>
+          <Link href="/contact" className={`mt-3 ${textLink}`}>Ask us something else</Link>
         </div>
-        <div className="mt-8">
-          <LandingFaq items={HOME_FAQ} />
-        </div>
+        <LandingFaq items={HOME_FAQ} />
       </div>
     </section>
   );

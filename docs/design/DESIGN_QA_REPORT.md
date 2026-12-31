@@ -1,5 +1,7 @@
 # Design QA report
 
+> Replaced on 30 December 2026 by [HEXACV_VISUAL_QA_REPORT.md](HEXACV_VISUAL_QA_REPORT.md). Kept for its history.
+
 30 December 2026, branch `feat/design-system`, from `main` at `08d8b4d`.
 
 Plan: [design system](HEXACV_DESIGN_SYSTEM.md), [wireframes](PAGE_WIREFRAMES.md), [motion](INTERACTION_AND_MOTION_SPEC.md), [Refero ledger](REFERO_RESEARCH_LEDGER.md).

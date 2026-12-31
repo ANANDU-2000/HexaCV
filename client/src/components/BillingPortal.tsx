@@ -84,7 +84,7 @@ export default function BillingPortal() {
                 <label
                   key={plan.tier}
                   className={`flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
-                    chosen?.tier === plan.tier ? "border-primary bg-accent-soft" : "border-border hover:bg-muted"
+                    chosen?.tier === plan.tier ? "border-primary bg-primary-soft" : "border-border hover:bg-muted"
                   }`}
                 >
                   <input type="radio" name="tier" className="mt-0.5 size-5 shrink-0 accent-primary" checked={chosen?.tier === plan.tier} onChange={() => setTier(plan.tier)} />

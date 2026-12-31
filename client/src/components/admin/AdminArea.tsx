@@ -62,7 +62,7 @@ export default function AdminArea() {
     <div className="mx-auto w-full max-w-[1080px] space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border-subtle pb-4">
         <div>
-          <p className="text-[12px] font-medium text-muted-foreground">HexaCV Admin · {currentMeta.group}</p>
+          <p className="text-xs font-medium text-muted-foreground">HexaCV Admin · {currentMeta.group}</p>
           <h1 className="mt-0.5 font-display text-[28px] font-semibold tracking-[-0.03em] text-foreground">
             {currentMeta.label}
           </h1>
@@ -70,7 +70,7 @@ export default function AdminArea() {
         {tab !== "config" && (
           <Link
             href="/admin?tab=config"
-            className="apple-pill inline-flex h-8 items-center border border-border bg-card px-3.5 text-[12.5px] font-medium text-foreground no-underline hover:bg-muted"
+            className="rounded-lg inline-flex h-9 pointer-coarse:h-11 items-center border border-border bg-card px-3.5 text-[13px] font-medium text-foreground no-underline hover:bg-muted"
           >
             Config &amp; API Keys
           </Link>
@@ -86,7 +86,7 @@ export default function AdminArea() {
               key={item.id}
               href={`/admin?tab=${item.id}`}
               aria-current={active ? "page" : undefined}
-              className={`apple-pill inline-flex h-9 shrink-0 items-center gap-1.5 px-3.5 text-[13px] font-medium no-underline ${
+              className={`rounded-lg inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1.5 px-3.5 text-[13px] font-medium no-underline ${
                 active
                   ? "bg-foreground text-background"
                   : "border border-border-subtle bg-card text-muted-foreground hover:text-foreground"
@@ -99,7 +99,7 @@ export default function AdminArea() {
         })}
       </nav>
 
-      <div key={tab} className="apple-panel-in min-w-0">
+      <div key={tab} className="hx-panel-in min-w-0">
         <View />
       </div>
     </div>

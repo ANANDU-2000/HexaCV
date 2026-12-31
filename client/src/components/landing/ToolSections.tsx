@@ -1,96 +1,104 @@
-/** One section per tool. Each has the shape its demonstration needs. */
+/** The six tools as alternating rows: what it does, beside the real piece of interface that does it. */
 import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { Link } from "wouter";
-import { EvidenceDemo, InterviewDemo, PlanDemo, TailorDemo, TrackerDemo } from "./demos";
+import { AssistantDemo, EvidenceDemo, InterviewDemo, PlanDemo, TailorDemo, TrackerDemo } from "./demos";
 import ScrollReveal from "./ScrollReveal";
-import { block, h2, lead, textLink } from "./styles";
+import { h2, lead, textLink, wrap } from "./styles";
 
-function Demo({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <ScrollReveal className={className}>
-      <figure className="m-0 rounded-2xl border border-border bg-card p-5 shadow-float sm:p-8">
-        {children}
-        <figcaption className="mt-5 text-sm text-muted-foreground">Example data</figcaption>
-      </figure>
-    </ScrollReveal>
-  );
-}
+type Tool = {
+  id: string;
+  title: string;
+  text: string;
+  points: string[];
+  link: { href: string; label: string };
+  demo: ReactNode;
+};
+
+const TOOLS: Tool[] = [
+  {
+    id: "job-matching",
+    title: "Know where you stand before you apply",
+    text: "Location, work mode, experience and named skills are compared with your profile. You see the evidence, never a made-up percentage.",
+    points: ["Good fit, some gaps, or more information needed", "Unknown requirements stay marked as unknown", "Every listing links to its original page"],
+    link: { href: "/jobs", label: "Browse jobs" },
+    demo: <EvidenceDemo />,
+  },
+  {
+    id: "resume",
+    title: "Better wording, the same facts",
+    text: "Each suggestion sits beside your own line. Keep whichever is true to you, and dismiss the rest.",
+    points: ["Skills and numbers you never wrote are dropped", "Your original CV stays as it was", "Download as PDF or Word"],
+    link: { href: "/resume-tailoring", label: "How tailoring works" },
+    demo: <TailorDemo />,
+  },
+  {
+    id: "applications",
+    title: "One list from first draft to offer",
+    text: "Each application keeps its stage, dates, notes and the CV you used, so you know what to do next.",
+    points: ["Auto Apply emails suitable jobs from your own Gmail, only if you turn it on", "Applications on company websites are always yours to submit", "Follow-up dates appear on your home screen"],
+    link: { href: "/job-application-tracker", label: "About the tracker" },
+    demo: <TrackerDemo />,
+  },
+  {
+    id: "assistant",
+    title: "Ask, and get an answer about you",
+    text: "The assistant reads your profile, your CV and the listings on HexaCV before it answers.",
+    points: ["Job cards come from real listings, with their source", "It says when it doesn't know"],
+    link: { href: "/assistant", label: "Open the assistant" },
+    demo: <AssistantDemo />,
+  },
+  {
+    id: "interview",
+    title: "Practise the answer, not the script",
+    text: "Take one question at a time, write your answer, then see what worked and what to add.",
+    points: ["Technical, HR and behavioural questions", "Practice feedback, not a prediction"],
+    link: { href: "/interview", label: "Practise an interview" },
+    demo: <InterviewDemo />,
+  },
+  {
+    id: "career-growth",
+    title: "Turn a missing skill into a plan",
+    text: "See which skills your saved jobs keep asking for, then get steps for one of them over 30, 60 and 90 days.",
+    points: ["Gaps come from jobs you chose", "Tick off each step as you finish it"],
+    link: { href: "/gaps", label: "Find your skill gaps" },
+    demo: <PlanDemo />,
+  },
+];
 
 export default function ToolSections() {
   return (
-    <>
-      <section id="resume" aria-labelledby="resume-title" className="border-y border-border bg-muted">
-        <div className={block}>
-          <div className="grid gap-x-16 gap-y-4 lg:grid-cols-2 lg:items-end">
-            <h2 id="resume-title" className={h2}>Better wording. The same facts.</h2>
-            <div>
-              <p className="type-lead">
-                See each suggestion beside your own line and keep whichever is true to you. A skill or number you never
-                wrote is dropped before you see it.
-              </p>
-              <Link href="/resume-tailoring" className={textLink}>How tailoring works</Link>
+    <section id="features" aria-labelledby="features-title" className="scroll-mt-16 bg-background pb-8 md:pb-12">
+      <div className={`${wrap} pt-16 md:pt-24`}>
+        <h2 id="features-title" className={h2}>One workspace for the whole search</h2>
+        <p className={lead}>Try the panels below. They are the app's own interface, filled with example data.</p>
+      </div>
+      {TOOLS.map((tool, i) => {
+        const flip = i % 2 === 1;
+        return (
+          <div key={tool.id} id={tool.id} className={`${wrap} grid scroll-mt-16 items-center gap-x-16 gap-y-8 py-10 md:py-12 lg:grid-cols-2`}>
+            <div className={flip ? "lg:order-2" : ""}>
+              <h3 className="text-[1.625rem] font-bold leading-tight tracking-[-0.025em] text-balance md:text-[2rem]">{tool.title}</h3>
+              <p className="type-lead mt-3 max-w-[52ch]">{tool.text}</p>
+              <ul className="mt-5 list-none space-y-2.5 text-base">
+                {tool.points.map(point => (
+                  <li key={point} className="flex items-start gap-2.5">
+                    <Check className="mt-1 size-4 shrink-0 text-primary" strokeWidth={2.5} aria-hidden />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <Link href={tool.link.href} className={`mt-4 ${textLink}`}>{tool.link.label}</Link>
             </div>
+            <ScrollReveal className="min-w-0">
+              <figure className={`m-0 rounded-3xl p-3 sm:p-8 ${flip ? "bg-muted" : "bg-primary-soft"}`}>
+                <div className="rounded-2xl border border-border bg-card p-5 shadow-float sm:p-6">{tool.demo}</div>
+                <figcaption className="mt-3 text-center text-[13px] text-muted-foreground">Example data</figcaption>
+              </figure>
+            </ScrollReveal>
           </div>
-          <Demo className="mt-10"><TailorDemo /></Demo>
-        </div>
-      </section>
-
-      <section id="jobs" aria-labelledby="jobs-title" className={`${block} grid items-center gap-x-16 gap-y-10 lg:grid-cols-2`}>
-        <div className="lg:order-2">
-          <h2 id="jobs-title" className={h2}>Know where you stand before you apply.</h2>
-          <p className={lead}>
-            Location, work mode, experience and named skills are compared with your profile. You see what fits and what
-            doesn't, with no made-up percentage.
-          </p>
-          <div className="mt-2 flex flex-wrap gap-x-6">
-            <Link href="/jobs" className={textLink}>Browse jobs</Link>
-            <Link href="/market" className={textLink}>See who is hiring</Link>
-          </div>
-        </div>
-        <Demo><EvidenceDemo /></Demo>
-      </section>
-
-      <section id="applications" aria-labelledby="applications-title" className="border-t border-border">
-        <div className={block}>
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 id="applications-title" className={h2}>One list from first draft to offer.</h2>
-            <p className="type-lead mx-auto mt-4 max-w-[38rem]">
-              Each application keeps its stage, dates, notes and the exact CV you sent. Auto Apply can email suitable
-              jobs from your own Gmail, within limits you set, and only if you turn it on.
-            </p>
-            <Link href="/job-application-tracker" className={textLink}>About the tracker</Link>
-          </div>
-          <Demo className="mx-auto mt-8 max-w-4xl"><TrackerDemo /></Demo>
-        </div>
-      </section>
-
-      <section aria-label="Interviews and skills" className="border-y border-border bg-muted">
-        <div className={`${block} grid gap-x-16 gap-y-16 lg:grid-cols-2`}>
-          {[
-            {
-              id: "interview",
-              name: "Practise the answer, not the script.",
-              text: "Write your answer, then see what worked and what to add. It is practice feedback, not a prediction.",
-              link: { href: "/interview", label: "Practise an interview" },
-              demo: <InterviewDemo />,
-            },
-            {
-              id: "career-growth",
-              name: "Turn a missing skill into a plan.",
-              text: "See which skills your saved jobs keep asking for, then get steps for one of them over 30, 60 and 90 days.",
-              link: { href: "/gaps", label: "Find your skill gaps" },
-              demo: <PlanDemo />,
-            },
-          ].map(tool => (
-            <div key={tool.id} id={tool.id} className="flex scroll-mt-20 flex-col">
-              <h2 className="text-3xl font-medium leading-tight tracking-[-0.03em] text-balance md:text-4xl">{tool.name}</h2>
-              <p className="type-lead mt-3">{tool.text}</p>
-              <Link href={tool.link.href} className={`mb-6 self-start ${textLink}`}>{tool.link.label}</Link>
-              <Demo>{tool.demo}</Demo>
-            </div>
-          ))}
-        </div>
-      </section>
-    </>
+        );
+      })}
+    </section>
   );
 }

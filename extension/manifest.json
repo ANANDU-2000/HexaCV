@@ -1,14 +1,29 @@
 {
   "manifest_version": 3,
-  "name": "HexaCV Co-Pilot — Application Autofill",
-  "version": "0.1.0",
-  "description": "Fill job application forms with your verified HexaCV profile. Never auto-submits, never stores portal passwords, and never bypasses CAPTCHAs.",
-  "permissions": ["activeTab", "storage", "scripting"],
+  "name": "HexaCV: fill job applications",
+  "version": "0.2.0",
+  "description": "Fills empty fields in a job application with details you saved. You check them and submit yourself.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "HexaCV Co-Pilot"
+    "default_title": "HexaCV",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
   },
   "background": {
     "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   }
 }
