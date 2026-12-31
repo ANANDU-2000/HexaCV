@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import GroundingProof from "@/components/landing/GroundingProof";
+import NightRun from "@/components/landing/NightRun";
 import LandingFaq from "@/components/landing/LandingFaq";
 import OutputPreviewRow from "@/components/landing/OutputPreviewRow";
 import ResumeStart from "@/components/landing/ResumeStart";
@@ -17,6 +18,8 @@ import { Button } from "@/shared/ui/button";
 
 /** The piece of the product each page is about. */
 const DEMO: Record<string, ReactNode> = {
+  "/auto-apply-jobs": <NightRun />,
+  "/guides/not-getting-interview-calls": <MatchDemo />,
   "/ai-resume-builder": <TailorDemo />,
   "/resume-tailoring": <TailorDemo />,
   "/software-engineer-resume": <TailorDemo />,
@@ -59,7 +62,7 @@ export default function SeoPage({ page }: { page: Page }) {
               </div>
               <figure className="m-0 rounded-3xl bg-primary-soft p-3 sm:p-8">
                 <div className="rounded-2xl border border-border bg-card p-5 shadow-float sm:p-6">{DEMO[page.path] ?? <EvidenceDemo />}</div>
-                <figcaption className="mt-3 text-center text-[13px] text-muted-foreground">The app's own interface, with example data</figcaption>
+                <figcaption className="mt-3 text-center text-[13px] text-muted-foreground">{page.path === "/auto-apply-jobs" ? "Example data. Interviews are not guaranteed." : "The app's own interface, with example data"}</figcaption>
               </figure>
             </div>
           </div>

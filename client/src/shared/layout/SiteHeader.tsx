@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { ChevronDown, Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Brand from "@/shared/ui/Brand";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import MobileNavigation from "./MobileNavigation";
-import { NAV_LINKS, RESOURCES } from "./navLinks";
+import { NAV_LINKS } from "./navLinks";
 
 export function SiteBrand({ onClick, intro }: { onClick?: () => void; intro?: boolean }) {
   return (
@@ -17,28 +16,7 @@ export function SiteBrand({ onClick, intro }: { onClick?: () => void; intro?: bo
 }
 
 const navItem =
-  "hx-press relative inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:text-foreground data-[state=open]:text-foreground";
-
-/** Guides behind one menu, so the bar stays short. The links are in the footer too, for search engines. */
-function ResourcesMenu() {
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger className={`group ${navItem}`}>
-        Resources
-        <ChevronDown className="size-4 transition-transform duration-150 group-data-[state=open]:rotate-180" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" sideOffset={8} className="grid w-[30rem] grid-cols-2 gap-0.5 rounded-2xl p-2">
-        {RESOURCES.map(link => (
-          <DropdownMenuItem key={link.href} asChild>
-            <a href={link.href} className="flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-medium text-foreground no-underline">
-              {link.label}
-            </a>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+  "hx-press relative inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:text-foreground";
 
 /** Tracks home-page section visibility for active nav state. */
 function useSectionOnScreen(active: boolean) {
@@ -104,7 +82,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
         className={`${overlay ? "fixed" : "sticky"} left-0 right-0 top-0 z-50 border-b transition-all duration-300 ${
           clear
             ? "border-transparent bg-transparent"
-            : "hx-glass border-[color:var(--border-subtle)]"
+            : "border-[color:var(--border-subtle)] bg-background"
         }`}
       >
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
@@ -121,7 +99,6 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
                 {link.label}
               </a>
             ))}
-            <ResourcesMenu />
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -145,7 +122,7 @@ export default function SiteHeader({ variant = "solid", showAuth = true, theme }
                   Sign in
                 </Link>
                 <Button asChild className="text-[15px]">
-                  <Link href="/register">Join now</Link>
+                  <Link href="/onboarding">Start free</Link>
                 </Button>
               </>
             )}

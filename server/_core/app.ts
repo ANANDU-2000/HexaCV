@@ -16,6 +16,7 @@ import { reportClientError, reportServerError } from "./errorReporter";
 import { handleJobRefresh } from "../jobs/cronRoute";
 import { registerGmailCallback } from "../gmail/routes";
 import { loadRuntimeConfig } from "../config/runtimeConfig";
+import { registerLogos } from "../logo";
 
 export type CreateAppOptions = {
   /** Serve Vite `dist/public` SPA (local/Render). Off on Vercel (static CDN). */
@@ -57,6 +58,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
+
+  registerLogos(app);
 
   // Load Firestore-backed runtime config/keys (30s TTL, zero-downtime fallback to process.env).
   app.use("/api", (_req, _res, next) => {

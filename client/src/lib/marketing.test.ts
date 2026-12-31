@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOME_FAQ, HOME_META, SEO_PAGES, seoPage } from "./marketing";
+import { HOME_FAQ, HOME_META, PRICING_FAQ, SEO_PAGES, seoPage } from "./marketing";
 
 describe("public page copy", () => {
   const metas = [HOME_META, ...SEO_PAGES];
@@ -25,7 +25,7 @@ describe("public page copy", () => {
   });
 
   it("never promises a job or an interview", () => {
-    const all = JSON.stringify([HOME_FAQ, SEO_PAGES]).toLowerCase();
+    const all = JSON.stringify([HOME_FAQ, PRICING_FAQ, SEO_PAGES]).toLowerCase();
     for (const claim of ["guaranteed", "get hired", "land your dream", "100%"]) {
       expect(all).not.toContain(claim);
     }

@@ -34,3 +34,23 @@ export function headline({ sent, next, needYou, found, suitable, zone, now }: Da
   if (!suitable) return { lead: "Nothing suitable right now,", next: "so nothing was sent." };
   return { lead: "Nothing is waiting to go.", next: "The agent checks every few minutes." };
 }
+
+/** A row's time and the day it belongs to, on two lines. */
+export function whenParts(iso: string, timeZone: string, now: Date): [time: string, day: string] {
+  const at = new Date(iso);
+  const gap = Math.round((Date.parse(day(at, timeZone)) - Date.parse(day(now, timeZone))) / 86_400_000);
+  const near = { [-1]: "Yesterday", 0: "Today", 1: "Tomorrow" }[gap];
+  const name = Math.abs(gap) < 7 ? at.toLocaleDateString("en-IN", { weekday: "short", timeZone }) : at.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone });
+  return [timeOf(iso, timeZone), near ?? name];
+}
+
+/** How long until something waiting goes. */
+export function untilText(iso: string, now: Date): string {
+  const minutes = Math.ceil((Date.parse(iso) - now.getTime()) / 60_000);
+  if (minutes <= 1) return "goes any minute";
+  if (minutes < 60) return `goes in ${minutes} minutes`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `goes in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const days = Math.round(hours / 24);
+  return `goes in ${days} ${days === 1 ? "day" : "days"}`;
+}

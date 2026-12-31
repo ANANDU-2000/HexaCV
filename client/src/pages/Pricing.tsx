@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import LandingFaq from "@/components/landing/LandingFaq";
 import PlanTable, { usePlanOffers } from "@/components/landing/PlanTable";
 import { wrap } from "@/components/landing/styles";
-import { HOME_FAQ } from "@/lib/marketing";
+import { PRICING_FAQ } from "@/lib/marketing";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
 
@@ -32,7 +32,7 @@ export default function Pricing() {
         </div>
         <div className={`${wrap} grid gap-x-16 gap-y-8 border-t border-border py-14 md:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)]`}>
           <h2 className="type-section">Before you buy</h2>
-          <LandingFaq items={HOME_FAQ.filter(item => /free to use|cancel|credits/.test(item.q))} />
+          <LandingFaq items={PRICING_FAQ} />
         </div>
         <p className={`${wrap} pb-16 text-sm text-muted-foreground`}>
           {offers.some(offer => offer.hasSends)

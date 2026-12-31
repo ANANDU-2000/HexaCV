@@ -3,7 +3,7 @@
  * interface. Always labelled as an example.
  */
 import { useState } from "react";
-import { Check, Circle, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { Chip, MatchChecks, skillSummary } from "@/components/jobs/parts";
 import { STATUS_LABEL, type ApplicationStatus } from "@shared/applications";
 import type { JobMatch } from "@shared/jobs";
@@ -64,25 +64,6 @@ export function TailorDemo() {
         </p>
       ))}
     </div>
-  );
-}
-
-export function AssistantDemo() {
-  return (
-    <ul className="space-y-3 text-sm">
-      <li className="ml-8 rounded-xl bg-muted p-3">
-        <span className="block text-xs font-semibold">You</span>
-        Which role should I aim for?
-      </li>
-      <li className="mr-8 rounded-xl border border-border p-3">
-        <span className="block text-xs font-semibold">Assistant</span>
-        Your React project and help-centre work fit junior frontend roles. Docker is named in one listing you saved and is not on your profile yet.
-        <span className="mt-2 block rounded-lg border border-border p-2">
-          <span className="font-medium">Junior frontend developer</span>
-          <span className="block text-muted-foreground">Example company, Bengaluru</span>
-        </span>
-      </li>
-    </ul>
   );
 }
 
@@ -156,57 +137,6 @@ export function EvidenceDemo() {
       <p aria-live="polite" className="mt-4 text-sm text-muted-foreground">
         {found ? `Your CV backs ${skill} with the marked lines.` : `${skill} isn't on the CV. HexaCV lists it as a gap and doesn't add it.`}
       </p>
-    </div>
-  );
-}
-
-export function InterviewDemo() {
-  return (
-    <div className="text-sm">
-      <p className="text-base font-semibold">Tell me about a bug you found hard to fix.</p>
-      <p className="mt-3 rounded-lg bg-muted p-4">
-        The booking page saved the wrong date for some students. I compared their settings, found it was a time zone
-        problem and stored dates without the time.
-      </p>
-      <dl className="mt-4 divide-y divide-border border-y border-border">
-        {[
-          ["Worked well", "You name the cause and what you changed."],
-          ["Try next time", "Say how you checked that it stayed fixed."],
-        ].map(([term, text]) => (
-          <div key={term} className="grid gap-x-4 py-3 sm:grid-cols-[8rem_1fr]">
-            <dt className="font-semibold">{term}</dt>
-            <dd className="text-muted-foreground">{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-const DEMO_PLAN = [
-  { day: 30, task: "Learn containers: images, files and ports", done: true },
-  { day: 60, task: "Put your booking site in a container", done: false },
-  { day: 90, task: "Explain your setup in a practice interview", done: false },
-];
-
-export function PlanDemo() {
-  return (
-    <div className="text-sm">
-      <p className="text-base font-semibold">A plan for one missing skill: Docker</p>
-      <ol className="mt-4 list-none divide-y divide-border border-y border-border">
-        {DEMO_PLAN.map(step => {
-          const Icon = step.done ? Check : Circle;
-          return (
-            <li key={step.day} className="flex gap-3 py-3.5">
-              <Icon className={`mt-0.5 size-4 shrink-0 ${step.done ? "text-success" : "text-muted-foreground"}`} aria-hidden />
-              <span>
-                <span className="block font-semibold">By day {step.day}{step.done ? ", done" : ""}</span>
-                <span className="text-muted-foreground">{step.task}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

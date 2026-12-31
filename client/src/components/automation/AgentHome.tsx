@@ -1,131 +1,53 @@
 /**
- * Home while Auto Apply is set up and running: what went out, what goes next,
- * what needs the person, and what was left out. Every number comes from the
- * person's own queue and the listings open now.
+ * Home while Auto Apply is set up and running. It answers one question: how many
+ * applications go out, to whom, and when. Every number comes from the person's
+ * own queue and the listings open now.
  */
-import ItemActions, { onError } from "@/components/automation/ItemActions";
+import { onError } from "@/components/automation/ItemActions";
+import SchedulePanel from "@/components/automation/SchedulePanel";
+import SendRow, { Pill, RowList, RowShell } from "@/components/automation/SendRow";
+import { Hexa } from "@/components/landing/Characters";
+import { headline, untilText } from "@/lib/agentHome";
+import { cn } from "@/lib/utils";
 import type { RouterOutputs } from "@/lib/trpc";
 import { trpc } from "@/lib/trpc";
-import { headline, dayAndTime, timeOf } from "@/lib/agentHome";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { LEFT_LABEL, QUEUE_LABEL, type QueueItem } from "@shared/automation";
-import { useRef, useState } from "react";
+import { clock } from "@shared/automation";
+import { Hand, Pause, Play, Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
+type Tab = "next" | "sent" | "you";
 
-const DOT = {
-  done: "border-success bg-success",
-  next: "border-primary bg-background",
-  you: "border-warning bg-warning",
-  out: "border-border bg-border",
-};
+/** One block for each email the day allows: gone, waiting or still free. */
+function DayBar({ sent, waiting, limit }: { sent: number; waiting: number; limit: number }) {
+  return (
+    <span className="mt-2 flex h-2.5 gap-1" aria-hidden>
+      {Array.from({ length: limit }, (_, i) => (
+        <span key={i} className={cn("min-w-0 flex-1 rounded-full", i < sent ? "bg-sun" : i < sent + waiting ? "bg-white" : "bg-white/25")} />
+      ))}
+    </span>
+  );
+}
 
-/** One moment on the day's line. */
-function Event({ when, tone, tag, title, detail, open, children }: {
-  when: string;
-  tone: keyof typeof DOT;
-  tag?: string;
-  title: string;
-  detail: string;
-  open?: boolean;
-  children: React.ReactNode;
+function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("min-w-0 bg-loud px-4 py-3 sm:px-5", className)}>
+      <dt className="text-sm text-white">{label}</dt>
+      <dd className="m-0 mt-0.5 font-semibold">{children}</dd>
+    </div>
+  );
+}
+
+export default function AgentHome({ data, name, extra = [], cv }: {
+  data: Overview;
+  name: string;
+  /** What else waits on the person, such as an interview to prepare for. */
+  extra?: { id: string; node: ReactNode }[];
+  cv: ReactNode;
 }) {
-  return (
-    <li className="relative pl-20">
-      <span className="absolute left-0 top-3.5 w-14 text-right text-xs leading-tight tabular-nums text-muted-foreground">{when}</span>
-      <span aria-hidden className={`absolute left-[3.85rem] top-4 z-10 h-3 w-3 rounded-full border-2 ${DOT[tone]}`} />
-      <details open={open} className={`rounded-xl border border-border ${tone === "out" ? "border-dashed" : "bg-card"}`}>
-        <summary className="min-h-14 cursor-pointer list-none px-3 py-3 [&::-webkit-details-marker]:hidden">
-          {tag && (
-            <span className={`float-right ml-2 text-xs font-semibold ${tone === "you" ? "text-warning" : tone === "done" ? "text-success" : "text-primary"}`}>
-              {tag}
-            </span>
-          )}
-          <span className="block font-semibold">{title}</span>
-          <span className="block text-sm text-muted-foreground">{detail}</span>
-        </summary>
-        <div className="space-y-2 border-t border-border px-3 py-3 text-sm">{children}</div>
-      </details>
-    </li>
-  );
-}
-
-function ItemEvent({ item, zone, now, open }: { item: QueueItem; zone: string; now: Date; open?: boolean }) {
-  const sent = item.status === "sent";
-  const waiting = item.status === "scheduled" || item.status === "sending";
-  return (
-    <Event
-      when={sent && item.sentAt ? timeOf(item.sentAt, zone) : waiting ? dayAndTime(item.scheduledAt, zone, now) : "Now"}
-      tone={item.bouncedAt || (!sent && !waiting) ? "you" : sent ? "done" : "next"}
-      tag={item.bouncedAt ? "Bounced" : sent ? (item.test ? "Sent to you" : "Accepted by Gmail") : QUEUE_LABEL[item.status]}
-      title={item.title}
-      detail={item.company}
-      open={open}
-    >
-      <p>
-        {item.test ? "A test: it goes to your own address, not " : "To "}
-        <b className="break-all">{item.to}</b>
-      </p>
-      {item.quote && <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground">"{item.quote}"</p>}
-      {item.why?.map(reason => <p key={reason}>{reason}</p>)}
-      {item.status === "confirm" && item.askFor === "details" ? (
-        <p>
-          The listing also asks for your salary or notice period.{" "}
-          <Link href={`/applications/${item.applicationId}`} className="underline">Add them to the email</Link> before you say yes.
-        </p>
-      ) : (
-        item.status === "confirm" && <p>The listing only names this as its contact email. We'll remember your answer.</p>
-      )}
-      {sent && !item.test && !item.bouncedAt && <p className="text-muted-foreground">Accepted by Gmail does not mean read.</p>}
-      {item.error && <p>{item.error}</p>}
-      <ItemActions item={item}>
-        <Button asChild variant={waiting ? "default" : "outline"} className="h-11">
-          <Link href={`/applications/${item.applicationId}`}>{waiting ? "Read it first" : "See email and CV"}</Link>
-        </Button>
-      </ItemActions>
-    </Event>
-  );
-}
-
-/** Held, so it isn't pressed by accident. A keyboard or screen reader press acts at once. */
-function HoldButton({ label, onHeld, disabled }: { label: string; onHeld: () => void; disabled?: boolean }) {
-  const [down, setDown] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const release = () => {
-    clearTimeout(timer.current);
-    setDown(false);
-  };
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className="relative min-h-12 w-full touch-none select-none overflow-hidden rounded-lg border border-foreground font-semibold disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink"
-      onPointerDown={() => {
-        setDown(true);
-        timer.current = setTimeout(() => {
-          release();
-          onHeld();
-        }, 1000);
-      }}
-      onPointerUp={release}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      onClick={event => event.detail === 0 && onHeld()}
-      onContextMenu={event => event.preventDefault()}
-    >
-      <span
-        aria-hidden
-        className={`absolute inset-0 origin-left bg-accent-warm/20 ${down ? "scale-x-100 transition-transform duration-1000 ease-linear" : "scale-x-0"}`}
-      />
-      <span className="relative">{label}</span>
-    </button>
-  );
-}
-
-export default function AgentHome({ data, name }: { data: Overview; name: string }) {
   const utils = trpc.useUtils();
   const options = { onSuccess: () => utils.automation.invalidate(), onError };
   const pause = trpc.automation.pause.useMutation(options);
@@ -138,18 +60,29 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
     onError,
   });
 
-  const { rule, settings, review, used, items, byHand } = data;
+  const { rule, settings, review, used, plan, items, byHand } = data;
   const zone = rule.timezone;
   const now = new Date();
   const paused = rule.status === "paused";
   const test = rule.safeMode || settings.forceSafeMode;
   const mine = items.filter(i => i.test === test);
-  const today = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: zone }) === now.toLocaleDateString("en-CA", { timeZone: zone });
-  const sent = mine.filter(i => i.status === "sent" && i.sentAt && today(i.sentAt)).sort((a, b) => a.sentAt!.localeCompare(b.sentAt!));
+  const dayOf = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: zone });
+  const sent = mine.filter(i => i.status === "sent" && i.sentAt).sort((a, b) => b.sentAt!.localeCompare(a.sentAt!));
   const coming = mine.filter(i => i.status === "scheduled" || i.status === "sending").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const asking = mine.filter(i => i.status === "confirm" || i.status === "failed" || i.status === "check");
-  const leftCount = review.found - review.suitable;
-  const needYou = asking.length + byHand.length;
+  const sentToday = sent.filter(i => dayOf(new Date(i.sentAt!)) === dayOf(now)).length;
+  const comingToday = coming.filter(i => dayOf(new Date(i.scheduledAt)) === dayOf(now)).length;
+  const needYou = asking.length + byHand.length + extra.length;
+  const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : (plan.perDay ?? Infinity)));
+  const monthly = Math.min(rule.monthlyLimit, settings.maxMonthlyLimit);
+
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const tab = picked ?? (coming.length ? "next" : needYou ? "you" : sent.length ? "sent" : "next");
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: "next", label: "Up next", count: coming.length },
+    { id: "sent", label: "Sent", count: sent.length },
+    { id: "you", label: "Needs you", count: needYou },
+  ];
 
   const addTheCity = async (city: string) => {
     const profile = await utils.profile.get.fetch();
@@ -157,110 +90,173 @@ export default function AgentHome({ data, name }: { data: Overview; name: string
     addCity.mutate({ ...rest, cities: [...rest.cities, city] as Parameters<typeof addCity.mutate>[0]["cities"] });
   };
 
-  const top = headline({ sent: sent.length, next: coming[0]?.scheduledAt, needYou, found: review.found, suitable: review.suitable, zone, now });
+  const top = headline({ sent: sentToday, next: coming.find(i => i.status === "scheduled")?.scheduledAt, needYou, found: review.found, suitable: review.suitable, zone, now });
+  const going = coming.find(i => i.status === "sending");
+  const live = paused
+    ? "Paused"
+    : going
+      ? `Sending to ${going.company}`
+      : coming[0]
+        ? `${coming[0].company} ${untilText(coming[0].scheduledAt, now)}`
+        : "Looking for jobs that fit you";
 
   return (
-    <div className="space-y-4">
-      <header className="rounded-xl bg-muted p-5 md:p-7">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span>{name ? `Hi, ${name}` : "Home"}</span>
-          <span className="flex items-center gap-2">
-            {test && <Badge variant="info">Test mode</Badge>}
-            <Badge variant={paused ? "warning" : "success"}>{paused ? "Paused" : "Auto Apply is on"}</Badge>
-          </span>
+    <div className="grid grid-cols-1 gap-5 pb-4 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+      <header className="overflow-hidden rounded-2xl bg-loud text-white xl:col-span-2">
+        <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:p-6">
+          <Hexa mood={paused ? "asleep" : going ? "sending" : "happy"} className="h-24 w-auto sm:h-32" />
+          <div className="min-w-0">
+            <p className={cn("flex items-center gap-2 text-sm font-medium", !paused && "max-sm:pr-12")} role="status">
+              <span className={cn("size-2.5 shrink-0 rounded-full", paused ? "bg-white/60" : "hx-ring bg-sun")} aria-hidden />
+              <span className="min-w-0">{live}</span>
+            </p>
+            {test && <p className="mt-1.5 w-fit rounded-full bg-white px-2 py-0.5 text-[13px] font-semibold text-coal">Test mode: emails come to you</p>}
+            <h1 className="mt-1.5 text-balance text-xl font-semibold leading-tight tracking-tight sm:text-3xl">
+              {paused ? `${name ? `${name}, nothing` : "Nothing"} goes until you start again.` : `${top.lead} ${top.next ?? ""}`}
+            </h1>
+          </div>
+          {paused ? (
+            <Button className="col-span-2 h-11 bg-sun text-coal hover:bg-sun/90 sm:col-span-1" loading={resume.isPending} onClick={() => resume.mutate()}>
+              <Play className="size-4" aria-hidden /> Start again
+            </Button>
+          ) : (
+            <Button className="h-11 border border-white bg-transparent text-white hover:bg-white/15 max-sm:absolute max-sm:right-3 max-sm:top-3 max-sm:w-11 max-sm:px-0" loading={pause.isPending} onClick={() => pause.mutate()}>
+              <Pause className="size-4" aria-hidden /> <span className="max-sm:sr-only">Pause</span>
+            </Button>
+          )}
         </div>
-        <h1 className="type-page mt-3">
-          {paused ? "Paused. Nothing goes until you resume." : top.lead} {!paused && top.next && <em className="not-italic text-muted-foreground">{top.next}</em>}
-        </h1>
-        <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
-          {([
-            ["found", review.found],
-            ["you can apply to", review.suitable],
-            ["left out", leftCount],
-          ] as const).map(([label, count]) => (
-            <div key={label} className="flex flex-col-reverse">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums tracking-tight">{count}</dd>
-            </div>
-          ))}
+        <dl className="m-0 grid grid-cols-2 gap-px bg-white/25 pt-px lg:grid-cols-[1.4fr_1fr_1fr]">
+          <Fact label="Today" className="col-span-2 lg:col-span-1">
+            {sentToday} sent, {comingToday} waiting, {limit} a day at most
+            <DayBar sent={sentToday} waiting={comingToday} limit={limit} />
+          </Fact>
+          {test || plan.left === null ? (
+            <Fact label="Last 30 days">{used.month} of {monthly} sent</Fact>
+          ) : (
+            <Fact label="Left in your pass">{plan.left} {plan.left === 1 ? "application" : "applications"}</Fact>
+          )}
+          <Fact label="Sending hours">
+            {clock(rule.startTime)} to {clock(rule.endTime)}
+          </Fact>
         </dl>
-        <p className="mt-3 text-sm text-muted-foreground">Open listings from the last {settings.maxAgeDays} days in your line of work.</p>
       </header>
 
       {rule.note && (
-        <p role="alert" className="rounded-lg bg-warning-soft px-4 py-3 text-sm">
-          {rule.note}{" "}
-          <Link href="/auto-apply" className="font-medium underline">Open settings</Link>
+        <p role="alert" className="rounded-xl bg-warning-soft px-4 py-3 text-sm xl:col-span-2">
+          {rule.note} <Link href="/auto-apply" className="font-medium underline">Open settings</Link>
         </p>
       )}
 
-      <ol className="relative space-y-3 before:absolute before:bottom-3 before:left-[4.15rem] before:top-3 before:w-0.5 before:bg-border">
-        {sent.map(item => <ItemEvent key={item.id} item={item} zone={zone} now={now} />)}
-        {coming.map((item, index) => <ItemEvent key={item.id} item={item} zone={zone} now={now} open={index === 0} />)}
-        {asking.map((item, index) => <ItemEvent key={item.id} item={item} zone={zone} now={now} open={!coming.length && index === 0} />)}
-        {byHand.slice(0, 3).map(job => (
-          <Event key={job.jobId ?? job.postId} when="Any time" tone="you" tag="Needs you" title={job.title} detail={`${job.company}. Applies on their site`}>
-            {job.reasons.slice(0, 3).map(reason => <p key={reason}>{reason}</p>)}
-            <div className="flex flex-wrap gap-2">
-              <Button asChild className="h-11">
-                <Link href={job.jobId ? `/jobs/${job.jobId}` : `/apply/new?post=${job.postId}`}>Prepare and apply</Link>
-              </Button>
-              {job.applyUrl && (
-                <Button asChild variant="outline" className="h-11">
-                  <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">Open their site</a>
-                </Button>
-              )}
-            </div>
-          </Event>
-        ))}
-        {byHand.length > 3 && (
-          <li className="pl-20 text-sm">
-            <Link href="/recommended" className="font-medium text-primary underline">
-              {byHand.length - 3} more apply on their site
-            </Link>
-          </li>
-        )}
-        {leftCount > 0 && (
-          <Event when="" tone="out" title={`${leftCount} left out`} detail="Tap to see why" open={!review.suitable}>
-            {review.leftOut.map(({ reason, count }) => (
-              <p key={reason} className="flex justify-between gap-3">
-                <span>{LEFT_LABEL[reason]}</span>
-                <span className="tabular-nums">{count}</span>
-              </p>
+      <section className="min-w-0" aria-label="Your applications">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div role="group" aria-label="Show" className="flex gap-1 rounded-full bg-muted p-1">
+            {tabs.map(t => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={tab === t.id}
+                onClick={() => setPicked(t.id)}
+                className={cn(
+                  "inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4",
+                  tab === t.id ? "bg-foreground text-background" : "hover:bg-card"
+                )}
+              >
+                {t.label}
+                <span className="tabular-nums">{t.count}</span>
+              </button>
             ))}
-            <Link href="/recommended?view=left" className="inline-flex min-h-11 items-center font-medium text-primary underline">
-              See which jobs
-            </Link>
-          </Event>
-        )}
-      </ol>
-
-      {review.addCity && (
-        <div className="border-y border-border py-4">
-          <p className="font-semibold">Add {review.addCity.city}?</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {review.addCity.count} left-out {review.addCity.count === 1 ? "job" : "jobs"} would then fit.
-          </p>
-          <Button variant="outline" className="mt-3" disabled={addCity.isPending} onClick={() => addTheCity(review.addCity!.city)}>
-            Add it
+          </div>
+          <Button asChild variant="outline" className="h-11 max-sm:hidden">
+            <Link href="/jobs/add"><Plus className="size-4" aria-hidden /> Add a hiring post</Link>
           </Button>
         </div>
-      )}
 
-      <Button asChild variant="outline" className="h-12 w-full">
-        <Link href="/jobs/add">Paste a hiring post</Link>
-      </Button>
+        {tab === "next" &&
+          (coming.length ? (
+            <RowList>{coming.map(item => <SendRow key={item.id} item={item} rule={rule} now={now} />)}</RowList>
+          ) : (
+            <Nothing title={paused ? "Nothing goes while it is paused." : "Nothing is waiting to go."}>
+              {paused ? "Start again to pick up where you left off." : "HexaCV checks for new jobs every few minutes. Seen one yourself? Add the hiring post and it will write to them."}
+            </Nothing>
+          ))}
 
-      <p className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
-        <span>{used.today} of {Math.min(rule.dailyLimit, settings.maxDailyLimit)} today</span>
-        <span>{used.month} of {Math.min(rule.monthlyLimit, settings.maxMonthlyLimit)} in 30 days</span>
-        <span>{data.aiSpent ? "AI budget used up" : "AI within budget"}</span>
-      </p>
-      {paused ? (
-        <HoldButton label="Hold to start again" disabled={resume.isPending} onHeld={() => resume.mutate()} />
-      ) : (
-        <HoldButton label="Hold to pause everything" disabled={pause.isPending} onHeld={() => pause.mutate()} />
-      )}
+        {tab === "sent" &&
+          (sent.length ? (
+            <RowList>{sent.map(item => <SendRow key={item.id} item={item} rule={rule} now={now} />)}</RowList>
+          ) : (
+            <Nothing title="Nothing has gone yet.">Each application shows here the moment Gmail accepts it.</Nothing>
+          ))}
+
+        {tab === "you" &&
+          (needYou ? (
+            <RowList>
+              {extra.map(({ id, node }) => <li key={id}>{node}</li>)}
+              {asking.map(item => <SendRow key={item.id} item={item} rule={rule} now={now} />)}
+              {byHand.map(job => (
+                <li key={job.jobId ?? job.postId}>
+                  <RowShell
+                    company={job.company}
+                    domain={job.domain}
+                    site={job.site}
+                    siteLabel="Company site"
+                    title={job.title}
+                    detail={[job.company, job.location].filter(Boolean).join(", ")}
+                    time="Any time"
+                    pill={<Pill tone="you" icon={Hand}>You apply</Pill>}
+                  >
+                    <p>This one takes applications on its own site. HexaCV prepares the CV; you press submit.</p>
+                    {job.reasons.slice(0, 3).map(reason => <p key={reason}>{reason}</p>)}
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild className="h-11">
+                        <Link href={job.jobId ? `/jobs/${job.jobId}` : `/apply/new?post=${job.postId}`}>Prepare my CV</Link>
+                      </Button>
+                      {job.applyUrl && (
+                        <Button asChild variant="outline" className="h-11">
+                          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">Open their site</a>
+                        </Button>
+                      )}
+                    </div>
+                  </RowShell>
+                </li>
+              ))}
+            </RowList>
+          ) : (
+            <Nothing title="Nothing needs you.">Questions and jobs that only take their own form show here.</Nothing>
+          ))}
+
+        <Button asChild variant="outline" className="mt-3 h-11 w-full sm:hidden">
+          <Link href="/jobs/add"><Plus className="size-4" aria-hidden /> Add a hiring post</Link>
+        </Button>
+        {review.found > 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Checked {review.found} open {review.found === 1 ? "job" : "jobs"} in your line of work from the last {settings.maxAgeDays} days: {review.suitable} to apply to, {review.found - review.suitable} left out.{" "}
+            <Link href="/recommended?view=left" className="font-medium text-primary underline">See why</Link>
+          </p>
+        )}
+        {data.aiSpent && <p className="mt-2 text-sm">Your AI allowance for the last 30 days is used up, so no new applications are written until it frees up.</p>}
+        {review.addCity && (
+          <p className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-dark">
+            <span>
+              Add {review.addCity.city} and {review.addCity.count} more {review.addCity.count === 1 ? "job fits" : "jobs fit"} you.
+            </span>
+            <Button className="h-11" loading={addCity.isPending} onClick={() => addTheCity(review.addCity!.city)}>Add {review.addCity.city}</Button>
+          </p>
+        )}
+      </section>
+
+      <aside aria-label="Schedule and CV" className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+        <SchedulePanel data={data} />
+        {cv}
+      </aside>
+    </div>
+  );
+}
+
+function Nothing({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-input px-5 py-8 text-center">
+      <p className="font-semibold">{title}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{children}</p>
     </div>
   );
 }

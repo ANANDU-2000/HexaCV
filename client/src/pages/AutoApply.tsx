@@ -1,13 +1,14 @@
 /** Auto Apply: setting it up, then its settings and every email. */
 import { useAuth } from "@/_core/hooks/useAuth";
-import ItemActions, { onError } from "@/components/automation/ItemActions";
+import { onError } from "@/components/automation/ItemActions";
+import SendRow, { RowList, type Item } from "@/components/automation/SendRow";
 import Setup, { rulesOf, Stepper } from "@/components/automation/Setup";
 import { previewCvPdf } from "@/lib/pdfExport";
 import { queueGroups } from "@/lib/queue";
 import { resumeSections } from "@shared/applications";
 import Page, { hint } from "@/components/career/Page";
 import { selectClass } from "@/components/jobs/parts";
-import { trpc } from "@/lib/trpc";
+import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Confirm } from "@/shared/ui/confirm";
 import { Section } from "@/shared/layout/AppPage";
 import { Badge } from "@/shared/ui/badge";
@@ -15,11 +16,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Switch } from "@/shared/ui/switch";
-import {
-  QUEUE_LABEL,
-  type QueueItem,
-  type SendRules,
-} from "@shared/automation";
+import type { SendRules } from "@shared/automation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
@@ -33,6 +30,8 @@ const moment = (iso: string, timezone: string) =>
     minute: "2-digit",
     timeZone: timezone,
   });
+
+type Overview = RouterOutputs["automation"]["overview"];
 
 const ZONES = [
   "Asia/Kolkata",
@@ -129,7 +128,7 @@ function Controls() {
     return (
       <>
         <Setup data={data} />
-        <Emails title="Emails" items={data.items} timezone={rule.timezone} />
+        <Emails title="Emails" items={data.items} rule={rule} />
       </>
     );
   }
@@ -290,13 +289,13 @@ function Controls() {
         title="Needs your approval"
         note="Only you can say yes to these."
         items={queue.needsYou}
-        timezone={rule.timezone}
+        rule={rule}
       />
       <Emails
         title="Waiting to go"
         note="Read or cancel each one before it goes."
         items={queue.waiting}
-        timezone={rule.timezone}
+        rule={rule}
       />
       {!queue.needsYou.length && !queue.waiting.length && (
         <Section title="Queue">
@@ -467,7 +466,7 @@ function Controls() {
       <Emails
         title="Sent and cancelled"
         items={queue.history}
-        timezone={rule.timezone}
+        rule={rule}
       />
 
       {data.activity.length > 0 && (
@@ -503,59 +502,22 @@ function Emails({
   title,
   note,
   items,
-  timezone,
+  rule,
 }: {
   title: string;
   note?: string;
-  items: QueueItem[];
-  timezone: string;
+  items: Item[];
+  rule: Overview["rule"];
 }) {
   if (!items.length) return null;
-
+  const now = new Date();
   return (
     <Section title={title} note={note}>
-      <ul className="-mt-4 divide-y divide-border">
+      <RowList>
         {items.map(item => (
-          <li key={item.id} className="py-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <Link
-                href={`/applications/${item.applicationId}`}
-                className="min-w-0 text-foreground no-underline hover:text-primary"
-              >
-                <span className="block font-medium">{item.title}</span>
-                <span className={`block break-words ${hint}`}>
-                  {item.company}, {item.test ? "test, to you" : `to ${item.to}`}
-                </span>
-              </Link>
-              <Badge
-                variant={
-                  item.bouncedAt || item.status === "failed"
-                    ? "danger"
-                    : item.status === "sent"
-                      ? "success"
-                      : item.status === "confirm" || item.status === "check"
-                        ? "warning"
-                        : "neutral"
-                }
-              >
-                {item.bouncedAt ? "Bounced" : QUEUE_LABEL[item.status]}
-              </Badge>
-            </div>
-            <p className={`mt-1 ${hint}`}>
-              {item.status === "sent" && item.sentAt
-                ? `Sent ${moment(item.sentAt, timezone)}`
-                : item.status === "scheduled"
-                  ? `Goes after ${moment(item.scheduledAt, timezone)}`
-                  : item.status === "confirm"
-                    ? "The listing only names this as its contact email. Should your application go there? We'll remember your answer."
-                    : (item.error ?? "")}
-            </p>
-            <div className="mt-2">
-              <ItemActions item={item} />
-            </div>
-          </li>
+          <SendRow key={item.id} item={item} rule={rule} now={now} />
         ))}
-      </ul>
+      </RowList>
     </Section>
   );
 }
