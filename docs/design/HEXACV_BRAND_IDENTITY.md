@@ -29,6 +29,7 @@ mark. This was judged by eye. **No trademark search has been done**, and one is 
 | `client/public/brand/hexacv-wordmark.svg`, `hexacv-stacked.svg` | Name alone; narrow or centred layouts |
 | `client/public/brand/hexacv-monochrome.svg` | One-colour print and stamps |
 | `client/public/brand/hexacv-mark-animated.svg` | Animated mark; still when reduced motion is on |
+| `client/public/brand/favicon.svg` | Browser tab icon, kept with the brand files |
 | `client/public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-*.png` | Browser tab, phone home screen, installed app |
 | `client/public/og-image.jpg` | Link previews |
 | `extension/icons/icon-{16,32,48,128}.png` | Chrome extension |
@@ -40,7 +41,7 @@ In the app always use `client/src/shared/ui/Brand.tsx`. Do not redraw the mark.
 - Clear space: at least half the mark's width on every side. Smallest size: 16px mark, 20px-high logo.
 - Mark in `#0B7F50` on light, `#4FE0A0` on dark, or one solid colour. No gradients, shadows or outlines.
 - Do not rotate it, change the angle of the crossbar, or put it in a second container.
-- The logo draws itself once on the landing page. It does not animate anywhere else.
+- The logo draws itself once on the landing page. Its crossbar also climbs while a page loads. It does not animate anywhere else.
 - The assistant uses the same mark. HexaCV has no mascot.
 
 ## Voice

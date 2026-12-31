@@ -74,6 +74,8 @@ export type Application = {
   job: ApplicationJob;
   resumeId: string;
   resumeTitle: string;
+  /** The CV's design. Missing on applications made before there was a choice. */
+  templateId?: string;
   /** The resume as it was when the application started. */
   sections: ResumeSection[];
   status: ApplicationStatus;

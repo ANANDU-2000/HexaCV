@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { BrandMark } from "./Brand";
 
-/** Minimal Apple-precision spinner ring. */
+/** The mark with its line climbing, for a wait that fills a page or a panel. */
+export function LoadingMark({ className }: { className?: string }) {
+  return (
+    <span className={cn("hx-mark-loading inline-flex", className)} aria-hidden>
+      <BrandMark className="size-10" />
+    </span>
+  );
+}
+
+/** A ring for small places, such as inside a button. */
 export function SpinnerRing({ className, size = 16 }: { className?: string; size?: number }) {
   return (
     <svg
@@ -63,9 +73,7 @@ export function DynamicLoader({
       aria-live="polite"
       className={cn("flex flex-col items-center justify-center gap-3 py-10 text-center", className)}
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-primary">
-        <SpinnerRing size={18} />
-      </div>
+      <LoadingMark />
       <div className="space-y-1">
         <p key={active} className="hx-panel-in text-sm font-medium tracking-[-0.01em] text-foreground">
           {active}

@@ -1,5 +1,6 @@
 /** A real .docx of the resume: plain headings and bullets, which applicant systems read well. */
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+import { templateOf } from "@shared/cvTemplates";
 import type { ResumeSection } from "@shared/types";
 
 const SECTION_TITLE: Record<string, string> = {
@@ -51,14 +52,41 @@ function body({ content }: ResumeSection): Paragraph[] {
   ];
 }
 
-export function resumeDocument(sections: ResumeSection[]): Document {
+/** Word's own heading styles, set to the chosen design, so they can still be changed in Word. */
+function stylesOf(templateId?: string | null) {
+  const { font, title, accent, heading, spacing, centred } = templateOf(templateId);
+  const face = (name: typeof font) => (name === "times" ? "Times New Roman" : "Arial");
+  const half = (points: number) => Math.round(points * 2);
+  const color = accent.slice(1);
+  return {
+    default: {
+      document: { run: { font: face(font), size: half(spacing.body) } },
+      title: {
+        run: { font: face(title.font), size: half(title.size), bold: true, color: "1C1F24" },
+        paragraph: { alignment: centred ? AlignmentType.CENTER : AlignmentType.LEFT },
+      },
+      heading1: {
+        run: { font: face(font), size: half(heading.size + 1), bold: true, color, allCaps: heading.caps },
+        paragraph: {
+          spacing: { before: spacing.gap * 20, after: 80 },
+          border: heading.rule ? { bottom: { style: BorderStyle.SINGLE, size: 6, space: 2, color: heading.rule.slice(1) } } : undefined,
+        },
+      },
+      heading2: { run: { font: face(font), size: half(heading.size + 1), bold: true, color } },
+    },
+  };
+}
+
+export function resumeDocument(sections: ResumeSection[], templateId?: string | null): Document {
+  const alignment = templateOf(templateId).centred ? AlignmentType.CENTER : undefined;
+  const contact = (value: string) => new Paragraph({ children: [new TextRun(value)], alignment });
   const visible = sections.filter(s => s.visible !== false).sort((a, b) => a.order - b.order);
   const header = visible.find(s => s.content.header)?.content.header;
   const top = header
     ? [
         new Paragraph({ text: header.name, heading: HeadingLevel.TITLE }),
-        ...(header.jobTitle ? [text(header.jobTitle)] : []),
-        text(join([header.email, header.phone, header.location, ...(header.links ?? []).map(l => l.url)])),
+        ...(header.jobTitle ? [contact(header.jobTitle)] : []),
+        contact(join([header.email, header.phone, header.location, ...(header.links ?? []).map(l => l.url)])),
       ]
     : [];
   const rest = visible
@@ -69,11 +97,11 @@ export function resumeDocument(sections: ResumeSection[]): Document {
       const title = SECTION_TITLE[section.type];
       return title ? [new Paragraph({ text: title, heading: HeadingLevel.HEADING_1 }), ...paragraphs] : paragraphs;
     });
-  return new Document({ sections: [{ children: [...top, ...rest] }] });
+  return new Document({ styles: stylesOf(templateId), sections: [{ children: [...top, ...rest] }] });
 }
 
-export async function downloadDocx(sections: ResumeSection[], fileName: string): Promise<void> {
-  const blob = await Packer.toBlob(resumeDocument(sections));
+export async function downloadDocx(sections: ResumeSection[], templateId: string | undefined, fileName: string): Promise<void> {
+  const blob = await Packer.toBlob(resumeDocument(sections, templateId));
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = fileName;

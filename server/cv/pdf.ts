@@ -5,8 +5,8 @@ import type { ResumeSection } from "@shared/types";
 
 export { PdfError, printable } from "@shared/cvPdf";
 
-export function renderCvPdf(sections: ResumeSection[]): Buffer {
-  return Buffer.from(buildCvPdf(sections).output("arraybuffer"));
+export function renderCvPdf(sections: ResumeSection[], templateId?: string | null): Buffer {
+  return Buffer.from(buildCvPdf(sections, templateId).output("arraybuffer"));
 }
 
 /** A file name a recruiter can recognise. */

@@ -47,6 +47,7 @@ import { gmailRouter } from "./gmail/router";
 import { automationRouter } from "./automation/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
+import { CV_TEMPLATE_IDS } from "@shared/cvTemplates";
 
 /** Limits are worth telling the user; provider errors are not. */
 function publicReason(error: unknown): string {
@@ -287,7 +288,7 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({
         title: z.string().max(200),
-        templateId: z.literal("classic-ats-blue"),
+        templateId: z.enum(CV_TEMPLATE_IDS),
         content: z.string().max(300_000), // JSON string representing the Resume content
         jobDescriptionId: z.string().max(64).optional(),
       }))

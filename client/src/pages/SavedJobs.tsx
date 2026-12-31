@@ -1,13 +1,16 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
-import { SignInPrompt, ago } from "@/components/jobs/parts";
+import { SignInPrompt, ago, selectClass } from "@/components/jobs/parts";
 import JobTabs from "@/components/jobs/JobTabs";
+import { filterSaved, SAVED_SORTS, sortSaved, type SavedSort, type SavedState } from "@/lib/lists";
 import { trpc } from "@/lib/trpc";
 import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { FindArt } from "@/shared/ui/Illustrations";
+import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ExternalLink, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
@@ -20,9 +23,15 @@ export default function SavedJobs() {
     onError: error => toast.error(error.message),
   });
 
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState<SavedState>("all");
+  const [sort, setSort] = useState<SavedSort>("newest");
+  const all = saved.data ?? [];
+  const shown = sortSaved(filterSaved(all, search, state), sort);
+
   return (
     <DashboardLayout>
-      <PageHead title="Find Jobs" intro="Jobs you kept, newest first." />
+      <PageHead title="Find Jobs" intro="Jobs you kept to come back to." />
       <JobTabs active="saved" />
       <div className="mt-6">
         {!user && <SignInPrompt title="Keep the jobs you like" body="Log in to save jobs and come back to them." />}
@@ -45,9 +54,50 @@ export default function SavedJobs() {
             </Button>
           </div>
         )}
-        {!!saved.data?.length && (
+        {all.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-60">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                type="search"
+                className="pl-9"
+                aria-label="Search saved jobs"
+                placeholder="Role, company or place"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+            <select aria-label="Show" className={`${selectClass} flex-1 sm:flex-none`} value={state} onChange={e => setState(e.target.value as SavedState)}>
+              <option value="all">All saved</option>
+              <option value="open">Still listed</option>
+              <option value="closed">No longer listed</option>
+            </select>
+            <select aria-label="Sort by" className={`${selectClass} flex-1 sm:flex-none`} value={sort} onChange={e => setSort(e.target.value as SavedSort)}>
+              {SAVED_SORTS.map(({ id, label }) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+            <p role="status" className="sr-only">{shown.length} of {all.length} saved jobs shown</p>
+          </div>
+        )}
+        {all.length > 0 && !shown.length && (
+          <div className="border-t border-border py-8">
+            <p>No saved job matches that.</p>
+            <Button
+              variant="outline"
+              className="mt-3"
+              onClick={() => {
+                setSearch("");
+                setState("all");
+              }}
+            >
+              Show all saved jobs
+            </Button>
+          </div>
+        )}
+        {shown.length > 0 && (
           <ul className="space-y-3">
-            {saved.data.map(job => (
+            {shown.map(job => (
               <li key={job.jobId} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold">

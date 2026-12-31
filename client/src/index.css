@@ -289,6 +289,13 @@
 @keyframes hx-fade { from { opacity: 0; } }
 .hx-mark-intro .hx-word { animation: hx-fade 320ms ease-out 380ms backwards; }
 
+/* Loading: the crossbar climbs out of the mark, over and over. Still, with the bar in place, under reduced motion. */
+@keyframes hx-climb { 0% { stroke-dashoffset: 1; } 45%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+.hx-mark-loading .hx-cut:last-child { stroke-dasharray: 1; animation: hx-climb 1.5s var(--ease-hx) infinite; }
+
+/* One picture replacing another in the same place. */
+.hx-swap { animation: hx-fade 260ms ease-out; }
+
 /* A saved or finished tick: pops once. */
 @keyframes hx-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .hx-pop { animation: hx-pop 220ms var(--ease-hx); }
@@ -414,15 +421,15 @@
   from { transform: translateY(14px); }
   to { transform: none; }
 }
-.settle-in { animation: settle-in var(--dur-slow) var(--ease-out) both; }
+.settle-in { animation: settle-in var(--dur-slow) var(--ease-out) both; animation-delay: var(--delay, 0ms); }
 .rise-in { animation: rise-in var(--dur-slow) var(--ease-out) both; animation-delay: var(--delay, 0ms); }
 .bob { animation: bob 7s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .drift { animation: drift 18s ease-in-out infinite; }
 
-/* Never leave below-the-fold sections stuck invisible on mobile or automated captures. */
-[data-reveal="waiting"] { opacity: 1; transform: none; }
+/* Moves without fading, so a section that is never "seen" (a capture, a printout) can still be read. */
+[data-reveal="waiting"] { transform: translateY(18px); }
 [data-reveal="shown"] {
-  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  transition: transform var(--dur-slow) var(--ease-out);
   transition-delay: var(--delay, 0ms);
 }
 

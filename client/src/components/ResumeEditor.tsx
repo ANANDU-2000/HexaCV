@@ -17,8 +17,8 @@ import { blockOrder } from "@shared/cvOrder";
 import { ensureStandardResumeSections } from "@/lib/resumeSections";
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { buildExportFilename } from "@/lib/exportFilename";
-import { getDefaultTemplate } from "@/lib/templates";
 import ResumePreview from "./ResumePreview";
+import DesignPicker from "./DesignPicker";
 import EditorPreview from "./EditorPreview";
 import HeaderTab from "./resume-editor/HeaderTab";
 import SummaryTab from "./resume-editor/SummaryTab";
@@ -186,6 +186,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         const lastEntry = nextHistory[nextHistory.length - 1];
         if (
           lastEntry &&
+          lastEntry.templateId === updated.templateId &&
           JSON.stringify(lastEntry.sections) ===
             JSON.stringify(updated.sections)
         ) {
@@ -274,7 +275,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     const filename = resolveExportName("pdf");
     toast.info(`Downloading ${filename}…`);
     try {
-      const kind = await downloadCvPdf(localResume.sections, filename, element);
+      const kind = await downloadCvPdf(localResume.sections, localResume.templateId, filename, element);
       toast.success(`Downloaded ${filename}${kind === "picture" ? " as a picture: some letters can't go in a text PDF." : ""}`);
     } catch (e) {
       console.error(e);
@@ -287,7 +288,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
     try {
       // Loaded on demand: the Word library is only needed here.
       const { downloadDocx } = await import("@/lib/docxExport");
-      await downloadDocx(localResume.sections, filename);
+      await downloadDocx(localResume.sections, localResume.templateId, filename);
       toast.success(`Downloaded ${filename}`);
     } catch (e) {
       console.error(e);
@@ -492,9 +493,13 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
         >
           <ArrowLeft className="size-4" aria-hidden /> Back to this CV
         </Link>
-        <span role="status" className={cn("text-sm", autoSaveStatus === "failed" ? "font-medium text-destructive" : "text-muted-foreground")}>
-          {autoSaveStatus === "saving" ? "Saving…" : autoSaveStatus === "failed" ? "Not saved" : "Saved"}
-        </span>
+        <div className="flex items-center gap-1">
+          <span role="status" className={cn("mr-1 text-sm", autoSaveStatus === "failed" ? "font-medium text-destructive" : "text-muted-foreground")}>
+            {autoSaveStatus === "saving" ? "Saving…" : autoSaveStatus === "failed" ? "Not saved" : "Saved"}
+          </span>
+          <Button variant="ghost" size="icon" onClick={handleUndo} disabled={historyIndex <= 0} aria-label="Undo"><Undo /></Button>
+          <Button variant="ghost" size="icon" onClick={handleRedo} disabled={historyIndex >= history.length - 1} aria-label="Redo"><Redo /></Button>
+        </div>
       </div>
 
       <h1 className="sr-only">Edit CV</h1>
@@ -510,9 +515,13 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
           {isAuthenticated && (
             <Button variant="outline" className="flex-1" onClick={() => void leaveFor(`${viewPath}&write=1`)}>Improve the wording</Button>
           )}
+          <DesignPicker
+            className="flex-1"
+            sections={localResume.sections}
+            templateId={localResume.templateId}
+            onChange={templateId => updateResumeData({ ...localResume, templateId })}
+          />
           <Button variant="outline" className="flex-1" onClick={handleExportDOCX}>Download Word</Button>
-          <Button variant="ghost" size="icon" onClick={handleUndo} disabled={historyIndex <= 0} aria-label="Undo"><Undo /></Button>
-          <Button variant="ghost" size="icon" onClick={handleRedo} disabled={historyIndex >= history.length - 1} aria-label="Redo"><Redo /></Button>
         </div>
       </div>
 
@@ -543,7 +552,6 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
           <aside aria-label="Preview" className="min-w-0 overflow-hidden rounded-xl bg-muted lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]">
             <EditorPreview
               resume={localResume}
-              templateId={getDefaultTemplate().id}
               zoom={100}
               contentId="resume-preview"
               onSectionSelect={openSection}
@@ -556,7 +564,6 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
       <div aria-hidden="true" className="pointer-events-none fixed left-[-10000px] top-0 h-[1200px] w-[900px] overflow-visible bg-white">
         <ResumePreview
           resume={localResume}
-          templateId={getDefaultTemplate().id}
           zoom={100}
           contentRef={exportPreviewRef}
           contentId="resume-pdf-content"

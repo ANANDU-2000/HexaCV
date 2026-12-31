@@ -1,3 +1,4 @@
+import ScrollReveal from "./ScrollReveal";
 import { block, h2, lead } from "./styles";
 
 const STEPS = [
@@ -18,12 +19,14 @@ export default function HowItWorks() {
           {STEPS.map(({ title, text }, i) => (
             <li
               key={title}
-              className="relative rounded-2xl border border-border bg-card p-6 lg:-translate-y-[var(--rise)]"
+              className="lg:-translate-y-[var(--rise)]"
               style={{ "--rise": `${i * 18}px` } as React.CSSProperties}
             >
+              <ScrollReveal delay={i * 70} className="h-full rounded-2xl border border-border bg-card p-6">
               <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-base font-bold text-primary-foreground">{i + 1}</span>
               <h3 className="mt-5 text-lg font-bold tracking-tight">{title}</h3>
               <p className="mt-1.5 text-base text-muted-foreground">{text}</p>
+              </ScrollReveal>
             </li>
           ))}
         </ol>

@@ -68,7 +68,7 @@ async function enqueue(
     refuse("This listing limits who may work there. Confirm that you can before sending.");
   }
   try {
-    renderCvPdf(cvSections(app));
+    renderCvPdf(cvSections(app), app.templateId);
   } catch (error) {
     if (error instanceof PdfError) refuse(error.message);
     throw error;

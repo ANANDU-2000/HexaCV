@@ -1,4 +1,5 @@
 import Analytics from "@/components/Analytics";
+import { LoadingMark } from "@/shared/ui/DynamicLoader";
 import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -45,14 +46,12 @@ import { COMPARISONS } from "./lib/comparisons";
 import { SEO_PAGES } from "./lib/marketing";
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 
-/** Shown while a signed-in screen's code is fetched. */
+/** Shown while a page's code is fetched. */
 function Loading() {
   return (
-    <div role="status" className="mx-auto w-full max-w-3xl space-y-4 p-6">
-      <span className="sr-only">Loadingâ€¦</span>
-      <div className="h-9 w-1/2 animate-pulse rounded-lg bg-muted" />
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
+    <div role="status" className="grid min-h-[60vh] place-items-center">
+      <span className="sr-only">Loading…</span>
+      <LoadingMark />
     </div>
   );
 }

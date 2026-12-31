@@ -81,12 +81,13 @@ floating layers and the landing product view.
 | Tooltips | Only for icon buttons, and they repeat the accessible name. Never the only place for a fact |
 | Notifications | Bottom of the screen, past tense. Undo where the action can be undone. Errors stay beside the thing that failed |
 | Empty states | One drawing, what will appear here, one action |
-| Loading | Shapes of the real layout, or a short status line. Never a made-up percentage |
+| CV designs | Four, defined once in `shared/cvTemplates.ts` for screen, PDF and Word. Chosen from thumbnails of the person's own CV |
+| Loading | The mark while a page loads. Inside a page, shapes of the real layout or a short status line. Never a made-up percentage |
 
 ## Drawings and icons
 
 Six inline SVG drawings in `client/src/shared/ui/Illustrations.tsx`: find, tailor, progress, interview,
-empty, growth. Ink line, mint fill, one green climbing line, all from theme colours. Icons are Lucide, 16 or 20px.
+empty, growth. `SignInArt` is the sign-in panel's own drawing. Ink line, mint fill, one green climbing line, all from theme colours. Icons are Lucide, 16 or 20px.
 
 ## Responsive rules
 

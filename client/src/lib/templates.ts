@@ -1,8 +1,9 @@
 import type { ResumeTemplate } from '@shared/types';
 
 /**
- * Single template — no template selection UI.
- * `classic-ats-blue` is auto-applied to every resume.
+ * The look of the on-screen picture of a CV, used for public samples and for CVs
+ * with letters the PDF fonts can't draw. The designs people choose from, and
+ * everything that downloads as text, are in shared/cvTemplates.ts.
  */
 const DEFAULT_TEMPLATE: ResumeTemplate = {
   id: 'classic-ats-blue',

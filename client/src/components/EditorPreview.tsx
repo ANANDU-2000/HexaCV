@@ -24,18 +24,17 @@ const SECTIONS: [RegExp, string][] = [
 
 type Props = {
   resume: Resume;
-  templateId: string;
   zoom: number;
   contentId: string;
   onSectionSelect: (type: string) => void;
 };
 
-export default function EditorPreview({ resume, templateId, zoom, contentId, onSectionSelect }: Props) {
+export default function EditorPreview({ resume, zoom, contentId, onSectionSelect }: Props) {
   // Typing stays quick while the page catches up.
   const shown = useDeferredValue(resume);
   const page = useMemo(() => {
     try {
-      return { layout: layoutCv(shown.sections), blocked: null };
+      return { layout: layoutCv(shown.sections, shown.templateId), blocked: null };
     } catch (error) {
       if (!(error instanceof PdfError)) throw error;
       return { layout: null, blocked: error instanceof UnprintableError ? null : error.message };
@@ -45,12 +44,12 @@ export default function EditorPreview({ resume, templateId, zoom, contentId, onS
   if (page.blocked) return <p className="p-4 text-sm">{page.blocked}</p>;
   if (!page.layout) {
     return (
-      <ResumePreview resume={shown} templateId={templateId} zoom={zoom} contentId={contentId} onSectionSelect={onSectionSelect} />
+      <ResumePreview resume={shown} zoom={zoom} contentId={contentId} onSectionSelect={onSectionSelect} />
     );
   }
   return (
     <div className="h-full w-full overflow-auto p-3 lg:p-6">
-      <div className="mx-auto" style={{ width: `${zoom}%` }}>
+      <div key={shown.templateId} className="hx-swap mx-auto" style={{ width: `${zoom}%` }}>
         <CvPages
           layout={page.layout}
           onSelect={heading => onSectionSelect(heading ? SECTIONS.find(([name]) => name.test(heading))?.[1] ?? "custom" : "header")}

@@ -5,6 +5,7 @@ import { appendCredit, getCreditBalance } from "./credits";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 import { isSafeRewrite } from "./applications/guard";
+import { patchApplication } from "./applications/store";
 import { appRouter } from "./routers";
 
 const llm = vi.hoisted(() => vi.fn());
@@ -146,6 +147,19 @@ describe("applications", () => {
     expect(content.experiences![0].description[0]).toBe(resume.experiences[0].description[0]);
     expect(content.summary).toBe(good.summary);
     expect(content.skills![0].skills[0]).toBe("React");
+  });
+
+  it("keeps the CV's design, and gives the default to applications from before there was a choice", async () => {
+    const { me } = await setUp();
+    await db.updateResume("r1", "me", { templateId: "modern" });
+    const { id } = await me.applications.create({ resumeId: "r1", job });
+    expect((await me.applications.get({ id })).application.templateId).toBe("modern");
+    const kept = await me.applications.saveAsResume({ id });
+    expect((await db.getResume(kept.resumeId))?.templateId).toBe("modern");
+
+    await patchApplication("me", id, () => ({ templateId: undefined }));
+    const older = await me.applications.saveAsResume({ id });
+    expect((await db.getResume(older.resumeId))?.templateId).toBe("classic-ats-blue");
   });
 
   it("switches rewording off when the second check can't run", async () => {

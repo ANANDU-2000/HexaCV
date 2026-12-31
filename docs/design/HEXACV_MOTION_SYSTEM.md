@@ -20,6 +20,9 @@ Line drawings are the exception: they take up to 900ms, play once, and never del
 | Class | Moment | Time |
 |---|---|---|
 | `hx-mark-intro` | Logo on the landing page: the path cuts through, then the name appears | 460ms + 320ms, once |
+| `hx-mark-loading` | A page is loading: the mark's crossbar climbs | Repeats only while waiting |
+| `settle-in` | Landing opening text, in three steps 120ms apart | 420ms, once |
+| `hx-swap` | The CV preview changing design | A short fade |
 | `hx-draw` | The climbing line and the drawings trace themselves | 900ms, once |
 | `hx-press` | Any control being pressed | 120ms |
 | `hx-pop` | A tick or a saved state landing | 220ms |
