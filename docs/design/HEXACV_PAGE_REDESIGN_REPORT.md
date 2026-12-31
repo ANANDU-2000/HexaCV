@@ -65,7 +65,7 @@ CAPTCHAs. The list of supported sites was removed because none has been tested.
 
 | Request | Reason |
 |---|---|
-| Template gallery | One template exists; more would be fake |
+| Template gallery | Not in this round. Four tested designs were added later; see the final QA report |
 | Match percentage, ATS score | Not measured by anything real |
 | Testimonials, user counts, press logos | None are verified |
 | Employment-type filter, CV name in the tracker list, per-session interview role | Need server changes, which this visual work excludes |

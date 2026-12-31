@@ -1,5 +1,7 @@
 # HexaCV visual QA report
 
+First round. The second is in [HEXACV_FINAL_DESIGN_QA_REPORT.md](HEXACV_FINAL_DESIGN_QA_REPORT.md); four CV designs now exist.
+
 30 December 2026, branch `design/premium-brand-foundation`, compared with `main` at `04c28e8`.
 
 ## Results
