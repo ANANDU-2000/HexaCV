@@ -12,7 +12,7 @@
 import { encryptionKey, open, seal } from "../gmail/crypto";
 import { getStore } from "../store";
 
-export type ConfigCategory = "AI & LLM" | "Payments" | "Email & OAuth" | "Jobs & Cron";
+export type ConfigCategory = "AI & LLM" | "Payments" | "Email & OAuth" | "Jobs & Cron" | "Analytics & SEO";
 
 export type ConfigFieldSchema = {
   keyName: string;
@@ -290,6 +290,37 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     description: "Bearer secret required by Cloud Scheduler to trigger /api/jobs/refresh.",
     isSecret: true,
     inputType: "secret",
+  },
+  // Analytics & SEO
+  {
+    keyName: "GA_PROPERTY_ID",
+    label: "GA4 Property ID",
+    category: "Analytics & SEO",
+    description: "Numeric Google Analytics 4 Property ID (Admin → Property Settings). Used to display live visitor stats in Admin.",
+    isSecret: false,
+    inputType: "text",
+    providerUrl: "https://analytics.google.com/",
+    placeholder: "123456789",
+  },
+  {
+    keyName: "GSC_SITE_URL",
+    label: "Search Console Property",
+    category: "Analytics & SEO",
+    description: "Exact Google Search Console property identifier, e.g. sc-domain:hexacv.online or https://www.hexacv.online/.",
+    isSecret: false,
+    inputType: "text",
+    providerUrl: "https://search.google.com/search-console",
+    placeholder: "sc-domain:hexacv.online",
+  },
+  {
+    keyName: "GOOGLE_REPORTING_SA_JSON",
+    label: "Google Reporting Service Account JSON",
+    category: "Analytics & SEO",
+    description: "Encrypted JSON key for a Google service account granted Viewer access in GA4 and Search Console (read-only scopes only).",
+    isSecret: true,
+    inputType: "secret",
+    providerUrl: "https://console.cloud.google.com/iam-admin/serviceaccounts?project=hexacv",
+    placeholder: "{\"type\":\"service_account\",...}",
   },
 ];
 

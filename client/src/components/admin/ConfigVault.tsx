@@ -17,7 +17,7 @@ import { DynamicLoader, SpinnerRing } from "@/shared/ui/DynamicLoader";
 import { Input } from "@/shared/ui/input";
 import { Card, muted, when } from "./parts";
 
-const CATEGORIES = ["All", "AI & LLM", "Payments", "Email & OAuth", "Jobs & Cron"] as const;
+const CATEGORIES = ["All", "AI & LLM", "Payments", "Email & OAuth", "Jobs & Cron", "Analytics & SEO"] as const;
 type CategoryFilter = (typeof CATEGORIES)[number];
 
 type ConfigEntry = {
@@ -240,17 +240,32 @@ function ConfigRow({
             {entry.isSecret
               ? `New ${entry.label} (write-only, encrypted with AES-256-GCM)`
               : `Value for ${entry.label}`}
-            <Input
-              type={entry.isSecret ? "password" : entry.inputType === "number" ? "number" : "text"}
-              step={entry.inputType === "number" ? "any" : undefined}
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              placeholder={entry.placeholder ?? (entry.isSecret ? "Paste new secret value…" : "")}
-              autoFocus
-              required={entry.isSecret}
-              disabled={entry.isSecret && !encryptionReady}
-              className="mt-1.5 h-9 rounded-xl bg-background font-mono text-[13px]"
-            />
+            {entry.keyName === "GOOGLE_REPORTING_SA_JSON" ? (
+              <textarea
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                placeholder={entry.placeholder ?? '{"type":"service_account",...}'}
+                autoFocus
+                required
+                rows={5}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!encryptionReady}
+                className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            ) : (
+              <Input
+                type={entry.isSecret ? "password" : entry.inputType === "number" ? "number" : "text"}
+                step={entry.inputType === "number" ? "any" : undefined}
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                placeholder={entry.placeholder ?? (entry.isSecret ? "Paste new secret value…" : "")}
+                autoFocus
+                required={entry.isSecret}
+                disabled={entry.isSecret && !encryptionReady}
+                className="mt-1.5 h-9 rounded-xl bg-background font-mono text-[13px]"
+              />
+            )}
           </label>
           <Button
             type="submit"

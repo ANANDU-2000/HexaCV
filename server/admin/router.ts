@@ -18,6 +18,7 @@ import { readIndex } from "../jobs/jobIndex";
 import { adminRefundPaymentOrder, listPaymentOrders } from "../payments/razorpay";
 import { buildAdminUsageStats } from "../usageTracker";
 import { listAudit, writeAudit } from "./audit";
+import { getGoogleReportingStats } from "./googleReporting";
 import { getDbBackendInfo, getHealth } from "./health";
 import { featureUsage, getOverview, listUsers, userActivity } from "./reports";
 
@@ -222,7 +223,7 @@ export const adminRouter = router({
   }),
 
   setConfigValue: adminProcedure
-    .input(z.object({ keyName: z.string().min(1).max(64), value: z.string().max(4096) }))
+    .input(z.object({ keyName: z.string().min(1).max(64), value: z.string().max(8192) }))
     .mutation(async ({ input, ctx }) => {
       const schema = getRuntimeConfigSchema(input.keyName);
       if (!schema) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown config key." });
@@ -269,6 +270,13 @@ export const adminRouter = router({
     await loadRuntimeConfig();
     return getHealth();
   }),
+
+  googleReporting: adminProcedure
+    .input(z.object({ days: z.union([z.literal(7), z.literal(28), z.literal(90)]).default(28) }))
+    .query(async ({ input }) => {
+      await loadRuntimeConfig();
+      return getGoogleReportingStats(input.days);
+    }),
 
   audit: adminProcedure.query(async () => {
     const entries = await listAudit(200);
