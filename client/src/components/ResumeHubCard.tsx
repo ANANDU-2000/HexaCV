@@ -9,12 +9,12 @@ import type { Resume } from "@shared/types";
 function FirstPage({ resume }: { resume: Resume }) {
   const layout = useMemo(() => {
     try {
-      return layoutCv(resume.sections);
+      return layoutCv(resume.sections, resume.templateId);
     } catch {
       return null;
     }
   }, [resume]);
-  return layout ? <CvPages layout={layout} only={1} /> : <p className="p-4 text-sm text-muted-foreground">Open this CV to see what it still needs.</p>;
+  return layout ? <CvPages layout={layout} only={1} flat /> : <p className="p-4 text-sm text-muted-foreground">Open this CV to see what it still needs.</p>;
 }
 
 interface ResumeHubCardProps {

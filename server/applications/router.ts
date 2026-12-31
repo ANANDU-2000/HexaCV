@@ -10,6 +10,7 @@ import {
   mergeContent,
   resumeText,
 } from "@shared/applications";
+import { templateOf } from "@shared/cvTemplates";
 import { extractSkills } from "@shared/skills";
 import { protectedProcedure, router } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
@@ -208,7 +209,7 @@ export const applicationsRouter = router({
         id: nanoid(),
         userId: ctx.user.id,
         title: `${app.job.title} - ${app.job.company}`.slice(0, 200),
-        templateId: "classic-ats-blue",
+        templateId: templateOf(app.templateId).id,
         content: JSON.stringify({ sections }),
         jobDescriptionId: null,
       });

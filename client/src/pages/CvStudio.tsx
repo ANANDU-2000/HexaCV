@@ -62,7 +62,7 @@ const formatDate = (value?: string | Date | null) =>
 function LivePreview({ resume, onOpen }: { resume: Resume; onOpen: (id: string) => void }) {
   const { layout, check } = useMemo(() => {
     try {
-      const layout = layoutCv(resume.sections);
+      const layout = layoutCv(resume.sections, resume.templateId);
       return { layout, check: checkLayout(resume.sections, layout) };
     } catch {
       return { layout: null, check: null };

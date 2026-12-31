@@ -219,7 +219,7 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
   const app = await getApplication(item.userId, item.applicationId);
   let pdf: Buffer;
   try {
-    pdf = renderCvPdf(cvSections(app));
+    pdf = renderCvPdf(cvSections(app), app.templateId);
   } catch (error) {
     if (!(error instanceof PdfError)) throw error;
     await moveItem(item.id, ["scheduled"], { status: "failed", error: error.message });

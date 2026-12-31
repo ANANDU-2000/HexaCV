@@ -34,11 +34,13 @@ function Text({ item }: { item: CvTextItem | Extract<CvMark, { kind: "text" }> }
 type Props = {
   layout: CvLayout;
   only?: number;
+  /** Leaves links out, for a small picture of the page inside a button. */
+  flat?: boolean;
   /** Called with the heading of the part that was clicked, or null for the top of the CV. */
   onSelect?: (heading: string | null) => void;
 };
 
-export default function CvPages({ layout, only, onSelect }: Props) {
+export default function CvPages({ layout, only, flat, onSelect }: Props) {
   const pages = layout.doc.getNumberOfPages();
   const select = (page: number, event: MouseEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -70,7 +72,7 @@ export default function CvPages({ layout, only, onSelect }: Props) {
           {layout.items
             .filter(item => item.page === page)
             .map((item, i) =>
-              item.url ? (
+              item.url && !flat ? (
                 <a key={i} href={item.url} target="_blank" rel="noopener noreferrer">
                   <Text item={item} />
                 </a>

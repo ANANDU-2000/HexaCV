@@ -37,6 +37,7 @@ import {
   type AnswerDraft,
   type ApplicationStatus,
 } from "@shared/applications";
+import { templateOf } from "@shared/cvTemplates";
 import { layoutCv, PdfError, UnprintableError } from "@shared/cvPdf";
 import type { Resume } from "@shared/types";
 import { ArrowLeft, Check, ChevronDown, Copy, Download, ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
@@ -323,7 +324,7 @@ export default function ApplicationPage() {
             id: app.id,
             userId: "",
             title: app.resumeTitle,
-            templateId: "classic-ats-blue",
+            templateId: templateOf(app.templateId).id,
             sections: applyChanges(
               app.sections,
               app.changes.map(c => ({ ...c, accepted: form.accepted[c.id] ?? c.accepted })),
@@ -338,7 +339,7 @@ export default function ApplicationPage() {
   const page = useMemo(() => {
     if (!resume) return { layout: null, blocked: null };
     try {
-      return { layout: layoutCv(resume.sections), blocked: null };
+      return { layout: layoutCv(resume.sections, resume.templateId), blocked: null };
     } catch (error) {
       if (!(error instanceof PdfError)) throw error;
       return { layout: null, blocked: error instanceof UnprintableError ? null : error.message };
@@ -354,7 +355,7 @@ export default function ApplicationPage() {
       ext: "pdf",
     });
     try {
-      const kind = await downloadCvPdf(resume.sections, filename, exportRef.current);
+      const kind = await downloadCvPdf(resume.sections, resume.templateId, filename, exportRef.current);
       toast.success(`Downloaded ${filename}${kind === "picture" ? " as a picture: some letters can't go in a text PDF." : ""}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't make the PDF. Try again.");

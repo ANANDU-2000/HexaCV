@@ -15,6 +15,7 @@ import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
 import { useResumeUpload } from "@/_core/hooks/useResumeUpload";
 import CvPages from "@/components/CvPages";
 import DashboardLayout from "@/components/DashboardLayout";
+import DesignPicker from "@/components/DesignPicker";
 import ResumePreview from "@/components/ResumePreview";
 import { clearEntryDraft, loadEntryDraft, saveEntryDraft } from "@/lib/entryDraft";
 import { downloadCvPdf } from "@/lib/pdfExport";
@@ -41,7 +42,7 @@ function usePage(resume: Resume | null): Page {
   return useMemo(() => {
     if (!resume) return { layout: null, problems: [], blocked: null };
     try {
-      const layout = layoutCv(resume.sections);
+      const layout = layoutCv(resume.sections, resume.templateId);
       return { layout, problems: checkLayout(resume.sections, layout).problems, blocked: null };
     } catch (error) {
       if (!(error instanceof PdfError)) throw error;
@@ -62,6 +63,7 @@ function CvScreen() {
   const utils = trpc.useUtils();
   const { parseText } = useResumeUpload();
   const createResume = trpc.resume.create.useMutation();
+  const updateResume = trpc.resume.update.useMutation();
   const write = trpc.cv.write.useMutation();
   const choose = trpc.cv.choose.useMutation();
   const writing = trpc.cv.writing.useQuery({ resumeId: id ?? "none" }, { enabled: !!id && isAuthenticated });
@@ -160,12 +162,33 @@ function CvScreen() {
     const name = resume.sections.find(s => s.type === "header")?.content.header?.name ?? "";
     const file = `${name.replace(/[^A-Za-z0-9\u00C0-\u00FF]+/g, "-").replace(/^-+|-+$/g, "") || "My"}-CV.pdf`;
     try {
-      const kind = await downloadCvPdf(resume.sections, file, fallbackRef.current);
+      const kind = await downloadCvPdf(resume.sections, resume.templateId, file, fallbackRef.current);
       if (kind === "picture") {
         toast.warning("Your CV has letters our PDF fonts can't draw, so it was saved as a picture. Some employer systems can't read that.");
       }
     } catch (e) {
       toast.error(message(e, "The PDF couldn't be made."));
+    }
+  };
+
+  /** Only the look changes, so the words and their history are left alone. */
+  const redesign = async (templateId: string) => {
+    if (!resume) return;
+    const before = resume;
+    const next = { ...resume, templateId };
+    setResume(next);
+    // A CV that isn't saved yet keeps the choice until it is.
+    if (!id) return;
+    try {
+      if (isAuthenticated) {
+        await updateResume.mutateAsync({ id, templateId });
+        await utils.resume.list.invalidate();
+      } else {
+        await storage.saveResume(next);
+      }
+    } catch (e) {
+      setResume(before);
+      toast.error(message(e, "The design didn't save. Try again."));
     }
   };
 
@@ -227,6 +250,13 @@ function CvScreen() {
           <>
             <Button className="flex-1" onClick={download} disabled={!!page.blocked}>Download PDF</Button>
             <Button variant="outline" className="flex-1" onClick={edit}>Edit</Button>
+            <DesignPicker
+              className="flex-1"
+              sections={resume.sections}
+              templateId={resume.templateId}
+              onChange={redesign}
+              disabled={updateResume.isPending || write.isPending}
+            />
             {isAuthenticated && !written && !copyId && !write.isPending && (
               <Button variant="outline" className="flex-1" onClick={improve}>Improve the wording</Button>
             )}
@@ -279,7 +309,7 @@ function CvScreen() {
       {/* The checks come first on a wide screen and after the page on a phone. */}
       <div className={`mt-4 grid items-start gap-8 lg:mt-8 ${hasNotes ? "lg:grid-cols-[320px_minmax(0,1fr)]" : ""}`}>
         <section aria-label="Preview of your CV" className="min-w-0 rounded-xl bg-muted p-3 sm:p-8 lg:order-2">
-          <div className="mx-auto max-w-[720px]">
+          <div key={resume.templateId} className="hx-swap mx-auto max-w-[720px]">
             {page.layout ? (
               <CvPages layout={page.layout} />
             ) : page.blocked ? (

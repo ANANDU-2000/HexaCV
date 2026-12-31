@@ -1,6 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { getDefaultTemplate } from "@/lib/templates";
+import { templateOf } from "@shared/cvTemplates";
 import { Resume, type ResumeSection } from "@shared/types";
 import { resumeSections } from "@shared/applications";
 import { useCallback } from "react";
@@ -92,7 +92,7 @@ export function useResumeStorage() {
           })
         : await createResumeMutation.mutateAsync({
             title: resume.title,
-            templateId: getDefaultTemplate().id,
+            templateId: templateOf(resume.templateId).id,
             content: serializedContent,
             jobDescriptionId: resume.jobDescriptionId || undefined,
           });
@@ -248,7 +248,7 @@ export function useResumeStorage() {
       try {
         await createResumeMutation.mutateAsync({
           title: r.title,
-          templateId: getDefaultTemplate().id,
+          templateId: templateOf(r.templateId).id,
           content: JSON.stringify({ sections: r.sections }),
           jobDescriptionId: r.jobDescriptionId || undefined
         });

@@ -121,7 +121,7 @@ export const SEO_PAGES: SeoPage[] = [
       },
       {
         q: "Is the layout readable by applicant tracking systems?",
-        a: "The template is a single column with standard headings and real text, which tracking systems can read. No template can guarantee how a particular employer's system behaves.",
+        a: "Every CV design is a single column with standard headings and real text, which tracking systems can read. No design can guarantee how a particular employer's system behaves.",
       },
     ],
     related: ["/resume-for-freshers", "/ats-resume-checker", "/resume-tailoring"],

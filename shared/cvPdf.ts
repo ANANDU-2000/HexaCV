@@ -1,10 +1,12 @@
 /**
- * The one HexaCV design: a single column of real text, so applicant systems can
- * read it. The browser and the server draw it from this same code.
+ * Lays a CV out as a PDF: a single column of real text, so applicant systems can
+ * read it. The browser and the server draw it from this same code, in any of the
+ * designs in cvTemplates.ts.
  */
 import { jsPDF } from "jspdf";
 import { mergeContent } from "./applications";
 import { blockOrder, customKind, experienceTitle, type CvBlock } from "./cvOrder";
+import { templateOf, type CvFont, type CvSpacing, type CvTemplate } from "./cvTemplates";
 import type { ResumeSection } from "./types";
 
 export class PdfError extends Error {}
@@ -35,18 +37,10 @@ export const PAGE = { width: 595, height: 842 };
 const INK = "#1c1f24";
 const SOFT = "#3d444d";
 const MUTED = "#636b75";
-const ACCENT = "#175c4a";
-const RULE = "#cfdcd7";
 
-export type CvSpacing = { margin: number; body: number; leading: number; gap: number };
-export const SPACING: CvSpacing = { margin: 48, body: 9.8, leading: 1.4, gap: 11 };
-/** Used when a few lines would otherwise spill onto one more page. */
-const TIGHT: CvSpacing = { margin: 42, body: 9.5, leading: 1.32, gap: 8 };
-
-type Font = "helvetica" | "times";
 type Weight = "normal" | "bold" | "italic";
 /** How a piece of text is drawn, so the screen preview can copy the PDF. */
-type Style = { size: number; font: Font; weight: Weight; color: string; charSpace?: number };
+type Style = { size: number; font: CvFont; weight: Weight; color: string; charSpace?: number };
 
 /** One piece of the person's text on the page. */
 export type CvTextItem = Style & { page: number; x: number; y: number; width: number; text: string; url?: string; heading?: boolean };
@@ -68,16 +62,17 @@ const shown = (url: string) => url.replace(/^https?:\/\//i, "").replace(/^www\./
 const href = (url: string) =>
   /^(https?:\/\/|mailto:)/i.test(url) ? url : /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(url) ? `https://${url}` : undefined;
 
-type Look = { size?: number; weight?: Weight; color?: string; font?: Font };
+type Look = { size?: number; weight?: Weight; color?: string; font?: CvFont };
 type Part = { text: string; url?: string };
 
-function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
+function draw(sections: ResumeSection[], template: CvTemplate, spacing: CvSpacing): CvLayout {
   const content = mergeContent(sections);
   const header = content.header;
   const name = header?.name?.trim();
   if (!header || !name) throw new PdfError("Add your name to the CV first.");
 
   const { margin, body, leading, gap } = spacing;
+  const { accent, centred } = template;
   const right = PAGE.width - margin;
   const width = right - margin;
   const bottom = PAGE.height - margin;
@@ -86,9 +81,9 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   const items: CvTextItem[] = [];
   const marks: CvMark[] = [];
   let y = margin;
-  let style: Style = { size: body, font: "helvetica", weight: "normal", color: INK };
+  let style: Style = { size: body, font: template.font, weight: "normal", color: INK };
 
-  const use = ({ size = body, weight = "normal", color = INK, font = "helvetica" }: Look = {}) => {
+  const use = ({ size = body, weight = "normal", color = INK, font = template.font }: Look = {}) => {
     style = { size, weight, color, font };
     doc.setFont(font, weight);
     doc.setFontSize(size);
@@ -126,14 +121,14 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
   };
 
   /** Wrapped text from x, moving down the page. */
-  const write = (value: string | undefined, look: Look & { x?: number; max?: number } = {}) => {
+  const write = (value: string | undefined, look: Look & { x?: number; max?: number; centre?: boolean } = {}) => {
     if (!value?.trim()) return;
-    const { size = body, x = margin, max = right - x } = look;
+    const { size = body, x = margin, max = right - x, centre } = look;
     use(look);
     for (const text of wrap(printable(value.trim()), max)) {
       ensure(lineOf(size));
       use(look);
-      put(text, x, y + size);
+      put(text, centre ? x + (max - widthOf(text)) / 2 : x, y + size);
       y += lineOf(size);
     }
   };
@@ -177,18 +172,22 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
     }
   };
 
-  const headingSize = 9.4;
+  const { size: headingSize, caps, rule } = template.heading;
   const heading = (title: string, first = 3 * lineOf(body)) => {
     y += gap;
     // Room for the heading and its first entry, so it is never left alone at the foot of a page.
     ensure(headingSize + 9 + Math.max(first, 2 * lineOf(body)));
-    use({ size: headingSize, weight: "bold", color: ACCENT });
-    put(printable(title.toUpperCase()), margin, y + headingSize, { charSpace: 0.9, heading: true });
+    use({ size: headingSize, weight: "bold", color: accent });
+    put(printable(caps ? title.toUpperCase() : title), margin, y + headingSize, { charSpace: caps ? 0.9 : 0, heading: true });
     y += headingSize + 4.5;
-    doc.setDrawColor(RULE);
+    if (!rule) {
+      y += 1.5;
+      return;
+    }
+    doc.setDrawColor(rule);
     doc.setLineWidth(0.8);
     doc.line(margin, y, right, y);
-    marks.push({ kind: "rule", page: doc.getNumberOfPages(), x: margin, y, width, color: RULE });
+    marks.push({ kind: "rule", page: doc.getNumberOfPages(), x: margin, y, width, color: rule });
     y += 6;
   };
 
@@ -213,7 +212,9 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
       }
     }
     for (const line of lines) {
-      let x = margin;
+      use(look);
+      const length = line.reduce((sum, part, i) => sum + (i ? widthOf(between) : 0) + widthOf(part.text), 0);
+      let x = centred ? margin + (width - length) / 2 : margin;
       line.forEach((part, i) => {
         if (i) {
           use({ size, color: "#b4bcc4" });
@@ -228,9 +229,10 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
     }
   };
 
-  write(name, { size: 25, weight: "bold", font: "times" });
-  y -= 3;
-  write(header.jobTitle || header.targetRole, { size: 11.2, color: ACCENT });
+  const { lift, ...title } = template.title;
+  write(name, { ...title, weight: "bold", centre: centred });
+  y -= lift;
+  write(header.jobTitle || header.targetRole, { size: 11.2, color: accent, centre: centred });
   y += 3;
   contacts([
     ...(header.phone?.trim() ? [{ text: header.phone.trim() }] : []),
@@ -391,12 +393,13 @@ function draw(sections: ResumeSection[], spacing: CvSpacing): CvLayout {
 }
 
 /** The CV laid out, tightened a little when that saves a nearly empty last page. */
-export function layoutCv(sections: ResumeSection[]): CvLayout {
-  const first = draw(sections, SPACING);
+export function layoutCv(sections: ResumeSection[], templateId?: string | null): CvLayout {
+  const template = templateOf(templateId);
+  const first = draw(sections, template, template.spacing);
   const pages = first.doc.getNumberOfPages();
   if (pages < 2 || first.lastPageFill > 0.22) return first;
-  const tighter = draw(sections, TIGHT);
+  const tighter = draw(sections, template, template.tight);
   return tighter.doc.getNumberOfPages() < pages ? tighter : first;
 }
 
-export const buildCvPdf = (sections: ResumeSection[]): jsPDF => layoutCv(sections).doc;
+export const buildCvPdf = (sections: ResumeSection[], templateId?: string | null): jsPDF => layoutCv(sections, templateId).doc;

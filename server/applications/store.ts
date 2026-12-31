@@ -99,6 +99,7 @@ export async function createApplication(
     job,
     resumeId: resume.id,
     resumeTitle: resume.title,
+    templateId: resume.templateId,
     sections,
     status: "draft",
     changes: [],
@@ -146,6 +147,7 @@ export async function refreshFromCv(userId: string, id: string, resumeId: string
   return patchApplication(userId, id, () => ({
     resumeId: resume.id,
     resumeTitle: resume.title,
+    templateId: resume.templateId,
     sections: resumeSections(resume.content),
     changes: [],
     coverLetter: "",

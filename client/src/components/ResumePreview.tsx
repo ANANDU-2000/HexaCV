@@ -8,7 +8,7 @@ interface ResumePreviewProps {
   /** A sample on a public page rather than the person's own CV. */
   sample?: boolean;
   resume: Resume;
-  /** Ignored: Classic ATS Blue is the only template. Kept so existing call sites stay unchanged. */
+  /** Ignored. This picture of a CV has one look; the designs are drawn by CvPages. */
   templateId?: string;
   zoom?: number;
   contentRef?: Ref<HTMLDivElement>;

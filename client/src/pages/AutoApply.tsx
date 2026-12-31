@@ -359,7 +359,7 @@ function Controls() {
                   disabled={!chosen}
                   onClick={() =>
                     chosen &&
-                    previewCvPdf(resumeSections(chosen.content)).catch(error =>
+                    previewCvPdf(resumeSections(chosen.content), chosen.templateId).catch(error =>
                       toast.error(
                         error instanceof Error
                           ? error.message

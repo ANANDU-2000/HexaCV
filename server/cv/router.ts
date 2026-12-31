@@ -161,7 +161,7 @@ export const cvRouter = router({
       id: nanoid(),
       userId: ctx.user.id,
       title: `${name} - Professional CV`.slice(0, 200),
-      templateId: "classic-ats-blue",
+      templateId: source.templateId,
       content: JSON.stringify({ sections: applyChanges(original, writing.changes, []) }),
       jobDescriptionId: null,
     });

@@ -6,12 +6,13 @@ import type { Resume, ResumeSection } from '@shared/types';
  */
 export async function downloadCvPdf(
   sections: ResumeSection[],
+  templateId: string | undefined,
   fileName: string,
   preview?: HTMLElement | null
 ): Promise<'text' | 'picture'> {
   const { buildCvPdf, UnprintableError } = await import('@shared/cvPdf');
   try {
-    buildCvPdf(sections).save(fileName);
+    buildCvPdf(sections, templateId).save(fileName);
     return 'text';
   } catch (error) {
     if (!(error instanceof UnprintableError) || !preview) throw error;
@@ -21,12 +22,12 @@ export async function downloadCvPdf(
 }
 
 /** Shows the PDF in a new tab without saving it. */
-export async function previewCvPdf(sections: ResumeSection[]): Promise<void> {
+export async function previewCvPdf(sections: ResumeSection[], templateId?: string): Promise<void> {
   // Opened before the PDF code loads, so it isn't blocked as a pop-up.
   const tab = window.open('', '_blank');
   try {
     const { buildCvPdf } = await import('@shared/cvPdf');
-    const pdf = buildCvPdf(sections);
+    const pdf = buildCvPdf(sections, templateId);
     if (tab) tab.location.href = URL.createObjectURL(pdf.output('blob'));
     else pdf.save('CV-preview.pdf');
   } catch (error) {
