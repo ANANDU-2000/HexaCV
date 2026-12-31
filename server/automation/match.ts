@@ -4,8 +4,7 @@ import { freshnessOf } from "@shared/freshness";
 import type { HiringPost } from "@shared/hiring";
 import { CITIES, type CareerProfile, type JobSummary } from "@shared/jobs";
 import { blockers, matchJob } from "@shared/matching";
-import { roleFamily } from "@shared/roles";
-import { checkJob, matchingRole, nearRole } from "@shared/recommend";
+import { checkJob, matchingRole, nearRole, related } from "@shared/recommend";
 import { workRestriction } from "@shared/workRules";
 import { listApplications } from "../applications/store";
 import { listPosts } from "../hiring/posts";
@@ -84,13 +83,6 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
 
 /** Sends by itself, then waits for a yes, then website only. */
 const readiness = (c: Candidate) => (!c.to ? 0 : c.confirm ? 1 : 2);
-
-/** Close enough to what they do that leaving it out is worth saying. */
-function related(job: JobSummary, profile: CareerProfile, matched: string[]): boolean {
-  if (matchingRole(job.title, profile.targetRoles)) return true;
-  const family = roleFamily(job.title);
-  return (family !== null && profile.targetRoles.some(role => roleFamily(role) === family)) || matched.length >= 2;
-}
 
 /** The one reason shown for a related job that didn't qualify. */
 function whyNot(job: JobSummary, profile: CareerProfile, chosenByThem: boolean): Omit<LeftOut, "jobId" | "postId" | "title" | "company"> | null {

@@ -103,6 +103,13 @@ export function nearRole(job: JobSummary, profile: CareerProfile, matched: strin
   return family ? (profile.targetRoles.find(role => roleFamily(role) === family) ?? null) : null;
 }
 
+/** In the person's line of work, whether or not something else rules it out. */
+export function related(job: JobSummary, profile: CareerProfile, matched: string[]): boolean {
+  if (matchingRole(job.title, profile.targetRoles)) return true;
+  const family = roleFamily(job.title);
+  return (family !== null && profile.targetRoles.some(role => roleFamily(role) === family)) || matched.length >= 2;
+}
+
 /** Every check for one job, including the ones that depend on its type. */
 export function checkJob(job: JobSummary, profile: CareerProfile): JobMatch {
   const match = matchJob(job, profile);

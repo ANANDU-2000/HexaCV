@@ -132,7 +132,7 @@ export default function Today() {
   const enabled = { enabled: !!user };
   const applications = trpc.applications.list.useQuery(undefined, enabled);
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
-  const jobs = trpc.jobs.search.useQuery({ earlyCareer: true, techOnly: true, sort: "match" }, enabled);
+  const jobs = trpc.jobs.search.useQuery({ earlyCareer: true, suggested: true, postedWithinDays: 60, sort: "match" }, enabled);
   const agent = trpc.automation.overview.useQuery(undefined, {
     ...enabled,
     // Quicker while an email is leaving or about to, so the row is seen to move.
@@ -250,9 +250,22 @@ export default function Today() {
               href={`/jobs/${job.id}`}
               title={job.title}
               detail={`${job.company} · ${job.location} · ${listedWhen(job)}`}
-              note={(match && skillSummary(match)) || undefined}
+              note={(match?.matched.length && skillSummary(match)) || undefined}
             />
           ))}
+        </Section>
+      )}
+      {jobs.data?.hasProfile && !jobs.data.items.length && (
+        <Section title="Closest to your profile" more={{ href: "/jobs", label: "All jobs" }}>
+          <div className="p-4">
+            <p className="font-medium">No current listing fits your roles and level</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Seen a job on LinkedIn, WhatsApp or a careers page? Paste it, and HexaCV prepares your CV and email for it.
+            </p>
+            <Button asChild variant="outline" className="mt-3 h-11">
+              <Link href="/jobs/add">Paste a job post</Link>
+            </Button>
+          </div>
         </Section>
       )}
       </div>

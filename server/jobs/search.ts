@@ -1,7 +1,7 @@
 /** Filtering, sorting and paging over the job index. */
 import type { CareerProfile, JobDetail, JobMatch, JobSummary, WorkMode } from "@shared/jobs";
 import { blockers, canMatch, compareMatches, matchJob } from "@shared/matching";
-import { matchingRole, namesAnotherTech } from "@shared/recommend";
+import { matchingRole, namesAnotherTech, related } from "@shared/recommend";
 import { normalizeRole } from "@shared/roles";
 import { getStore } from "../store";
 import { getBlockedJobs } from "./blocked";
@@ -21,6 +21,8 @@ export type JobFilters = {
   /** Only listings that name their pay. */
   statesPay?: boolean;
   postedWithinDays?: number;
+  /** Only jobs in the person's line of work that their level and years don't rule out. */
+  suggested?: boolean;
   sort?: "newest" | "match";
   page?: number;
 };
@@ -55,6 +57,18 @@ function passes(job: JobSummary, filters: JobFilters, words: string[], since: st
 
 type Ranked = { job: JobSummary; match: JobMatch };
 
+const NEVER_SUGGESTED = ["Level", "Company", "Work permit"];
+
+function worthSuggesting({ job, match }: Ranked, profile: CareerProfile): boolean {
+  return (
+    related(job, profile, match.matched) &&
+    !namesAnotherTech(job.title, profile.skills) &&
+    // One year short is worth a look; more is not.
+    (job.minYears === null || profile.yearsExperience === null || job.minYears <= profile.yearsExperience + 1) &&
+    !blockers(match).some(check => NEVER_SUGGESTED.includes(check.label))
+  );
+}
+
 /** Best fit: nothing ruling it out, then the person's own roles, then skills. */
 export function byFit(profile: CareerProfile) {
   const role = ({ job }: Ranked) =>
@@ -71,12 +85,16 @@ export async function searchJobs(filters: JobFilters, profile: CareerProfile | n
     : null;
   const matching = canMatch(profile) ? profile : null;
 
+  // Cities alone say nothing about the work, so then there is nothing to pick by.
+  const picky = filters.suggested && matching && (matching.skills.length > 0 || matching.targetRoles.length > 0) ? matching : null;
+
   const rows: Array<{ job: JobSummary; match: JobMatch | null }> = index.entries
     .filter(entry => !entry.hidden && passes(entry, filters, words, since))
     .map(entry => {
       const job = publicSummary(entry);
       return { job, match: matching ? matchJob(job, matching) : null };
-    });
+    })
+    .filter(row => !picky || worthSuggesting(row as Ranked, picky));
 
   const fit = matching && byFit(matching);
   rows.sort((a, b) => {

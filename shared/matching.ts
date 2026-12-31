@@ -9,7 +9,8 @@ const MODE_LABEL = { remote: "remote", hybrid: "hybrid", onsite: "on-site", unkn
 
 function locationCheck(job: JobSummary, profile: CareerProfile): EligibilityCheck {
   const label = "Location";
-  if (job.workMode === "remote" && profile.workModes.includes("remote")) {
+  // No work mode chosen means any, as it does everywhere else.
+  if (job.workMode === "remote" && (!profile.workModes.length || profile.workModes.includes("remote"))) {
     return { label, status: "meets", detail: "Remote, which you're open to" };
   }
   const preferred: string[] = [...profile.cities, ...profile.states.flatMap(state => STATE_CITIES[state] ?? [])];

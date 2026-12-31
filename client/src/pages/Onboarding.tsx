@@ -238,10 +238,14 @@ function OnboardingFlow() {
     if (user && (profile.isLoading || resumes.isLoading)) return;
     if (!user && !parsedFromDraft) return;
 
+    // Before the CV is saved to an account, it is still the draft in this browser.
+    const sections = cv
+      ? resumeSections(cv.content)
+      : parsedFromDraft
+        ? buildResumeFromParsed(parsedFromDraft as ParsedResume).sections
+        : null;
     const filled =
-      (cv
-        ? fillBlanks(base, suggestProfile(resumeSections(cv.content)))
-        : null) ?? base;
+      (sections ? fillBlanks(base, suggestProfile(sections)) : null) ?? base;
 
     const summaryName =
       (parsedFromDraft ? summarizeParsed(parsedFromDraft).name : undefined) ??
