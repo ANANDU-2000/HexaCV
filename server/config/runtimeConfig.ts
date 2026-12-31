@@ -161,6 +161,15 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     inputType: "number",
     defaultValue: "2",
   },
+  {
+    keyName: "AI_PAUSED",
+    label: "Pause All AI Calls",
+    category: "AI & LLM",
+    description: "Emergency kill switch. Blocks all LLM calls immediately without redeploying.",
+    isSecret: false,
+    inputType: "boolean",
+    defaultValue: "false",
+  },
   // Payments
   {
     keyName: "RAZORPAY_KEY_ID",

@@ -1,6 +1,6 @@
 /** What is configured and what is failing. Reports yes or no, never a value. */
 import { isAiPaused } from "../apiKeyManager";
-import { getConfigValue, getEncryptionStatus } from "../config/runtimeConfig";
+import { getConfigBoolean, getConfigValue, getEncryptionStatus } from "../config/runtimeConfig";
 import { countAdmins } from "../db";
 import { oauthConfig } from "../gmail/client";
 import { readIndex } from "../jobs/jobIndex";
@@ -8,7 +8,7 @@ import { isJSearchConfigured } from "../jobs/providers";
 import { sourceHealth } from "../jobs/sourceHealth";
 import { getJobSettings, listSources } from "../jobs/sources";
 import { outlookConfig } from "../outlook/client";
-import { getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
+import { getRazorpayKeyId, getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
 import { getStore } from "../store";
 import { getAiQuotaConfig, getGlobalSpendUsdToday } from "../usageTracker";
 
@@ -79,11 +79,22 @@ export async function getHealth(): Promise<HealthCheck[]> {
       state: spend >= ceiling ? "warn" : "ok",
       detail: `$${spend.toFixed(2)} of the $${ceiling.toFixed(2)} daily ceiling`,
     },
-    {
-      name: "Payments",
-      state: mode === "off" ? "warn" : "ok",
-      detail: mode === "off" ? "Off: Razorpay keys are missing." : `Razorpay ${mode} mode.`,
-    },
+    (() => {
+      const liveKey = getRazorpayKeyId().startsWith("rzp_live_");
+      const liveOn = getConfigBoolean("RAZORPAY_LIVE");
+      if (mode === "off" && liveKey && !liveOn) {
+        return {
+          name: "Payments",
+          state: "warn" as const,
+          detail: "Live Razorpay key loaded, but RAZORPAY_LIVE is OFF in Admin → Config & Keys (checkout blocked).",
+        };
+      }
+      return {
+        name: "Payments",
+        state: mode === "off" ? ("warn" as const) : ("ok" as const),
+        detail: mode === "off" ? "Off: Razorpay keys are missing." : `Razorpay ${mode} mode.`,
+      };
+    })(),
     getRazorpayWebhookSecret()
       ? { name: "Payment webhook", state: "ok", detail: "Secret is set." }
       : { name: "Payment webhook", state: mode === "off" ? "warn" : "fail", detail: "No webhook secret, so events are refused." },

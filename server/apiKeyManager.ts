@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { ENV } from "./_core/env";
 import {
+  getConfigBoolean,
   getConfigValue,
   getRuntimeConfigSchema,
   listConfigEntries,
@@ -163,8 +164,7 @@ export async function setAiPaused(paused: boolean): Promise<void> {
 }
 
 export function isAiPaused(): boolean {
-  const v = (process.env.AI_PAUSED ?? "").trim().toLowerCase();
-  return v === "1" || v === "true" || v === "yes" || storedPause.paused;
+  return getConfigBoolean("AI_PAUSED") || storedPause.paused;
 }
 
 // ==========================================

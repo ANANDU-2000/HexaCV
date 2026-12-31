@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { track } from "@/lib/analytics";
 import { trpc } from "@/lib/trpc";
-import type { PaidTier } from "@shared/plans";
+import { DEFAULT_PLANS, type PaidTier } from "@shared/plans";
 
 type RazorpayResponse = {
   razorpay_order_id: string;
@@ -82,7 +82,7 @@ export function useProCheckout({ onPaid }: { onPaid?: () => void } = {}) {
         amount: order.amount,
         currency: order.currency,
         name: "HexaCV",
-        description: `${tier === "starter" ? "Starter" : tier === "proPlus" ? "Pro Plus" : "Pro"} pass`,
+        description: `${DEFAULT_PLANS[tier].name} pass`,
         prefill: { name: user?.name ?? "", email: user?.email ?? "" },
         handler: (response: RazorpayResponse) => confirm(response, order.amount, order.currency),
         modal: {
