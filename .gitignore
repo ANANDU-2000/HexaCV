@@ -136,3 +136,7 @@ firestore-debug.log
 *firebase-adminsdk*.json
 *service-account*.json
 client_secret*.json
+
+# Live payment key drops (never commit)
+keylive/
+rzp-key*.csv
