@@ -236,6 +236,17 @@ const M4_BOARDS: Array<[JobSourceType, string, string]> = [
   ["smartrecruiters", "Ubisoft2", "Ubisoft"],
   ["smartrecruiters", "Shippeo", "Shippeo"],
   ["smartrecruiters", "Xplor", "Xplor"],
+  ["workable", "rentokil-initial", "Rentokil Initial"],
+  ["workable", "apna", "Apna"],
+  ["workable", "2070health", "2070 Health"],
+  ["workable", "innovaccer-analytics", "Innovaccer"],
+  ["workable", "pricelabs", "PriceLabs"],
+  ["workable", "blue-altair", "Blue Altair"],
+  ["workable", "vinmar-international", "Vinmar International"],
+  ["workable", "evidence-action", "Evidence Action"],
+  ["workable", "euromonitor", "Euromonitor"],
+  ["workable", "cognna", "COGNNA"],
+  ["workable", "seekho", "Seekho"],
 ];
 
 /** Adzuna searches, skipped until its key is set. Also added once. */
