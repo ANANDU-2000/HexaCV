@@ -85,6 +85,10 @@
       if (document.querySelector("input[type=file]")) return false;
       return /[?&]error=true/.test(location.search) || /no longer (open|available|accepting)|job (is |has been )?(closed|not found)|page not found|couldn.t find anything here|\b404\b/i.test(document.body.innerText.slice(0, 2000));
     },
+    /** A page to sign in or make an account, not the application. */
+    signIn() {
+      return !document.querySelector("input[type=file]") && [...document.querySelectorAll("input[type=password]")].some(el => el.getBoundingClientRect().height > 2);
+    },
     /** Puts the CV on the resume upload field. */
     attach(base64, name) {
       const inputs = [...document.querySelectorAll("input[type=file]")];

@@ -55,7 +55,7 @@ for (let i = 0; i < jobs.length; i++) {
   const page = (await browser.pages()).find(p => /^https/.test(p.url()));
   const bar = page ? await page.evaluate("[...document.documentElement.children].some(x=>x.tagName==='DIV')").catch(() => false) : false;
   const sum = (k: string) => seen.reduce((n: number, f: any) => n + (f[k] ?? 0), 0);
-  console.log(JSON.stringify({ site: page ? new URL(page.url()).hostname : "none", company: jobs[i].company, filled: sum("filled"), cv: seen.some((f: any) => f.attached), left: seen.flatMap((f: any) => f.left).map((l: string) => l.slice(0, 50)), check: seen.some((f: any) => f.challenge), pressed, bar, s: Math.round((Date.now() - began) / 1000) }));
+  console.log(JSON.stringify({ site: page ? new URL(page.url()).hostname : "none", company: jobs[i].company, filled: sum("filled"), cv: seen.some((f: any) => f.attached), left: seen.flatMap((f: any) => f.left).map((l: string) => l.slice(0, 50)), check: seen.some((f: any) => f.challenge), signIn: seen.some((f: any) => f.signIn), pressed, bar, s: Math.round((Date.now() - began) / 1000) }));
   if (page && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f${part}-${i}.jpg` as `${string}.jpg`, type: "jpeg", quality: 55 }).catch(() => {});
   // Every frame, each question beside its answer, to spot a wrong one.
   const values: string[] = [];

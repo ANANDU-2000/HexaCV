@@ -99,6 +99,14 @@ describe("where the extension may work", () => {
     expect(fastUrl("https://www.linkedin.com/jobs/view/1")).toBeNull();
   });
 
+  it("knows Deloitte's form site, and not a lookalike", () => {
+    const text = readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+    const [, body, flags] = /const FORM_SITES = \/(.+)\/(\w*);/.exec(text)!;
+    const sites = new RegExp(body, flags);
+    for (const host of ["career44.sapsf.com", "career5.successfactors.eu", "jobs.lever.co"]) expect(sites.test(host), host).toBe(true);
+    for (const host of ["notsapsf.com", "sapsf.com.evil.in"]) expect(sites.test(host), host).toBe(false);
+  });
+
   it("uses the same portal list in the extension, and has no way to submit", () => {
     const read = (name: string) => readFileSync(new URL(`../extension/${name}`, import.meta.url), "utf8");
     const rule = (text: string) => /const PORTALS = (.+);/.exec(text)![1];

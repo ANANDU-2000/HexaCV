@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HexaCV: fill job applications",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Opens the jobs you picked in HexaCV and fills each form. You check it and press Submit yourself.",
   "permissions": [
     "activeTab",
