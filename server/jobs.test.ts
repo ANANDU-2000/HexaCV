@@ -336,3 +336,24 @@ describe("a refresh that is cut short", () => {
     expect((await listSources()).filter(s => s.enabled && !s.lastRunAt)).toHaveLength(1);
   });
 });
+
+describe("adding the newest company boards", () => {
+  beforeEach(() => resetStoreForTests());
+
+  it.each([
+    ["a list that never had them", { m5: false }],
+    ["a list that was marked as done without them", { m5: true }],
+  ])("saves them once for %s", async (_name, mark) => {
+    await listSources();
+    const store = getStore();
+    for (const s of (await listSources()).filter(x => x.type === "workable")) await store.delete("jobSources", s.id);
+    await store.set("config", "jobSeeds", { parks: true, m2: true, adzuna: true, m3: true, jooble: true, m4: true, ...mark });
+
+    expect((await listSources()).some(s => s.type === "workable")).toBe(true);
+    // Read again: they must come from what was saved, and a removed one must stay removed.
+    const saved = (await listSources()).filter(s => s.type === "workable");
+    expect(saved.length).toBeGreaterThan(5);
+    await store.delete("jobSources", saved[0].id);
+    expect((await listSources()).some(s => s.id === saved[0].id)).toBe(false);
+  });
+});
