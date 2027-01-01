@@ -1,0 +1,119 @@
+/** Cloud apply: a browser in the cloud fills an employer's form, and the person approves before it sends. */
+
+const FORM_HOSTS: Record<string, (path: string) => string> = {
+  "boards.greenhouse.io": path => path,
+  "job-boards.greenhouse.io": path => path,
+  "job-boards.eu.greenhouse.io": path => path,
+  "jobs.lever.co": path => (/\/apply$/.test(path) ? path : `${path}/apply`),
+  "jobs.eu.lever.co": path => (/\/apply$/.test(path) ? path : `${path}/apply`),
+  "jobs.ashbyhq.com": path => (/\/application$/.test(path) ? path : `${path}/application`),
+};
+
+/** Only these sites. Job portals are left out: they can block the person's account. */
+export const isFormHost = (host: string) => host in FORM_HOSTS;
+
+/** The page with the application form for a listing, or null when cloud apply can't do it. */
+export function formUrl(applyUrl: string | null | undefined): string | null {
+  try {
+    const url = new URL(applyUrl ?? "");
+    if (url.protocol !== "https:" || url.port || url.username || !isFormHost(url.hostname)) return null;
+    url.pathname = FORM_HOSTS[url.hostname](url.pathname.replace(/\/+$/, ""));
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** One question the form requires and nothing we know answers. */
+export type CloudQuestion = {
+  label: string;
+  type: "text" | "select" | "combo" | "radio" | "checkbox";
+  options: string[];
+};
+
+export type CloudAnswer = { label: string; value: string };
+
+export const answerKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 80);
+
+export type CloudStatus = "review" | "sending" | "sent" | "unconfirmed" | "handover";
+
+export type CloudApplication = {
+  id: string;
+  userId: string;
+  applicationId: string;
+  title: string;
+  company: string;
+  url: string;
+  status: CloudStatus;
+  questions: CloudQuestion[];
+  cvAttached: boolean;
+  /** Why it can't be sent from here, or what happened. */
+  note: string | null;
+  updatedAt: string;
+};
+
+export type CloudSettings = {
+  enabled: boolean;
+  /** Browser hours everyone shares in a month. */
+  monthlyHours: number;
+  /** Browser runs everyone shares in a day. */
+  dailyRuns: number;
+  /** Most browser runs for one person in a day, previews included. */
+  userDailyRuns: number;
+  /** Applications a person without a pass can send, in all. */
+  freeTotal: number;
+  /** yyyy-mm-dd, shown to the admin. */
+  trialEndsAt: string;
+};
+
+export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
+  enabled: true,
+  monthlyHours: 225,
+  dailyRuns: 250,
+  userDailyRuns: 15,
+  freeTotal: 3,
+  trialEndsAt: "",
+};
+
+/**
+ * What company forms ask most, set up once. `match` finds the question on a form.
+ * Consent and personal questions (gender, disability and the like) are left out on
+ * purpose: only the person answers those.
+ */
+export type DetailField = {
+  id: string;
+  label: string;
+  group: "About you" | "Work" | "Education" | "Links";
+  match: RegExp;
+  options?: string[];
+  hint?: string;
+  required?: boolean;
+};
+
+const YES_NO = ["Yes", "No"];
+
+export const DETAIL_FIELDS: DetailField[] = [
+  { id: "phone", group: "About you", label: "Phone number", required: true, match: /\b(phone|mobile|contact number|whatsapp number)\b/ },
+  { id: "city", group: "About you", label: "Current city", required: true, match: /\b(current (city|location)|where are you (currently )?(based|located))\b|^(city|location)\b/ },
+  { id: "country", group: "About you", label: "Country", required: true, hint: "India", match: /^country\b|country of residence/ },
+  { id: "relocate", group: "About you", label: "Willing to move for a job?", options: YES_NO, match: /(willing|open|able) to relocat/ },
+  // The country is part of the question, so this never answers for another one.
+  { id: "workIndia", group: "About you", label: "Allowed to work in India?", options: YES_NO, match: /(authori[sz]ed|eligible|legally|permit).*work.*\bindia\b/ },
+  { id: "experience", group: "Work", label: "Years of experience", required: true, hint: "0 if you're a fresher", match: /\b(total|overall) (years of )?(work )?experience\b|^(total )?years of (work |professional )?experience\??$|how many years of (total |professional |work )?experience do you have\??$/ },
+  { id: "currentCompany", group: "Work", label: "Current company", hint: "Fresher, if none", match: /(current|most recent) (company|employer|organi[sz]ation)/ },
+  { id: "currentTitle", group: "Work", label: "Current job title", match: /current (job )?(title|designation|role|position)/ },
+  { id: "currentCtc", group: "Work", label: "Current pay per year", hint: "Like 4.5 LPA, or 0", match: /current (annual |fixed )?(ctc|salary|compensation)/ },
+  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed )?(ctc|salary|compensation)|salary expectation/ },
+  { id: "noticePeriod", group: "Work", label: "Notice period", required: true, options: ["Immediately", "15 days", "30 days", "60 days", "90 days"], match: /notice period|(how soon|when) can you (join|start)/ },
+  { id: "degree", group: "Education", label: "Highest degree", hint: "B.Tech, BCA, MBA", match: /highest (level of )?(education|qualification|degree)|^degree\b/ },
+  { id: "college", group: "Education", label: "College or university", match: /^(school|college|university)\b|name of (your )?(college|university|institute)/ },
+  { id: "gradYear", group: "Education", label: "Year you finished", hint: "2026", match: /(graduation|passing) year|year of (graduation|passing)/ },
+  { id: "linkedin", group: "Links", label: "LinkedIn link", match: /linkedin/ },
+  { id: "github", group: "Links", label: "GitHub link", match: /github/ },
+  { id: "website", group: "Links", label: "Website or portfolio", match: /portfolio|personal website|^website\b/ },
+];
+
+/** What "I'm a fresher" fills in. */
+export const FRESHER_DETAILS: Record<string, string> = { experience: "0", currentCompany: "Fresher", currentTitle: "Fresher", currentCtc: "0", noticePeriod: "Immediately" };
+
+export const detailsComplete = (details: Record<string, string>) => DETAIL_FIELDS.every(f => !f.required || !!details[f.id]?.trim());

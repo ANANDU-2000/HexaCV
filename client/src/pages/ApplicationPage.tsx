@@ -1,6 +1,7 @@
 /** One application: the CV for it, the email, sending or submitting, then tracking. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import CvPages from "@/components/CvPages";
+import CloudApply from "@/components/automation/CloudApply";
 import FollowUpEmailCard from "@/components/automation/FollowUpEmailCard";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumePreview from "@/components/ResumePreview";
@@ -821,6 +822,8 @@ export default function ApplicationPage() {
                 )
               )}
             </Part>
+
+            <CloudApply applicationId={app.id} onSent={() => void utils.applications.invalidate()} />
 
             {app.draftedAt && (
               <More title="Cover letter and form answers">

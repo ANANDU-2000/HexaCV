@@ -1,4 +1,5 @@
 /** How sending went, the limits and switches, and the emails that went wrong. */
+import CloudApplyAdmin from "./CloudApply";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -184,6 +185,7 @@ export default function AutoApply() {
       {data && settings && (
         <>
           <Sends />
+          <CloudApplyAdmin />
 
           <Block title="Settings">
             <form onSubmit={submit} className="max-w-2xl space-y-5">

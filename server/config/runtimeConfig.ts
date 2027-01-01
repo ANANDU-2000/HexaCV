@@ -311,6 +311,15 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     providerUrl: "https://jooble.org/api/about",
   },
   {
+    keyName: "CLOUDBROWSER_API_KEY",
+    label: "CloudBrowser API Key",
+    category: "Jobs & Cron",
+    description: "Turns on cloud apply: a cloud browser fills company application forms.",
+    isSecret: true,
+    inputType: "secret",
+    providerUrl: "https://app.cloudbrowser.ai",
+  },
+  {
     keyName: "CRON_SECRET",
     label: "Scheduler Cron Secret",
     category: "Jobs & Cron",

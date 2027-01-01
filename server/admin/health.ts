@@ -1,5 +1,7 @@
 /** What is configured and what is failing. Reports yes or no, never a value. */
 import { isAiPaused } from "../apiKeyManager";
+import { cloudKey } from "../cloudApply/browser";
+import { getCloudSettings, monthUsage } from "../cloudApply/service";
 import { getConfigBoolean, getConfigValue, getEncryptionStatus } from "../config/runtimeConfig";
 import { countAdmins } from "../db";
 import { oauthConfig } from "../gmail/client";
@@ -59,7 +61,7 @@ async function aiCreditLeft(): Promise<number | null> {
 }
 
 export async function getHealth(): Promise<HealthCheck[]> {
-  const [dbInfo, index, settings, sources, admins, spend, searches, credit] = await Promise.all([
+  const [dbInfo, index, settings, sources, admins, spend, searches, credit, cloud, cloudMonth] = await Promise.all([
     getDbBackendInfo(),
     readIndex(),
     getJobSettings(),
@@ -68,6 +70,8 @@ export async function getHealth(): Promise<HealthCheck[]> {
     getGlobalSpendUsdToday(),
     searchRequestsThisMonth(),
     aiCreditLeft(),
+    getCloudSettings(),
+    monthUsage(),
   ]);
   const encryption = getEncryptionStatus();
   const ageHours = index.builtAt ? (Date.now() - Date.parse(index.builtAt)) / 3_600_000 : null;
@@ -128,6 +132,13 @@ export async function getHealth(): Promise<HealthCheck[]> {
       detail: `${searches} of ${settings.searchMonthlyLimit} JSearch requests used this month.`,
     },
     ...(credit === null ? [] : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
+    !cloudKey()
+      ? { name: "Cloud apply", state: "ok", detail: "Off. Add the CloudBrowser key in Config & Keys to turn it on." }
+      : {
+          name: "Cloud apply",
+          state: cloudMonth.seconds >= cloud.monthlyHours * 3600 * 0.8 ? "warn" : "ok",
+          detail: `${(cloudMonth.seconds / 3600).toFixed(1)} of ${cloud.monthlyHours} browser hours used this month.${cloud.trialEndsAt ? ` Trial ends ${cloud.trialEndsAt}.` : ""}`,
+        },
     ageHours === null
       ? { name: "Job refresh", state: "fail", detail: "Jobs have never been loaded." }
       : {

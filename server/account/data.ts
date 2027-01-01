@@ -23,6 +23,8 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
   ["hiringPosts", row => row.id as string],
   ["confirmedContacts", row => row.id as string],
   ["jobPicks", row => row.id as string],
+  ["cloudApplications", row => row.id as string],
+  ["cloudShots", row => row.id as string],
   ["savedJobs", (row, userId) => `${userId}_${row.jobId}`],
   ["jobDescriptions", row => row.id as string],
   ["supportTickets", row => row.id as string],
@@ -36,7 +38,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
 ];
 
 /** Documents whose id is the user id. */
-const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend"];
+const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend", "cloudPeople"];
 
 const mine = (collection: string, userId: string, field = "userId") =>
   getStore().list<Row>(collection, { where: [[field, "==", userId]] });
@@ -62,6 +64,7 @@ export async function exportAccount(userId: string) {
   const owned = await Promise.all(
     OWNED.map(async ([collection]) => [collection, await mine(collection, userId)] as const)
   );
+  const cloudApply = await store.get<Row>("cloudPeople", userId);
   const [payments, autoApplyRules, assistantUsage, aiSpend, gmail] = await Promise.all([
     mine("paymentOrders", userId),
     store.get<Row>("automationRules", userId),
@@ -76,6 +79,7 @@ export async function exportAccount(userId: string) {
     plan,
     creditBalance,
     autoApplyRules,
+    cloudApply,
     assistantUsage,
     aiSpend,
     // The connected address, never the token that can send from it.
