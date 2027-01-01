@@ -39,7 +39,8 @@ export function companiesOf(entries: IndexEntry[], filling: boolean): CompanyRow
     return {
       name: shortName(common(jobs.map(j => j.company))[0]),
       domain: jobs.map(jobDomain).find(Boolean) ?? null,
-      region: regions.includes("Kerala") ? "Kerala" : regions[0],
+      // One Kochi job doesn't make a national employer a Kerala company.
+      region: jobs[0].country ? "Gulf" : regions.filter(r => r === "Kerala").length * 2 >= jobs.length ? "Kerala" : "India",
       places: common(jobs.flatMap(j => (j.country ? [j.country] : j.cities))).slice(0, SHOWN_PLACES),
       open: jobs.length,
       way: common(jobs.map(j => wayOf(j, filling)))[0],
