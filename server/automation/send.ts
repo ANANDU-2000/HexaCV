@@ -13,7 +13,7 @@ import { readIndex } from "../jobs/jobIndex";
 import { getStore } from "../store";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { deadlinePassed, postAsJob, qualifies } from "./match";
-import { cvSections } from "./prepare";
+import { cvProblem, cvSections } from "./prepare";
 import { listByStatus, listItems, logActivity, moveItem, recentAddresses, removeItem, roleKey } from "./queue";
 import { inWindow, localParts, nextSendTime } from "./time";
 import { usage } from "./usage";
@@ -217,6 +217,14 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
   }
 
   const app = await getApplication(item.userId, item.applicationId);
+  // A test only reaches the person; a real one must not carry a sample CV.
+  const problem = item.test ? null : cvProblem(app);
+  if (problem) {
+    await moveItem(item.id, ["scheduled"], { status: "failed", error: problem });
+    await setDelivery(item, "failed");
+    if (!item.manual) await patchRule(item.userId, { status: "paused", note: problem });
+    return null;
+  }
   let pdf: Buffer;
   try {
     pdf = renderCvPdf(cvSections(app), app.templateId);
