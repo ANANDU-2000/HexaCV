@@ -42,7 +42,7 @@ const as = (id: string) =>
 
 const CONTENT = JSON.stringify({
   sections: [
-    { id: "header", type: "header", title: "", order: 0, content: { header: { name: "Asha Nair", email: "asha@example.com", phone: "", location: "Kochi", links: [] } } },
+    { id: "header", type: "header", title: "", order: 0, content: { header: { name: "Asha Nair", email: "asha@asha.dev", phone: "", location: "Kochi", links: [] } } },
     { id: "summary", type: "summary", title: "Summary", order: 1, content: { summary: "React developer." } },
   ],
 });

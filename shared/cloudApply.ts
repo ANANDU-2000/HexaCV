@@ -103,7 +103,7 @@ export const DETAIL_FIELDS: DetailField[] = [
   { id: "currentCompany", group: "Work", label: "Current company", hint: "Fresher, if none", match: /(current|most recent) (company|employer|organi[sz]ation)/ },
   { id: "currentTitle", group: "Work", label: "Current job title", match: /current (job )?(title|designation|role|position)/ },
   { id: "currentCtc", group: "Work", label: "Current pay per year", hint: "Like 4.5 LPA, or 0", match: /current (annual |fixed )?(ctc|salary|compensation)/ },
-  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed )?(ctc|salary|compensation)|salary expectation/ },
+  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed )?(ctc|salary|compensation)|(salary|compensation|ctc) expectations?/ },
   { id: "noticePeriod", group: "Work", label: "Notice period", required: true, options: ["Immediately", "15 days", "30 days", "60 days", "90 days"], match: /notice period|(how soon|when) can you (join|start)/ },
   { id: "degree", group: "Education", label: "Highest degree", hint: "B.Tech, BCA, MBA", match: /highest (level of )?(education|qualification|degree)|^degree\b/ },
   { id: "college", group: "Education", label: "College or university", match: /^(school|college|university)\b|name of (your )?(college|university|institute)/ },

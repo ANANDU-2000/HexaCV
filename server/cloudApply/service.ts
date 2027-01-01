@@ -11,7 +11,7 @@ import {
 import { mergeContent } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
 import { ApplicationError, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
-import { cvSections } from "../automation/prepare";
+import { cvProblem, cvSections } from "../automation/prepare";
 import { listItems } from "../automation/queue";
 import { chargeSend } from "../automation/sendCredits";
 import { usage } from "../automation/usage";
@@ -225,6 +225,8 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   if (before?.status === "unconfirmed") refuse("It may already have gone. Look for the employer's email first.");
   if (submit && before?.status !== "review") refuse("Fill the form and look it over first.");
 
+  const problem = cvProblem(app);
+  if (problem) refuse(problem);
   const cv = renderCvPdf(cvSections(app), app.templateId);
   await reserve(userId, settings, now);
 

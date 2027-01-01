@@ -3,6 +3,7 @@ import { DETAIL_FIELDS, formUrl } from "@shared/cloudApply";
 import { createApplication, getApplication } from "./applications/store";
 import { getPass, setPass } from "./billing/plans";
 import type { Driver, RunResult } from "./cloudApply/browser";
+import { getUsage } from "./credits";
 import { consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
@@ -46,7 +47,7 @@ beforeEach(async () => {
     templateId: "classic-ats-blue",
     content: JSON.stringify({
       sections: [
-        { id: "h", type: "header", order: 1, visible: true, content: { header: { name: "Asha Nair", email: "asha@example.com", phone: "9000000000", location: "Kochi", links: [{ label: "in", url: "https://linkedin.com/in/asha" }] } } },
+        { id: "h", type: "header", order: 1, visible: true, content: { header: { name: "Asha Nair", email: "asha@asha.dev", phone: "9000000000", location: "Kochi", links: [{ label: "in", url: "https://linkedin.com/in/asha" }] } } },
         { id: "s", type: "skills", order: 2, visible: true, content: { skills: [{ category: "Web", skills: ["React"] }] } },
       ],
     }),
@@ -102,11 +103,31 @@ describe("cloud apply", () => {
     expect(hits("Current CTC")).toEqual(["currentCtc"]);
     expect(hits("Expected CTC (LPA)")).toEqual(["expectedCtc"]);
     expect(hits("Notice Period")).toEqual(["noticePeriod"]);
+    expect(hits("What are your compensation expectations for this role?")).toEqual(["expectedCtc"]);
     expect(hits("Are you legally authorized to work in India?")).toEqual(["workIndia"]);
     expect(hits("Are you legally authorized to work in the United States?")).toEqual([]);
     expect(hits("Years of experience with Kubernetes")).toEqual([]);
     expect(hits("Gender")).toEqual([]);
     expect(hits("I agree to receive WhatsApp messages")).toEqual([]);
+  });
+
+  it("never sends a sample CV to an employer", async () => {
+    const id = await job("1");
+    const app = await getApplication(USER, id);
+    const header = { name: "Demo Candidate", email: "demo.candidate@example.com", phone: "", location: "", links: [] };
+    await getStore().set("applications", id, { ...app, sections: [{ id: "h", type: "header", order: 1, visible: true, content: { header } }] });
+    const drive = driver();
+    await expect(runCloudApply(USER, id, false, NOW, drive)).rejects.toThrow(/sample CV/);
+    expect(drive).not.toHaveBeenCalled();
+  });
+
+  it("unlocks for a person the admin gives a pass, with no payment", async () => {
+    await saveCloudSettings({ freeTotal: 0 });
+    const id = await job("1");
+    await expect(runCloudApply(USER, id, false, NOW, driver())).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
+    await setPass(USER, "pro");
+    expect((await getUsage(USER)).remaining).toBeGreaterThan(0);
+    expect((await runCloudApply(USER, id, false, new Date(), driver()))?.status).toBe("review");
   });
 
   it("marks it applied once the site confirms, and never sends it twice", async () => {

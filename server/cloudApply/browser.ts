@@ -72,10 +72,12 @@ export const runInCloud: Driver = async input => {
       await page.setViewport({ width: 1100, height: 900 });
       await page.goto(input.url, { waitUntil: "networkidle2", timeout: 30_000 }).catch(() => {});
       // A redirect elsewhere must never receive the CV.
-      if (!isFormHost(new URL(page.url()).hostname)) throw new Error("The job link leads to another site");
+      const away = (note: string): RunResult => ({ outcome: "filled", questions: [], challenge: false, cvAttached: false, note, screenshot: null });
+      if (!isFormHost(new URL(page.url()).hostname)) return away("This company takes applications on its own website. Apply there.");
       await wait(1500);
       const inPage = (expression: string) => page.evaluate(expression) as Promise<any>;
       await inPage(helpers);
+      if (await inPage("window.__hexacvCloud.closed()")) return away("This job looks closed on the employer's site.");
       const cvAttached: boolean = await inPage(`window.__hexacvCloud.attach(${JSON.stringify(input.cv.toString("base64"))}, ${JSON.stringify(input.fileName)})`);
       // Some sites read the CV and fill fields themselves; ours go in after that.
       await wait(5000);

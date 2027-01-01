@@ -1,6 +1,6 @@
 /** Turns qualifying jobs into scheduled emails, each with its own CV. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
-import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail } from "@shared/applications";
+import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail, mergeContent } from "@shared/applications";
 import { asksOwnDetails } from "@shared/applyAsks";
 import { composeEmail } from "../applications/email";
 import { jobSkills } from "../applications/draft";
@@ -45,6 +45,18 @@ export const livePrepare: PrepareDeps = {
 
 /** The CV as it would be attached right now. */
 export const cvSections = (app: Application) => applyChanges(app.sections, app.changes, jobSkills(app));
+
+/** Why this CV must not reach an employer, if it mustn't. */
+export function cvProblem(app: Application): string | null {
+  const header = mergeContent(cvSections(app)).header;
+  const name = header?.name?.trim() ?? "";
+  const email = header?.email?.trim() ?? "";
+  if (!name || !email) return "Your CV has no name or email. Add both in My CV, then start this application again.";
+  if (/@example\.(com|org|net)$|\.(test|invalid)$/i.test(email) || /\bdemo candidate\b/i.test(name)) {
+    return "This is a sample CV, not yours. Add your own in My CV, then start this application again.";
+  }
+  return null;
+}
 
 /** Unanswered questions at once, so AI work isn't spent on ones nobody looks at. */
 const MAX_ASKING = 3;

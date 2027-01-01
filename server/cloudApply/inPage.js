@@ -3,7 +3,10 @@
   const clean = text => (text || "").replace(/[*✱]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
   const key = label => label.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 80);
   const CONTAINER = ".application-question, .application-additional, fieldset, [class*=fieldEntry], .field, .select, .text-input-wrapper, li";
-  const boxOf = el => el.closest(CONTAINER) || el.parentElement;
+  const QUESTION = ".application-question, .application-additional, fieldset, [class*=fieldEntry]";
+  const single = el => ["radio", "checkbox"].includes(el.type);
+  // A choice is often wrapped in its own list item; its question is further out.
+  const boxOf = el => (single(el) && el.closest(QUESTION)) || el.closest(CONTAINER) || el.parentElement;
   const heading = el => boxOf(el)?.querySelector("legend, .application-label, label");
   const textOf = node => {
     if (!node) return "";
@@ -12,7 +15,6 @@
     return copy.textContent || "";
   };
   const byIds = el => (el.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => id && document.getElementById(id)?.textContent).filter(Boolean).join(" ");
-  const single = el => ["radio", "checkbox"].includes(el.type);
   const rawLabel = el =>
     single(el)
       ? textOf(heading(el)) || textOf(el.labels?.[0])
@@ -41,6 +43,11 @@
   const visible = el => { const b = el.getBoundingClientRect(); return b.width > 60 && b.height > 40 && getComputedStyle(el).visibility !== "hidden"; };
 
   window.__hexacvCloud = {
+    /** The job was taken down: no upload field, and the page says so. */
+    closed() {
+      if (document.querySelector("input[type=file]")) return false;
+      return /[?&]error=true/.test(location.search) || /no longer (open|available|accepting)|job (is |has been )?(closed|not found)|page not found|couldn.t find anything here|\b404\b/i.test(document.body.innerText.slice(0, 2000));
+    },
     /** Puts the CV on the resume upload field. */
     attach(base64, name) {
       const inputs = [...document.querySelectorAll("input[type=file]")];
