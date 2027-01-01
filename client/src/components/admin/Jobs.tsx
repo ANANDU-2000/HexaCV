@@ -22,6 +22,7 @@ const TYPE_LABEL = {
   lever: "Lever",
   ashby: "Ashby",
   smartrecruiters: "SmartRecruiters",
+  workable: "Workable",
   jsearch: "JSearch",
   adzuna: "Adzuna",
   jooble: "Jooble",
@@ -208,6 +209,7 @@ function Sources() {
               <option value="lever">Lever board</option>
               <option value="ashby">Ashby board</option>
               <option value="smartrecruiters">SmartRecruiters board</option>
+              <option value="workable">Workable board</option>
               <option value="jsearch">JSearch query</option>
               <option value="adzuna">Adzuna search</option>
               <option value="jooble">Jooble search</option>

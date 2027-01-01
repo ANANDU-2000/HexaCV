@@ -169,6 +169,75 @@ const M3_BOARDS: Array<[JobSourceType, string, string]> = [
   ["smartrecruiters", "WesternDigital", "Western Digital"],
 ];
 
+/** Each of these had at least two India roles, some posted since September, when read on 1 January 2027. Also added once. */
+const M4_BOARDS: Array<[JobSourceType, string, string]> = [
+  ["greenhouse", "ethoslife", "Ethos"],
+  ["greenhouse", "point72", "Point72"],
+  ["greenhouse", "pubmatic", "PubMatic"],
+  ["greenhouse", "nice", "NICE"],
+  ["greenhouse", "squarepointcapital", "Squarepoint Capital"],
+  ["greenhouse", "orioninnovation", "Orion Innovation"],
+  ["greenhouse", "five9", "Five9"],
+  ["greenhouse", "imc", "IMC Trading"],
+  ["greenhouse", "scopely", "Scopely"],
+  ["greenhouse", "tripactions", "Navan"],
+  ["greenhouse", "appian", "Appian"],
+  ["greenhouse", "towerresearchcapital", "Tower Research Capital"],
+  ["greenhouse", "gomotive", "Motive"],
+  ["greenhouse", "aqr", "AQR"],
+  ["greenhouse", "zoominfo", "ZoomInfo"],
+  ["greenhouse", "ivalua", "Ivalua"],
+  ["greenhouse", "contentstack", "Contentstack"],
+  ["greenhouse", "yext", "Yext"],
+  ["greenhouse", "harnessinc", "Harness"],
+  ["greenhouse", "gravitonresearchcapital", "Graviton Research Capital"],
+  ["greenhouse", "zinnia", "Zinnia"],
+  ["greenhouse", "taboola", "Taboola"],
+  ["greenhouse", "flexport", "Flexport"],
+  ["greenhouse", "6sense", "6sense"],
+  ["greenhouse", "showpad", "Showpad"],
+  ["greenhouse", "binance", "Binance"],
+  ["greenhouse", "vonage", "Vonage"],
+  ["greenhouse", "appsflyer", "AppsFlyer"],
+  ["greenhouse", "jumptrading", "Jump Trading"],
+  ["greenhouse", "waymo", "Waymo"],
+  ["greenhouse", "project44", "project44"],
+  ["greenhouse", "fourkites", "FourKites"],
+  ["greenhouse", "tamara", "Tamara"],
+  ["greenhouse", "figma", "Figma"],
+  ["greenhouse", "aviatrix", "Aviatrix"],
+  ["greenhouse", "c3iot", "C3 AI"],
+  ["greenhouse", "godaddy", "GoDaddy"],
+  ["greenhouse", "westernunion", "Western Union"],
+  ["lever", "veeva", "Veeva"],
+  ["lever", "coupa", "Coupa"],
+  ["lever", "tala", "Tala"],
+  ["ashby", "cynlr", "CynLr"],
+  ["ashby", "airbound", "Airbound"],
+  ["ashby", "inovalon", "Inovalon"],
+  ["ashby", "bureau", "Bureau"],
+  ["ashby", "ema", "Ema"],
+  ["ashby", "bolna", "Bolna"],
+  ["ashby", "uptimeai", "UptimeAI"],
+  ["ashby", "level-ai", "Level AI"],
+  ["ashby", "commure", "Commure"],
+  ["ashby", "siteminder", "SiteMinder"],
+  ["ashby", "elevenlabs", "ElevenLabs"],
+  ["ashby", "hinge-health", "Hinge Health"],
+  ["ashby", "telus-digital", "TELUS Digital"],
+  ["ashby", "apollo", "Apollo.io"],
+  ["ashby", "redis", "Redis"],
+  ["ashby", "demandbase", "Demandbase"],
+  ["smartrecruiters", "AccorHotel", "Accor Hotels"],
+  ["smartrecruiters", "TurnerTownsend", "Turner & Townsend"],
+  ["smartrecruiters", "AbbVie", "AbbVie"],
+  ["smartrecruiters", "Grab", "Grab"],
+  ["smartrecruiters", "ixigo", "ixigo"],
+  ["smartrecruiters", "Ubisoft2", "Ubisoft"],
+  ["smartrecruiters", "Shippeo", "Shippeo"],
+  ["smartrecruiters", "Xplor", "Xplor"],
+];
+
 /** Adzuna searches, skipped until its key is set. Also added once. */
 const ADZUNA_SEARCHES = [
   "software developer", "AI engineer", "data analyst", "sales executive", "HR executive",
@@ -199,7 +268,7 @@ function newSource(type: JobSourceType, token: string, company: string): JobSour
 export async function listSources(): Promise<JobSource[]> {
   const store = getStore();
   let sources = await store.list<JobSource>(SOURCES);
-  const seeded = await store.get<{ parks?: boolean; m2?: boolean; adzuna?: boolean; m3?: boolean; jooble?: boolean }>("config", "jobSeeds");
+  const seeded = await store.get<{ parks?: boolean; m2?: boolean; adzuna?: boolean; m3?: boolean; m4?: boolean; jooble?: boolean }>("config", "jobSeeds");
   const added = sources.length
     ? []
     : [
@@ -234,6 +303,10 @@ export async function listSources(): Promise<JobSource[]> {
     const existingIds = new Set([...sources, ...added].map(s => s.id));
     added.push(...M3_BOARDS.map(([type, token, company]) => newSource(type, token, company)).filter(s => !existingIds.has(s.id)));
   }
+  if (!seeded?.m4) {
+    const existingIds = new Set([...sources, ...added].map(s => s.id));
+    added.push(...M4_BOARDS.map(([type, token, company]) => newSource(type, token, company)).filter(s => !existingIds.has(s.id)));
+  }
   if (!seeded?.jooble) {
     const existingIds = new Set([...sources, ...added].map(s => s.id));
     added.push(...JOOBLE_SEARCHES.map(query => newSource("jooble", query, "")).filter(s => !existingIds.has(s.id)));
@@ -242,8 +315,8 @@ export async function listSources(): Promise<JobSource[]> {
     for (const source of added.filter(a => !sources.some(s => s.id === a.id))) await store.set(SOURCES, source.id, source);
     sources = [...sources, ...added.filter(a => !sources.some(s => s.id === a.id))];
   }
-  if (!seeded?.parks || !seeded?.m2 || !seeded?.adzuna || !seeded?.m3) {
-    await store.set("config", "jobSeeds", { ...seeded, parks: true, m2: true, adzuna: true, m3: true, jooble: true });
+  if (!seeded?.parks || !seeded?.m2 || !seeded?.adzuna || !seeded?.m3 || !seeded?.m4) {
+    await store.set("config", "jobSeeds", { ...seeded, parks: true, m2: true, adzuna: true, m3: true, m4: true, jooble: true });
   }
   return sources.sort((a, b) => a.id.localeCompare(b.id));
 }
