@@ -74,7 +74,7 @@
       "destination": "https://asia-south1-hexacv.cloudfunctions.net/api/api/$1"
     },
     {
-      "source": "/(.*)",
+      "source": "/:screen(jobs|cv|recommended|gaps|interview|assistant|saved|profile|onboarding|auto-apply|applications|apply|login|register|billing|builder|dashboard|admin)/:rest*",
       "destination": "/app.html"
     }
   ]
