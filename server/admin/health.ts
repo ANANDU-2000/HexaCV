@@ -6,7 +6,7 @@ import { oauthConfig } from "../gmail/client";
 import { readIndex } from "../jobs/jobIndex";
 import { isJSearchConfigured } from "../jobs/providers";
 import { sourceHealth } from "../jobs/sourceHealth";
-import { getJobSettings, listSources } from "../jobs/sources";
+import { getJobSettings, listSources, searchRequestsThisMonth } from "../jobs/sources";
 import { outlookConfig } from "../outlook/client";
 import { getRazorpayKeyId, getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
 import { getStore } from "../store";
@@ -45,14 +45,29 @@ export async function getDbBackendInfo(): Promise<DbBackendInfo> {
   return { mode: "firestore", label: "Firestore Live", projectId, latencyMs };
 }
 
+/** What is left on the OpenRouter key, in dollars. Null when the key has no limit or can't be read. */
+async function aiCreditLeft(): Promise<number | null> {
+  const key = getConfigValue("OPENROUTER_API_KEY");
+  if (!key) return null;
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(5000) });
+    const left = response.ok ? ((await response.json()) as { data?: { limit_remaining?: unknown } }).data?.limit_remaining : null;
+    return typeof left === "number" ? left : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getHealth(): Promise<HealthCheck[]> {
-  const [dbInfo, index, settings, sources, admins, spend] = await Promise.all([
+  const [dbInfo, index, settings, sources, admins, spend, searches, credit] = await Promise.all([
     getDbBackendInfo(),
     readIndex(),
     getJobSettings(),
     listSources(),
     countAdmins(),
     getGlobalSpendUsdToday(),
+    searchRequestsThisMonth(),
+    aiCreditLeft(),
   ]);
   const encryption = getEncryptionStatus();
   const ageHours = index.builtAt ? (Date.now() - Date.parse(index.builtAt)) / 3_600_000 : null;
@@ -76,7 +91,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
       : { name: "AI switch", state: "ok", detail: "AI is on." },
     {
       name: "AI spend today",
-      state: spend >= ceiling ? "warn" : "ok",
+      state: spend >= ceiling * 0.8 ? "warn" : "ok",
       detail: `$${spend.toFixed(2)} of the $${ceiling.toFixed(2)} daily ceiling`,
     },
     (() => {
@@ -103,10 +118,16 @@ export async function getHealth(): Promise<HealthCheck[]> {
       : { name: "Gmail OAuth", state: "warn", detail: "Not configured. Add Google OAuth keys in Config & Keys." },
     outlookConfig()
       ? { name: "Outlook OAuth", state: "ok", detail: "Configured (Mail.Send scope only)." }
-      : { name: "Outlook OAuth", state: "warn", detail: "Optional. Add Entra ID keys when ready." },
+      : { name: "Outlook OAuth", state: "ok", detail: "Optional. Add Entra ID keys when ready." },
     isJSearchConfigured()
       ? { name: "Job search API", state: "ok", detail: "JSearch key is set." }
       : { name: "Job search API", state: "warn", detail: "No JSearch key: direct ATS company boards only." },
+    {
+      name: "Job search requests",
+      state: searches >= settings.searchMonthlyLimit * 0.8 ? "warn" : "ok",
+      detail: `${searches} of ${settings.searchMonthlyLimit} JSearch requests used this month.`,
+    },
+    ...(credit === null ? [] : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
     ageHours === null
       ? { name: "Job refresh", state: "fail", detail: "Jobs have never been loaded." }
       : {

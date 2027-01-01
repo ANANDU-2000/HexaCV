@@ -211,7 +211,7 @@ function DashboardLayoutContent({
 
           <SidebarContent className="gap-0 pt-2">
             {isAdminRoute ? (
-              <div className="space-y-4 px-2 py-1">
+              <div className="space-y-2 px-2">
                 {ADMIN_GROUPS.map(group => {
                   const groupItems = adminMenuItems.filter(
                     item => ADMIN_TABS.find(t => t.id === item.tab)?.group === group
@@ -232,7 +232,7 @@ function DashboardLayoutContent({
                                 isActive={isActive}
                                 onClick={() => setLocation(item.path)}
                                 tooltip={item.label}
-                                className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${
+                                className={`hx-press h-9 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${
                                   isActive
                                     ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark"
                                     : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
