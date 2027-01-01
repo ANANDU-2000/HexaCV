@@ -5,7 +5,7 @@
  */
 const ALL_SITES = { origins: ["https://*/*"] };
 /** Companies send people here from their own site, so a form here is the job's. */
-const FORM_SITES = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com|myworkdayjobs\.com|zohorecruit\.(com|in)|successfactors\.(com|eu)|freshteam\.com|keka\.com|darwinbox\.in|bamboohr\.com|recruitee\.com|teamtailor\.com|breezy\.hr|jobvite\.com|icims\.com|oraclecloud\.com)$/i;
+const FORM_SITES = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com|myworkdayjobs\.com|zohorecruit\.(com|in)|successfactors\.(com|eu)|sapsf\.(com|eu)|freshteam\.com|keka\.com|darwinbox\.in|bamboohr\.com|recruitee\.com|teamtailor\.com|breezy\.hr|jobvite\.com|icims\.com|oraclecloud\.com)$/i;
 /** Accounts get blocked there for automated filling. */
 const PORTALS = /(^|\.)(linkedin\.com|naukri\.com|indeed\.(com|co\.in)|foundit\.in|shine\.com|glassdoor\.(com|co\.in)|internshala\.com|jooble\.org|adzuna\.(in|com))$/i;
 const LONG_ENDINGS = /\.(co|com|org|net|ac|gov)\.[a-z]{2}$/;

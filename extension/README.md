@@ -30,7 +30,7 @@ Fast Apply was tried on live company forms on 1 January 2027 with a made-up pers
 | Ashby | Filled, CV added |
 | Workable | Filled, CV added |
 | SmartRecruiters | Not checked: the site blocked the test browser |
-| SAP SuccessFactors, and sites that ask for an account first | Opens the job. Sign in, then the form is filled if it can be read. Not checked |
+| SAP SuccessFactors (Deloitte and others), and sites that ask for an account first | Opens the job and asks the person to sign in. Nothing is typed on the sign-in page. Filling after sign-in is not checked |
 
 `npx tsx scripts/fast-apply-test.mts jobs.json` runs that check again. It never presses Submit.
 

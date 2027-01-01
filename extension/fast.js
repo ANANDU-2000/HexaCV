@@ -52,7 +52,7 @@
   }
 
   async function fill() {
-    if (busy || !kit.fill || !(page.isForm() || filled || kit.before)) return;
+    if (busy || !kit.fill || page.signIn() || !(page.isForm() || filled || kit.before)) return;
     busy = true;
     try {
       if (!attached && kit.cv && document.querySelector("input[type=file]")) {
@@ -75,10 +75,12 @@
   }
 
   const report = () => {
-    const form = filled > 0 || page.isForm();
+    // Making an account can end in a thank you too, so it never counts as the form.
+    const signIn = page.signIn();
+    const form = !signIn && (filled > 0 || page.isForm());
     const left = form ? page.missing().map(q => q.label) : [];
     if (form) page.ring();
-    void send({ type: "filled", filled, attached, left, answers: page.read([...asked]), form, sentLook, challenge: page.challenge() });
+    void send({ type: "filled", filled, attached, left, answers: page.read([...asked]), form, signIn, sentLook, challenge: page.challenge() });
   };
 
   /* The bar, in the main page only. */
@@ -146,6 +148,8 @@
           ? "This site is blocking the page right now. Skip it, or try again later."
         : window.__hexacvCloud.closed()
           ? "This job looks closed. Skip it."
+          : all.some(f => f.signIn)
+            ? "Sign in or create your account here yourself. The form is filled after that."
           : !all.some(f => f.form) || (!count && !left.length)
             ? "Press Apply on this page. The form is filled when it opens."
             : [
