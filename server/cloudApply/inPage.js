@@ -40,6 +40,43 @@
     Object.getOwnPropertyDescriptor(proto, "value").set.call(el, value);
     ["input", "change", "blur"].forEach(type => el.dispatchEvent(new Event(type, { bubbles: true })));
   };
+  const NEGATIVE = /\b(not|don.?t|decline|disagree|no)\b/i;
+  /** "1-3 years", "5+", "less than 1". */
+  const inRange = (text, n) => {
+    const [a, b] = (text.match(/\d+(\.\d+)?/g) || []).map(Number);
+    if (a === undefined) return false;
+    if (/less than|under|below|up to|</i.test(text)) return n < a;
+    if (b !== undefined) return n >= a && n <= b;
+    return /\+|more than|over|above|or more|>/i.test(text) ? n >= a : n === a;
+  };
+  // The same words first; else the one option that starts with or holds them.
+  const match = (list, text, value) => {
+    const whole = value.startsWith("=");
+    const want = key(value);
+    const exact = list.find(x => key(text(x)) === want);
+    if (exact || whole) return exact;
+    if (/^\d+(\.\d+)?$/.test(value)) {
+      const fits = list.filter(x => inRange(text(x), Number(value)));
+      return fits.length === 1 ? fits[0] : undefined;
+    }
+    const near = list.filter(x =>
+      /^(yes|no)$/.test(want)
+        ? new RegExp(`^${want}\\b`, "i").test(text(x).trim())
+        : want.length > 2 && key(text(x)).includes(want) && (NEGATIVE.test(value) || !NEGATIVE.test(text(x)))
+    );
+    if (near.length === 1) return near[0];
+    // "India +91", not "British Indian Ocean Territory +246".
+    const starts = /^(yes|no)$/.test(want) ? [] : near.filter(x => new RegExp(`^${want}(?![a-z])`).test(key(text(x))));
+    return starts.length === 1 ? starts[0] : undefined;
+  };
+  /** The first wording the form offers. A lone choice that isn't a refusal is what "yes" means. */
+  const choose = (list, text, values) => {
+    for (const value of values) {
+      const found = match(list, text, value);
+      if (found) return found;
+    }
+    return /^yes$/i.test(values[0]) && list.length === 1 && !NEGATIVE.test(text(list[0])) ? list[0] : undefined;
+  };
   const visible = el => { const b = el.getBoundingClientRect(); return b.width > 60 && b.height > 40 && getComputedStyle(el).visibility !== "hidden"; };
 
   window.__hexacvCloud = {
@@ -65,34 +102,37 @@
     /** Uses saved answers. Returns the drop-downs that have to be typed into. */
     answer(answers, details = []) {
       const known = new Map(answers.map(a => [key(a.label), a.value]));
-      const patterns = details.map(d => [new RegExp(d.match), d.value]);
-      // The same words first; else the one option that starts with or holds them.
-      const choose = (list, text, value) => {
-        const want = key(value);
-        const exact = list.find(x => key(text(x)) === want);
-        if (exact) return exact;
-        const near = list.filter(x => /^(yes|no)$/.test(want) ? new RegExp(`^${want}\\b`, "i").test(text(x).trim()) : want.length > 2 && key(text(x)).includes(want));
-        return near.length === 1 ? near[0] : undefined;
-      };
+      const patterns = details.map(d => ({ ...d, match: new RegExp(d.match) }));
       const combos = [];
       let n = 0;
       for (const el of fields()) {
         const label = clean(rawLabel(el));
-        const value = known.get(key(label)) ?? patterns.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1];
-        if (!value || filled(el)) continue;
+        const said = known.get(key(label));
+        const detail = said ? { value: said } : patterns.find(d => d.match.test(label.toLowerCase()));
+        if (!detail?.value || filled(el)) continue;
+        const values = [detail.value, ...(detail.or || [])];
         if (single(el)) {
-          const pick = choose(group(el), optionLabel, value) || (el.type === "checkbox" && group(el).length === 1 && /^yes$/i.test(value) ? el : null);
+          const pick = choose(group(el), optionLabel, values) || (said && el.type === "checkbox" && group(el).length === 1 && /^yes$/i.test(said) ? el : null);
           if (pick && !pick.checked) pick.click();
         } else if (el.tagName === "SELECT") {
-          const option = choose([...el.options].filter(o => o.value), o => o.textContent, value);
+          const option = choose([...el.options].filter(o => o.value), o => o.textContent, values);
           if (option) set(el, option.value);
         } else if (isCombo(el)) {
           el.setAttribute("data-hexacv", String(n));
           // A react-select list already points at its first match; the others need one step down.
-          combos.push({ ref: n++, value, down: !el.closest("[class*=control]") });
-        } else set(el, value);
+          combos.push({ ref: n++, values, choice: !!detail.choice, down: !el.closest("[class*=control]") });
+        } else if (!detail.choice) set(el, detail.value);
       }
       return combos;
+    },
+    /** Marks the open drop-down's choice that says one of these. */
+    option(values, lone) {
+      document.querySelectorAll("[data-hexacv-option]").forEach(x => x.removeAttribute("data-hexacv-option"));
+      const open = [...document.querySelectorAll('[role=option], [class*="select__option"]')].filter(x => x.getBoundingClientRect().height > 2);
+      const list = open.filter(x => !open.some(y => y !== x && x.contains(y)));
+      const pick = lone || list.length > 1 ? choose(list, x => x.textContent || "", values) : match(list, x => x.textContent || "", values[0]);
+      pick?.setAttribute("data-hexacv-option", "1");
+      return !!pick;
     },
     /** Required and still empty: the person has to answer these. */
     missing() {

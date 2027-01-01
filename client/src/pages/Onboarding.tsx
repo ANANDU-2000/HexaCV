@@ -11,15 +11,17 @@ import { Hexa } from "@/components/landing/Characters";
 import { getLoginUrl } from "@/const";
 import { clearEntryDraft, createDraftId, loadEntryDraft, saveEntryDraft, summarizeParsed, type EntryDraft } from "@/lib/entryDraft";
 import { answersFrom, firstName, keepAnswers, loadAnswers, profileWith, questionsFor, stillCounts, type Answers, type Question } from "@/lib/firstVisit";
+import { knownRows } from "@/lib/setup";
 import { buildResumeFromParsed } from "@/lib/resumeSections";
 import { prefillTargetRoleFromParsed } from "@/lib/targetDraft";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
-import { resumeSections } from "@shared/applications";
+import { mergeContent, resumeSections } from "@shared/applications";
+import { cityOf } from "@shared/suggestProfile";
 import { CITIES, EMPTY_PROFILE, type City } from "@shared/jobs";
 import { suggestRoles } from "@shared/roles";
 import type { ParsedResume } from "@shared/types";
 import { Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
 
@@ -166,6 +168,14 @@ export default function Onboarding() {
     }
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cvHere = draft?.parsed ?? resumes.data?.[0]?.content;
+  const facts = useMemo(() => {
+    if (!cvHere) return { cv: false };
+    const { experiences = [], educations = [] } = mergeContent(draft?.parsed ? sectionsOf(draft.parsed).sections : resumeSections(cvHere as string));
+    const now = experiences.find(e => e.current) ?? experiences[0];
+    return { cv: true, work: [now?.role, now?.company].filter(Boolean).join(", "), study: educations[0]?.degree || educations[0]?.institution };
+  }, [cvHere]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const questions = answers ? questionsFor(answers) : [];
   const step: Step = !answers
     ? asked === "no-cv" ? "no-cv" : "cv"
@@ -177,6 +187,7 @@ export default function Onboarding() {
   const frame = {
     id: step,
     of,
+    known: knownRows({ ...facts, skills: answers?.skills.length, roles: answers?.roles, cities: step === "account" || step === "none" || at > questions.indexOf("roles") ? answers?.cities : undefined, step, left: null }),
     done: step === "account" || step === "none" ? of : at < 0 ? 1 : at + 2,
     leave: user ? "/dashboard" : "/",
     onBack: step === "cv" ? undefined : () => go(step === "no-cv" ? "cv" : step === "account" || step === "none" ? "cities" : step === "years" && !answers?.askYears ? "found" : (questions[at - 1] ?? "cv")),
@@ -231,7 +242,7 @@ export default function Onboarding() {
   }
 
   const mine = resumes.data?.find(r => !r.tailored) ?? resumes.data?.[0];
-  if (user && more && mine) return <SetupMore resumeId={mine.id} name={answers?.name || firstName(user.name)} />;
+  if (user && more && mine) return <SetupMore resumeId={mine.id} name={answers?.name || firstName(user.name)} known={(step, left) => knownRows({ ...facts, skills: profile.data?.skills.length, roles: profile.data?.targetRoles, cities: profile.data?.cities, step, left })} />;
 
   if (failed && answers) {
     return (
@@ -345,6 +356,7 @@ export default function Onboarding() {
           {skillChoices.length > shownSkills && <button type="button" className={quiet} onClick={() => setShownSkills(40)}>Show {skillChoices.length - shownSkills} more</button>}
         </Chips>
         <AddOwn
+          ask="skills"
           label="Add a skill"
           placeholder="Add a skill"
           max={40}
@@ -375,7 +387,7 @@ export default function Onboarding() {
   }
 
   if (step === "roles") {
-    const offered = suggestRoles(answers.roles, answers.skills, window.innerHeight < 700 ? 6 : 12);
+    const offered = suggestRoles(answers.roles, answers.skills, window.innerHeight < 700 ? 6 : window.innerWidth < 768 ? 8 : 12);
     return (
       <Ask
         {...frame}
@@ -391,6 +403,18 @@ export default function Onboarding() {
   if (step === "cities") {
     return (
       <Ask {...frame} mood="sending" title="Where can you work?" hint="Pick as many as you like." foot={<BigButton onClick={onward}>Show my jobs</BigButton>}>
+        <AddOwn
+          first
+          ask="cities"
+          label="Say or type a city"
+          placeholder="Or type a city"
+          max={40}
+          onAdd={names => {
+            const known = names.map(cityOf).filter((c): c is City => !!c);
+            if (known.length) set({ cities: Array.from(new Set([...answers.cities, ...known])) });
+            if (known.length < names.length) toast("I only look in the cities shown here. Pick the nearest one.", { id: "ask", position: "top-center" });
+          }}
+        />
         <Chips label="Places">
           <Chip at={0} on={!answers.cities.length} onClick={() => set({ cities: [] })}>Anywhere in India</Chip>
           <Chip at={1} on={answers.remote} onClick={() => set({ remote: !answers.remote })}>Work from home too</Chip>
@@ -424,12 +448,9 @@ function RoleChips({ offered, chosen, onChange }: { offered: string[]; chosen: s
   const full = () => toast(`That's ${MAX_ROLES}. Take one off to add another.`, { id: "ask", position: "top-center" });
   return (
     <>
-      <Chips label="Jobs">
-        {list.map((role, i) => (
-          <Chip key={role} at={i} on={chosen.includes(role)} onClick={() => (chosen.length >= MAX_ROLES && !chosen.includes(role) ? full() : onChange(toggle(chosen, role)))}>{role}</Chip>
-        ))}
-      </Chips>
       <AddOwn
+        first
+        ask="roles"
         label="Type another job"
         placeholder="Type another job"
         max={60}
@@ -441,6 +462,11 @@ function RoleChips({ offered, chosen, onChange }: { offered: string[]; chosen: s
           onChange(wanted.slice(0, MAX_ROLES));
         }}
       />
+      <Chips label="Jobs">
+        {list.map((role, i) => (
+          <Chip key={role} at={i} on={chosen.includes(role)} onClick={() => (chosen.length >= MAX_ROLES && !chosen.includes(role) ? full() : onChange(toggle(chosen, role)))}>{role}</Chip>
+        ))}
+      </Chips>
     </>
   );
 }

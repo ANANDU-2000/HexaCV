@@ -64,7 +64,7 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), browsing-topics=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), browsing-topics=()');
   // HSTS is HTTPS-only: never sent over plaintext (local dev / http:// ingress),
   // which is what "send it unreasonably" would mean. Render terminates TLS and
   // forwards X-Forwarded-Proto: https, so this becomes active in production.
@@ -138,6 +138,7 @@ export const PROCEDURE_LIMITS: Array<[name: string, perHour: number]> = [
   ['interview.start', 20],
   ['interview.answer', 60],
   ['assistant.send', 60],
+  ['voice.', 40],
   ['billing.createCheckoutSession', 20],
   ['resume.parse', 15],
   ['support.create', 10],

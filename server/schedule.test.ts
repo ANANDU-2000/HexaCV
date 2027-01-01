@@ -65,3 +65,15 @@ describe("whose logo", () => {
     expect(await fetchLogo("aabasoft.com", answer("image/png", 404))).toBeNull();
   });
 });
+
+describe("Monday to Friday", () => {
+  const hours = { startTime: "08:00", endTime: "11:00", timezone: "Asia/Kolkata", weekdaysOnly: true };
+  // Friday 8 January 2027, 10:50 in India.
+  const friday = new Date("2027-01-08T05:20:00Z");
+  it("goes from Friday to Monday", async () => {
+    const { inWindow, nextFreeSlot } = await import("./automation/time");
+    expect(inWindow(new Date("2027-01-09T04:00:00Z"), hours)).toBe(false);
+    expect(nextFreeSlot(friday, hours, [friday], 5).toISOString()).toBe("2027-01-11T02:30:00.000Z");
+    expect(nextFreeSlot(friday, { ...hours, weekdaysOnly: false }, [friday], 5).toISOString()).toBe("2027-01-09T02:30:00.000Z");
+  });
+});

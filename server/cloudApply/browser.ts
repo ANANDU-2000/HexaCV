@@ -4,6 +4,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import type { CloudAnswer, CloudQuestion } from "@shared/cloudApply";
+import type { FormAnswer } from "@shared/formAnswers";
 import { isFormHost } from "@shared/cloudApply";
 import { getConfigValue } from "../config/runtimeConfig";
 
@@ -16,7 +17,7 @@ export type RunInput = {
   profile: Record<string, string>;
   answers: CloudAnswer[];
   /** Saved details, each with the pattern of the question it answers. */
-  details?: { match: string; value: string }[];
+  details?: FormAnswer[];
   submit: boolean;
 };
 
@@ -83,13 +84,26 @@ export const runInCloud: Driver = async input => {
       await wait(5000);
       await inPage(filler);
       await inPage(`window.__hexacvRunFill(${JSON.stringify(input.profile)})`);
-      const combos: { ref: number; value: string; down: boolean }[] = await inPage(`window.__hexacvCloud.answer(${JSON.stringify(input.answers)}, ${JSON.stringify(input.details ?? [])})`);
-      for (const { ref, value, down } of combos.slice(0, 10)) {
+      const combos: { ref: number; values: string[]; choice: boolean; down: boolean }[] = await inPage(`window.__hexacvCloud.answer(${JSON.stringify(input.answers)}, ${JSON.stringify(input.details ?? [])})`);
+      for (const { ref, values, choice, down } of combos.slice(0, 20)) {
         const field = await page.$(`[data-hexacv="${ref}"]`);
         if (!field) continue;
         await field.click({ count: 3 });
-        await field.type(value, { delay: 20 });
+        await wait(400);
+        const choose = async () => {
+          if (!(await inPage(`window.__hexacvCloud.option(${JSON.stringify(values)}, ${choice})`))) return false;
+          await page.click('[data-hexacv-option="1"]').catch(() => {});
+          return true;
+        };
+        if (await choose()) continue;
+        if (choice || /^(yes|no)$/i.test(values[0])) {
+          // None of the form's choices says what they said, so it stays their question.
+          await page.keyboard.press("Escape");
+          continue;
+        }
+        await field.type(values[0], { delay: 20 });
         await wait(1200);
+        if (await choose()) continue;
         if (down) await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
       }

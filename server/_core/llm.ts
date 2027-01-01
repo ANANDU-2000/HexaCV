@@ -25,7 +25,10 @@ export type FileContent = {
   };
 };
 
-export type MessageContent = string | TextContent | ImageContent | FileContent;
+/** Sound inside the request itself, base64. */
+export type AudioContent = { type: "input_audio"; input_audio: { data: string; format: "wav" } };
+
+export type MessageContent = string | TextContent | ImageContent | FileContent | AudioContent;
 
 export type Message = {
   role: Role;
@@ -126,7 +129,7 @@ const ensureArray = (
 
 const normalizeContentPart = (
   part: MessageContent
-): TextContent | ImageContent | FileContent => {
+): Exclude<MessageContent, string> => {
   if (typeof part === "string") {
     return { type: "text", text: part };
   }
@@ -136,6 +139,10 @@ const normalizeContentPart = (
   }
 
   if (part.type === "image_url") {
+    return part;
+  }
+
+  if (part.type === "input_audio") {
     return part;
   }
 

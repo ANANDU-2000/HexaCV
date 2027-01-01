@@ -16,6 +16,7 @@ export const rulesOf = ({ rule }: Overview, resumeId: string): SendRules => ({
   endTime: rule.endTime,
   timezone: rule.timezone,
   safeMode: rule.safeMode,
+  weekdaysOnly: !!rule.weekdaysOnly,
 });
 
 export function Stepper({ label, value, max, step = 1, onChange }: { label: string; value: number; max: number; step?: number; onChange: (value: number) => void }) {

@@ -532,6 +532,8 @@
 .ask-chip:active { transform: scale(0.95); }
 .ask-chip[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--color-coal); }
 .ask :is(button, a, input):focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; }
+.say-mic.is-on { background: var(--color-sun); animation: say-mic 1.2s ease-in-out infinite alternate; }
+@keyframes say-mic { to { box-shadow: 0 0 0 8px rgb(255 200 61 / 0.45); } }
 .ask-scan { position: relative; width: 176px; padding: 20px 16px 12px; border: 3px solid var(--color-coal); border-radius: 14px; background: #fff; }
 .ask-scan i { display: block; height: 7px; margin-bottom: 10px; border-radius: 4px; background: #D3DED8; }
 .ask-scan::after { content: ""; position: absolute; left: -16px; right: -16px; height: 5px; border-radius: 4px; background: var(--color-sun); animation: ask-scan 1.5s ease-in-out infinite alternate; }

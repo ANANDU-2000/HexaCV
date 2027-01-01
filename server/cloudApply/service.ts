@@ -17,6 +17,7 @@ import { chargeSend } from "../automation/sendCredits";
 import { usage } from "../automation/usage";
 import { getDetails } from "../applications/mainCv";
 import { detailsFrom } from "@shared/details";
+import { formAnswers } from "@shared/formAnswers";
 import { getPass, sendRoom } from "../billing/plans";
 import { cvFileName, renderCvPdf } from "../cv/pdf";
 import * as db from "../db";
@@ -251,7 +252,14 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   const problem = cvProblem(app);
   if (problem) refuse(problem);
   const cv = renderCvPdf(cvSections(app), app.templateId);
-  const details = detailsFrom(cvSections(app), person.details ?? {}, (await getProfile(userId)).yearsExperience);
+  const wants = await getProfile(userId);
+  const details = detailsFrom(cvSections(app), person.details ?? {}, wants.yearsExperience);
+  const answers = formAnswers(details, {
+    company: app.job.company,
+    employers: (mergeContent(cvSections(app)).experiences ?? []).map(e => e.company ?? ""),
+    inIndia: true,
+    placeOk: details.relocate === "Yes" || !wants.cities.length || (job!.cities ?? []).some(c => (wants.cities as string[]).includes(c)),
+  });
   await reserve(userId, settings, now);
 
   const id = recordId(applicationId);
@@ -271,7 +279,7 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   try {
     if (submit) await getStore().set(RECORDS, id, record("sending", { cvAttached: true }));
     result = await drive({ url, cv, fileName: cvFileName(cvSections(app), app.job.company), profile: withDetails(profileFrom(app), details), answers: person.answers, submit,
-      details: DETAIL_FIELDS.filter(f => details[f.id]).map(f => ({ match: f.match.source, value: details[f.id] })),
+      details: answers,
     });
   } catch (error) {
     await release(userId, Math.round((Date.now() - started) / 1000), "failed", now);

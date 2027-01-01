@@ -112,7 +112,7 @@ describe("cloud apply", () => {
   });
 
   it("matches common questions and leaves the risky ones alone", () => {
-    const hits = (label: string) => DETAIL_FIELDS.filter(f => f.match.test(label.toLowerCase())).map(f => f.id);
+    const hits = (label: string) => DETAIL_FIELDS.filter(f => f.match?.test(label.toLowerCase())).map(f => f.id);
     expect(hits("Current CTC")).toEqual(["currentCtc"]);
     expect(hits("Expected CTC (LPA)")).toEqual(["expectedCtc"]);
     expect(hits("Notice Period")).toEqual(["noticePeriod"]);
