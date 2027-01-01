@@ -31,8 +31,12 @@ function Text({ item }: { item: CvTextItem | Extract<CvMark, { kind: "text" }> }
   );
 }
 
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
+
 type Props = {
   layout: CvLayout;
+  /** Lines written for this job, shown on green. */
+  fresh?: string[];
   only?: number;
   /** Leaves links out, for a small picture of the page inside a button. */
   flat?: boolean;
@@ -40,7 +44,10 @@ type Props = {
   onSelect?: (heading: string | null) => void;
 };
 
-export default function CvPages({ layout, only, flat, onSelect }: Props) {
+export default function CvPages({ layout, only, flat, onSelect, fresh = [] }: Props) {
+  const written = fresh.map(line => ` ${plain(line)} `);
+  // A line of the page is part of a longer sentence; a few words could stand anywhere.
+  const isFresh = (text: string) => written.some(line => line === ` ${plain(text)} ` || (plain(text).length > 24 && line.includes(` ${plain(text)} `)));
   const pages = layout.doc.getNumberOfPages();
   const select = (page: number, event: MouseEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -69,6 +76,9 @@ export default function CvPages({ layout, only, flat, onSelect }: Props) {
                 <Text key={i} item={mark} />
               )
             )}
+          {written.length > 0 && layout.items.filter(item => item.page === page && isFresh(item.text)).map((item, i) => (
+            <rect key={`new-${i}`} className="cv-fresh" x={item.x - 2} y={item.y - item.size} width={item.width + 4} height={item.size * 1.3} rx={2} fill="#bff0d0" />
+          ))}
           {layout.items
             .filter(item => item.page === page)
             .map((item, i) =>

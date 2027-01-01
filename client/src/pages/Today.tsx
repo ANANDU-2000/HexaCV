@@ -4,7 +4,6 @@
  */
 import { useAuth } from "@/_core/hooks/useAuth";
 import Log from "@/components/home/Log";
-import JobDeck from "@/components/home/JobDeck";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
 import { MainCvPdf } from "@/components/CvPdf";
 import { useIsMobile } from "@/shared/hooks/useMobile";
@@ -15,6 +14,7 @@ import { asShow, homeLog, type Show } from "@/lib/homeLog";
 import { jobDomain } from "@shared/brand";
 import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { setupHref } from "@/lib/setup";
+import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -44,7 +44,7 @@ const sun = "loud inline-flex min-h-14 w-full items-center justify-center rounde
 const plain = "inline-flex min-h-12 items-center justify-center rounded-full px-4 text-base font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white";
 
 /** The one thing to do next until Auto Apply is on: answer, swipe, then let Hexa send. */
-function NextThing({ name, data, hasCv }: { name: string; data: Overview; hasCv: boolean }) {
+function NextThing({ name, data, hasCv, small }: { name: string; data: Overview; hasCv: boolean; /** Someone with applications came for those, so this is one strip. */ small?: boolean }) {
   const jobs = data.review.toPick;
   const kept = data.review.suitable - jobs;
   const on = setupHref(data.rule);
@@ -58,6 +58,20 @@ function NextThing({ name, data, hasCv }: { name: string; data: Overview; hasCv:
           : kept > 0
             ? [`You kept ${kept} ${kept === 1 ? "job" : "jobs"}.`, "Hexa can send your CV to the ones that take email, from your Gmail.", [on, "Turn on Auto Apply"], ["/onboarding?step=roles", "Change my answers"]]
             : ["Nothing new fits you right now.", "More places or more job names will show more.", ["/onboarding?step=roles", "Change my answers"], [on, "Turn on Auto Apply"]];
+  if (small)
+    return (
+      <section className="relative overflow-hidden rounded-2xl bg-loud px-4 py-3 text-white sm:flex sm:items-center sm:gap-5 sm:pl-28">
+        <Hexa mood="happy" className="absolute -bottom-4 left-5 h-[5.5rem] w-auto max-sm:hidden" />
+        <div className="min-w-0 flex-1">
+          <h1 className="loud text-balance text-2xl font-extrabold leading-tight">{title}</h1>
+          <p className="text-sm leading-snug max-sm:hidden">{words}</p>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 sm:mt-0">
+          <Link href={main[0]} className="inline-flex min-h-11 items-center rounded-full bg-sun px-5 font-bold text-coal no-underline active:scale-[0.98]">{main[1]}</Link>
+          {other && <Link href={other[0]} className="inline-flex min-h-11 items-center text-sm font-semibold text-white underline decoration-white/50 underline-offset-4">{other[1]}</Link>}
+        </div>
+      </section>
+    );
   return (
     <section className="grid min-h-[min(26rem,62dvh)] grid-rows-[1fr_auto] gap-5 rounded-3xl bg-loud p-5 text-white sm:min-h-0 sm:grid-cols-[minmax(0,1fr)_12rem] sm:grid-rows-1 sm:items-center sm:p-8">
       <Hexa mood={jobs && data.rule.confirmedAt ? "sending" : "happy"} className="mx-auto h-full max-h-52 min-h-28 w-auto sm:order-2 sm:max-h-60" />
@@ -142,13 +156,13 @@ export default function Today() {
   }
 
   if (overview && overview.rule.status !== "off") {
-    return <AgentHome data={overview} name={firstName} apps={apps} show={show} onShow={setShow} aside={wide ? <JobDeck compact heading="New jobs that fit you" /> : undefined} />;
+    return <AgentHome data={overview} name={firstName} apps={apps} show={show} onShow={setShow} />;
   }
 
   return (
-    <div className="space-y-6 pb-4 max-md:pt-3">
+    <div className={cn("pb-4 max-md:pt-3", apps.length ? "space-y-3" : "space-y-6")}>
       {overview && resumes.data ? (
-        <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} />
+        <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} small={apps.length > 0} />
       ) : (
         <h1 className="type-page">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
       )}
@@ -160,7 +174,7 @@ export default function Today() {
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
       {overview && apps.length > 0 && (
-        <Log entries={homeLog(overview.items, apps)} rule={overview.rule} now={new Date()} show={show} onShow={setShow} />
+        <div className="ds-short"><Log entries={homeLog(overview.items, apps)} rule={overview.rule} now={new Date()} show={show} onShow={setShow} /></div>
       )}
 
       {!!jobs.data?.items.length && !apps.length && !overview?.review.toPick && (

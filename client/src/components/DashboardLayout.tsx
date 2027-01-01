@@ -22,7 +22,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, House, Sparkles, UserRound
+  Briefcase, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, House, UserRound
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -33,13 +33,14 @@ import { ADMIN_GROUPS, ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 import HexaSheet from "@/components/home/HexaSheet";
+import { Hexa } from "@/components/landing/Characters";
+import { showOwnAccount } from "@/lib/adminHome";
 
 const menuItems = [
   { icon: House, label: "Home", path: "/dashboard", menu: "home" },
   { icon: Briefcase, label: "Jobs", path: "/jobs?show=fits", menu: "jobs" },
   { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
   { icon: UserRound, label: "Me", path: "/me", menu: "me" },
-  { icon: ShieldCheck, label: "Admin", path: "/admin", menu: "admin", adminOnly: true },
 ];
 
 const adminMenuItems = ADMIN_TABS.map(tab => ({
@@ -119,7 +120,7 @@ function DashboardLayoutContent({
   const currentPath = location.split("?")[0];
   const currentSearch = location.includes("?") ? location.split("?")[1] : search;
   const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "overview";
-  const isAdminRoute = currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin");
+  const isAdminRoute = (currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin")) && (!user || user.role === "admin");
   // Pages under a section (one job, a CV tool) keep its name and highlight.
   const section = sectionFor(currentPath);
   const title = isAdminRoute
@@ -252,8 +253,6 @@ function DashboardLayoutContent({
             ) : (
             <SidebarMenu className="space-y-0.5 px-2">
               {menuItems.map(item => {
-                // Hide admin CRM if they are not an administrator
-                if (item.adminOnly && user?.role !== 'admin') return null;
                 const isActive = item.menu === menuFor(section);
                 return (
                   <SidebarMenuItem key={item.path}>
@@ -273,18 +272,6 @@ function DashboardLayoutContent({
                 );
               })}
             </SidebarMenu>
-            )}
-            {!isAdminRoute && user && (
-              <SidebarMenu className="mt-4 px-2">
-                <SidebarMenuItem>
-                  <HexaSheet>
-                    <SidebarMenuButton tooltip="Ask Hexa" className="hx-press h-11 rounded-lg border border-border px-2.5 text-sm font-semibold">
-                      <Sparkles className="h-4 w-4 text-primary" strokeWidth={2} />
-                      <span>Ask Hexa</span>
-                    </SidebarMenuButton>
-                  </HexaSheet>
-                </SidebarMenuItem>
-              </SidebarMenu>
             )}
           </SidebarContent>
 
@@ -317,7 +304,13 @@ function DashboardLayoutContent({
                     </div>
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuContent align="end" className="w-52">
+                  {user?.role === "admin" && (
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => { showOwnAccount(isAdminRoute); setLocation(isAdminRoute ? "/dashboard" : "/admin"); }}>
+                      {isAdminRoute ? <UserRound className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                      <span>{isAdminRoute ? "Open my own account" : "Back to admin"}</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onClick={logout}
                     className="cursor-pointer text-destructive focus:text-destructive"
@@ -376,6 +369,14 @@ function DashboardLayoutContent({
       </SidebarInset>
 
       {isMobile && !isAdminRoute && <BottomNav />}
+      {/* One Hexa for each page: Home has its own, and a phone has it in the menu. */}
+      {!isMobile && !isAdminRoute && !onHome && user && (
+        <HexaSheet>
+          <button type="button" aria-label="Ask Hexa" title="Ask Hexa" className="fixed bottom-5 right-5 z-40 grid size-14 place-items-start justify-center overflow-hidden rounded-full bg-loud shadow-lg outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-sun active:scale-95">
+            <Hexa className="ml-0.5 mt-1.5 h-[4.5rem] w-auto" />
+          </button>
+        </HexaSheet>
+      )}
     </>
   );
 }

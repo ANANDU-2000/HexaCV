@@ -5,13 +5,13 @@
  */
 import { onError } from "@/components/automation/ItemActions";
 import { FixButton } from "@/components/automation/Fixes";
-import { Pill, RowShell } from "@/components/automation/SendRow";
 import Log from "@/components/home/Log";
 import HexaSheet from "@/components/home/HexaSheet";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
 import { MainCvPdf } from "@/components/CvPdf";
 import Stage, { useMoment } from "@/components/home/Stage";
-import { greeting, shortCompany, shortPlace } from "@/lib/agentHome";
+import { greeting } from "@/lib/agentHome";
+import { sentTotals } from "@/lib/desk";
 import { homeLog, inThisMode, type Show } from "@/lib/homeLog";
 import { cn } from "@/lib/utils";
 import type { RouterOutputs } from "@/lib/trpc";
@@ -19,21 +19,18 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import type { ApplicationSummary } from "@shared/applications";
 import { clock } from "@shared/automation";
-import { Hand, SlidersHorizontal, Ticket } from "lucide-react";
-import type { ReactNode } from "react";
+import { SlidersHorizontal, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
 
-export default function AgentHome({ data, name, apps, show, onShow, aside }: {
+export default function AgentHome({ data, name, apps, show, onShow }: {
   data: Overview;
   name: string;
   apps: ApplicationSummary[];
   show: Show;
   onShow: (show: Show) => void;
-  /** Beside the log on a wide screen. */
-  aside?: ReactNode;
 }) {
   const utils = trpc.useUtils();
   const options = { onSuccess: () => utils.automation.invalidate(), onError };
@@ -63,33 +60,6 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
   const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : (plan.perDay ?? Infinity)));
   const left = test ? null : plan.left;
 
-  const byHandRows = byHand.map(job => (
-    <li key={job.jobId ?? job.postId}>
-      <RowShell
-        company={job.company}
-        domain={job.domain}
-        site={job.site}
-        siteLabel="Company site"
-        title={job.title}
-        detail={[shortCompany(job.company), shortPlace(job.location)].filter(Boolean).join(", ")}
-        time="Any time"
-        pill={<Pill tone="you" icon={Hand}>Your turn</Pill>}
-      >
-        <p>This one takes applications on its own site. HexaCV prepares the CV; you press submit.</p>
-        {job.reasons.slice(0, 3).map(reason => <p key={reason}>{reason}</p>)}
-        <div className="flex flex-wrap gap-2">
-          <Button asChild className="h-11">
-            <Link href={job.jobId ? `/jobs/${job.jobId}` : `/apply/new?post=${job.postId}`}>Prepare my CV</Link>
-          </Button>
-          {job.applyUrl && (
-            <Button asChild variant="outline" className="h-11">
-              <a href={job.applyUrl} target="_blank" rel="noopener noreferrer">Open their site</a>
-            </Button>
-          )}
-        </div>
-      </RowShell>
-    </li>
-  ));
   const entries = homeLog(mine, apps);
 
   const addTheCity = async (city: string) => {
@@ -120,7 +90,7 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
         moment={moment}
         since={Math.max(next ? Date.parse(next.createdAt) : 0, sent[0] ? Date.parse(sent[0].sentAt!) : 0)}
         sentToday={sent.filter(i => dayOf(new Date(i.sentAt!)) === today).length}
-        waitingToday={coming.filter(i => dayOf(new Date(i.scheduledAt)) === today).length}
+        totals={sentTotals(test ? sent.map(i => i.sentAt) : apps.map(a => a.appliedAt), now, zone)}
         limit={limit}
         left={left}
         zone={zone}
@@ -128,7 +98,7 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
         onPause={() => pause.mutate()}
         onResume={() => resume.mutate()}
         settings={
-          <span className="flex items-center gap-4">
+          <span className="flex items-center gap-5 whitespace-nowrap lg:gap-3">
           <MainCvPdf className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline" />
           <HexaSheet>
             <button type="button" className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline">
@@ -142,7 +112,6 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
       {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />}
       {cv && <CvNotice ask={cv} />}
 
-      <div className="hs-columns">
         <Log
           entries={entries}
           rule={rule}
@@ -150,7 +119,8 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
           show={show}
           onShow={onShow}
           moment={moment}
-          byHand={byHandRows}
+          byHand={byHand}
+          toPick={review.toPick}
           foot={
             review.found > 0 && (
               <li className="px-4 py-3 text-sm text-muted-foreground">
@@ -160,8 +130,6 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
             )
           }
         />
-        {aside}
-      </div>
     </div>
   );
 }
@@ -174,9 +142,9 @@ function Notice({ data, paused, busy, onAddCity }: { data: Overview; paused: boo
     return <div role="alert" className={cn(box, "bg-warning-soft")}><p className="min-w-0">{rule.note}</p><FixButton note={rule.note} /></div>;
   }
   if (aiSpent) return <p className={cn(box, "bg-warning-soft")}>Your AI allowance for the last 30 days is used up. No new applications are written until it frees up.</p>;
-  // On a computer the jobs are beside the list already.
+  // On a computer they are beside the list already.
   const pick = review.toPick > 0 && (
-    <Link href="/jobs?show=fits" className={cn(box, "min-h-12 bg-sun text-coal no-underline md:hidden")}>
+    <Link href="/jobs?show=fits" className={cn(box, "min-h-12 bg-sun text-coal no-underline xl:hidden")}>
       {review.toPick} new {review.toPick === 1 ? "job fits" : "jobs fit"} you. Yes or no?
       <span className="font-bold">Look</span>
     </Link>
@@ -186,7 +154,7 @@ function Notice({ data, paused, busy, onAddCity }: { data: Overview; paused: boo
   return (
     <>
     {pick}
-    <p className={cn(box, "bg-primary-soft text-primary-dark", pick && "max-md:hidden")}>
+    <p className={cn(box, "bg-primary-soft text-primary-dark", pick && "max-xl:hidden")}>
       {count} more {count === 1 ? "job fits" : "jobs fit"} you in {city}.
       <Button size="sm" className="h-10 shrink-0 rounded-full" loading={busy} onClick={() => onAddCity(city)}>Add {city}</Button>
     </p>

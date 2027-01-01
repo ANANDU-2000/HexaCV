@@ -5,6 +5,7 @@ import AdminArea from "@/components/admin/AdminArea";
 import UserSettings from "@/components/UserSettings";
 import Today from "@/pages/Today";
 import { SignInPrompt } from "@/components/jobs/parts";
+import { opensAdmin } from "@/lib/adminHome";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 /** Preserve ?id= when retiring /dashboard/builder/edit → /builder */
@@ -22,7 +23,7 @@ export default function Dashboard() {
     <DashboardLayout>
       <Switch>
         <Route path="/dashboard">
-          <Today />
+          {opensAdmin(user?.role) ? <Redirect to="/admin" replace /> : <Today />}
         </Route>
 
         {/* STEP 6: hub retired — redirect bookmarked /dashboard/builder/* → /builder/* */}

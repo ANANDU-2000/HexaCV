@@ -61,7 +61,7 @@ function Settled() {
         <Place icon={CreditCard} href="/dashboard/billing" label="Plan" now={plan} />
         <Place icon={Settings} href="/dashboard/settings" label="Account and privacy" now={user?.email ?? undefined} />
         <Place icon={LifeBuoy} href="/contact" label="Help" />
-        {user?.role === "admin" && <Place icon={ShieldCheck} href="/admin" label="Admin" />}
+        {user?.role === "admin" && <Place icon={ShieldCheck} href="/admin" label="Back to admin" />}
       </ul>
       <Button variant="ghost" className="h-11" onClick={logout}><LogOut className="size-4" aria-hidden /> Sign out</Button>
     </div>
