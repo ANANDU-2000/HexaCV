@@ -1,6 +1,7 @@
 /** Who may use cloud apply, how much, and what happened to each one. */
 import {
   answerKey,
+  DETAIL_FIELDS,
   DEFAULT_CLOUD_SETTINGS,
   formUrl,
   type CloudAnswer,
@@ -35,6 +36,7 @@ type Person = {
   userId: string;
   consentAt: string | null;
   answers: CloudAnswer[];
+  details?: Record<string, string>;
   freeUsed: number;
   day: string;
   runsToday: number;
@@ -103,7 +105,7 @@ export async function allowance(userId: string, now = new Date()) {
 
 export async function cloudState(userId: string, now = new Date()) {
   const [settings, person, room] = await Promise.all([getCloudSettings(), getPerson(userId, now), allowance(userId, now)]);
-  return { available: settings.enabled && !!cloudKey(), consented: !!person.consentAt, answers: person.answers, ...room };
+  return { available: settings.enabled && !!cloudKey(), consented: !!person.consentAt, details: person.details ?? {}, ...room };
 }
 
 export async function consent(userId: string, now = new Date()) {
@@ -118,6 +120,20 @@ export async function saveAnswers(userId: string, answers: CloudAnswer[], now = 
     else next.delete(answerKey(answer.label));
   }
   await savePerson({ ...person, answers: Array.from(next.values()).slice(-100) });
+}
+
+export async function saveDetails(userId: string, input: Record<string, string>, now = new Date()) {
+  const details: Record<string, string> = {};
+  for (const { id } of DETAIL_FIELDS) if (input[id]?.trim()) details[id] = input[id].trim().slice(0, 300);
+  await savePerson({ ...(await getPerson(userId, now)), details });
+}
+
+/** What the person set up once wins over what the CV says. */
+export function withDetails(profile: Record<string, string>, details: Record<string, string>) {
+  const names: Record<string, string> = { phone: "phone", city: "city", linkedin: "linkedin", github: "github", website: "portfolio", currentTitle: "currentRole", experience: "yearsExperience", expectedCtc: "expectedCtc", noticePeriod: "noticePeriod" };
+  const next = { ...profile };
+  for (const [id, name] of Object.entries(names)) if (details[id]) next[name] = details[id];
+  return next;
 }
 
 /** What the form filler may type, taken from the CV that is being attached. */
@@ -228,7 +244,9 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   let result: RunResult;
   try {
     if (submit) await getStore().set(RECORDS, id, record("sending", { cvAttached: true }));
-    result = await drive({ url, cv, fileName: cvFileName(cvSections(app), app.job.company), profile: profileFrom(app), answers: person.answers, submit });
+    result = await drive({ url, cv, fileName: cvFileName(cvSections(app), app.job.company), profile: withDetails(profileFrom(app), person.details ?? {}), answers: person.answers, submit,
+      details: DETAIL_FIELDS.filter(f => person.details?.[f.id]).map(f => ({ match: f.match.source, value: person.details![f.id] })),
+    });
   } catch (error) {
     await release(userId, Math.round((Date.now() - started) / 1000), "failed", now);
     console.warn("[cloudApply] run failed:", error instanceof Error ? error.message : error);

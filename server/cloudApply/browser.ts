@@ -15,6 +15,8 @@ export type RunInput = {
   fileName: string;
   profile: Record<string, string>;
   answers: CloudAnswer[];
+  /** Saved details, each with the pattern of the question it answers. */
+  details?: { match: string; value: string }[];
   submit: boolean;
 };
 
@@ -79,14 +81,14 @@ export const runInCloud: Driver = async input => {
       await wait(5000);
       await inPage(filler);
       await inPage(`window.__hexacvRunFill(${JSON.stringify(input.profile)})`);
-      const combos: { ref: number; value: string }[] = await inPage(`window.__hexacvCloud.answer(${JSON.stringify(input.answers)})`);
-      for (const { ref, value } of combos.slice(0, 10)) {
+      const combos: { ref: number; value: string; down: boolean }[] = await inPage(`window.__hexacvCloud.answer(${JSON.stringify(input.answers)}, ${JSON.stringify(input.details ?? [])})`);
+      for (const { ref, value, down } of combos.slice(0, 10)) {
         const field = await page.$(`[data-hexacv="${ref}"]`);
         if (!field) continue;
         await field.click({ count: 3 });
         await field.type(value, { delay: 20 });
         await wait(1200);
-        await page.keyboard.press("ArrowDown");
+        if (down) await page.keyboard.press("ArrowDown");
         await page.keyboard.press("Enter");
       }
       await wait(500);

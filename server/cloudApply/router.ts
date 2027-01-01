@@ -15,6 +15,7 @@ import {
   runCloudApply,
   saveAnswers,
   saveCloudSettings,
+  saveDetails,
 } from "./service";
 
 const ref = z.object({ applicationId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/) });
@@ -39,6 +40,9 @@ export const cloudApplyRouter = router({
     })
   ),
   consent: protectedProcedure.mutation(({ ctx }) => consent(ctx.user.id)),
+  details: protectedProcedure
+    .input(z.object({ details: z.record(z.string().max(30), z.string().max(300)) }))
+    .mutation(({ ctx, input }) => saveDetails(ctx.user.id, input.details)),
   answers: protectedProcedure
     .input(z.object({ answers: z.array(z.object({ label: z.string().min(1).max(140), value: z.string().max(2000) })).max(40) }))
     .mutation(({ ctx, input }) => saveAnswers(ctx.user.id, input.answers)),

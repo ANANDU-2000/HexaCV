@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { formUrl } from "@shared/cloudApply";
+import { DETAIL_FIELDS, formUrl } from "@shared/cloudApply";
 import { createApplication, getApplication } from "./applications/store";
 import { getPass, setPass } from "./billing/plans";
 import type { Driver, RunResult } from "./cloudApply/browser";
-import { consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings } from "./cloudApply/service";
+import { consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 
@@ -86,6 +86,27 @@ describe("cloud apply", () => {
     expect(input.profile).toMatchObject({ fullName: "Asha Nair", linkedin: "https://linkedin.com/in/asha" });
     expect(input.cv.subarray(0, 4).toString()).toBe("%PDF");
     expect((await monthUsage(NOW)).runs).toBe(1);
+  });
+
+  it("fills every form from the details set up once", async () => {
+    await saveDetails(USER, { phone: "9111111111", experience: "0", currentCtc: "0", noticePeriod: "Immediately", gender: "x" }, NOW);
+    const drive = driver();
+    await runCloudApply(USER, await job("1"), false, NOW, drive);
+    const [input] = drive.mock.calls[0];
+    expect(input.profile).toMatchObject({ phone: "9111111111", yearsExperience: "0", noticePeriod: "Immediately" });
+    expect(input.details?.map(d => d.value).sort()).toEqual(["0", "0", "9111111111", "Immediately"]);
+  });
+
+  it("matches common questions and leaves the risky ones alone", () => {
+    const hits = (label: string) => DETAIL_FIELDS.filter(f => f.match.test(label.toLowerCase())).map(f => f.id);
+    expect(hits("Current CTC")).toEqual(["currentCtc"]);
+    expect(hits("Expected CTC (LPA)")).toEqual(["expectedCtc"]);
+    expect(hits("Notice Period")).toEqual(["noticePeriod"]);
+    expect(hits("Are you legally authorized to work in India?")).toEqual(["workIndia"]);
+    expect(hits("Are you legally authorized to work in the United States?")).toEqual([]);
+    expect(hits("Years of experience with Kubernetes")).toEqual([]);
+    expect(hits("Gender")).toEqual([]);
+    expect(hits("I agree to receive WhatsApp messages")).toEqual([]);
   });
 
   it("marks it applied once the site confirms, and never sends it twice", async () => {

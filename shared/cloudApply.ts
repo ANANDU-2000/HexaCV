@@ -74,3 +74,46 @@ export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
   freeTotal: 3,
   trialEndsAt: "",
 };
+
+/**
+ * What company forms ask most, set up once. `match` finds the question on a form.
+ * Consent and personal questions (gender, disability and the like) are left out on
+ * purpose: only the person answers those.
+ */
+export type DetailField = {
+  id: string;
+  label: string;
+  group: "About you" | "Work" | "Education" | "Links";
+  match: RegExp;
+  options?: string[];
+  hint?: string;
+  required?: boolean;
+};
+
+const YES_NO = ["Yes", "No"];
+
+export const DETAIL_FIELDS: DetailField[] = [
+  { id: "phone", group: "About you", label: "Phone number", required: true, match: /\b(phone|mobile|contact number|whatsapp number)\b/ },
+  { id: "city", group: "About you", label: "Current city", required: true, match: /\b(current (city|location)|where are you (currently )?(based|located))\b|^(city|location)\b/ },
+  { id: "country", group: "About you", label: "Country", required: true, hint: "India", match: /^country\b|country of residence/ },
+  { id: "relocate", group: "About you", label: "Willing to move for a job?", options: YES_NO, match: /(willing|open|able) to relocat/ },
+  // The country is part of the question, so this never answers for another one.
+  { id: "workIndia", group: "About you", label: "Allowed to work in India?", options: YES_NO, match: /(authori[sz]ed|eligible|legally|permit).*work.*\bindia\b/ },
+  { id: "experience", group: "Work", label: "Years of experience", required: true, hint: "0 if you're a fresher", match: /\b(total|overall) (years of )?(work )?experience\b|^(total )?years of (work |professional )?experience\??$|how many years of (total |professional |work )?experience do you have\??$/ },
+  { id: "currentCompany", group: "Work", label: "Current company", hint: "Fresher, if none", match: /(current|most recent) (company|employer|organi[sz]ation)/ },
+  { id: "currentTitle", group: "Work", label: "Current job title", match: /current (job )?(title|designation|role|position)/ },
+  { id: "currentCtc", group: "Work", label: "Current pay per year", hint: "Like 4.5 LPA, or 0", match: /current (annual |fixed )?(ctc|salary|compensation)/ },
+  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed )?(ctc|salary|compensation)|salary expectation/ },
+  { id: "noticePeriod", group: "Work", label: "Notice period", required: true, options: ["Immediately", "15 days", "30 days", "60 days", "90 days"], match: /notice period|(how soon|when) can you (join|start)/ },
+  { id: "degree", group: "Education", label: "Highest degree", hint: "B.Tech, BCA, MBA", match: /highest (level of )?(education|qualification|degree)|^degree\b/ },
+  { id: "college", group: "Education", label: "College or university", match: /^(school|college|university)\b|name of (your )?(college|university|institute)/ },
+  { id: "gradYear", group: "Education", label: "Year you finished", hint: "2026", match: /(graduation|passing) year|year of (graduation|passing)/ },
+  { id: "linkedin", group: "Links", label: "LinkedIn link", match: /linkedin/ },
+  { id: "github", group: "Links", label: "GitHub link", match: /github/ },
+  { id: "website", group: "Links", label: "Website or portfolio", match: /portfolio|personal website|^website\b/ },
+];
+
+/** What "I'm a fresher" fills in. */
+export const FRESHER_DETAILS: Record<string, string> = { experience: "0", currentCompany: "Fresher", currentTitle: "Fresher", currentCtc: "0", noticePeriod: "Immediately" };
+
+export const detailsComplete = (details: Record<string, string>) => DETAIL_FIELDS.every(f => !f.required || !!details[f.id]?.trim());

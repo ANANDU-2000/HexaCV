@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Textarea } from "@/shared/ui/textarea";
 import { selectClass } from "@/components/jobs/parts";
-import type { CloudQuestion } from "@shared/cloudApply";
+import { DETAIL_FIELDS, detailsComplete, FRESHER_DETAILS, type CloudQuestion } from "@shared/cloudApply";
 import { ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -32,6 +32,55 @@ function Question({ question, value, onChange }: { question: CloudQuestion; valu
   );
 }
 
+const GROUPS = ["About you", "Work", "Education", "Links"] as const;
+
+/** Set up once; every company form is filled from it. */
+function Details({ saved, saving, onSave }: { saved: Record<string, string>; saving: boolean; onSave: (details: Record<string, string>) => void }) {
+  const [values, setValues] = useState<Record<string, string>>({ country: "India", ...saved });
+  const set = (id: string, value: string) => setValues(current => ({ ...current, [id]: value }));
+  return (
+    <form
+      className="mt-3 space-y-4"
+      onSubmit={e => {
+        e.preventDefault();
+        onSave(values);
+      }}
+    >
+      <p className="text-sm">Fill this once. We use it on every form and ask only for what is new. * is needed.</p>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5 accent-primary" onChange={e => e.target.checked && setValues(current => ({ ...current, ...FRESHER_DETAILS }))} />
+        I'm a fresher (no job yet)
+      </label>
+      {GROUPS.map(group => (
+        <fieldset key={group} className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold">{group}</legend>
+          {DETAIL_FIELDS.filter(f => f.group === group).map(field => (
+            <label key={field.id} className="block text-sm">
+              {field.label}
+              {field.required && " *"}
+              {field.options ? (
+                <select className={`${selectClass} mt-1 h-11 w-full`} required={field.required} value={values[field.id] ?? ""} onChange={e => set(field.id, e.target.value)}>
+                  <option value="">Choose</option>
+                  {field.options.map(option => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Input className="mt-1 h-11" maxLength={300} required={field.required} placeholder={field.hint} value={values[field.id] ?? ""} onChange={e => set(field.id, e.target.value)} />
+              )}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <Button type="submit" className="h-11" disabled={saving}>
+        Save my details
+      </Button>
+    </form>
+  );
+}
+
 export default function CloudApply({ applicationId, onSent }: { applicationId: string; onSent: () => void }) {
   const utils = trpc.useUtils();
   const query = trpc.cloudApply.get.useQuery({ applicationId });
@@ -45,6 +94,14 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
   };
   const consent = trpc.cloudApply.consent.useMutation({ onSuccess: done, onError: failed });
   const answers = trpc.cloudApply.answers.useMutation({ onError: failed });
+  const [editing, setEditing] = useState(false);
+  const details = trpc.cloudApply.details.useMutation({
+    onSuccess: async () => {
+      setEditing(false);
+      await done();
+    },
+    onError: failed,
+  });
   const fill = trpc.cloudApply.fill.useMutation({ onSuccess: done, onError: failed });
   const send = trpc.cloudApply.send.useMutation({
     onSuccess: async record => {
@@ -114,6 +171,8 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
             I agree
           </Button>
         </div>
+      ) : editing || !detailsComplete(data.details) ? (
+        <Details saved={data.details} saving={details.isPending} onSave={values => details.mutate({ details: values })} />
       ) : data.reason ? (
         <p className="mt-2 text-sm">
           {data.reason}{" "}
@@ -150,6 +209,12 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
           <Sparkles className="size-4" aria-hidden /> Apply for me
         </Button>
       ) : null}
+
+      {data.consented && data.open && !busy && !editing && detailsComplete(data.details) && (
+        <button type="button" className="mt-3 flex min-h-11 items-center text-sm underline" onClick={() => setEditing(true)}>
+          Edit my details
+        </button>
+      )}
     </section>
   );
 }

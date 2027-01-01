@@ -56,23 +56,33 @@
       return true;
     },
     /** Uses saved answers. Returns the drop-downs that have to be typed into. */
-    answer(answers) {
+    answer(answers, details = []) {
       const known = new Map(answers.map(a => [key(a.label), a.value]));
+      const patterns = details.map(d => [new RegExp(d.match), d.value]);
+      // The same words first; else the one option that starts with or holds them.
+      const choose = (list, text, value) => {
+        const want = key(value);
+        const exact = list.find(x => key(text(x)) === want);
+        if (exact) return exact;
+        const near = list.filter(x => /^(yes|no)$/.test(want) ? new RegExp(`^${want}\\b`, "i").test(text(x).trim()) : want.length > 2 && key(text(x)).includes(want));
+        return near.length === 1 ? near[0] : undefined;
+      };
       const combos = [];
       let n = 0;
       for (const el of fields()) {
-        const value = known.get(key(clean(rawLabel(el))));
+        const label = clean(rawLabel(el));
+        const value = known.get(key(label)) ?? patterns.find(([pattern]) => pattern.test(label.toLowerCase()))?.[1];
         if (!value || filled(el)) continue;
-        const same = text => key(text) === key(value);
         if (single(el)) {
-          const pick = group(el).find(x => same(optionLabel(x))) || (el.type === "checkbox" && group(el).length === 1 && /^yes$/i.test(value) ? el : null);
+          const pick = choose(group(el), optionLabel, value) || (el.type === "checkbox" && group(el).length === 1 && /^yes$/i.test(value) ? el : null);
           if (pick && !pick.checked) pick.click();
         } else if (el.tagName === "SELECT") {
-          const option = [...el.options].find(o => same(o.textContent));
+          const option = choose([...el.options].filter(o => o.value), o => o.textContent, value);
           if (option) set(el, option.value);
         } else if (isCombo(el)) {
           el.setAttribute("data-hexacv", String(n));
-          combos.push({ ref: n++, value });
+          // A react-select list already points at its first match; the others need one step down.
+          combos.push({ ref: n++, value, down: !el.closest("[class*=control]") });
         } else set(el, value);
       }
       return combos;
