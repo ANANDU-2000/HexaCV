@@ -42,4 +42,7 @@ writeFileSync(
   ) + "\n"
 );
 copyFileSync("functions.env", `${OUT}/.env`);
+// Cloud apply sends these two scripts into the employer's form page.
+copyFileSync("extension/content.js", `${OUT}/content.js`);
+copyFileSync("server/cloudApply/inPage.js", `${OUT}/inPage.js`);
 console.log(`Built ${ENTRY} with ${Object.keys(dependencies).length} dependencies: ${Object.keys(dependencies).join(", ")}`);
