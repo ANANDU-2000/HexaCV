@@ -319,7 +319,7 @@ function newSource(type: JobSourceType, token: string, company: string): JobSour
 export async function listSources(): Promise<JobSource[]> {
   const store = getStore();
   let sources = await store.list<JobSource>(SOURCES);
-  const seeded = await store.get<{ parks?: boolean; m2?: boolean; adzuna?: boolean; m3?: boolean; jooble?: boolean; m4?: boolean; m5?: boolean }>("config", "jobSeeds");
+  const seeded = await store.get<{ parks?: boolean; m2?: boolean; adzuna?: boolean; m3?: boolean; jooble?: boolean; m4?: boolean; m5Saved?: boolean }>("config", "jobSeeds");
   const added = sources.length
     ? []
     : [
@@ -362,16 +362,17 @@ export async function listSources(): Promise<JobSource[]> {
     const existingIds = new Set([...sources, ...added].map(s => s.id));
     added.push(...JOOBLE_SEARCHES.map(query => newSource("jooble", query, "")).filter(s => !existingIds.has(s.id)));
   }
+  // m5 was first marked as done without its boards being saved, so m5Saved is the marker that counts.
+  if (!seeded?.m5Saved) {
+    const existingIds = new Set([...sources, ...added].map(s => s.id));
+    added.push(...M5_BOARDS.map(([type, token, company]) => newSource(type, token, company)).filter(s => !existingIds.has(s.id)));
+  }
   if (added.length) {
     for (const source of added.filter(a => !sources.some(s => s.id === a.id))) await store.set(SOURCES, source.id, source);
     sources = [...sources, ...added.filter(a => !sources.some(s => s.id === a.id))];
   }
-  if (!seeded?.m5) {
-    const existingIds = new Set([...sources, ...added].map(s => s.id));
-    added.push(...M5_BOARDS.map(([type, token, company]) => newSource(type, token, company)).filter(s => !existingIds.has(s.id)));
-  }
-  if (!seeded?.parks || !seeded?.m2 || !seeded?.adzuna || !seeded?.m3 || !seeded?.m4 || !seeded?.m5) {
-    await store.set("config", "jobSeeds", { ...seeded, parks: true, m2: true, adzuna: true, m3: true, jooble: true, m4: true, m5: true });
+  if (!seeded?.parks || !seeded?.m2 || !seeded?.adzuna || !seeded?.m3 || !seeded?.m4 || !seeded?.m5Saved) {
+    await store.set("config", "jobSeeds", { ...seeded, parks: true, m2: true, adzuna: true, m3: true, jooble: true, m4: true, m5: true, m5Saved: true });
   }
   return sources.sort((a, b) => a.id.localeCompare(b.id));
 }
