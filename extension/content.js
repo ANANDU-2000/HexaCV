@@ -56,7 +56,7 @@
       { key: "phone", match: /\b(phone|mobile|tel|contact number|whatsapp number)\b/, value: profile.phone },
       { key: "firstName", match: /\b(first ?name|given ?name|fname)\b/, value: firstName },
       { key: "lastName", match: /\b(last ?name|surname|family ?name|lname)\b/, value: lastName },
-      { key: "fullName", match: /\b(full ?name|your name|candidate name)\b/, value: fullName },
+      { key: "fullName", match: /^name\b|\b(full ?name|your name|candidate name)\b/, value: fullName },
       { key: "linkedin", match: /\blinkedin\b/, value: profile.linkedin },
       { key: "github", match: /\bgithub\b/, value: profile.github },
       { key: "portfolio", match: /\b(portfolio|website|personal site|blog)\b/, value: profile.portfolio },

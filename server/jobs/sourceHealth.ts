@@ -1,4 +1,5 @@
 /** Whether each job source is still bringing jobs, and how many take a CV by email. */
+import { isSearchSource } from "@shared/jobs";
 import type { IndexEntry } from "./jobIndex";
 import type { JobSettings, JobSource } from "./sources";
 
@@ -14,7 +15,7 @@ function stateOf(source: JobSource, settings: JobSettings, now: Date): { state: 
   if (!source.lastStatus) return { state: "check", note: "Not read yet." };
   // A source with listings still waiting has no lastRunAt until it catches up.
   const last = source.lastRunAt ?? source.lastOkAt;
-  const every = source.type === "jsearch" ? settings.searchIntervalHours : settings.intervalHours;
+  const every = isSearchSource(source.type) ? settings.searchIntervalHours : settings.intervalHours;
   const hours = last ? (now.getTime() - Date.parse(last)) / HOUR : 0;
   if (hours > every * 2 + 1) return { state: "check", note: `Not read for ${Math.round(hours)} hours.` };
   if (source.lastStatus === "empty") return { state: "check", note: source.lastError ?? "No jobs found last time." };

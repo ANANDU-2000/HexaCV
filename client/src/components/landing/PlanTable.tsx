@@ -57,7 +57,8 @@ export default function PlanTable({ heading: Heading = "h3" }: { heading?: "h2" 
             <p className="mt-1 text-sm text-muted-foreground">{NOTE[plan.tier]}</p>
             <ul className="mb-6 mt-5 list-none space-y-2 text-sm">
               <li>{plan.credits} credits for tailoring by hand</li>
-              {plan.hasSends && <li>Up to {plan.sends} Auto Apply emails, {plan.sendsPerDay} a day at most</li>}
+              {plan.hasSends && <li className="text-base font-semibold">Up to {plan.sendsPerDay} applications a day</li>}
+              {plan.hasSends && <li>Up to {plan.sends} Auto Apply emails in all</li>}
               {plan.hasSends && <li>A tailored CV and email for each one</li>}
             </ul>
             <Button asChild variant={plan.tier === "pro" ? "default" : "outline"} className="mt-auto h-11">

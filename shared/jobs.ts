@@ -1,8 +1,10 @@
 /** Job, career profile and match shapes shared by the server and the web app. */
-export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "jsearch", "technopark", "infopark"] as const;
+export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "jsearch", "adzuna", "jooble", "technopark", "infopark"] as const;
 export type JobSourceType = (typeof JOB_SOURCE_TYPES)[number];
 
 /** Public company ATS feeds (direct employer boards, not third-party aggregators). */
+/** Sources that are a search query, not one company's board. */
+export const isSearchSource = (source: JobSourceType): boolean => source === "jsearch" || source === "adzuna" || source === "jooble";
 export const DIRECT_ATS_SOURCES: readonly JobSourceType[] = ["greenhouse", "lever", "ashby", "smartrecruiters"];
 export const isDirectAts = (source: JobSourceType): boolean => DIRECT_ATS_SOURCES.includes(source);
 

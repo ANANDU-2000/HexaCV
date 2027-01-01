@@ -18,6 +18,7 @@ import { runIngestion } from "./ingest";
 import { readIndex } from "./jobIndex";
 import { getProfile, isSaved, listSavedJobs, saveJob, saveProfile, skillsFromLatestResume, unsaveJob } from "./profile";
 import { isJSearchConfigured } from "./providers";
+import { isSearchSource } from "@shared/jobs";
 import { getJob, publicSummary, searchJobs } from "./search";
 import {
   addSource,
@@ -166,6 +167,20 @@ export const jobSourcesRouter = router({
     };
   }),
 
+  /** The newest open jobs, for the admin's daily look. */
+  latest: adminProcedure.query(async () => {
+    const { entries } = await readIndex();
+    const open = entries.filter(e => !e.hidden);
+    const dayAgo = Date.now() - 86_400_000;
+    return {
+      newToday: open.filter(e => Date.parse(e.firstSeenAt) >= dayAgo).length,
+      jobs: open
+        .sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt))
+        .slice(0, 100)
+        .map(e => ({ id: e.id, title: e.title, company: e.company, location: e.location, byEmail: !!e.applyEmail, firstSeenAt: e.firstSeenAt })),
+    };
+  }),
+
   add: adminProcedure
     .input(
       z
@@ -174,13 +189,13 @@ export const jobSourcesRouter = router({
           token: z.string().trim().min(2).max(120),
           company: z.string().trim().max(80),
         })
-        .refine(v => v.type === "jsearch" || (boardToken.test(v.token) && v.company.length > 0), {
+        .refine(v => isSearchSource(v.type) || (boardToken.test(v.token) && v.company.length > 0), {
           message: "A company board needs its board name (letters, numbers, - or _) and a company name.",
         })
     )
     .mutation(async ({ input, ctx }) => {
       try {
-        const source = await addSource(input.type, input.token, input.type === "jsearch" ? "" : input.company);
+        const source = await addSource(input.type, input.token, isSearchSource(input.type) ? "" : input.company);
         await writeAudit({ actorId: ctx.user.id, action: "source.add", targetId: source.id });
         return source;
       } catch (error) {

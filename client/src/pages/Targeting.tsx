@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useProCheckout } from "@/lib/checkout";
 import { DEFAULT_PLANS, rupees } from "@shared/plans";
+import { suggestRoles } from "@shared/roleSuggest";
 import { trpc } from "@/lib/trpc";
 import { loadEntryDraft } from "@/lib/entryDraft";
 import {
@@ -26,24 +27,6 @@ import SiteHeader from "@/shared/layout/SiteHeader";
 import SiteFooter from "@/shared/layout/SiteFooter";
 import { ALL_COUNTRIES } from "@shared/countriesData";
 import { countryCodeToMarket } from "@/lib/resumeSections";
-
-const STATIC_ROLES = [
-  "Site Engineer",
-  "Civil Engineer",
-  "Accounts Manager",
-  "Senior Accountant",
-  "Sales Executive",
-  "HR Executive",
-  "Software Engineer",
-  "Full Stack Developer",
-  "Project Manager",
-  "Quantity Surveyor",
-  "Electrical Engineer",
-  "Nurse",
-  "Teacher",
-  "Digital Marketing Executive",
-  "Business Analyst",
-];
 
 export default function Targeting() {
   const { isAuthenticated, user } = useAuth();
@@ -171,11 +154,9 @@ export default function Targeting() {
   }, [role, targetCountryCode, jd]);
 
   const suggestions = useMemo(() => {
-    const q = role.trim().toLowerCase();
-    if (q.length < 3) return [];
     const draft = loadEntryDraft();
     const experienceHint = JSON.stringify(draft?.parsed || draft?.rawText || "").toLowerCase();
-    const ranked = STATIC_ROLES.filter((r) => r.toLowerCase().includes(q)).map((r) => {
+    const ranked = suggestRoles(role).map((r) => {
       const basedOnExperience =
         experienceHint.length > 20 &&
         r
@@ -185,7 +166,7 @@ export default function Targeting() {
       return { role: r, basedOnExperience };
     });
     ranked.sort((a, b) => Number(b.basedOnExperience) - Number(a.basedOnExperience));
-    return ranked.slice(0, 6);
+    return ranked;
   }, [role]);
 
   const balance = balanceQuery.data?.balance ?? 0;
