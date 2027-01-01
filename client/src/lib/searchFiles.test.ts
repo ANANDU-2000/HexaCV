@@ -14,7 +14,7 @@ describe("unknown addresses", () => {
 
   // Written to HTML by scripts/prerender.mts, so Vercel finds the file without a rewrite.
   const prebuilt = (path: string) =>
-    ["/", "/pricing", "/market", "/terms", "/privacy", "/refund", "/cookies", "/contact"].includes(path) ||
+    ["/", "/pricing", "/market", "/companies", "/terms", "/privacy", "/refund", "/cookies", "/contact"].includes(path) ||
     path.startsWith("/resume-examples/");
 
   it("sends only the app's own screens to the app shell", () => {

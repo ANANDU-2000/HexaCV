@@ -52,7 +52,8 @@ function Jobs() {
   const roomy = useMediaQuery("(min-width: 1360px)");
 
   const q = params.get("q") ?? "";
-  const city = CITIES.find(c => c === params.get("city"));
+  const gulf = params.get("place") === "gulf";
+  const city = gulf ? undefined : CITIES.find(c => c === params.get("city"));
   const workMode = WORK_MODES.find(m => m === params.get("mode"));
   const posted = Number(params.get("days")) || undefined;
   // "" is early career; links from before the experience list used early=0.
@@ -64,10 +65,11 @@ function Jobs() {
   const sort = params.get("sort") === "newest" ? "newest" : "match";
   const page = Number(params.get("page")) || 1;
   /** Filters that differ from the starting view. */
-  const changed = [city, workMode, posted, experience, statesPay, techOnly].filter(Boolean).length;
+  const changed = [gulf, city, workMode, posted, experience, statesPay, techOnly].filter(Boolean).length;
   /** In words, for when they leave nothing to show. */
   const inTheWay = [
     q && `“${q}”`,
+    gulf && "Gulf",
     city,
     workMode && MODE_OPTIONS[workMode],
     posted && POSTED[posted as keyof typeof POSTED],
@@ -103,13 +105,13 @@ function Jobs() {
   // Which filters are used, never the words typed.
   useEffect(() => {
     track("job_search", { has_query: !!q, city, work_mode: workMode, early_career: earlyCareer, tech_only: techOnly });
-  }, [q, city, workMode, posted, experience, statesPay, techOnly]);
+  }, [q, gulf, city, workMode, posted, experience, statesPay, techOnly]);
   useEffect(() => {
     if (id) track("job_view");
   }, [id]);
 
   const search = trpc.jobs.search.useQuery(
-    { q: q || undefined, city, workMode, postedWithinDays: posted, earlyCareer, maxYears, statesPay, techOnly, sort, page },
+    { q: q || undefined, place: gulf ? "gulf" : undefined, city, workMode, postedWithinDays: posted, earlyCareer, maxYears, statesPay, techOnly, sort, page },
     { placeholderData: keepPreviousData }
   );
   const data = search.data;
@@ -127,7 +129,8 @@ function Jobs() {
   }, [shownId, wide]);
 
   const choices: Array<{ name: string; value: string; key: string; options: Array<[string, string]>; also?: Record<string, null> }> = [
-    { name: "City", key: "city", value: city ?? "", options: [["", "All cities"], ...CITIES.map(c => [c, c] as [string, string])] },
+    { name: "Country", key: "place", value: gulf ? "gulf" : "", options: [["", "India"], ["gulf", "Gulf"]], also: { city: null } },
+    ...(gulf ? [] : [{ name: "City", key: "city", value: city ?? "", options: [["", "All cities"], ...CITIES.map(c => [c, c] as [string, string])] as Array<[string, string]> }]),
     { name: "Work mode", key: "mode", value: workMode ?? "", options: [["", "Any work mode"], ...WORK_MODES.map(m => [m, MODE_OPTIONS[m]] as [string, string])] },
     { name: "Posted", key: "days", value: String(posted ?? ""), options: [["", "Any date"], ...Object.entries(POSTED)] },
     // Links from before the experience list used early=0.
@@ -212,7 +215,7 @@ function Jobs() {
                       className="mt-4 h-11"
                       onClick={() => {
                         setText("");
-                        set({ q: null, city: null, mode: null, days: null, early: null, exp: "any", pay: null, tech: "0" });
+                        set({ q: null, place: null, city: null, mode: null, days: null, early: null, exp: "any", pay: null, tech: "0" });
                       }}
                     >
                       Clear filters
@@ -252,7 +255,7 @@ function Jobs() {
     </div>
   );
 
-  const reset = () => set({ city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null });
+  const reset = () => set({ place: null, city: null, mode: null, days: null, early: null, exp: null, pay: null, tech: null });
   /** The filters on a wide screen: always in view, each with its name. */
   const column = (
     <section aria-label="Filters" className="sticky top-4 flex flex-col gap-4 rounded-2xl border border-border p-4">
@@ -285,7 +288,7 @@ function Jobs() {
     <DashboardLayout>
       <PageHead
         title="Jobs"
-        intro={`Jobs in India from company careers pages${data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.`}
+        intro={`Jobs in ${gulf ? "the Gulf" : "India"} from company careers pages${data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.`}
         actions={
           <Button asChild variant="outline" className="h-11">
             <Link href="/jobs/add">Add a hiring post</Link>

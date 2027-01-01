@@ -18,7 +18,9 @@ import { runIngestion } from "./ingest";
 import { readIndex } from "./jobIndex";
 import { getProfile, isSaved, listSavedJobs, saveJob, saveProfile, skillsFromLatestResume, unsaveJob } from "./profile";
 import { isJSearchConfigured } from "./providers";
-import { isSearchSource } from "@shared/jobs";
+import { isBigBoard, isSearchSource } from "@shared/jobs";
+import { listCompanies } from "./companies";
+import { listForms } from "./formQuestions";
 import { getJob, publicSummary, searchJobs } from "./search";
 import {
   addSource,
@@ -36,14 +38,18 @@ const jobId = z.string().regex(/^[a-f0-9]{32}$/);
 export const jobsRouter = router({
   snapshot: publicProcedure.query(async () => {
     const index = await readIndex();
-    const open = index.entries.filter(entry => !entry.hidden).map(publicSummary);
+    const open = index.entries.filter(entry => !entry.hidden && !entry.country).map(publicSummary);
     return { fields: hiringSnapshot(open), updatedAt: index.builtAt };
   }),
+
+  /** Every company with open jobs, and how an application reaches it. */
+  companies: publicProcedure.query(() => listCompanies()),
 
   search: publicProcedure
     .input(
       z.object({
         q: z.string().max(100).optional(),
+        place: z.enum(["india", "gulf"]).optional(),
         city: z.enum(CITIES).optional(),
         workMode: z.enum(WORK_MODES).optional(),
         earlyCareer: z.boolean().optional(),
@@ -145,6 +151,8 @@ export const profileRouter = router({
 });
 
 const boardToken = /^[a-z0-9][a-z0-9_-]{0,59}$/i;
+/** A career site's address, like careers.acme.com/global/en. */
+const siteToken = /^(?=.{4,120}$)([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}(\/[a-z0-9_-]+){0,3}$/;
 
 export const jobSourcesRouter = router({
   list: adminProcedure.query(async () => {
@@ -166,6 +174,9 @@ export const jobSourcesRouter = router({
       updatedAt: index.builtAt,
     };
   }),
+
+  /** What company forms ask that nothing saved at setup answers. */
+  forms: adminProcedure.query(() => listForms()),
 
   /** The newest open jobs, for the admin's daily look. */
   latest: adminProcedure.query(async () => {
@@ -189,8 +200,8 @@ export const jobSourcesRouter = router({
           token: z.string().trim().min(2).max(120),
           company: z.string().trim().max(80),
         })
-        .refine(v => isSearchSource(v.type) || (boardToken.test(v.token) && v.company.length > 0), {
-          message: "A company board needs its board name (letters, numbers, - or _) and a company name.",
+        .refine(v => isSearchSource(v.type) || ((isBigBoard(v.type) ? siteToken : boardToken).test(v.token) && v.company.length > 0), {
+          message: "A company board needs its board name (letters, numbers, - or _), or the site's address for SuccessFactors and Phenom, and a company name.",
         })
     )
     .mutation(async ({ input, ctx }) => {

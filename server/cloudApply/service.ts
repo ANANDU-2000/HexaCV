@@ -257,7 +257,7 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   const answers = formAnswers(details, {
     company: app.job.company,
     employers: (mergeContent(cvSections(app)).experiences ?? []).map(e => e.company ?? ""),
-    inIndia: true,
+    inIndia: !job!.country,
     placeOk: details.relocate === "Yes" || !wants.cities.length || (job!.cities ?? []).some(c => (wants.cities as string[]).includes(c)),
   });
   await reserve(userId, settings, now);

@@ -11,6 +11,8 @@ export const PAGE_SIZE = 20;
 
 export type JobFilters = {
   q?: string;
+  /** Jobs in India unless the Gulf is asked for. */
+  place?: "india" | "gulf";
   city?: string;
   workMode?: Exclude<WorkMode, "unknown">;
   /** Hide senior roles and ones asking for more than two years. */
@@ -39,6 +41,7 @@ export function isEarlyCareer(job: JobSummary): boolean {
 const dateOf = (job: JobSummary) => job.postedAt ?? job.firstSeenAt;
 
 function passes(job: JobSummary, filters: JobFilters, words: string[], since: string | null): boolean {
+  if (!!job.country !== (filters.place === "gulf")) return false;
   if (filters.techOnly && !job.isTech) return false;
   if (filters.earlyCareer && !isEarlyCareer(job)) return false;
   if (filters.city && !job.cities.includes(filters.city)) return false;

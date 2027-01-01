@@ -13,6 +13,7 @@ const GROUPS: { title: string; links: Item[] }[] = [
       { label: "Auto Apply", href: "/auto-apply-jobs" },
       { label: "AI resume builder", href: "/ai-resume-builder" },
       { label: "Application tracker", href: "/job-application-tracker" },
+      { label: "Companies hiring", href: "/companies" },
       { label: "Hiring snapshot", href: "/market" },
       { label: "Career assistant", href: "/assistant" },
       { label: "Interview preparation", href: "/interview" },

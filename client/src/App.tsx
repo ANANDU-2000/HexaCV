@@ -13,6 +13,7 @@ import {
   Contact,
   CookiePolicy,
   Market,
+  Companies,
   Pricing,
   Privacy,
   Refund,
@@ -80,6 +81,7 @@ function Router() {
       <Route path="/jobs/add" component={HiringPosts} />
       <Route path="/jobs/:id?" component={Jobs} />
       <Route path="/market" component={Market} />
+      <Route path="/companies" component={Companies} />
       <Route path="/cv" component={CvStudio} />
       <Route path="/cv/view" component={CvView} />
       <Route path="/cv/versions" component={ResumeVersions} />

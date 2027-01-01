@@ -130,7 +130,7 @@ export async function sortJobs(userId: string, settings: AutomationSettings, now
   const listed: Candidate[] = [];
   for (const entry of index.entries) {
     // A listing with no publication date can't be shown to be current.
-    if (entry.hidden || !entry.postedAt || tooOld(entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
+    if (entry.hidden || entry.country || !entry.postedAt || tooOld(entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
     const job = publicSummary(entry);
     const reasons = qualifies(job, profile, false);
     const { id, title, company, applyUrl, postedAt, source, walkIn, emailNote: note } = entry;

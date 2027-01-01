@@ -13,6 +13,7 @@ export const CookiePolicy = lazyPage(() => import("@/pages/Cookie"));
 export const Contact = lazyPage(() => import("@/pages/Contact"));
 export const Pricing = lazyPage(() => import("@/pages/Pricing"));
 export const Market = lazyPage(() => import("@/pages/Market"));
+export const Companies = lazyPage(() => import("@/pages/Companies"));
 export const ResumeExampleLanding = lazyPage(() => import("@/pages/ResumeExampleLanding"));
 export const SeoPage = lazyPage(() => import("@/pages/SeoPage"));
 export const ComparisonPage = lazyPage(() => import("@/pages/ComparisonPage"));
@@ -27,6 +28,7 @@ const BY_PATH = new Map<string, Preloadable>([
   ["/contact", Contact],
   ["/pricing", Pricing],
   ["/market", Market],
+  ["/companies", Companies],
   ...SEO_PAGES.map(page => [page.path, SeoPage] as [string, Preloadable]),
   ...COMPARISONS.map(page => [page.path, ComparisonPage] as [string, Preloadable]),
 ]);

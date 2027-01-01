@@ -1,6 +1,6 @@
 /** Turns what a source sends into our job shape, without filling in gaps. */
 import { createHash } from "node:crypto";
-import { CITIES, type EmailBasis, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
+import { CITIES, GULF_COUNTRIES, type EmailBasis, type GulfCountry, type JobLevel, type JobSourceType, type WorkMode } from "@shared/jobs";
 import { extractSkills } from "@shared/skills";
 import { workRestriction } from "@shared/workRules";
 import { applicationContact } from "../recipients";
@@ -36,6 +36,7 @@ export type NormalizedJob = {
   title: string;
   company: string;
   location: string;
+  country?: GulfCountry;
   cities: string[];
   workMode: WorkMode;
   level: JobLevel;
@@ -110,6 +111,22 @@ export function findCities(location: string): string[] {
 export function isInIndia(location: string, country?: string | null): boolean {
   if (country && /^(in|ind|india)$/i.test(country.trim())) return true;
   return /\bindia\b/i.test(location) || findCities(location).length > 0;
+}
+
+const GULF: Record<GulfCountry, { code: RegExp; words: RegExp }> = {
+  UAE: { code: /^(ae|are|uae|united arab emirates)$/i, words: /\bu\.?a\.?e\b|united arab emirates|\b(dubai|abu dhabi|sharjah|ajman|ras al khaimah)\b/i },
+  "Saudi Arabia": { code: /^(sa|sau|ksa|saudi arabia)$/i, words: /\b(saudi|ksa|riyadh|jeddah|dammam|al khobar|makkah|madinah)\b/i },
+  Qatar: { code: /^(qa|qat|qatar)$/i, words: /\b(qatar|doha)\b/i },
+  Kuwait: { code: /^(kw|kwt|kuwait)$/i, words: /\bkuwait\b/i },
+  Bahrain: { code: /^(bh|bhr|bahrain)$/i, words: /\b(bahrain|manama)\b/i },
+  Oman: { code: /^(om|omn|oman)$/i, words: /\b(oman|muscat)\b/i },
+};
+
+/** "India", the Gulf country, or null when the listing places the job somewhere else. */
+export function placeOf(location: string, country?: string | null): "India" | GulfCountry | null {
+  if (isInIndia(location, country)) return "India";
+  const said = country?.trim();
+  return GULF_COUNTRIES.find(name => (said ? GULF[name].code.test(said) : GULF[name].words.test(location))) ?? null;
 }
 
 function workModeOf(raw: RawJob): WorkMode {
@@ -197,14 +214,16 @@ export function hashOf(...parts: string[]): string {
 
 const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
-/** Null when the job is not in India or cannot be applied to safely. */
+/** Null when the job is not in India or the Gulf, or cannot be applied to safely. */
 export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJob): NormalizedJob | null {
   const title = raw.title?.trim();
   const company = raw.company?.trim();
   const applyUrl = safeApplyUrl(raw.applyUrl);
   if (!raw.externalId || !title || !company || !applyUrl) return null;
   const location = raw.location?.trim() ?? "";
-  if (!isInIndia(location, raw.country)) return null;
+  const place = placeOf(location, raw.country);
+  if (!place) return null;
+  const country = place === "India" ? undefined : place;
 
   const description = (raw.descriptionText?.trim() || htmlToText(raw.descriptionHtml ?? "")).slice(0, MAX_DESCRIPTION);
   const cities = findCities(location);
@@ -213,10 +232,11 @@ export function normalizeJob(source: JobSourceType, sourceId: string, raw: RawJo
   const applyEmail = contact?.email ?? null;
   return {
     id: hashOf(sourceId, raw.externalId),
-    dedupeKey: hashOf(squash(company), squash(title), cities.join(",")),
+    dedupeKey: hashOf(squash(company), squash(title), country ?? cities.join(",")),
     title,
     company,
-    location: location || "India",
+    location: location || place,
+    ...(country && { country }),
     cities,
     workMode: workModeOf(raw),
     level: levelOf(title),

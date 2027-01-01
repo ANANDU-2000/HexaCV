@@ -2,7 +2,8 @@
 import type { JobSourceType } from "@shared/jobs";
 import { getConfigValue } from "../config/runtimeConfig";
 import { fetchJson, SourceError, type FetchDeps } from "./http";
-import type { RawJob } from "./normalize";
+import { placeOf, type RawJob } from "./normalize";
+import { BIG_BOARD_JOBS, phenom, successfactors } from "./bigBoards";
 import { infopark, technopark } from "./parks";
 
 export type SourceRef = {
@@ -20,13 +21,15 @@ export type FetchResult = {
   kept?: Array<{ externalId: string; closesAt: string | null }>;
   /** More new listings are waiting than one run takes. */
   more?: boolean;
+  /** Listings opened and found to be in another country, so they aren't opened again. */
+  elsewhere?: string[];
 };
 
 export interface JobProvider {
   /** True when one fetch returns every open job, so missing ones have closed. */
   complete: boolean;
   /** `known` says which listings are already held, so they aren't opened again. */
-  fetchJobs(source: SourceRef, deps?: FetchDeps, known?: (externalId: string) => boolean): Promise<FetchResult>;
+  fetchJobs(source: SourceRef, deps?: FetchDeps, known?: (externalId: string) => boolean, elsewhere?: (externalId: string) => boolean): Promise<FetchResult>;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -144,7 +147,9 @@ const ashby: JobProvider = {
 };
 
 const SR_PAGE_LIMIT = 100;
-const SR_MAX_PAGES = 5;
+const SR_MAX_PAGES = 10;
+/** Asked one country at a time: some employers list thousands of jobs worldwide. */
+const SR_COUNTRIES = ["in", "ae", "sa", "qa", "kw", "bh", "om"];
 const SR_MAX_DETAILS = 120;
 
 const smartrecruiters: JobProvider = {
@@ -152,35 +157,37 @@ const smartrecruiters: JobProvider = {
   async fetchJobs(source, deps, known) {
     const summaries: any[] = [];
     let requests = 0;
-    let totalFound = 0;
-    for (let page = 0; page < SR_MAX_PAGES; page++) {
+    for (const country of SR_COUNTRIES) for (let page = 0; page < SR_MAX_PAGES; page++) {
       const offset = page * SR_PAGE_LIMIT;
       const body: any = await fetchJson(
-        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(source.token)}/postings?limit=${SR_PAGE_LIMIT}&offset=${offset}`,
+        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(source.token)}/postings?country=${country}&limit=${SR_PAGE_LIMIT}&offset=${offset}`,
         {},
         deps
       );
       requests++;
       if (!Array.isArray(body?.content)) throw new SourceError("Unexpected SmartRecruiters response");
-      totalFound = typeof body.totalFound === "number" ? body.totalFound : body.content.length;
+      const totalFound = typeof body.totalFound === "number" ? body.totalFound : body.content.length;
       summaries.push(...body.content);
       if (offset + body.content.length >= totalFound || body.content.length === 0) break;
     }
 
-    // Focus on postings located in India before opening detail pages.
-    const indiaRows = summaries.filter((row: any) => {
+    // Checked again, so a service that ignores the country can't add jobs from elsewhere.
+    const seen = new Set<string>();
+    const held = summaries.filter((row: any) => {
       const loc = row?.location;
-      const country = text(loc?.country).toLowerCase();
-      const full = `${text(loc?.city)} ${text(loc?.region)} ${text(loc?.fullLocation)}`;
-      return country === "in" || /\bindia\b|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|delhi|gurugram|gurgaon|noida|kochi|thiruvananthapuram|kolkata/i.test(full);
+      if (seen.has(text(row?.id))) return false;
+      seen.add(text(row?.id));
+      return placeOf(`${text(loc?.city)} ${text(loc?.region)} ${text(loc?.fullLocation)}`, text(loc?.country));
     });
+    // The newest ones, so a hotel chain doesn't fill the list.
+    const taken = held.sort((a: any, b: any) => text(b.releasedDate).localeCompare(text(a.releasedDate))).slice(0, BIG_BOARD_JOBS);
 
     const jobs: RawJob[] = [];
     const kept: Array<{ externalId: string; closesAt: string | null }> = [];
     let detailsFetched = 0;
     let more = false;
 
-    for (const row of indiaRows) {
+    for (const row of taken) {
       const id = text(row.id);
       if (!id) continue;
       if (known?.(id)) {
@@ -374,6 +381,8 @@ export const PROVIDERS: Record<JobSourceType, JobProvider> = {
   lever,
   ashby,
   smartrecruiters,
+  successfactors,
+  phenom,
   jsearch,
   adzuna,
   jooble,

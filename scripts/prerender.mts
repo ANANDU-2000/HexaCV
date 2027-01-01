@@ -49,6 +49,12 @@ const STATIC_ROUTES: RouteSpec[] = [
     description:
       "Live hiring snapshot from verified job listings on HexaCV: open roles by field, work mode, experience level and city.",
   },
+  {
+    path: "/companies",
+    title: "Companies hiring in Kerala, India and the Gulf | HexaCV",
+    description:
+      "Infopark, Technopark and other companies with open jobs, how many each has, and how your application reaches them. Counted from company careers pages.",
+  },
   { path: "/terms", title: "Terms of Service | HexaCV" },
   { path: "/privacy", title: "Privacy Policy | HexaCV" },
   { path: "/refund", title: "Refund Policy | HexaCV" },
@@ -146,6 +152,9 @@ function sitemapXml(routes: RouteSpec[]): string {
 const ROBOTS_TXT = `User-agent: *
 Allow: /
 Disallow: /api/
+# What these public pages show is loaded from here.
+Allow: /api/trpc/*jobs.companies
+Allow: /api/trpc/*jobs.snapshot
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /onboarding
