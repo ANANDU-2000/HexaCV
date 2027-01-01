@@ -1,43 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ApplicationSummary } from "@shared/applications";
 import type { Interview } from "@shared/career";
-import { answersToRetry, filterSaved, sortApplications, sortSaved } from "./lists";
+import { answersToRetry, filterSaved, sortSaved } from "./lists";
 
-const app = (id: string, more: Partial<ApplicationSummary> = {}): ApplicationSummary => ({
-  id,
-  status: "applied",
-  followUpDate: null,
-  appliedAt: null,
-  interviewAt: null,
-  updatedAt: "2026-12-01T00:00:00.000Z",
-  title: "Developer",
-  company: "Example",
-  ...more,
-});
 const ids = (list: { id?: string; jobId?: string }[]) => list.map(x => x.id ?? x.jobId);
-
-describe("sortApplications", () => {
-  const list = [
-    app("a", { company: "beta", followUpDate: "2027-01-09", updatedAt: "2026-12-05T00:00:00.000Z" }),
-    app("b", { company: "Acme", appliedAt: "2026-12-20T09:00:00.000Z", updatedAt: "2026-12-09T00:00:00.000Z" }),
-    app("c", { company: "Cedar", followUpDate: "2027-01-02", appliedAt: "2026-12-22T09:00:00.000Z" }),
-    app("done", { company: "Aaa", status: "rejected", followUpDate: "2026-12-01" }),
-  ];
-
-  it("orders by last change, follow-up, applied date or company", () => {
-    expect(ids(sortApplications(list, "changed"))).toEqual(["b", "a", "c", "done"]);
-    // A closed application has nothing left to follow up, whatever date it still holds.
-    expect(ids(sortApplications(list, "followUp"))).toEqual(["c", "a", "b", "done"]);
-    expect(ids(sortApplications(list, "applied"))).toEqual(["c", "b", "a", "done"]);
-    expect(ids(sortApplications(list, "company"))).toEqual(["done", "b", "a", "c"]);
-  });
-
-  it("leaves the list it was given alone", () => {
-    const before = ids(list);
-    sortApplications(list, "company");
-    expect(ids(list)).toEqual(before);
-  });
-});
 
 describe("saved jobs", () => {
   const job = (jobId: string, title: string, company: string, savedAt: string, open = true) => ({

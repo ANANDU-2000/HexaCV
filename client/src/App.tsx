@@ -4,7 +4,7 @@ import { Toaster } from "@/shared/ui/sonner";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import { lazy, Suspense } from "react";
-import { Route, Switch } from "wouter";
+import { Redirect, Route, Switch, useSearch } from "wouter";
 import ErrorBoundary from "./shared/layout/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Landing from "./pages/Landing";
@@ -30,17 +30,15 @@ const Register = lazy(() => import("./pages/Register"));
 const PaymentFailed = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentFailed })));
 const PaymentSuccess = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentSuccess })));
 const Jobs = lazy(() => import("./pages/Jobs"));
-const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const HiringPosts = lazy(() => import("./pages/HiringPosts"));
 const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
 const AutoApply = lazy(() => import("./pages/AutoApply"));
-const Applications = lazy(() => import("./pages/Applications"));
 const ApplicationPage = lazy(() => import("./pages/ApplicationPage"));
 const NewApplication = lazy(() => import("./pages/NewApplication"));
 const CvStudio = lazy(() => import("./pages/CvStudio"));
 const CvView = lazy(() => import("./pages/CvView"));
 const ResumeVersions = lazy(() => import("./pages/ResumeVersions"));
-const Recommended = lazy(() => import("./pages/Recommended"));
+const Me = lazy(() => import("./pages/Me"));
 const CareerGaps = lazy(() => import("./pages/CareerGaps"));
 const InterviewStudio = lazy(() => import("./pages/InterviewStudio"));
 const Assistant = lazy(() => import("./pages/Assistant"));
@@ -58,6 +56,20 @@ function Loading() {
   );
 }
 
+/** Addresses from before pages were joined. What came with them goes along. */
+function Moved({ to, show }: { to: string; show?: string }) {
+  const params = new URLSearchParams(useSearch());
+  if (show) params.set("show", show);
+  const query = params.toString();
+  return <Redirect to={query ? `${to}?${query}` : to} replace />;
+}
+
+const TRACKER_VIEWS: Record<string, string> = { submit: "you", scheduled: "next", queue: "next", sent: "sent", replies: "sent" };
+function MovedTracker() {
+  const show = TRACKER_VIEWS[new URLSearchParams(useSearch()).get("view") ?? ""];
+  return <Redirect to={show ? `/dashboard?show=${show}` : "/dashboard"} replace />;
+}
+
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
@@ -71,15 +83,16 @@ function Router() {
       <Route path="/cv" component={CvStudio} />
       <Route path="/cv/view" component={CvView} />
       <Route path="/cv/versions" component={ResumeVersions} />
-      <Route path="/recommended" component={Recommended} />
+      <Route path="/me" component={Me} />
+      <Route path="/recommended"><Moved to="/jobs" show="fits" /></Route>
       <Route path="/gaps" component={CareerGaps} />
       <Route path="/interview" component={InterviewStudio} />
       <Route path="/assistant" component={Assistant} />
-      <Route path="/saved" component={SavedJobs} />
+      <Route path="/saved"><Moved to="/jobs" show="saved" /></Route>
       <Route path="/profile" component={CareerProfilePage} />
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/auto-apply" component={AutoApply} />
-      <Route path="/applications" component={Applications} />
+      <Route path="/applications"><MovedTracker /></Route>
       <Route path="/applications/:id" component={ApplicationPage} />
       <Route path="/apply/new" component={NewApplication} />
       <Route path="/login" component={Login} />

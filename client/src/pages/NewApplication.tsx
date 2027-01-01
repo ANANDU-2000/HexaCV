@@ -84,7 +84,7 @@ export default function NewApplication() {
   return (
     <DashboardLayout>
       <Link
-        href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/applications"}
+        href={jobId ? `/jobs/${jobId}` : postId ? "/jobs/add" : "/dashboard"}
         className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden /> {jobId ? "The job" : postId ? "Hiring posts" : "Applications"}

@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Interview, Phase } from "@shared/career";
-import type { QueueItem, QueueStatus } from "@shared/automation";
 import type { ApplicationSummary } from "@shared/applications";
 import { answerShape, currentPhase, firstOpenQuestion } from "./careerFlow";
-import { queueGroups } from "./queue";
 import { nextStep } from "./today";
 
 const app = (over: Partial<ApplicationSummary>): ApplicationSummary => ({
@@ -43,16 +41,6 @@ describe("nextStep", () => {
   it("has nothing to ask once it is closed", () => {
     expect(step({ status: "rejected" })).toBeNull();
     expect(step({ status: "withdrawn" })).toBeNull();
-  });
-});
-
-describe("queueGroups", () => {
-  const item = (id: string, status: QueueStatus) => ({ id, status }) as QueueItem;
-  it("separates what needs the person from what is waiting and what is over", () => {
-    const groups = queueGroups([item("s", "sent"), item("w", "scheduled"), item("c", "confirm"), item("f", "failed"), item("k", "check"), item("g", "sending"), item("x", "cancelled")]);
-    expect(groups.needsYou.map(i => i.id)).toEqual(["c", "f", "k"]);
-    expect(groups.waiting.map(i => i.id)).toEqual(["w", "g"]);
-    expect(groups.history.map(i => i.id)).toEqual(["s", "x"]);
   });
 });
 

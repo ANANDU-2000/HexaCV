@@ -9,32 +9,6 @@ export const followUpDue = (a: ApplicationSummary, today = localToday()) =>
 
 export type Attention = { app: ApplicationSummary; kind: "interview" | "follow-up" | "ready" | "draft" };
 
-export const APPLICATION_VIEWS = [
-  { id: "all", label: "All" },
-  { id: "submit", label: "To submit" },
-  { id: "scheduled", label: "Scheduled" },
-  { id: "sent", label: "Sent" },
-  { id: "replies", label: "Replies" },
-] as const;
-
-export type ApplicationView = (typeof APPLICATION_VIEWS)[number]["id"];
-
-export function inView(a: ApplicationSummary, view: ApplicationView): boolean {
-  const scheduled = a.delivery?.status === "scheduled";
-  switch (view) {
-    case "all":
-      return true;
-    case "scheduled":
-      return scheduled;
-    case "submit":
-      return !scheduled && (a.status === "draft" || a.status === "ready");
-    case "sent":
-      return a.status === "applied";
-    case "replies":
-      return ["replied", "interview", "offer", "rejected"].includes(a.status);
-  }
-}
-
 /** An interview today or in the next seven days. */
 export const interviewSoon = (a: ApplicationSummary, today = localToday()) => {
   if (["offer", "rejected", "withdrawn"].includes(a.status) || !a.interviewAt) return false;

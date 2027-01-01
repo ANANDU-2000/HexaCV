@@ -1,10 +1,9 @@
-/** Which page this is, and which of the five menu entries it sits under. */
+/** Which page this is, and which of the four places it sits under. */
 export const SECTION_LABEL = {
   today: "Home",
   onboarding: "Get started",
-  jobs: "Find Jobs",
-  saved: "Saved jobs",
-  recommended: "For you",
+  jobs: "Jobs",
+  me: "Me",
   gaps: "Career gaps",
   interview: "Interview practice",
   assistant: "Assistant",
@@ -23,8 +22,7 @@ const RULES: [Section, RegExp][] = [
   ["today", /^\/dashboard\/?$/],
   ["onboarding", /^\/onboarding(\/|$)/],
   ["jobs", /^\/jobs(\/|$)/],
-  ["saved", /^\/saved(\/|$)/],
-  ["recommended", /^\/recommended(\/|$)/],
+  ["me", /^\/me(\/|$)/],
   ["gaps", /^\/gaps(\/|$)/],
   ["interview", /^\/interview(\/|$)/],
   ["assistant", /^\/assistant(\/|$)/],
@@ -37,35 +35,23 @@ const RULES: [Section, RegExp][] = [
   ["admin", /^\/(admin|url|dashboard\/admin)(\/|$)/],
 ];
 
-export type MenuEntry =
-  | "home"
-  | "jobs"
-  | "applications"
-  | "cv"
-  | "autoApply"
-  | "profile"
-  | "gaps"
-  | "interview"
-  | "assistant"
-  | "billing"
-  | "settings"
-  | "admin";
+/** The four places, the tools Hexa opens, and admin. */
+export type MenuEntry = "home" | "jobs" | "cv" | "me" | "hexa" | "admin";
 
 const MENU_OF: Record<Section, MenuEntry> = {
   today: "home",
   onboarding: "home",
   jobs: "jobs",
-  saved: "jobs",
-  recommended: "jobs",
-  applications: "applications",
+  applications: "home",
   cv: "cv",
-  autoApply: "autoApply",
-  profile: "profile",
-  gaps: "gaps",
-  interview: "interview",
-  assistant: "assistant",
-  billing: "billing",
-  settings: "settings",
+  me: "me",
+  autoApply: "me",
+  profile: "me",
+  billing: "me",
+  settings: "me",
+  gaps: "hexa",
+  interview: "hexa",
+  assistant: "hexa",
   admin: "admin",
 };
 

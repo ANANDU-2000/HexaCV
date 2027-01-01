@@ -11,7 +11,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -23,7 +22,7 @@ import {
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import {
-  Briefcase, Send, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, Settings, House, Zap
+  Briefcase, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, House, Sparkles, UserRound
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
@@ -33,14 +32,13 @@ import { BottomNav } from './BottomNav';
 import { ADMIN_GROUPS, ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
-import { CAREER_TOOLS } from "@/lib/careerTools";
+import HexaSheet from "@/components/home/HexaSheet";
 
 const menuItems = [
   { icon: House, label: "Home", path: "/dashboard", menu: "home" },
-  { icon: Briefcase, label: "Find Jobs", path: "/jobs", menu: "jobs" },
-  { icon: Send, label: "Applications", path: "/applications", menu: "applications" },
+  { icon: Briefcase, label: "Jobs", path: "/jobs?show=fits", menu: "jobs" },
   { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
-  { icon: Zap, label: "Auto Apply", path: "/auto-apply", menu: "autoApply" },
+  { icon: UserRound, label: "Me", path: "/me", menu: "me" },
   { icon: ShieldCheck, label: "Admin", path: "/admin", menu: "admin", adminOnly: true },
 ];
 
@@ -122,7 +120,6 @@ function DashboardLayoutContent({
   const currentSearch = location.includes("?") ? location.split("?")[1] : search;
   const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "overview";
   const isAdminRoute = currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin");
-  const visibleMenuItems = isAdminRoute ? adminMenuItems : menuItems;
   // Pages under a section (one job, a CV tool) keep its name and highlight.
   const section = sectionFor(currentPath);
   const title = isAdminRoute
@@ -131,8 +128,6 @@ function DashboardLayoutContent({
   const isMobile = useIsMobile();
   // Home fills the screen and has its own top line.
   const onHome = currentPath === "/dashboard" && !!user;
-  // A tool listed on its own is highlighted alone, not along with the section it sits under.
-  const onTool = CAREER_TOOLS.some(tool => tool.section === section);
 
   // A layout effect, so a page that sets a more exact title does so afterwards and wins.
   useLayoutEffect(() => {
@@ -256,15 +251,15 @@ function DashboardLayoutContent({
               </div>
             ) : (
             <SidebarMenu className="space-y-0.5 px-2">
-              {visibleMenuItems.map(item => {
+              {menuItems.map(item => {
                 // Hide admin CRM if they are not an administrator
-                if ((item as any).adminOnly && user?.role !== 'admin') return null;
-                const isActive = "menu" in item && item.menu === menuFor(section) && !onTool;
+                if (item.adminOnly && user?.role !== 'admin') return null;
+                const isActive = item.menu === menuFor(section);
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
                       isActive={isActive}
-                      onClick={() => setLocation(item.path)}
+                      onClick={() => setLocation(item.menu === "jobs" && !user ? "/jobs" : item.path)}
                       tooltip={item.label}
                       className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${isActive ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark" : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"}`}
                     >
@@ -279,28 +274,17 @@ function DashboardLayoutContent({
               })}
             </SidebarMenu>
             )}
-            {!isAdminRoute && (
-              <>
-                <SidebarGroupLabel className="mt-5 px-4 text-xs font-medium text-muted-foreground">Career growth</SidebarGroupLabel>
-                <SidebarMenu className="space-y-0.5 px-2">
-                  {CAREER_TOOLS.map(tool => {
-                    const active = tool.section === section;
-                    return (
-                      <SidebarMenuItem key={tool.href}>
-                        <SidebarMenuButton
-                          isActive={active}
-                          onClick={() => setLocation(tool.href)}
-                          tooltip={tool.label}
-                          className={`hx-press h-10 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${active ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark" : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"}`}
-                        >
-                          <tool.icon className={`h-4 w-4 ${active ? "text-primary" : "text-sidebar-foreground/60"}`} strokeWidth={active ? 2 : 1.75} />
-                          <span>{tool.label}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </>
+            {!isAdminRoute && user && (
+              <SidebarMenu className="mt-4 px-2">
+                <SidebarMenuItem>
+                  <HexaSheet>
+                    <SidebarMenuButton tooltip="Ask Hexa" className="hx-press h-11 rounded-lg border border-border px-2.5 text-sm font-semibold">
+                      <Sparkles className="h-4 w-4 text-primary" strokeWidth={2} />
+                      <span>Ask Hexa</span>
+                    </SidebarMenuButton>
+                  </HexaSheet>
+                </SidebarMenuItem>
+              </SidebarMenu>
             )}
           </SidebarContent>
 
@@ -334,15 +318,6 @@ function DashboardLayoutContent({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  {!isAdminRoute && (
-                    <DropdownMenuItem
-                      onClick={() => setLocation("/dashboard/settings")}
-                      className="cursor-pointer"
-                    >
-                      <Settings className="mr-2 h-4 w-4" />
-                      <span>Account Settings</span>
-                    </DropdownMenuItem>
-                  )}
                   <DropdownMenuItem
                     onClick={logout}
                     className="cursor-pointer text-destructive focus:text-destructive"

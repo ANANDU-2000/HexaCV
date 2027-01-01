@@ -106,8 +106,8 @@ function Context() {
       value: profile && (profile.skills.length ? `${profile.targetRoles[0] ?? "No target role"}, ${profile.skills.length} skills` : "No skills added yet"),
     },
     { label: "Latest CV", href: "/cv", value: resumes && (resumes[0]?.title || "None yet") },
-    { label: "Applications", href: "/applications", value: applications && (applications.length ? `The latest ${Math.min(applications.length, 10)}` : "None yet") },
-    { label: "Listings", href: "/recommended", value: "Up to 8 closest to your profile" },
+    { label: "Applications", href: "/dashboard", value: applications && (applications.length ? `The latest ${Math.min(applications.length, 10)}` : "None yet") },
+    { label: "Listings", href: "/jobs?show=fits", value: "Up to 8 closest to your profile" },
   ];
   return (
     <section aria-labelledby="context-title">

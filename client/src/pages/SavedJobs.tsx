@@ -31,7 +31,7 @@ export default function SavedJobs() {
 
   return (
     <DashboardLayout>
-      <PageHead title="Find Jobs" intro="Jobs you kept to come back to." />
+      <PageHead title="Jobs" intro="Jobs you kept to come back to." />
       <JobTabs active="saved" />
       <div className="mt-6">
         {!user && <SignInPrompt title="Keep the jobs you like" body="Log in to save jobs and come back to them." />}

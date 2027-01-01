@@ -44,7 +44,7 @@ export async function writeDraft(
 
   const unlock = () => patchApplication(userId, app.id, () => ({ draftingUntil: null }));
   const firstDraft = !app.draftedAt;
-  const charged = firstDraft && charge;
+  const charged = firstDraft && charge && !app.freeRetry;
   if (charged && !(await consumeBuildCredit(userId, app.id)).ok) {
     await unlock();
     throw new ApplicationError("PAYMENT_REQUIRED", "You're out of credits. A Pro pass adds more.");
@@ -68,7 +68,7 @@ export async function writeDraft(
   } catch (error) {
     console.warn("[applications] draft failed:", (error as Error).message);
     if (charged) await releaseBuildCredit(userId, app.id);
-    await unlock();
+    await patchApplication(userId, app.id, () => ({ draftingUntil: null, ...(!charge && firstDraft && { freeRetry: true }) }));
     throw new ApplicationError(
       "INTERNAL_SERVER_ERROR",
       `Couldn't write the draft${charged ? ", so no credit was used" : ""}. Try again.`

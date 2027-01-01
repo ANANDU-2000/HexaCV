@@ -22,14 +22,26 @@ import { Skeleton } from "@/shared/ui/skeleton";
 import { CITIES, WORK_MODES } from "@shared/jobs";
 import { keepPreviousData } from "@tanstack/react-query";
 import { ArrowLeft, Search, SlidersHorizontal } from "lucide-react";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearch } from "wouter";
 
 const EXPERIENCE = { "0": "Fresher", "": "Early career, up to 2 years", "5": "Up to 5 years", any: "Any experience" };
 const POSTED = { 3: "Last 3 days", 7: "Last week", 30: "Last month" };
 const MODE_OPTIONS = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" };
 
-export default function Jobs() {
+const FitsMe = lazy(() => import("./Recommended"));
+const SavedJobs = lazy(() => import("./SavedJobs"));
+
+/** One place for jobs: what fits the person, everything, and what they kept. */
+export default function JobsPage() {
+  const { id } = useParams<{ id?: string }>();
+  const show = new URLSearchParams(useSearch()).get("show");
+  if (!id && show === "fits") return <FitsMe />;
+  if (!id && show === "saved") return <SavedJobs />;
+  return <Jobs />;
+}
+
+function Jobs() {
   const { id } = useParams<{ id?: string }>();
   const { user } = useAuth();
   const [, navigate] = useLocation();
@@ -272,7 +284,7 @@ export default function Jobs() {
   return (
     <DashboardLayout>
       <PageHead
-        title="Find Jobs"
+        title="Jobs"
         intro={`Jobs in India from company careers pages${data?.updatedAt ? `, checked ${ago(data.updatedAt)}` : ""}.`}
         actions={
           <Button asChild variant="outline" className="h-11">

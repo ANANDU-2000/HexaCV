@@ -4,36 +4,32 @@
  * comes from the person's own queue and the listings open now.
  */
 import { onError } from "@/components/automation/ItemActions";
-import SendRow, { Pill, RowList, RowShell } from "@/components/automation/SendRow";
+import { FixButton } from "@/components/automation/Fixes";
+import { Pill, RowShell } from "@/components/automation/SendRow";
+import Log from "@/components/home/Log";
 import HexaSheet from "@/components/home/HexaSheet";
 import Stage, { useMoment } from "@/components/home/Stage";
-import StatRail, { type Show } from "@/components/home/StatRail";
-import { Hexa } from "@/components/landing/Characters";
 import { greeting, shortCompany, shortPlace } from "@/lib/agentHome";
+import { homeLog, inThisMode, type Show } from "@/lib/homeLog";
 import { cn } from "@/lib/utils";
 import type { RouterOutputs } from "@/lib/trpc";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
+import type { ApplicationSummary } from "@shared/applications";
 import { clock } from "@shared/automation";
-import { Hand, Plus, SlidersHorizontal, Ticket } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Hand, SlidersHorizontal, Ticket } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
 
-const LOG: { id: Show; label: string; empty: string }[] = [
-  { id: "all", label: "All", empty: "Nothing yet. Each application gets a line here." },
-  { id: "next", label: "In line", empty: "Nothing is waiting to go." },
-  { id: "you", label: "Needs you", empty: "Nothing needs you." },
-  { id: "sent", label: "Sent", empty: "Nothing has gone yet." },
-];
-
-export default function AgentHome({ data, name, extra = [], aside }: {
+export default function AgentHome({ data, name, apps, show, onShow, aside }: {
   data: Overview;
   name: string;
-  /** What else waits on the person, such as an interview to prepare for. */
-  extra?: { id: string; node: ReactNode }[];
+  apps: ApplicationSummary[];
+  show: Show;
+  onShow: (show: Show) => void;
   /** Beside the log on a wide screen. */
   aside?: ReactNode;
 }) {
@@ -48,28 +44,22 @@ export default function AgentHome({ data, name, extra = [], aside }: {
     },
     onError,
   });
-  const [show, setShow] = useState<Show>("all");
   const moment = useMoment(data.items);
 
-  const { rule, settings, review, plan, items, byHand } = data;
+  const { rule, settings, review, plan, byHand } = data;
   const zone = rule.timezone;
   const now = new Date();
   const paused = rule.status === "paused";
   const test = rule.safeMode || settings.forceSafeMode;
-  const mine = items.filter(i => i.test === test);
+  const mine = inThisMode(data);
   const dayOf = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: zone });
   const today = dayOf(now);
   const sent = mine.filter(i => i.status === "sent" && i.sentAt).sort((a, b) => b.sentAt!.localeCompare(a.sentAt!));
   const coming = mine.filter(i => i.status === "scheduled" || i.status === "sending").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
-  const asking = mine.filter(i => i.status === "confirm" || i.status === "failed" || i.status === "check");
   const next = coming.find(i => i.status === "scheduled");
   const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : (plan.perDay ?? Infinity)));
   const left = test ? null : plan.left;
-  const weekAgo = now.getTime() - 7 * 86_400_000;
 
-  const row = (item: (typeof mine)[number]) => (
-    <SendRow key={item.id} item={item} rule={rule} now={now} moment={moment?.item.id === item.id ? (moment.ok ? "sent" : "failed") : undefined} />
-  );
   const byHandRows = byHand.map(job => (
     <li key={job.jobId ?? job.postId}>
       <RowShell
@@ -97,17 +87,7 @@ export default function AgentHome({ data, name, extra = [], aside }: {
       </RowShell>
     </li>
   ));
-  const yours = [...extra.map(({ id, node }) => <li key={id}>{node}</li>), ...asking.map(row), ...byHandRows];
-  // What just moved stays where it was until the moment has been seen.
-  const [justSent, before] = [sent.filter(i => i.id === moment?.item.id), sent.filter(i => i.id !== moment?.item.id)];
-  const lists: Record<Show, ReactNode[]> = {
-    all: [...justSent.map(row), ...asking.filter(i => i.status === "failed").map(row), ...coming.map(row), ...extra.map(({ id, node }) => <li key={id}>{node}</li>), ...asking.filter(i => i.status !== "failed").map(row), ...byHandRows.slice(0, 3), ...before.map(row)],
-    next: [...justSent.map(row), ...coming.map(row)],
-    you: yours,
-    sent: sent.map(row),
-  };
-  const counts = { next: coming.length, you: yours.length, sent: sent.length };
-  const rows = lists[show];
+  const entries = homeLog(mine, apps);
 
   const addTheCity = async (city: string) => {
     const profile = await utils.profile.get.fetch();
@@ -120,7 +100,7 @@ export default function AgentHome({ data, name, extra = [], aside }: {
   return (
     <div className="hs-home">
       <header className="flex h-14 shrink-0 items-center gap-2.5 md:hidden">
-        <Link href="/dashboard/settings" aria-label="Account settings" className="grid size-10 shrink-0 place-items-center rounded-full bg-night font-bold text-white no-underline active:scale-95">
+        <Link href="/me" aria-label="Me" className="grid size-10 shrink-0 place-items-center rounded-full bg-night font-bold text-white no-underline active:scale-95">
           {name.charAt(0).toUpperCase() || "Me"}
         </Link>
         <p className="min-w-0 flex-1 truncate font-semibold">{greeting(name, now)}</p>
@@ -153,40 +133,26 @@ export default function AgentHome({ data, name, extra = [], aside }: {
         }
       />
 
-      <StatRail toPick={review.toPick} needsYou={yours.length} sentThisWeek={sent.filter(i => Date.parse(i.sentAt!) > weekAgo).length} show={show} onShow={setShow} addCity={review.addCity} adding={addCity.isPending} onAddCity={addTheCity} />
-
       <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />
 
       <div className="hs-columns">
-        <section aria-label="Your applications" className="flex min-h-72 min-w-0 flex-col md:min-h-0">
-          <div className="flex min-h-11 shrink-0 items-center justify-between gap-3">
-            <h2 className="text-base font-bold md:text-lg">{show === "all" ? "Your log" : LOG.find(l => l.id === show)!.label}</h2>
-            <div role="group" aria-label="Show" className="flex gap-1 max-md:hidden">
-              {LOG.map(l => (
-                <button key={l.id} type="button" aria-pressed={show === l.id} onClick={() => setShow(l.id)} className={cn("h-10 rounded-full px-3.5 text-sm font-semibold", show === l.id ? "bg-foreground text-background" : "hover:bg-muted")}>
-                  {l.label}{l.id !== "all" && ` ${counts[l.id as keyof typeof counts]}`}
-                </button>
-              ))}
-            </div>
-            {show !== "all" && <button type="button" className="min-h-11 text-sm font-semibold text-primary md:hidden" onClick={() => setShow("all")}>Show all</button>}
-            {show === "all" && <Link href="/jobs/add" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary no-underline md:hidden"><Plus className="size-4" aria-hidden />Paste a job</Link>}
-          </div>
-          <RowList key={show}>
-            {rows.length ? rows : (
-              <li className="px-5 py-6 text-center">
-                <Hexa className="mx-auto h-24 w-auto" />
-                <p className="mt-2 font-semibold">{LOG.find(l => l.id === show)!.empty}</p>
-                <Button asChild variant="outline" className="mt-3 h-11"><Link href="/jobs/add"><Plus className="size-4" aria-hidden /> Paste a job I found</Link></Button>
-              </li>
-            )}
-            {rows.length > 0 && show === "all" && review.found > 0 && (
+        <Log
+          entries={entries}
+          rule={rule}
+          now={now}
+          show={show}
+          onShow={onShow}
+          moment={moment}
+          byHand={byHandRows}
+          foot={
+            review.found > 0 && (
               <li className="px-4 py-3 text-sm text-muted-foreground">
                 Hexa checked {review.found} open {review.found === 1 ? "job" : "jobs"} in your line of work. {review.suitable} fit you.{" "}
-                <Link href="/recommended?view=left" className="font-medium text-primary underline">Why not the rest?</Link>
+                <Link href="/jobs?show=fits&view=left" className="font-medium text-primary underline">Why not the rest?</Link>
               </li>
-            )}
-          </RowList>
-        </section>
+            )
+          }
+        />
         {aside}
       </div>
     </div>
@@ -198,15 +164,25 @@ function Notice({ data, paused, busy, onAddCity }: { data: Overview; paused: boo
   const { rule, review, aiSpent } = data;
   const box = "flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium";
   if (rule.note && !(paused && rule.note === "You paused it.")) {
-    return <p role="alert" className={cn(box, "bg-warning-soft")}>{rule.note} <Link href="/auto-apply" className="shrink-0 font-semibold underline">Fix it</Link></p>;
+    return <div role="alert" className={cn(box, "bg-warning-soft")}><p className="min-w-0">{rule.note}</p><FixButton note={rule.note} /></div>;
   }
   if (aiSpent) return <p className={cn(box, "bg-warning-soft")}>Your AI allowance for the last 30 days is used up. No new applications are written until it frees up.</p>;
-  if (!review.addCity) return null;
+  // On a computer the jobs are beside the list already.
+  const pick = review.toPick > 0 && (
+    <Link href="/jobs?show=fits" className={cn(box, "min-h-12 bg-sun text-coal no-underline md:hidden")}>
+      {review.toPick} new {review.toPick === 1 ? "job fits" : "jobs fit"} you. Yes or no?
+      <span className="font-bold">Look</span>
+    </Link>
+  );
+  if (!review.addCity) return pick || null;
   const { city, count } = review.addCity;
   return (
-    <p className={cn(box, "bg-primary-soft text-primary-dark max-md:hidden")}>
+    <>
+    {pick}
+    <p className={cn(box, "bg-primary-soft text-primary-dark", pick && "max-md:hidden")}>
       {count} more {count === 1 ? "job fits" : "jobs fit"} you in {city}.
       <Button size="sm" className="h-10 shrink-0 rounded-full" loading={busy} onClick={() => onAddCity(city)}>Add {city}</Button>
     </p>
+    </>
   );
 }

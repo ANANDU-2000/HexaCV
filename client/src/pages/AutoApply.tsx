@@ -1,14 +1,13 @@
 /** Auto Apply: setting it up, then its settings and every email. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { onError } from "@/components/automation/ItemActions";
-import SendRow, { RowList, type Item } from "@/components/automation/SendRow";
+import { FixButton, GmailCard } from "@/components/automation/Fixes";
 import Setup, { rulesOf, Stepper } from "@/components/automation/Setup";
 import { previewCvPdf } from "@/lib/pdfExport";
-import { queueGroups } from "@/lib/queue";
 import { resumeSections } from "@shared/applications";
 import Page, { hint } from "@/components/career/Page";
 import { selectClass } from "@/components/jobs/parts";
-import { trpc, type RouterOutputs } from "@/lib/trpc";
+import { trpc } from "@/lib/trpc";
 import { Confirm } from "@/shared/ui/confirm";
 import { Section } from "@/shared/layout/AppPage";
 import { Badge } from "@/shared/ui/badge";
@@ -31,8 +30,6 @@ const moment = (iso: string, timezone: string) =>
     timeZone: timezone,
   });
 
-type Overview = RouterOutputs["automation"]["overview"];
-
 const ZONES = [
   "Asia/Kolkata",
   "Asia/Dubai",
@@ -44,7 +41,7 @@ const ZONES = [
 export default function AutoApply() {
   return (
     <Page
-      title="Auto Apply"
+      title="Send times"
       intro="HexaCV writes a CV and email for each suitable job and sends it from your Gmail, on your schedule."
     >
       <Controls />
@@ -63,14 +60,6 @@ function Controls() {
   const [edited, setEdited] = useState<SendRules | null>(null);
   const refresh = () => utils.automation.overview.invalidate();
 
-  const connect = trpc.gmail.connect.useMutation({
-    onSuccess: r => window.location.assign(r.url),
-    onError,
-  });
-  const disconnect = trpc.gmail.disconnect.useMutation({
-    onSuccess: refresh,
-    onError,
-  });
   const finish = trpc.gmail.finish.useMutation({
     onSuccess: () => {
       toast.success("Gmail connected.");
@@ -123,21 +112,13 @@ function Controls() {
 
   const data = overview.data;
   const { rule, settings, gmail } = data;
-  // While it is off, the page is the setup, with what was sent before underneath.
-  if (rule.status === "off") {
-    return (
-      <>
-        <Setup data={data} />
-        <Emails title="Emails" items={data.items} rule={rule} />
-      </>
-    );
-  }
+  // While it is off, the page is the setup.
+  if (rule.status === "off") return <Setup data={data} />;
   const rules: SendRules =
     edited ?? rulesOf(data, rule.resumeId || resumes.data?.[0]?.id || "");
   const set = (patch: Partial<SendRules>) => setEdited({ ...rules, ...patch });
   const chosen = resumes.data?.find(cv => cv.id === rules.resumeId);
   const test = rules.safeMode || settings.forceSafeMode;
-  const connected = gmail.status === "connected";
   const zones = Array.from(
     new Set([
       rules.timezone,
@@ -163,50 +144,6 @@ function Controls() {
   };
 
   const label = "flex flex-col gap-1.5 text-sm font-medium";
-  const queue = queueGroups(data.items);
-
-  const gmailPanel = (
-    <Section
-      title="Gmail"
-      note="HexaCV asks only to send email. It cannot read your inbox."
-    >
-      {connected ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 break-words">Sending as {gmail.email}</p>
-          <Button
-            variant="outline"
-            className="h-11"
-            loading={disconnect.isPending}
-            onClick={() => disconnect.mutate()}
-          >
-            Disconnect
-          </Button>
-        </div>
-      ) : (
-        <>
-          <p>
-            {gmail.status === "expired"
-              ? "Google ended the access. Connect again to carry on."
-              : "Not connected, so nothing can be sent."}
-          </p>
-          {gmail.available ? (
-            <Button
-              className="mt-3 h-11"
-              loading={connect.isPending}
-              onClick={() => connect.mutate()}
-            >
-              Connect Gmail
-            </Button>
-          ) : (
-            <p className={`mt-2 ${hint}`}>
-              Gmail sending isn't set up on this server yet.
-            </p>
-          )}
-        </>
-      )}
-    </Section>
-  );
-
   return (
     <>
       <section
@@ -272,40 +209,14 @@ function Controls() {
           </div>
         </div>
         {rule.note && (
-          <p className="mt-4 border-t border-border pt-4 text-sm">
-            {rule.note}
-          </p>
-        )}
-        {!data.allowed && (
-          <Button asChild className="mt-4 h-11">
-            <Link href="/pricing">Get the Pro pass</Link>
-          </Button>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
+            <p>{rule.note}</p>
+            {rule.note !== "You paused it." && <FixButton note={rule.note} />}
+          </div>
         )}
       </section>
 
-      {!connected && gmailPanel}
-
-      <Emails
-        title="Needs your approval"
-        note="Only you can say yes to these."
-        items={queue.needsYou}
-        rule={rule}
-      />
-      <Emails
-        title="Waiting to go"
-        note="Read or cancel each one before it goes."
-        items={queue.waiting}
-        rule={rule}
-      />
-      {!queue.needsYou.length && !queue.waiting.length && (
-        <Section title="Queue">
-          <p className="text-muted-foreground">
-            Nothing needs your approval, and no email is waiting to go.
-          </p>
-        </Section>
-      )}
-
-      {connected && gmailPanel}
+      <GmailCard gmail={gmail} />
 
       <Section title="Your rules" note="How many, when, and from which CV.">
         <details>
@@ -463,12 +374,6 @@ function Controls() {
         </details>
       </Section>
 
-      <Emails
-        title="Sent and cancelled"
-        items={queue.history}
-        rule={rule}
-      />
-
       {data.activity.length > 0 && (
         <Section title="Activity" note="What Auto Apply did, newest first.">
           <details>
@@ -495,29 +400,5 @@ function Controls() {
         </Section>
       )}
     </>
-  );
-}
-
-function Emails({
-  title,
-  note,
-  items,
-  rule,
-}: {
-  title: string;
-  note?: string;
-  items: Item[];
-  rule: Overview["rule"];
-}) {
-  if (!items.length) return null;
-  const now = new Date();
-  return (
-    <Section title={title} note={note}>
-      <RowList>
-        {items.map(item => (
-          <SendRow key={item.id} item={item} rule={rule} now={now} />
-        ))}
-      </RowList>
-    </Section>
   );
 }

@@ -155,6 +155,8 @@ Disallow: /auto-apply
 Disallow: /profile
 Disallow: /saved
 Disallow: /recommended
+Disallow: /me$
+Disallow: /jobs?show=
 Disallow: /gaps
 Disallow: /interview
 Disallow: /assistant

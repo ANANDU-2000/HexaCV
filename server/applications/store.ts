@@ -20,6 +20,8 @@ export type ApplicationRecord = Application & {
   userId: string;
   /** Set while a draft is being written, so two can't run at once. */
   draftingUntil: number | null;
+  /** HexaCV failed to write it for Auto Apply, so the person writing it by hand pays no credit. */
+  freeRetry?: boolean;
 };
 
 /** One application per person per listed job. */
@@ -177,7 +179,7 @@ export async function listApplications(userId: string): Promise<ApplicationSumma
   const rows = await getStore().list<ApplicationRecord>(COLLECTION, { where: [["userId", "==", userId]] });
   return rows
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map(({ id, status, followUpDate, appliedAt, interviewAt, updatedAt, delivery, job }) => ({
+    .map(({ id, status, followUpDate, appliedAt, interviewAt, updatedAt, delivery, job, resumeTitle, draftedAt, email }) => ({
       id,
       delivery: delivery ?? null,
       status,
@@ -187,6 +189,9 @@ export async function listApplications(userId: string): Promise<ApplicationSumma
       updatedAt,
       title: job.title,
       company: job.company,
+      cv: resumeTitle,
+      fitted: !!draftedAt,
+      subject: email?.subject ?? null,
     }));
 }
 
