@@ -5,7 +5,7 @@ import SiteFooter from "@/shared/layout/SiteFooter";
 import SiteHeader from "@/shared/layout/SiteHeader";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { APPLY_WAYS, LINK_ONLY, REGIONS, WAY_LABEL, WAY_MEANS, type ApplyWay, type CompanyRow, type LinkOnly, type Region } from "@shared/companies";
+import { APPLY_WAYS, companyId, LINK_ONLY, REGIONS, WAY_LABEL, WAY_MEANS, type ApplyWay, type CompanyRow, type LinkOnly, type Region } from "@shared/companies";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
@@ -37,7 +37,7 @@ export default function Companies() {
       <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-16">
         <h1 className="type-display max-w-[20ch]">Companies hiring in Kerala, India and the Gulf</h1>
         <p className="type-lead mt-4 max-w-[60ch] text-muted-foreground">
-          Infopark and Technopark firms first. {rows.length > 0 && `${rows.length.toLocaleString("en-IN")} entries, `}counted from open jobs on company careers pages.
+          Infopark and Technopark firms first. {rows.length > 0 && `${new Set(rows.map(r => companyId(r.name))).size.toLocaleString("en-IN")} companies, `}counted from open jobs on company careers pages.
         </p>
 
         <div className="mt-7 flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ function Group({ region, rows, links, all }: { region: Region; rows: CompanyRow[
   return (
     <section className="mt-8">
       <h2 className="type-section">{TITLE[region]}</h2>
-      <ul className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-4 grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map(row => (
           <li key={`${row.name} ${row.region}`}>
             <Link href={`/jobs?q=${encodeURIComponent(row.name)}&exp=any${region === "Gulf" ? "&place=gulf" : ""}`} className="flex min-h-16 items-center gap-3 border-b border-border py-2 no-underline hover:bg-muted">

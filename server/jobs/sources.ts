@@ -214,7 +214,6 @@ const M4_BOARDS: Array<[JobSourceType, string, string]> = [
   ["smartrecruiters", "Devoteam", "Devoteam"],
   ["smartrecruiters", "Socotec", "Socotec"],
   ["smartrecruiters", "ixigo", "ixigo"],
-  ["smartrecruiters", "unacademy", "Unacademy"],
   ["smartrecruiters", "cars24", "Cars24"],
   ["smartrecruiters", "nobroker", "NoBroker"],
   ["smartrecruiters", "whatfix", "Whatfix"],

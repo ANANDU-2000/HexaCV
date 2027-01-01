@@ -15,6 +15,9 @@ const regionOf = (job: IndexEntry): Region =>
 
 const wayOf = (job: IndexEntry, filling: boolean): ApplyWay => (filling && formUrl(job.applyUrl) ? "fills" : job.applyEmail && job.emailBasis !== "contact" ? "emails" : "finish");
 
+/** Without "Pvt Ltd" at the end, which only pushes the name out of view. */
+export const shortName = (name: string) => name.replace(/[\s,.(]+(?:(?:pvt|private|p)\b[\s.,)]*)?(?:ltd|limited|llp)\.?\s*$/i, "").trim() || name;
+
 /** What appears most often, most common first. */
 function common<T>(values: T[]): T[] {
   const counts = new Map<T, number>();
@@ -34,7 +37,7 @@ export function companiesOf(entries: IndexEntry[], filling: boolean): CompanyRow
   const rows = Array.from(groups.values(), (jobs): CompanyRow => {
     const regions = jobs.map(regionOf);
     return {
-      name: common(jobs.map(j => j.company))[0],
+      name: shortName(common(jobs.map(j => j.company))[0]),
       domain: jobs.map(jobDomain).find(Boolean) ?? null,
       region: regions.includes("Kerala") ? "Kerala" : regions[0],
       places: common(jobs.flatMap(j => (j.country ? [j.country] : j.cities))).slice(0, SHOWN_PLACES),

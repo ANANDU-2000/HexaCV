@@ -33,6 +33,8 @@ const SEARCH_REPEAT_MS = 6 * 60 * 60_000;
 /** The hourly function stops at 9 minutes: no new source starts late, so there is time to save. */
 const FETCH_BUDGET_MS = 6 * 60_000;
 
+const BIG_BOARD_NEEDS_MS = 2 * 60_000;
+
 export type IngestResult = {
   ran: number;
   failed: number;
@@ -176,6 +178,8 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     }
     if (!options.force && !isDue(source, settings, now)) continue;
     if (options.force && isSearchSource(source.type) && source.lastRunAt && now.getTime() - Date.parse(source.lastRunAt) < SEARCH_REPEAT_MS) continue;
+    // One of these can take longer than a short run has; the hourly refresh reads them.
+    if (isBigBoard(source.type) && (options.budgetMs ?? FETCH_BUDGET_MS) < BIG_BOARD_NEEDS_MS) continue;
     // Left due, so the next run takes it first among the ones still waiting.
     if (result.ran && Date.now() - started >= (options.budgetMs ?? FETCH_BUDGET_MS)) continue;
 

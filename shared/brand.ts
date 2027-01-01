@@ -37,7 +37,7 @@ const KNOWN: Record<string, string> = {
   deloitte: "deloitte.com", ey: "ey.com", hcltech: "hcltech.com", wipro: "wipro.com", pwc: "pwc.com", "quest global": "quest-global.com",
   binance: "binance.com", bybit: "bybit.com", careem: "careem.com", tamara: "tamara.co", aldar: "aldar.com", accor: "accor.com",
   "delivery hero": "deliveryhero.com", "etihad airways": "etihad.com", abbvie: "abbvie.com", ziina: "ziina.com", thoughtworks: "thoughtworks.com",
-  "bosch group": "bosch.com", nagarro: "nagarro.com", ubisoft: "ubisoft.com", unacademy: "unacademy.com", cars24: "cars24.com",
+  "bosch group": "bosch.com", nagarro: "nagarro.com", ubisoft: "ubisoft.com", cars24: "cars24.com",
   coinbase: "coinbase.com", "observe.ai": "observe.ai", airbnb: "airbnb.com",
 };
 

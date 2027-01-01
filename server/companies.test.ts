@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { companyId, LINK_ONLY } from "@shared/companies";
 import { jobFromSlug, jobPage, pageData, searchRows, sitemapJobs } from "./jobs/bigBoards";
-import { companiesOf } from "./jobs/companies";
+import { companiesOf, shortName } from "./jobs/companies";
 import { checkForms, listForms, readForm } from "./jobs/formQuestions";
 import { runIngestion } from "./jobs/ingest";
 import { readIndex, type IndexEntry } from "./jobs/jobIndex";
@@ -77,6 +77,14 @@ describe("career sites of very large employers", () => {
   });
 });
 
+it("leaves large sites to the hourly refresh when a run is short", async () => {
+  for (const s of await listSources()) await saveSource({ ...s, enabled: s.type === "successfactors" });
+  const deps = web({});
+  expect((await runIngestion({ deps, force: true, budgetMs: 50_000 }))!.ran).toBe(0);
+  expect(deps.fetch).not.toHaveBeenCalled();
+  expect((await runIngestion({ deps }))!.ran).toBe(4);
+});
+
 describe("jobs in the Gulf", () => {
   const raw = (over: object) => ({ externalId: "1", title: "Developer", company: "Careem", location: "Dubai", applyUrl: "https://careem.com/1", descriptionText: "React", ...over });
 
@@ -122,6 +130,8 @@ describe("the company list", () => {
     expect(companyId("Acme Labs (P) Ltd")).toBe(companyId("ACME Labs Private Limited"));
   });
 });
+
+it.each([["KOTT SOFTWARE PRIVATE LIMITED", "KOTT SOFTWARE"], ["2Base Technologies Pvt Ltd", "2Base Technologies"], ["Acme (P) Ltd.", "Acme"], ["Unlimited", "Unlimited"], ["Limited", "Limited"]])("%s is shown as %s", (name, shown) => expect(shortName(name)).toBe(shown));
 
 describe("what forms ask", () => {
   const asks = (label: string, required = true) => ({ label, required });
