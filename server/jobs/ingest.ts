@@ -34,6 +34,8 @@ const SEARCH_REPEAT_MS = 6 * 60 * 60_000;
 const FETCH_BUDGET_MS = 6 * 60_000;
 
 const BIG_BOARD_NEEDS_MS = 2 * 60_000;
+/** Workable refuses calls for minutes after about four close together, so each hourly run reads a few boards. */
+const WORKABLE_PER_RUN = 3;
 
 export type IngestResult = {
   ran: number;
@@ -154,6 +156,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
   // A source counts as read only once its jobs are saved.
   const read: JobSource[] = [];
   const started = Date.now();
+  let workable = 0;
 
   const close = (entry: IndexEntry) => {
     next.delete(entry.id);
@@ -182,6 +185,8 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     if (isBigBoard(source.type) && (options.budgetMs ?? FETCH_BUDGET_MS) < BIG_BOARD_NEEDS_MS) continue;
     // Left due, so the next run takes it first among the ones still waiting.
     if (result.ran && Date.now() - started >= (options.budgetMs ?? FETCH_BUDGET_MS)) continue;
+
+    if (source.type === "workable" && workable++ >= WORKABLE_PER_RUN) continue;
 
     if (source.type === "jsearch") {
       if (options.boardsOnly) continue;

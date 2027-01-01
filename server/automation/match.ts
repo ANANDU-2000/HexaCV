@@ -2,9 +2,10 @@
 import type { AutomationSettings, LeftOut, LeftReason } from "@shared/automation";
 import { freshnessOf } from "@shared/freshness";
 import type { HiringPost } from "@shared/hiring";
-import { CITIES, type CareerProfile, type JobSummary } from "@shared/jobs";
+import { CITIES, isDirectAts, type CareerProfile, type JobSourceType, type JobSummary } from "@shared/jobs";
 import { blockers, matchJob } from "@shared/matching";
-import { checkJob, matchingRole, nearRole, related } from "@shared/recommend";
+import { checkJob, matchingRole, nearRole, otherName, related } from "@shared/recommend";
+import { suggestRoles } from "@shared/roles";
 import { workRestriction } from "@shared/workRules";
 import { listApplications } from "../applications/store";
 import { listPosts } from "../hiring/posts";
@@ -73,11 +74,13 @@ export function qualifies(job: JobSummary, profile: CareerProfile, chosenByThem:
   // Someone who only wants remote work is not sent to a job that doesn't say it is.
   if (profile.workModes.length === 1 && profile.workModes[0] === "remote" && job.workMode !== "remote") return null;
   const role = matchingRole(job.title, profile.targetRoles);
-  const near = role ? null : nearRole(job, profile, match.matched);
-  if (!chosenByThem && (profile.targetRoles.length ? !role && !near : match.matched.length < 2)) return null;
+  const other = role ? null : otherName(job, profile, match.matched);
+  const near = role || other ? null : nearRole(job, profile, match.matched);
+  if (!chosenByThem && (profile.targetRoles.length ? !role && !other && !near : match.matched.length < 2)) return null;
   return [
     ...(chosenByThem ? ["You added this post"] : []),
     ...(role ? [`Matches your target role "${role}"`] : []),
+    ...(other ? [`Same kind of work as your target role "${other}"`] : []),
     ...(near ? [`Entry-level job close to your target role "${near}"`] : []),
     ...(match.matched.length ? [`Names ${match.matched.join(", ")}, which you list`] : []),
     ...match.checks.filter(c => c.status === "meets").map(c => c.detail),
@@ -104,6 +107,14 @@ function whyNot(job: JobSummary, profile: CareerProfile, chosenByThem: boolean):
           : ruled.size
             ? "preference"
             : "role";
+  // A profile holds five job names.
+  if (reason === "role" && profile.targetRoles.length < 5) {
+    // A job name close to theirs that would let this one in.
+    const wouldRole = suggestRoles(profile.targetRoles, profile.skills, 30).filter(
+      role => !profile.targetRoles.includes(role) && matchingRole(job.title, [role]) && qualifies(job, { ...profile, targetRoles: [role] }, chosenByThem)
+    );
+    return { reason, ...(wouldRole.length && { wouldRole }) };
+  }
   if (reason !== "place" || ruled.size !== 1 || !ruled.has("Location")) return { reason };
   const wouldFit = CITIES.filter(
     city => job.cities.includes(city) && qualifies(job, { ...profile, cities: [...profile.cities, city] }, chosenByThem)
@@ -111,10 +122,19 @@ function whyNot(job: JobSummary, profile: CareerProfile, chosenByThem: boolean):
   return { reason, ...(wouldFit.length && { wouldFit }) };
 }
 
+/**
+ * A company's own board and the IT parks drop a job when it closes, and each is
+ * read every few hours, so one still listed there is open though it is older.
+ */
+const STILL_LISTED_DAYS = 30;
+const listedDays = (source: JobSourceType, limit: number) =>
+  isDirectAts(source) || source === "technopark" || source === "infopark" ? Math.max(limit, STILL_LISTED_DAYS) : limit;
+
 /** Every current listing in the person's line of work: the ones that qualify, and why the rest don't. */
 export async function sortJobs(userId: string, settings: AutomationSettings, now: Date) {
   const [profile, posts, index, confirmed] = await Promise.all([getProfile(userId), listPosts(userId), readIndex(), confirmedIds(userId)]);
-  const tooOld = (postedAt: string | null) => (freshnessOf(postedAt, now).ageDays ?? 0) > settings.maxAgeDays;
+  const olderThan = (days: number, postedAt: string | null) => (freshnessOf(postedAt, now).ageDays ?? 0) > days;
+  const tooOld = (postedAt: string | null) => olderThan(settings.maxAgeDays, postedAt);
   const leftOut: LeftOut[] = [];
 
   const own: Candidate[] = [];
@@ -130,7 +150,7 @@ export async function sortJobs(userId: string, settings: AutomationSettings, now
   const listed: Candidate[] = [];
   for (const entry of index.entries) {
     // A listing with no publication date can't be shown to be current.
-    if (entry.hidden || entry.country || !entry.postedAt || tooOld(entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
+    if (entry.hidden || entry.country || !entry.postedAt || olderThan(listedDays(entry.source, settings.maxAgeDays), entry.postedAt) || deadlinePassed(entry.closesAt ?? "", now)) continue;
     const job = publicSummary(entry);
     const reasons = qualifies(job, profile, false);
     const { id, title, company, applyUrl, postedAt, source, walkIn, emailNote: note } = entry;

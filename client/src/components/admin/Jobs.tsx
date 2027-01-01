@@ -24,6 +24,7 @@ const TYPE_LABEL = {
   smartrecruiters: "SmartRecruiters",
   successfactors: "SuccessFactors",
   phenom: "Phenom",
+  workable: "Workable",
   jsearch: "JSearch",
   adzuna: "Adzuna",
   jooble: "Jooble",
@@ -212,6 +213,7 @@ function Sources() {
               <option value="smartrecruiters">SmartRecruiters board</option>
               <option value="successfactors">SuccessFactors site</option>
               <option value="phenom">Phenom site</option>
+              <option value="workable">Workable board</option>
               <option value="jsearch">JSearch query</option>
               <option value="adzuna">Adzuna search</option>
               <option value="jooble">Jooble search</option>

@@ -251,9 +251,10 @@ export default function Onboarding() {
   }
 
   if (step === "none" && answers && empty) {
-    const { addCity } = empty.review;
-    const again = (cities: City[]) => {
-      const last = { ...answers, cities };
+    const { addCity, addRole } = empty.review;
+    const byRole = !!addRole && addRole.count > (addCity?.count ?? 0);
+    const again = (cities: City[], roles = answers.roles) => {
+      const last = { ...answers, cities, roles };
       setAnswers(last);
       void finish(last);
     };
@@ -264,14 +265,16 @@ export default function Onboarding() {
         hint={`I looked through ${empty.counts.discovered.toLocaleString("en-IN")} jobs. Change one thing and I'll look again.`}
         foot={
           <>
-            {addCity ? (
+            {byRole ? (
+              <BigButton onClick={() => again(answers.cities, [...answers.roles, addRole.role])}>Add {addRole.role}: {addRole.count} {addRole.count === 1 ? "job" : "jobs"}</BigButton>
+            ) : addCity ? (
               <BigButton onClick={() => again([...answers.cities, addCity.city as City])}>Add {addCity.city}: {addCity.count} {addCity.count === 1 ? "job" : "jobs"}</BigButton>
             ) : answers.cities.length ? (
               <BigButton onClick={() => again([])}>Look anywhere in India</BigButton>
             ) : (
               <BigButton onClick={() => go("roles")}>Add another job name</BigButton>
             )}
-            {(addCity || answers.cities.length > 0) && <button type="button" className={quiet} onClick={() => go("roles")}>Add another job name</button>}
+            {(byRole || addCity || answers.cities.length > 0) && <button type="button" className={quiet} onClick={() => go("roles")}>Add another job name</button>}
             {firstTime ? <button type="button" className={quiet} onClick={() => navigate("/onboarding?step=more")}>Go on anyway</button> : <Link href="/jobs" className={quiet}>Show me close ones</Link>}
           </>
         }

@@ -37,9 +37,9 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   const options = { onSuccess: () => utils.automation.invalidate(), onError };
   const pause = trpc.automation.pause.useMutation(options);
   const resume = trpc.automation.resume.useMutation(options);
-  const addCity = trpc.profile.save.useMutation({
+  const addMore = trpc.profile.save.useMutation({
     onSuccess: async () => {
-      toast.success("City added.");
+      toast.success("Added. Hexa is looking again.");
       await Promise.all([utils.profile.invalidate(), utils.automation.invalidate(), utils.jobs.invalidate()]);
     },
     onError,
@@ -64,10 +64,13 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
 
   const entries = homeLog(mine, apps);
 
-  const addTheCity = async (city: string) => {
-    const profile = await utils.profile.get.fetch();
-    const { updatedAt: _, ...rest } = profile;
-    addCity.mutate({ ...rest, cities: [...rest.cities, city] as Parameters<typeof addCity.mutate>[0]["cities"] });
+  const addToProfile = async ({ city, role }: More) => {
+    const { updatedAt: _, ...rest } = await utils.profile.get.fetch();
+    addMore.mutate({
+      ...rest,
+      cities: (city ? [...rest.cities, city] : rest.cities) as Parameters<typeof addMore.mutate>[0]["cities"],
+      ...(role && { targetRoles: [...rest.targetRoles, role] }),
+    });
   };
 
   const hours = `${clock(rule.startTime)} to ${clock(rule.endTime)}`;
@@ -115,7 +118,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
       {/* A phone has this behind the round Hexa button. */}
       <div className="max-md:hidden"><Tell floating /></div>
 
-      {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />}
+      {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addMore.isPending} onAdd={addToProfile} />}
       {cv && <CvNotice ask={cv} />}
 
         <Log
@@ -140,8 +143,10 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   );
 }
 
+type More = { city?: string; role?: string };
+
 /** The one thing worth saying above the log, if there is one. */
-function Notice({ data, paused, busy, onAddCity }: { data: Overview; paused: boolean; busy: boolean; onAddCity: (city: string) => void }) {
+function Notice({ data, paused, busy, onAdd }: { data: Overview; paused: boolean; busy: boolean; onAdd: (more: More) => void }) {
   const { rule, review, aiSpent } = data;
   const box = "flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium";
   if (rule.note && !(paused && rule.note === "You paused it.")) {
@@ -155,14 +160,18 @@ function Notice({ data, paused, busy, onAddCity }: { data: Overview; paused: boo
       <span className="font-bold">Look</span>
     </Link>
   );
-  if (!review.addCity) return pick || null;
-  const { city, count } = review.addCity;
+  // Whichever lets more jobs in. An older server doesn't send the role.
+  const { addCity, addRole } = review;
+  const byRole = !!addRole && addRole.count > (addCity?.count ?? 0);
+  const count = byRole ? addRole.count : addCity?.count;
+  const name = byRole ? addRole.role : addCity?.city;
+  if (!count || !name) return pick || null;
   return (
     <>
     {pick}
     <p className={cn(box, "bg-primary-soft text-primary-dark", pick && "max-xl:hidden")}>
-      {count} more {count === 1 ? "job fits" : "jobs fit"} you in {city}.
-      <Button size="sm" className="h-10 shrink-0 rounded-full" loading={busy} onClick={() => onAddCity(city)}>Add {city}</Button>
+      {count} more {count === 1 ? "job fits" : "jobs fit"} you {byRole ? "as" : "in"} {name}.
+      <Button size="sm" className="h-10 shrink-0 rounded-full" loading={busy} onClick={() => onAdd(byRole ? { role: name } : { city: name })}>Add {byRole ? "it" : name}</Button>
     </p>
     </>
   );

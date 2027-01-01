@@ -84,6 +84,45 @@ describe("M2 — Ashby & SmartRecruiters adapters", () => {
     expect(normalized?.skills).toEqual(expect.arrayContaining(["Digital Marketing", "Google Ads", "Meta Ads"]));
     expect(isDirectAts("smartrecruiters")).toBe(true);
   });
+
+  it("reads Workable jobs, keeps the India place and the employer's own link", async () => {
+    const job = {
+      shortcode: "AB12",
+      title: "Junior Accountant",
+      employment_type: "Full-time",
+      telecommuting: false,
+      url: "https://apply.workable.com/j/AB12",
+      application_url: "https://apply.workable.com/j/AB12/apply",
+      published_on: "2026-12-20",
+      country: "United Kingdom",
+      city: "London",
+      state: "England",
+      locations: [
+        { country: "United Kingdom", countryCode: "GB", city: "London", region: "England", hidden: false },
+        { country: "India", countryCode: "IN", city: "Pune", region: "Maharashtra", hidden: false },
+      ],
+      description: "<p>Tally and GST. 1 year of experience.</p>",
+    };
+    const abroad = { ...job, shortcode: "CD34", locations: [job.locations[0]] };
+    const calls: string[] = [];
+    const fakeFetch = async (url: unknown) => {
+      calls.push(String(url));
+      return { ok: true, status: 200, json: async () => ({ name: "Example", jobs: [job, abroad] }) } as Response;
+    };
+    const res = await PROVIDERS.workable.fetchJobs({ type: "workable", token: "example", company: "" }, { fetch: fakeFetch as typeof fetch });
+    expect(calls).toEqual(["https://apply.workable.com/api/v1/widget/accounts/example?details=true"]);
+    const jobs = res.jobs.map(raw => normalizeJob("workable", "workable-example", raw));
+    expect(jobs[0]).toMatchObject({ company: "Example", location: "Pune, Maharashtra, India", cities: ["Pune"], applyUrl: job.url });
+    expect(jobs[1]).toBeNull();
+    expect(isDirectAts("workable")).toBe(true);
+  });
+
+  it("leaves out Ashby jobs the company does not list", async () => {
+    const row = { id: "1", title: "Engineer", location: "Bengaluru, India", jobUrl: "https://jobs.ashbyhq.com/example/1" };
+    const fakeFetch = async () => ({ ok: true, status: 200, json: async () => ({ jobs: [{ ...row, isListed: true }, { ...row, id: "2", isListed: false }, { ...row, id: "3" }] }) }) as Response;
+    const res = await PROVIDERS.ashby.fetchJobs({ type: "ashby", token: "example", company: "Example" }, { fetch: fakeFetch as typeof fetch });
+    expect(res.jobs.map(j => j.externalId)).toEqual(["1", "3"]);
+  });
 });
 
 describe("M2 — Broad-horizontal skills & scam-consultancy caution shield", () => {
