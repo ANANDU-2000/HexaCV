@@ -19,7 +19,7 @@ import { saveProfile } from "./jobs/profile";
 import { appRouter } from "./routers";
 import { getStore, resetStoreForTests } from "./store";
 import { EMPTY_PROFILE } from "@shared/jobs";
-import { AI_BUDGET_MESSAGE, assertQuotaAllowed, logUsage, userSpendUsd } from "./usageTracker";
+import { AI_BUDGET_MESSAGE, AI_DAY_MESSAGE, assertQuotaAllowed, logUsage, userSpendUsd } from "./usageTracker";
 
 beforeAll(() => {
   vi.stubEnv("GOOGLE_CLIENT_ID", "id");
@@ -575,6 +575,17 @@ describe("automatic sending", () => {
     await expect(assertQuotaAllowed({ userId: USER, planTier: "paid" })).rejects.toThrow(AI_BUDGET_MESSAGE);
     await expect(assertQuotaAllowed({ userId: "someone-else", planTier: "paid" })).resolves.toBeTruthy();
     expect(await userSpendUsd(USER, new Date(Date.now() + 31 * 86_400_000))).toBe(0);
+  });
+
+  it("says when today's AI limit is used up, and starts no application", async () => {
+    vi.stubEnv("AI_QUOTA_PAID", "0");
+    vi.stubEnv("AI_QUOTA_FREE", "0");
+    await post("Acme");
+    await run(MORNING);
+    expect(await items()).toEqual([]);
+    expect((await getRule(USER)).note).toBe(AI_DAY_MESSAGE);
+    vi.stubEnv("AI_QUOTA_PAID", "200");
+    vi.stubEnv("AI_QUOTA_FREE", "20");
   });
 
   it("writes a job the person said yes to first, leaves a skipped one alone, and undo brings it back", async () => {

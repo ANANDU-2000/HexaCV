@@ -18,8 +18,10 @@ import { PdfError, renderCvPdf } from "../cv/pdf";
 import { getConnection } from "../gmail/connection";
 import { getProfile } from "../jobs/profile";
 import { getPost } from "../hiring/posts";
-import { AI_BUDGET_MESSAGE, aiBudgetSpent } from "../usageTracker";
+import { AI_BUDGET_MESSAGE, aiBudgetSpent, aiStopReason } from "../usageTracker";
 import { getJob } from "../jobs/search";
+import { getSubscription } from "../db";
+import { isEffectivelyPaid } from "../billing/plans";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { APPLIED, findCandidates, type Candidate } from "./match";
 import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
@@ -150,7 +152,8 @@ export async function blockedReason(rule: RuleRecord, settings: AutomationSettin
   if ((await getConnection(rule.userId))?.status !== "connected") return "Connect Gmail again.";
   if ((await getProfile(rule.userId)).yearsExperience === null) return "Add your years of experience to your profile.";
   if (await aiBudgetSpent(rule.userId, true)) return AI_BUDGET_MESSAGE;
-  return null;
+  // Drafts run on the person's own plan, so the same plan decides here.
+  return aiStopReason(rule.userId, isEffectivelyPaid(await getSubscription(rule.userId)));
 }
 
 export async function prepareFor(userId: string, settings: AutomationSettings, now: Date, deps: PrepareDeps, limit: number) {
