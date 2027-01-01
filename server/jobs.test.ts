@@ -28,7 +28,7 @@ const reply = (body: unknown, status = 200) =>
   ({ ok: status < 400, status, json: async () => body }) as Response;
 
 /** Only the "acme" board and search sources are on, so tests control every job. */
-async function onlySources(...wanted: Array<{ type: "greenhouse" | "jsearch"; token: string; company: string }>) {
+async function onlySources(...wanted: Array<{ type: "greenhouse" | "jsearch" | "workable"; token: string; company: string }>) {
   for (const source of await listSources()) await saveSource({ ...source, enabled: false });
   for (const source of wanted) {
     await saveSource({
@@ -54,6 +54,23 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("Workable's speed limit", () => {
+  it("reads three boards a run and the others on the next ones", async () => {
+    await onlySources(...["a", "b", "c", "d", "e"].map(token => ({ type: "workable" as const, token, company: token })));
+    const read: string[] = [];
+    const deps = {
+      fetch: vi.fn(async (url: unknown) => {
+        read.push(/accounts\/(\w+)/.exec(String(url))![1]);
+        return reply({ jobs: [] });
+      }) as unknown as typeof fetch,
+    };
+    await runIngestion({ deps, now: new Date("2027-01-01T10:00:00Z") });
+    expect(read).toHaveLength(3);
+    await runIngestion({ deps, now: new Date("2027-01-01T11:00:00Z") });
+    expect([...read].sort()).toEqual(["a", "b", "c", "d", "e"]);
+  });
 });
 
 describe("reading listings", () => {

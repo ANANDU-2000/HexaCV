@@ -78,13 +78,21 @@ function reasonCounts(leftOut: LeftOut[]) {
   return Array.from(counts, ([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
 }
 
-/** The one city that would let the most left-out jobs in. */
-function cityToAdd(leftOut: LeftOut[]) {
+/** The one value, such as a city, that would let the most left-out jobs in. */
+function mostWanted(values: string[]) {
   const counts = new Map<string, number>();
-  for (const job of leftOut) for (const city of job.wouldFit ?? []) counts.set(city, (counts.get(city) ?? 0) + 1);
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
   const [best] = Array.from(counts).sort((a, b) => b[1] - a[1]);
-  return best ? { city: best[0], count: best[1] } : null;
+  return best ?? null;
 }
+const cityToAdd = (leftOut: LeftOut[]) => {
+  const best = mostWanted(leftOut.flatMap(job => job.wouldFit ?? []));
+  return best && { city: best[0], count: best[1] };
+};
+const roleToAdd = (leftOut: LeftOut[]) => {
+  const best = mostWanted(leftOut.flatMap(job => job.wouldRole ?? []));
+  return best && { role: best[0], count: best[1] };
+};
 
 /** Whose logo to show for a job, and which job site it came from. */
 function brander(entries: IndexEntry[], posts: HiringPost[]) {
@@ -161,6 +169,7 @@ export const automationRouter = router({
         toPick: candidates.filter(c => !c.picked).length,
         leftOut: reasonCounts(leftOut),
         addCity: cityToAdd(leftOut),
+        addRole: roleToAdd(leftOut),
       },
       counts: {
         discovered: index.entries.filter(e => !e.hidden).length,

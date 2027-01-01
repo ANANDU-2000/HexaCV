@@ -33,6 +33,32 @@ const FAMILIES: Array<[RoleFamily, RegExp]> = [
 export const roleFamily = (title: string): RoleFamily | null =>
   FAMILIES.find(([, pattern]) => pattern.test(title.toLowerCase()))?.[0] ?? null;
 
+/** Names employers use for one and the same job. Narrower than a line of work: a telecaller is not here with a sales executive. */
+const JOB = "(executive|associate|assistant|officer|specialist|coordinator|representative|trainee|intern|analyst|fresher)s?";
+const SAME_WORK: RegExp[] = [
+  new RegExp(`\\b((business development|inside sales|sales|sales development) ${JOB}|bde|bda|bdr|sdr)\\b`),
+  new RegExp(`\\b((hr|human resources?|recruitment|recruiting|talent acquisition) ${JOB}|recruiter)\\b`),
+  new RegExp(`\\b(accountant|(accounts|accounting|finance|finance and accounts) ${JOB}|${JOB} finance and accounts)\\b`),
+  new RegExp(`\\b(digital marketing|seo|social media|social media marketing|performance marketing) ${JOB}\\b`),
+  /\b(data analyst|mis (executive|analyst)|(business intelligence|bi|power bi|reporting) analyst)\b/,
+  /\b(software tester|(qa|quality assurance|software test|test) (engineer|tester|analyst))\b/,
+  /\b(graphic|visual) designer\b/,
+  /\b(ui ux|ux ui|ui|ux|product) designer\b/,
+  new RegExp(`\\bcustomer (support|service|care|success) ${JOB}\\b`),
+  /\b(technical|it|desktop) support (engineer|executive|associate|specialist)\b/,
+  /\b(content writer|copy ?writer)\b/,
+  // Compared after normalizeRole, where a developer is an engineer.
+  /\b(software|web|fullstack|frontend) engineer\b/,
+  /\b(software|fullstack|backend) engineer\b/,
+];
+
+/** True when two titles are names for the same job. */
+export function sameWork(title: string, role: string): boolean {
+  const plain = (text: string) => normalizeRole(text.toLowerCase().replace(/business development/g, "business growth")).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/business growth/g, "business development");
+  const [a, b] = [plain(title), plain(role)];
+  return SAME_WORK.some(names => names.test(a) && names.test(b));
+}
+
 /** Job titles as Indian listings write them, for someone who would rather tap than type. */
 const ROLE_NAMES: Record<RoleFamily, string[]> = {
   marketing: ["Digital Marketing Executive", "Social Media Executive", "SEO Executive", "Marketing Executive"],

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { freshnessOf } from "@shared/freshness";
 import { EMPTY_PROFILE, type CareerProfile, type JobSummary } from "@shared/jobs";
 import { blockers, matchJob } from "@shared/matching";
-import { matchingRole, rankJobs } from "@shared/recommend";
+import { matchingRole, otherName, rankJobs } from "@shared/recommend";
+import { sameWork } from "@shared/roles";
 
 const job = (over: Partial<JobSummary> = {}): JobSummary => ({
   id: "1", title: "Front End Engineer", company: "Acme", location: "Bengaluru", cities: ["Bengaluru"],
@@ -27,6 +28,44 @@ describe("role names", () => {
     expect(matchingRole("Full Stack Developer – AI-Assisted Development", ["Applied AI Engineer"])).toBeNull();
     expect(matchingRole("Research Scientist", ["Applied Scientist"])).toBeNull();
     expect(matchingRole("Business Development Intern – AI", ["Applied AI Engineer"])).toBeNull();
+  });
+
+  it("finds business development for someone who asks for it", () => {
+    expect(matchingRole("Business Development Executive (BDE)", ["Business Development Executive"])).toBe("Business Development Executive");
+    expect(matchingRole("Business Development Executive", ["Software Engineer"])).toBeNull();
+  });
+
+  it("knows other names for the same job, and only those", () => {
+    for (const [title, role] of [
+      ["Inside Sales Executive", "Business Development Executive"],
+      ["Finance & Accounts Executive", "Accountant"],
+      ["Associate-Finance & Accounts", "Accountant"],
+      ["IT Recruiter", "HR Executive"],
+      ["SEO Trainee", "Digital Marketing Executive"],
+      ["QA Engineer", "Software Tester"],
+      ["Full-Stack Developer", "Web Developer"],
+    ]) expect(sameWork(title, role), title).toBe(true);
+    for (const [title, role] of [
+      ["Backend Engineer", "Frontend Developer"],
+      ["DevOps Engineer", "Software Developer"],
+      ["Business Development Executive", "Software Developer"],
+      ["SEO Content Writer", "Digital Marketing Executive"],
+      ["Data Analyst- Finance", "Accountant"],
+      ["Specialist Sales Engineer, Cloud", "Sales Executive"],
+      ["Telecaller", "Sales Executive"],
+      ["Graphic Designer", "UI/UX Designer"],
+    ]) expect(sameWork(title, role), title).toBe(false);
+  });
+
+  it("needs their skills for another software title, and no internship once they have experience", () => {
+    const wants = (over: Partial<CareerProfile>) => ({ ...fresher, targetRoles: ["Software Developer"], skills: ["React", "Node.js"], ...over });
+    const full = job({ title: "Full Stack Developer", skills: ["React", "Node.js", "MongoDB"] });
+    expect(otherName(full, wants({}), ["React", "Node.js"])).toBe("Software Developer");
+    expect(otherName(full, wants({}), ["React"])).toBeNull();
+    expect(otherName(job({ title: "Full Stack Developer (.NET)" }), wants({}), ["React", "Node.js"])).toBeNull();
+    const intern = job({ title: "Sales Intern", level: "intern" });
+    expect(otherName(intern, wants({ targetRoles: ["Sales Executive"] }), [])).toBe("Sales Executive");
+    expect(otherName(intern, wants({ targetRoles: ["Sales Executive"], yearsExperience: 2 }), [])).toBeNull();
   });
 });
 

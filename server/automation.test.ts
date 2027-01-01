@@ -425,6 +425,25 @@ describe("automatic sending", () => {
     expect((await items()).map(i => i.company)).toEqual(["Exact"]);
   });
 
+  it("uses a job up to 30 days old while the company still lists it, but not one from a search site", async () => {
+    const posted = (days: number) => new Date(Math.max(Date.now(), MORNING.getTime()) - days * 86_400_000).toISOString();
+    await list([
+      ["a", "React Developer", { company: "Listed", postedAt: posted(20) }],
+      ["b", "React Developer", { company: "Searched", source: "jooble", postedAt: posted(20) }],
+      ["c", "React Developer", { company: "Old", postedAt: posted(45) }],
+    ]);
+    expect((await caller().automation.jobs()).matched.map(j => j.company)).toEqual(["Listed"]);
+  });
+
+  it("offers the job name that would let the most jobs in", async () => {
+    await list([
+      ["a", "Backend Developer", { company: "One", skills: ["Go"] }],
+      ["b", "Backend Developer", { company: "Two", skills: ["Go"] }],
+      ["c", "Web Developer", { company: "Three", skills: ["Go"] }],
+    ]);
+    expect((await caller().automation.overview()).review.addRole).toEqual({ role: "Backend Developer", count: 2 });
+  });
+
   it("counts what it found and says why the rest was left out", async () => {
     await list([
       ["a", "React Developer", { company: "Open" }],

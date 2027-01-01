@@ -123,7 +123,8 @@ const ashby: JobProvider = {
     if (!Array.isArray(body?.jobs)) throw new SourceError("Unexpected Ashby response");
     return {
       requests: 1,
-      jobs: body.jobs.map((job: any): RawJob => {
+      // Ashby marks jobs the company does not want shown in lists.
+      jobs: body.jobs.filter((job: any) => job?.isListed !== false).map((job: any): RawJob => {
         const extra = list(job.secondaryLocations).map((l: any) => text(l?.location)).filter(Boolean);
         const location = [text(job.location), ...extra].filter(Boolean).join(" / ");
         const workplace = text(job.workplaceType) || (job.isRemote === true ? "remote" : "");
@@ -237,6 +238,40 @@ const smartrecruiters: JobProvider = {
     }
 
     return { jobs, requests, kept, more };
+  },
+};
+
+/** Workable's public list for one company, with the full text of each job. */
+const workable: JobProvider = {
+  complete: true,
+  async fetchJobs(source, deps) {
+    const body: any = await fetchJson(
+      `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(source.token)}?details=true`,
+      {},
+      deps
+    );
+    if (!Array.isArray(body?.jobs)) throw new SourceError("Unexpected Workable response");
+    return {
+      requests: 1,
+      jobs: body.jobs.map((job: any): RawJob => {
+        // A company can hide a job's place; then only the country is shown.
+        const places = list(job.locations).filter((l: any) => l && l.hidden !== true);
+        const india = places.filter((l: any) => text(l.countryCode).toUpperCase() === "IN");
+        const named = (india.length ? india : places).map((l: any) => [text(l.city), text(l.region), text(l.country)].filter(Boolean).join(", "));
+        return {
+          externalId: text(job.shortcode),
+          title: text(job.title),
+          company: source.company || text(body.name),
+          location: named.length ? named.join(" / ") : [text(job.city), text(job.state), text(job.country)].filter(Boolean).join(", "),
+          country: india.length ? "IN" : text(job.country) || null,
+          remote: job.telecommuting === true,
+          descriptionHtml: text(job.description),
+          applyUrl: text(job.url) || text(job.application_url),
+          postedAt: text(job.published_on) || null,
+          employmentType: text(job.employment_type) || null,
+        };
+      }),
+    };
   },
 };
 
@@ -383,6 +418,7 @@ export const PROVIDERS: Record<JobSourceType, JobProvider> = {
   smartrecruiters,
   successfactors,
   phenom,
+  workable,
   jsearch,
   adzuna,
   jooble,

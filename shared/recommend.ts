@@ -5,7 +5,7 @@
 import type { CareerProfile, Education, EligibilityCheck, EmploymentType, JobMatch, JobSummary } from "./jobs";
 import { EDUCATION_LABEL, EDUCATION_LEVELS } from "./jobs";
 import { blockers, compareMatches, matchJob } from "./matching";
-import { normalizeRole, roleFamily } from "./roles";
+import { normalizeRole, roleFamily, sameWork } from "./roles";
 
 export type Recommendation = {
   job: JobSummary;
@@ -69,8 +69,15 @@ function needed(role: string): string[] {
 
 /** A target role matches when the title has all the words that name the work. */
 export function matchingRole(title: string, roles: string[]): string | null {
-  const have = new Set(words(title.replace(ASIDES, " ")));
-  return roles.find(role => needed(role).length > 0 && needed(role).every(w => have.has(w))) ?? null;
+  const plain = new Set(words(title.replace(ASIDES, " ")));
+  const whole = new Set(words(title));
+  return (
+    roles.find(role => {
+      // Someone who asks for business development means those words.
+      const have = role.search(ASIDES) >= 0 ? whole : plain;
+      return needed(role).length > 0 && needed(role).every(w => have.has(w));
+    }) ?? null
+  );
 }
 
 /** A title built round one technology is only close for someone who lists it. */
@@ -101,6 +108,19 @@ export function nearRole(job: JobSummary, profile: CareerProfile, matched: strin
   if (namesAnotherTech(job.title, profile.skills)) return null;
   const family = roleFamily(job.title);
   return family ? (profile.targetRoles.find(role => roleFamily(role) === family) ?? null) : null;
+}
+
+/**
+ * The target role a title is another name for, such as "Accounts Executive" for
+ * an accountant. Software titles cover much more, so those must name their skills.
+ */
+export function otherName(job: JobSummary, profile: CareerProfile, matched: string[]): string | null {
+  if (namesAnotherTech(job.title, profile.skills)) return null;
+  // Someone with experience asks for an internship by name.
+  if (job.level === "intern" && (profile.yearsExperience ?? 0) >= 1 && !profile.employmentTypes.includes("internship")) return null;
+  const role = profile.targetRoles.find(target => sameWork(job.title, target)) ?? null;
+  if (!role || roleFamily(job.title) !== "software") return role;
+  return matched.length >= 2 || (matched.length === 1 && job.skills.length <= 2) ? role : null;
 }
 
 /** In the person's line of work, whether or not something else rules it out. */

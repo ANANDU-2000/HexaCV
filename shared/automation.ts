@@ -155,6 +155,8 @@ export type LeftOut = {
   reason: LeftReason;
   /** Cities that would have made it fit, when only the place ruled it out. */
   wouldFit?: string[];
+  /** Job names close to theirs that would let it in. */
+  wouldRole?: string[];
 };
 
 export type ActivityEntry = { id: string; userId: string; at: string; action: string; detail: string };
