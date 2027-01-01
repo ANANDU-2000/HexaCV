@@ -44,6 +44,7 @@ const rulesInput = z
     endTime: time,
     timezone: z.string().max(60).refine(isTimezone, "That time zone isn't known."),
     safeMode: z.boolean(),
+    weekdaysOnly: z.boolean().optional(),
   })
   .refine(r => r.startTime < r.endTime, { message: "The sending hours must end after they start.", path: ["endTime"] });
 
@@ -314,7 +315,7 @@ export const automationRouter = router({
       await patchRule(ctx.user.id, { cvAskedAt: new Date().toISOString() });
       await remakeUnsent(ctx.user.id, next.resumeId);
     }
-    const replanned = (["startTime", "endTime", "timezone", "dailyLimit"] as const).some(key => next[key] !== rule[key]);
+    const replanned = (["startTime", "endTime", "timezone", "dailyLimit", "weekdaysOnly"] as const).some(key => next[key] !== rule[key]);
     if (replanned && !goingLive) await replan(next, settings, new Date());
     return { success: true, needsActivation: goingLive };
   }),

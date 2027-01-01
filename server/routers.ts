@@ -46,6 +46,7 @@ import { hiringRouter } from "./hiring/router";
 import { gmailRouter } from "./gmail/router";
 import { automationRouter } from "./automation/router";
 import { cloudApplyRouter } from "./cloudApply/router";
+import { voiceRouter } from "./voice/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
 import { CV_TEMPLATE_IDS } from "@shared/cvTemplates";
@@ -140,6 +141,7 @@ export const appRouter = router({
   gmail: gmailRouter,
   automation: automationRouter,
   cloudApply: cloudApplyRouter,
+  voice: voiceRouter,
   career: careerRouter,
   interview: interviewRouter,
   assistant: assistantRouter,

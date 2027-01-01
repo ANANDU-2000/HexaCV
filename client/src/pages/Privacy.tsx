@@ -66,7 +66,7 @@ const SECTIONS: LegalSection[] = [
         <li>Gmail: sends the applications from your account, if you connect it.</li>
         <li>CloudBrowser (Spain): runs the browser that fills an employer's form when you use "Apply for me". It receives your CV and answers only after you agree. We keep a screenshot of the form as your proof.</li>
         <li>Employers and recruiters: receive the emails and CVs you authorise us to send.</li>
-        <li>AI providers, reached through OpenRouter: receive the resume, profile, job text, chat messages or interview answers needed to answer a request. Their servers may be outside India.</li>
+        <li>AI providers, reached through OpenRouter: receive the resume, profile, job text, chat messages, interview answers or spoken answers needed to answer a request. We don't keep the sound. Their servers may be outside India.</li>
         <li>Razorpay: processes payments.</li>
         <li>Vercel: serves this website and passes requests to our server.</li>
         <li>Google Fonts: your browser loads fonts from Google, which receives your IP address.</li>
@@ -139,7 +139,7 @@ export default function Privacy() {
   return (
     <LegalPageShell title="Privacy Policy" contents>
       <LegalSections
-        updated="26 December 2026"
+        updated="1 January 2027"
         intro={<p>HexaCV is run by HexaStack Solutions in India. This page says what we hold about you and what you can do about it.</p>}
         sections={SECTIONS}
       />

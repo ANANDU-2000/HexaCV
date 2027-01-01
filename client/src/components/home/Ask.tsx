@@ -1,8 +1,11 @@
 /** The full-screen frame of the first visit: one question, its answers, one button. */
+import SayInput from "@/components/home/SayInput";
 import { Hexa } from "@/components/landing/Characters";
+import type { Known } from "@/lib/setup";
+import type { VoiceAsk } from "@shared/voice";
 import { cn } from "@/lib/utils";
 import Brand, { BrandMark } from "@/shared/ui/Brand";
-import { ArrowLeft, Check, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 
@@ -20,9 +23,11 @@ type Props = {
   /** Stays in reach at the bottom of a phone. */
   foot?: ReactNode;
   mood?: "happy" | "sending";
+  /** What Hexa knows so far, beside the question on a computer. */
+  known?: Known[];
 };
 
-export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, mood = "happy" }: Props) {
+export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, mood = "happy", known }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   // A new question is read from its heading, by screen readers and on long phone pages.
@@ -57,7 +62,25 @@ export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, 
           <div className="flex flex-1 flex-col pt-5 md:flex-none">{children}</div>
           {foot && <div className="sticky bottom-0 -mx-4 mt-auto grid gap-2 bg-loud px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:mt-4 md:max-w-sm md:px-0">{foot}</div>}
         </div>
-        <Hexa mood={mood} className="hidden h-auto w-full md:block" />
+        {known ? (
+          <aside aria-label="Your profile so far" className="hidden md:block">
+            <Hexa mood={mood} className="mx-auto -mb-3 h-36 w-auto" />
+            <ul className="relative rounded-3xl bg-white p-5 text-coal">
+              {known.map(({ label, value, state }) => (
+                <li key={label} className={cn("flex min-h-9 items-center gap-3 text-base", state === "later" && "text-[#5A6B63]")}>
+                  <span className={cn("grid size-5 shrink-0 place-items-center rounded-full", state === "done" ? "bg-loud text-white" : state === "now" ? "bg-sun" : "border-[1.5px] border-[#9FB0A7]")}>
+                    {state === "done" ? <Check className="size-3.5" strokeWidth={3.5} aria-hidden /> : state === "now" ? <ArrowRight className="size-3.5" strokeWidth={3} aria-hidden /> : null}
+                  </span>
+                  <span className={cn("shrink-0", state === "now" && "font-bold")}>{label}</span>
+                  {value && <span className="ml-auto truncate text-sm text-[#45554D]">{value}</span>}
+                  <span className="sr-only">{state === "done" ? "done" : state === "now" ? "now" : "not yet"}</span>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        ) : (
+          <Hexa mood={mood} className="hidden h-auto w-full md:block" />
+        )}
       </main>
     </div>
   );
@@ -81,8 +104,8 @@ export function Chip({ on, at, onClick, children }: { on: boolean; at: number; o
   );
 }
 
-/** Something that isn't on offer, typed in. Commas add several. */
-export function AddOwn({ label, placeholder, max, onAdd }: { label: string; placeholder: string; max: number; onAdd: (items: string[]) => void }) {
+/** Something that isn't on offer, typed or spoken. Commas add several. */
+export function AddOwn({ label, placeholder, max, onAdd, ask, first }: { label: string; placeholder: string; max: number; ask?: VoiceAsk; /** Above the choices, so a phone shows it without scrolling. */ first?: boolean; onAdd: (items: string[]) => void }) {
   const [text, setText] = useState("");
   const add = () => {
     const items = text.split(",").map(t => t.trim().slice(0, max)).filter(Boolean);
@@ -91,21 +114,22 @@ export function AddOwn({ label, placeholder, max, onAdd }: { label: string; plac
   };
   return (
     <form
-      className="mt-4 flex max-w-md gap-2"
+      className={cn("flex max-w-md gap-2", first ? "mb-4" : "mt-4")}
       onSubmit={event => {
         event.preventDefault();
         add();
       }}
     >
-      <input
+      <SayInput
+        ask={ask}
         aria-label={label}
         placeholder={placeholder}
         value={text}
-        onChange={event => setText(event.target.value)}
+        onText={setText}
         // Typed and then straight on to the big button: it still counts.
         onBlur={add}
         enterKeyHint="done"
-        className="h-12 min-w-0 flex-1 rounded-full border-0 bg-white px-5 text-base text-coal placeholder:text-[#5A6B63]"
+        className="h-12 w-full rounded-full border-0 bg-white px-5 text-base text-coal placeholder:text-[#5A6B63]"
       />
       <button type="submit" aria-label={label} className="grid size-12 shrink-0 place-items-center rounded-full border-[1.5px] border-white text-white active:scale-95"><Plus className="size-5" aria-hidden /></button>
     </form>

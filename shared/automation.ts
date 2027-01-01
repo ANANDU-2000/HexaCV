@@ -12,6 +12,8 @@ export type SendRules = {
   startTime: string;
   endTime: string;
   timezone: string;
+  /** Nothing goes on Saturday or Sunday. */
+  weekdaysOnly?: boolean;
   /** While on, every email goes to the person's own inbox. */
   safeMode: boolean;
 };

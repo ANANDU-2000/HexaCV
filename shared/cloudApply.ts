@@ -77,14 +77,15 @@ export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
 
 /**
  * What company forms ask most, set up once. `match` finds the question on a form.
- * Consent and personal questions (gender, disability and the like) are left out on
- * purpose: only the person answers those.
+ * Personal questions (gender, disability and the like) have no answer here: with
+ * the person's yes, the form's own "prefer not to say" is picked, never a guess.
  */
 export type DetailField = {
   id: string;
   label: string;
-  group: "About you" | "Work" | "Education" | "Links";
-  match: RegExp;
+  group: "About you" | "Work" | "What you agree to" | "Education" | "Links";
+  /** Left out where the answer depends on the job too: see formAnswers. */
+  match?: RegExp;
   options?: string[];
   hint?: string;
   required?: boolean;
@@ -95,22 +96,32 @@ const YES_NO = ["Yes", "No"];
 export const DETAIL_FIELDS: DetailField[] = [
   { id: "phone", group: "About you", label: "Phone number", required: true, match: /\b(phone|mobile|contact number|whatsapp number)\b/ },
   { id: "city", group: "About you", label: "Current city", required: true, match: /\b(current (city|location)|where are you (currently )?(based|located))\b|^(city|location)\b/ },
-  { id: "country", group: "About you", label: "Country", required: true, hint: "India", match: /^country\b|country of residence/ },
+  { id: "address", group: "About you", label: "Home address", hint: "House, street and area", match: /^(home |street |current |permanent |residential |mailing |full )?address\b(?!.*(email|line [2-9]))/ },
+  { id: "state", group: "About you", label: "State", hint: "Kerala", match: /^(state|province)\b/ },
+  { id: "pin", group: "About you", label: "PIN code", hint: "682001", match: /\b(pin|zip|postal)( ?\/ ?\w+)? ?code\b|^post ?code/ },
+  { id: "country", group: "About you", label: "Country", required: true, hint: "India", match: /^country\b|country of residence|(which|what|the) country.*(based|located|\blive|reside)/ },
   { id: "relocate", group: "About you", label: "Willing to move for a job?", options: YES_NO, match: /(willing|open|able) to relocat/ },
   // The country is part of the question, so this never answers for another one.
-  { id: "workIndia", group: "About you", label: "Allowed to work in India?", options: YES_NO, match: /(authori[sz]ed|eligible|legally|permit).*work.*\bindia\b/ },
-  { id: "experience", group: "Work", label: "Years of experience", required: true, hint: "0 if you're a fresher", match: /\b(total|overall) (years of )?(work )?experience\b|^(total )?years of (work |professional )?experience\??$|how many years of (total |professional |work )?experience do you have\??$/ },
-  { id: "currentCompany", group: "Work", label: "Current company", hint: "Fresher, if none", match: /(current|most recent) (company|employer|organi[sz]ation)/ },
-  { id: "currentTitle", group: "Work", label: "Current job title", match: /current (job )?(title|designation|role|position)/ },
+  { id: "workIndia", group: "Work", label: "Allowed to work in India?", options: YES_NO, match: /^(?!.*(without|sponsor)).*(authori[sz]ed|eligible|legally|permit).*work.*\bindia\b/ },
+  { id: "needsVisa", group: "Work", label: "Need a visa to work in India?", options: YES_NO },
+  { id: "office", group: "Work", label: "Can work from an office?", options: YES_NO },
+  { id: "shifts", group: "Work", label: "Can work night or changing shifts?", options: YES_NO },
+  { id: "english", group: "Work", label: "Your English", options: ["Basic", "Good", "Fluent"] },
+  { id: "pastCompanies", group: "Work", label: "Past employers not in your CV", hint: "None, or their names" },
+  { id: "experience", group: "Work", label: "Years of experience", required: true, hint: "0 if you're a fresher", match: /\b(total|overall) (years of )?(work )?experience\b|^(total )?years of (work |professional )?experience ?\??$|^total (professional |work )?experience\b|how many years of (total |professional |work )?experience (do )?you have ?\??$/ },
+  { id: "currentCompany", group: "Work", label: "Current company", hint: "Fresher, if none", match: /^(?!.*(agreement|restrict|non-?compete|relat|famil)).*(current|most recent|current or previous)\)? (company|employer|organi[sz]ation)/ },
+  { id: "currentTitle", group: "Work", label: "Current job title", match: /(current|most recent|current or previous)\)? (job )?(title|designation|role|position)/ },
   { id: "currentCtc", group: "Work", label: "Current pay per year", hint: "Like 4.5 LPA, or 0", match: /current (annual |fixed )?(ctc|salary|compensation)/ },
-  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed )?(ctc|salary|compensation)|(salary|compensation|ctc) expectations?/ },
-  { id: "noticePeriod", group: "Work", label: "Notice period", required: true, options: ["Immediately", "15 days", "30 days", "60 days", "90 days"], match: /notice period|(how soon|when) can you (join|start)/ },
+  { id: "expectedCtc", group: "Work", label: "Expected pay per year", required: true, hint: "Like 6 LPA", match: /(expected|desired) (annual |fixed |total )?(ctc|salary|compensation)|(salary|compensation|ctc) expectations?/ },
+  { id: "noticePeriod", group: "Work", label: "Notice period", required: true, options: ["Immediately", "15 days", "30 days", "60 days", "90 days"], match: /^(?!.*non-?compete).*notice period|(how soon|when) can you (join|start)/ },
   { id: "degree", group: "Education", label: "Highest degree", hint: "B.Tech, BCA, MBA", match: /highest (level of )?(education|qualification|degree)|^degree\b/ },
   { id: "college", group: "Education", label: "College or university", match: /^(school|college|university)\b|name of (your )?(college|university|institute)/ },
   { id: "gradYear", group: "Education", label: "Year you finished", hint: "2026", match: /(graduation|passing) year|year of (graduation|passing)/ },
   { id: "linkedin", group: "Links", label: "LinkedIn link", match: /linkedin/ },
   { id: "github", group: "Links", label: "GitHub link", match: /github/ },
-  { id: "website", group: "Links", label: "Website or portfolio", match: /portfolio|personal website|^website\b/ },
+  { id: "website", group: "Links", label: "Website or portfolio", match: /portfolio(?! compan)|personal website|^website\b/ },
+  { id: "privacyOk", group: "What you agree to", label: "Accept a company's privacy notice for me", options: YES_NO },
+  { id: "surveyOk", group: "What you agree to", label: "Pick \"prefer not to say\" on personal questions", options: YES_NO },
 ];
 
 /** What "I'm a fresher" fills in. */

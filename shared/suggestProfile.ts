@@ -4,7 +4,7 @@
  */
 import { mergeContent, resumeText } from "./applications";
 import { workMonths, monthIndex, isInternship } from "./cvOrder";
-import { CITIES, type CareerProfile, type City } from "./jobs";
+import { CITIES, STATE_CITIES, type CareerProfile, type City } from "./jobs";
 import { extractSkills } from "./skills";
 import type { ResumeSection } from "./types";
 
@@ -17,6 +17,19 @@ const ALIASES: Record<string, City> = {
   trivandrum: "Thiruvananthapuram",
   trichur: "Thrissur",
 };
+
+/** A city as people write or say it, if it is one of ours. */
+export const cityOf = (name: string): City | undefined => {
+  const said = name.trim().toLowerCase();
+  return CITIES.find(c => c.toLowerCase() === said) ?? ALIASES[said];
+};
+
+/** A city we know says the state and country too, so neither is asked. */
+export function placeOf(name: string): { city: string; state: string; country: string } | undefined {
+  const city = cityOf(name);
+  const state = city && Object.entries(STATE_CITIES).find(([, cities]) => (cities as readonly string[]).includes(city))?.[0];
+  return city && state ? { city, state, country: "India" } : undefined;
+}
 
 type Suggestion = Pick<CareerProfile, "headline" | "skills" | "yearsExperience" | "cities" | "targetRoles">;
 

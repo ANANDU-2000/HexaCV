@@ -38,7 +38,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
 ];
 
 /** Documents whose id is the user id. */
-const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend", "cloudPeople"];
+const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend", "cloudPeople", "voiceCounters"];
 
 const mine = (collection: string, userId: string, field = "userId") =>
   getStore().list<Row>(collection, { where: [[field, "==", userId]] });

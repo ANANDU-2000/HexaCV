@@ -5,7 +5,7 @@ import { selectClass } from "@/components/jobs/parts";
 import { DETAIL_FIELDS, FRESHER_DETAILS } from "@shared/cloudApply";
 import { useState } from "react";
 
-const GROUPS = ["About you", "Work", "Education", "Links"] as const;
+const GROUPS = ["About you", "Work", "What you agree to", "Education", "Links"] as const;
 
 /** Set up once; every company form is filled from it. */
 export default function Details({ saved, saving, hide = [], onSave }: { saved: Record<string, string>; saving: boolean; /** Asked elsewhere on the same page. */ hide?: string[]; onSave: (details: Record<string, string>) => void }) {

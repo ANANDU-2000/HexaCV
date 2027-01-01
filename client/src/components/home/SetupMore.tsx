@@ -2,13 +2,17 @@
  * The rest of setting up, after the first questions: what the CV didn't say,
  * then Gmail, when to send and one clear yes. Each answer is saved as it is given.
  */
+import FormAsks from "@/components/home/FormAsks";
+import SayInput from "@/components/home/SayInput";
 import { AddOwn, Ask, BigButton, BigLink, Chip, Chips, quiet } from "@/components/home/Ask";
 import { onError } from "@/components/automation/ItemActions";
 import { rulesOf } from "@/components/automation/rules";
-import { stepsLeft } from "@/lib/setup";
+import { isFormAsk, stepsLeft, type Known } from "@/lib/setup";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
-import { clock } from "@shared/automation";
+import { clock, sendGap } from "@shared/automation";
 import type { Details } from "@shared/details";
+import { placeOf } from "@shared/suggestProfile";
+import { VOICE_ASKS, type VoiceAsk } from "@shared/voice";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Redirect, useLocation, useSearch } from "wouter";
@@ -26,7 +30,7 @@ const ASKS: Record<string, { title: string; hint: string; choices?: string[]; ty
 };
 
 const WINDOWS: [string, string, string][] = [
-  ["08:00", "11:00", "Morning"],
+  ["08:00", "11:00", "Morning (suggested)"],
   ["09:00", "18:00", "Work hours"],
   ["17:00", "20:00", "Evening"],
 ];
@@ -52,7 +56,9 @@ const keepSkipped = (ids: string[]) => {
 /** The questions before these, so the bar at the top goes on instead of starting again. */
 const BEFORE = 4;
 
-export default function SetupMore({ resumeId, name }: { resumeId: string; name?: string }) {
+type KnownAt = (step: string, left: string[] | null) => Known[];
+
+export default function SetupMore({ resumeId, name, known }: { resumeId: string; name?: string; known: KnownAt }) {
   const utils = trpc.useUtils();
   const params = new URLSearchParams(useSearch());
   const ticket = params.get("ticket");
@@ -95,15 +101,21 @@ export default function SetupMore({ resumeId, name }: { resumeId: string; name?:
   if (!details.data || !overview.data || !details.isFetchedAfterMount || !overview.isFetchedAfterMount || returning) return <Ask {...wait} title="One moment"><p role="status" className="sr-only">Loading</p></Ask>;
   // Nothing can start before the first questions are answered.
   if (!overview.data.rule.confirmedAt) return <Redirect to="/onboarding" replace />;
-  return <Questions details={details.data} data={overview.data} resumeId={resumeId} name={name} asked={params.get("ask")} />;
+  return <Questions details={details.data} data={overview.data} resumeId={resumeId} name={name} known={known} asked={params.get("ask")} />;
 }
 
-function Questions({ details, data, resumeId, name, asked }: { details: Details; data: Overview; resumeId: string; name?: string; asked: string | null }) {
+function Questions({ details, data, resumeId, name, known, asked }: { details: Details; data: Overview; resumeId: string; name?: string; known: KnownAt; asked: string | null }) {
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
   const [skipped, setSkipped] = useState(skippedBefore);
   /** Fixed at the start, so answering one doesn't renumber the rest. */
   const [steps, setSteps] = useState(() => stepsLeft({ details, rule: data.rule, allowed: data.allowed, gmail: data.gmail }, skipped.filter(id => id !== "gmail")));
+  /** What has no answer yet, skipped or not, so the list never ticks what wasn't answered. */
+  const missing = [
+    ...stepsLeft({ details, rule: data.rule, allowed: data.allowed, gmail: data.gmail }),
+    ...(data.gmail.status === "connected" ? [] : ["gmail"]),
+    ...(data.rule.status === "off" ? ["times"] : []),
+  ];
   const saveDetails = trpc.cloudApply.details.useMutation({ onError });
   const connect = trpc.gmail.connect.useMutation({ onSuccess: r => window.location.assign(r.url), onError });
   const saveRules = trpc.automation.save.useMutation({ onError });
@@ -111,7 +123,13 @@ function Questions({ details, data, resumeId, name, asked }: { details: Details;
 
   const top = Math.max(1, Math.min(data.settings.maxDailyLimit, data.plan.perDay ?? Infinity));
   const [daily, setDaily] = useState(Math.min(data.rule.dailyLimit, top));
-  const [hours, setHours] = useState<[string, string]>([data.rule.startTime, data.rule.endTime]);
+  const [hours, setHours] = useState<[string, string]>(() => {
+    const { startTime, endTime, status } = data.rule;
+    // The hours everyone starts with were never chosen, so the suggested ones come picked.
+    return status === "off" && startTime === "09:00" && endTime === "18:00" ? ["08:00", "11:00"] : [startTime, endTime];
+  });
+  const [own, setOwn] = useState(false);
+  const [weekdays, setWeekdays] = useState(!!data.rule.weekdaysOnly);
   const [test, setTest] = useState(data.rule.safeMode || data.settings.forceSafeMode);
 
   const open = data.review.toPick;
@@ -142,24 +160,39 @@ function Questions({ details, data, resumeId, name, asked }: { details: Details;
     done: BEFORE + at + 1,
     of: BEFORE + steps.length,
     leave: "/dashboard",
+    known: known(step, missing),
     onBack: () => (at ? show(steps[at - 1]) : navigate("/onboarding?step=cities")),
   };
 
+  const store = async (given: Details) => {
+    toast.dismiss("ask");
+    const place = given.city && !details.country ? placeOf(given.city) : undefined;
+    const answers = { ...given, ...place };
+    try {
+      await saveDetails.mutateAsync({ details: answers });
+    } catch {
+      return; // Already said on screen.
+    }
+    utils.cloudApply.myDetails.setData(undefined, now => ({ ...now, ...answers }));
+    if (!place) return next();
+    const rest = steps.filter(id => id !== "country");
+    setSteps(rest);
+    const then = rest[rest.indexOf(step) + 1];
+    if (then) show(then);
+    else leave();
+  };
+
+  if (isFormAsk(step)) return <FormAsks key={step} step={step} frame={frame} details={details} busy={saveDetails.isPending} onSave={answers => void store(answers)} onSkip={skip} />;
+
   const ask = ASKS[step];
   if (ask) {
-    const save = async (value: string) => {
+    const save = (value: string) => {
       if (step === "phone" && value.replace(/\D/g, "").length < 10) return toast.error("That number looks too short.", { id: "ask", position: "top-center" });
       if (step === "experience" && !/^\d{1,2}(\.\d)?$/.test(value)) return toast.error("Type a number of years.", { id: "ask", position: "top-center" });
-      toast.dismiss("ask");
-      try {
-        await saveDetails.mutateAsync({ details: { [step]: value } });
-      } catch {
-        return;
-      }
-      utils.cloudApply.myDetails.setData(undefined, now => ({ ...now, [step]: value }));
-      next();
+      const offered = ask.choices?.find(c => c.toLowerCase() === value.toLowerCase());
+      void store({ [step]: offered ?? value });
     };
-    return <DetailAsk key={step} frame={frame} ask={ask} value={details[step] ?? ""} busy={saveDetails.isPending} onSave={save} onSkip={step === "experience" ? undefined : skip} />;
+    return <DetailAsk key={step} id={step} frame={frame} ask={ask} value={details[step] ?? ""} busy={saveDetails.isPending} onSave={save} onSkip={step === "experience" ? undefined : skip} />;
   }
 
   if (step === "pass") {
@@ -197,20 +230,41 @@ function Questions({ details, data, resumeId, name, asked }: { details: Details;
     );
   }
 
-  const windows = WINDOWS.some(([from, to]) => from === hours[0] && to === hours[1]) ? WINDOWS : [[hours[0], hours[1], "Your hours"] as [string, string, string], ...WINDOWS];
+  const preset = WINDOWS.some(([from, to]) => from === hours[0] && to === hours[1]) ;
   if (step === "times") {
     const counts = Array.from(new Set([3, 5, 8, 10, daily])).filter(n => n <= top).sort((a, b) => a - b);
+    const gap = sendGap({ startTime: hours[0], endTime: hours[1] }, daily);
+    const first = Number(hours[0].slice(0, 2)) * 60 + Number(hours[0].slice(3, 5));
+    const like = [0, 1, 2].slice(0, daily).map(i => clock(`${String(Math.floor((first + i * gap) / 60) % 24).padStart(2, "0")}:${String((first + i * gap) % 60).padStart(2, "0")}`));
+    const wrong = hours[0] >= hours[1];
     return (
-      <Ask {...frame} title="When should I send?" hint="Pick the hours and the most emails in a day." foot={<BigButton onClick={next}>Next</BigButton>}>
+      <Ask {...frame} title="When should I send?" hint="Early in the day is a good start. You can change it any time." foot={<BigButton onClick={() => (wrong ? toast.error("The end must be later than the start.", { id: "ask", position: "top-center" }) : next())}>Next</BigButton>}>
         <Chips label="Hours">
-          {windows.map(([from, to, label], i) => (
-            <Chip key={from + to} at={i} on={hours[0] === from && hours[1] === to} onClick={() => setHours([from, to])}>{label}, {clock(from)} to {clock(to)}</Chip>
+          {WINDOWS.map(([from, to, label], i) => (
+            <Chip key={from + to} at={i} on={!own && hours[0] === from && hours[1] === to} onClick={() => { setOwn(false); setHours([from, to]); }}>{label}, {clock(from)} to {clock(to)}</Chip>
           ))}
+          <Chip at={3} on={own || !preset} onClick={() => setOwn(true)}>My own hours</Chip>
         </Chips>
-        <h2 className="mb-2 mt-6 text-lg font-bold">Most in a day</h2>
+        {(own || !preset) && (
+          <div className="mt-3 flex max-w-sm gap-3">
+            {(["From", "Until"] as const).map((label, i) => (
+              <label key={label} className="flex-1 font-semibold">
+                {label}
+                <input type="time" step={300} required value={hours[i]} onChange={event => event.target.value && setHours(now => (i ? [now[0], event.target.value] : [event.target.value, now[1]]))} className="mt-1 h-12 w-full rounded-full border-0 bg-white px-5 text-base text-coal" />
+              </label>
+            ))}
+          </div>
+        )}
+        <h2 className="mb-2 mt-5 text-lg font-bold">Days</h2>
+        <Chips label="Days">
+          <Chip at={4} on={!weekdays} onClick={() => setWeekdays(false)}>Every day</Chip>
+          <Chip at={5} on={weekdays} onClick={() => setWeekdays(true)}>Monday to Friday</Chip>
+        </Chips>
+        <h2 className="mb-2 mt-5 text-lg font-bold">Most in a day</h2>
         <Chips label="Most emails in a day">
           {counts.map((n, i) => <Chip key={n} at={i + 3} on={daily === n} onClick={() => setDaily(n)}>{n}</Chip>)}
         </Chips>
+        {!wrong && <p className="mt-5 text-base" aria-live="polite">On a full day, like {like.join(", ")}{daily > 3 ? " and so on" : ""}.</p>}
       </Ask>
     );
   }
@@ -225,6 +279,7 @@ function Questions({ details, data, resumeId, name, asked }: { details: Details;
         weeklyLimit: Math.max(rules.weeklyLimit, Math.min(data.settings.maxWeeklyLimit, daily * 7)),
         startTime: hours[0],
         endTime: hours[1],
+        weekdaysOnly: weekdays,
         safeMode: test,
       });
       await activate.mutateAsync({ consent: true });
@@ -262,7 +317,8 @@ function Questions({ details, data, resumeId, name, asked }: { details: Details;
   );
 }
 
-function DetailAsk({ frame, ask, value, busy, onSave, onSkip }: {
+function DetailAsk({ id, frame, ask, value, busy, onSave, onSkip }: {
+  id: string;
   frame: Omit<React.ComponentProps<typeof Ask>, "title">;
   ask: (typeof ASKS)[string];
   value: string;
@@ -271,6 +327,7 @@ function DetailAsk({ frame, ask, value, busy, onSave, onSkip }: {
   /** Left out when sending can't work without the answer. */
   onSkip?: () => void;
 }) {
+  const voice = id in VOICE_ASKS ? (id as VoiceAsk) : undefined;
   const [text, setText] = useState(value && !ask.choices?.includes(value) ? value : "");
   return (
     <Ask
@@ -290,26 +347,28 @@ function DetailAsk({ frame, ask, value, busy, onSave, onSkip }: {
           <Chips label={ask.title}>
             {ask.choices.map((choice, i) => <Chip key={choice} at={i} on={value === choice} onClick={() => !busy && onSave(choice)}>{choice}</Chip>)}
           </Chips>
-          <AddOwn label={ask.placeholder ?? "Something else"} placeholder={ask.placeholder ?? ""} max={60} onAdd={([first]) => !busy && onSave(first)} />
+          <AddOwn ask={voice} label={ask.placeholder ?? "Something else"} placeholder={ask.placeholder ?? ""} max={60} onAdd={([first]) => !busy && onSave(first)} />
         </>
       ) : (
         <form
           id="detail"
+          className="max-w-md"
           onSubmit={event => {
             event.preventDefault();
             if (text.trim()) onSave(text.trim());
           }}
         >
-          <input
+          <SayInput
+            ask={voice}
             aria-label={ask.title}
             type={ask.type ?? "text"}
             autoComplete={ask.type === "tel" ? "tel" : "address-level2"}
             placeholder={ask.placeholder}
             maxLength={60}
             value={text}
-            onChange={event => setText(event.target.value)}
+            onText={setText}
             enterKeyHint="next"
-            className="h-14 w-full max-w-md rounded-full border-0 bg-white px-6 text-lg text-coal placeholder:text-[#5A6B63]"
+            className="h-14 w-full rounded-full border-0 bg-white px-6 text-lg text-coal placeholder:text-[#5A6B63]"
           />
         </form>
       )}
