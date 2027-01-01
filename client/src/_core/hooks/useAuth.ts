@@ -1,6 +1,5 @@
-import { signOut } from "firebase/auth";
 import { useCallback } from "react";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { signOutOfFirebase } from "@/lib/firebase";
 import { trpc } from "@/lib/trpc";
 
 /**
@@ -14,8 +13,7 @@ export function useAuth() {
   });
 
   const logout = useCallback(async () => {
-    const auth = getFirebaseAuth();
-    if (auth) await signOut(auth);
+    await signOutOfFirebase();
     // A full load drops every cached record of the previous account.
     window.location.href = "/";
   }, []);

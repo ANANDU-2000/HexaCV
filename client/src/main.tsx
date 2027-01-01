@@ -5,8 +5,8 @@ import { httpBatchLink } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
-import { onAuthStateChanged } from "firebase/auth";
-import { getFirebaseAuth, getIdToken } from "./lib/firebase";
+import { getIdToken, watchAuth } from "./lib/firebase";
+import { preloadPage } from "./lib/publicPages";
 import { getOrCreateDeviceUid, getOrCreateGuestSessionId } from "./lib/guestSession";
 import { installClientErrorReporter } from "./lib/runtimeErrorReporter";
 import "./index.css";
@@ -66,17 +66,14 @@ if (typeof window !== "undefined" && "serviceWorker" in navigator) {
 const queryClient = new QueryClient();
 
 // Signing in, out or switching accounts must not leave another session's data.
-const auth = getFirebaseAuth();
-if (auth) {
-  let knownUid: string | null | undefined;
-  onAuthStateChanged(auth, user => {
-    const uid = user?.uid ?? null;
-    if (knownUid !== undefined && uid !== knownUid) {
-      void queryClient.resetQueries();
-    }
-    knownUid = uid;
-  });
-}
+let knownUid: string | null | undefined;
+watchAuth(user => {
+  const uid = user?.uid ?? null;
+  if (knownUid !== undefined && uid !== knownUid) {
+    void queryClient.resetQueries();
+  }
+  knownUid = uid;
+});
 
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
@@ -138,10 +135,16 @@ const trpcClient = trpc.createClient({
   ],
 });
 
-createRoot(document.getElementById("root")!).render(
-  <trpc.Provider client={trpcClient} queryClient={queryClient}>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </trpc.Provider>
-);
+function start() {
+  createRoot(document.getElementById("root")!).render(
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </trpc.Provider>
+  );
+}
+
+// The prebuilt HTML stays on screen until the code for this page has arrived.
+// If it cannot be fetched, start anyway and let the page show its error.
+void preloadPage(window.location.pathname).then(start, start);

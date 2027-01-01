@@ -8,6 +8,18 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./shared/layout/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Landing from "./pages/Landing";
+import {
+  ComparisonPage,
+  Contact,
+  CookiePolicy,
+  Market,
+  Pricing,
+  Privacy,
+  Refund,
+  ResumeExampleLanding,
+  SeoPage,
+  Terms,
+} from "./lib/publicPages";
 const ResumeBuilder = lazy(() => import("./pages/ResumeBuilder"));
 const Targeting = lazy(() => import("./pages/Targeting"));
 const ParseReview = lazy(() => import("./pages/ParseReview"));
@@ -15,17 +27,9 @@ const ParseReview = lazy(() => import("./pages/ParseReview"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
-import Terms from "./pages/Terms";
-import Privacy from "./pages/Privacy";
-import Refund from "./pages/Refund";
 const PaymentFailed = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentFailed })));
 const PaymentSuccess = lazy(() => import("./pages/BillingResult").then(m => ({ default: m.PaymentSuccess })));
-import CookiePolicy from "./pages/Cookie";
-import Contact from "./pages/Contact";
-import Pricing from "./pages/Pricing";
-import ResumeExampleLanding from "./pages/ResumeExampleLanding";
 const Jobs = lazy(() => import("./pages/Jobs"));
-import Market from "./pages/Market";
 const SavedJobs = lazy(() => import("./pages/SavedJobs"));
 const HiringPosts = lazy(() => import("./pages/HiringPosts"));
 const CareerProfilePage = lazy(() => import("./pages/CareerProfilePage"));
@@ -40,8 +44,6 @@ const Recommended = lazy(() => import("./pages/Recommended"));
 const CareerGaps = lazy(() => import("./pages/CareerGaps"));
 const InterviewStudio = lazy(() => import("./pages/InterviewStudio"));
 const Assistant = lazy(() => import("./pages/Assistant"));
-import SeoPage from "./pages/SeoPage";
-import ComparisonPage from "./pages/ComparisonPage";
 import { COMPARISONS } from "./lib/comparisons";
 import { SEO_PAGES } from "./lib/marketing";
 const Onboarding = lazy(() => import("./pages/Onboarding"));
@@ -50,7 +52,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 function Loading() {
   return (
     <div role="status" className="grid min-h-[60vh] place-items-center">
-      <span className="sr-only">Loading…</span>
+      <span className="sr-only">Loadingï¿½</span>
       <LoadingMark />
     </div>
   );

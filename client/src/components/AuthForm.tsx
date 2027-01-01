@@ -17,7 +17,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { useResumeStorage } from "@/_core/hooks/useResumeStorage";
 import { guestHref, postLoginHref } from "@/const";
 import { track } from "@/lib/analytics";
-import { getFirebaseAuth, isAuthConfigured } from "@/lib/firebase";
+import { isAuthConfigured, loadFirebaseAuth } from "@/lib/firebase";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -120,14 +120,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   }, [isAuthenticated]);
 
   const run = async (action: (auth: Auth) => Promise<void>) => {
-    const auth = getFirebaseAuth();
-    if (!auth) {
+    if (!isAuthConfigured) {
       toast.error("Sign-in is not set up on this site. You can continue as guest.");
       return;
     }
     setBusy(true);
     try {
-      await action(auth);
+      // Already fetched when the page opened, so the Google popup is not held back.
+      const auth = await loadFirebaseAuth();
+      if (auth) await action(auth);
     } catch (error) {
       const message = messageFor(error);
       if (message) toast.error(message);

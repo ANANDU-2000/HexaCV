@@ -266,9 +266,10 @@ async function main(): Promise<void> {
     logLevel: "error",
   });
   try {
-    const { render } = (await server.ssrLoadModule(
+    const { render, preloadPublicPages } = (await server.ssrLoadModule(
       "/client/src/prerender-entry.tsx"
-    )) as { render: (url: string) => string };
+    )) as { render: (url: string) => string; preloadPublicPages: () => Promise<void> };
+    await preloadPublicPages();
 
     const routes = buildRouteList(
       (await server.ssrLoadModule("/client/src/lib/marketing.ts")) as Marketing,
