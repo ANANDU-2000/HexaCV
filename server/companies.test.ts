@@ -114,6 +114,11 @@ describe("the company list", () => {
     expect(rows.map(r => [r.name.slice(0, 9), r.region, r.open])).toEqual([["Park Labs", "Kerala", 2], ["Big", "India", 1], ["Big", "Gulf", 1]]);
   });
 
+  it("puts a national employer with one Kochi job under India", () => {
+    const pune = { company: "Paytm", cities: ["Pune"], location: "Pune" } as Partial<IndexEntry>;
+    expect(companiesOf([entry({ id: "1", company: "Paytm" }), entry({ id: "2", ...pune }), entry({ id: "3", ...pune })], true)[0].region).toBe("India");
+  });
+
   it("says how an application reaches them, and never that Hexa fills forms while that is off", () => {
     const form = entry({ applyUrl: "https://boards.greenhouse.io/acme/jobs/1" });
     expect(companiesOf([form], true)[0].way).toBe("fills");
