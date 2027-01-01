@@ -1,6 +1,7 @@
 /** What the person can do and wants. Only they change it. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import DashboardLayout from "@/components/DashboardLayout";
+import Details from "@/components/automation/Details";
 import { SignInPrompt, ToggleChip, selectClass } from "@/components/jobs/parts";
 import { trpc } from "@/lib/trpc";
 import { PageHead, Section } from "@/shared/layout/AppPage";
@@ -272,6 +273,27 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
   );
 }
 
+/** The same details the setup questions save, all in one place to change. */
+function FormDetails() {
+  const utils = trpc.useUtils();
+  const query = trpc.cloudApply.myDetails.useQuery(undefined, { refetchOnWindowFocus: false });
+  const save = trpc.cloudApply.details.useMutation({
+    onSuccess: () => {
+      void utils.cloudApply.invalidate();
+      toast.success("Details saved.");
+    },
+    onError: error => toast.error(error.message),
+  });
+  if (!query.data) return query.isError ? <p className="mt-8 text-sm">Your form details didn't load. Refresh to try again.</p> : null;
+  return (
+    <div className="mt-10">
+      <Section title="For company forms" note="Read from your CV where it says. Used on forms, and in emails when an employer asks.">
+        <Details saved={query.data} saving={save.isPending} hide={["experience"]} onSave={details => save.mutate({ details })} />
+      </Section>
+    </div>
+  );
+}
+
 export default function CareerProfilePage() {
   const { user } = useAuth();
   const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
@@ -279,11 +301,11 @@ export default function CareerProfilePage() {
   return (
     <DashboardLayout>
       <div>
-        <PageHead title="Career profile" intro="Used to compare jobs with what you can do. Only you change it." />
+        <PageHead title="My details" intro="Used to compare jobs with what you can do. Only you change it." />
         {!user && <div className="mt-8"><SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." /></div>}
         {user && profile.isLoading && <Skeleton className="mt-8 h-96" />}
         {profile.isError && <p className="text-sm">{profile.error.message}</p>}
-        {user && profile.data && <ProfileForm initial={profile.data} />}
+        {user && profile.data && <><ProfileForm initial={profile.data} /><FormDetails /></>}
       </div>
     </DashboardLayout>
   );

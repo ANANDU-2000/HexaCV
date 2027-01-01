@@ -15,9 +15,12 @@ import { cvProblem, cvSections } from "../automation/prepare";
 import { listItems } from "../automation/queue";
 import { chargeSend } from "../automation/sendCredits";
 import { usage } from "../automation/usage";
+import { getDetails } from "../applications/mainCv";
+import { detailsFrom } from "@shared/details";
 import { getPass, sendRoom } from "../billing/plans";
 import { cvFileName, renderCvPdf } from "../cv/pdf";
 import * as db from "../db";
+import { getProfile, saveProfile } from "../jobs/profile";
 import { getJob } from "../jobs/search";
 import { getStore } from "../store";
 import { cloudKey, runInCloud, type Driver, type RunResult } from "./browser";
@@ -105,7 +108,8 @@ export async function allowance(userId: string, now = new Date()) {
 
 export async function cloudState(userId: string, now = new Date()) {
   const [settings, person, room] = await Promise.all([getCloudSettings(), getPerson(userId, now), allowance(userId, now)]);
-  return { available: settings.enabled && !!cloudKey(), consented: !!person.consentAt, details: person.details ?? {}, ...room };
+  const details = await getDetails(userId);
+  return { available: settings.enabled && !!cloudKey(), consented: !!person.consentAt, details, ...room };
 }
 
 export async function consent(userId: string, now = new Date()) {
@@ -122,10 +126,24 @@ export async function saveAnswers(userId: string, answers: CloudAnswer[], now = 
   await savePerson({ ...person, answers: Array.from(next.values()).slice(-100) });
 }
 
+/** Changes only the answers given; an empty one is taken away. */
 export async function saveDetails(userId: string, input: Record<string, string>, now = new Date()) {
-  const details: Record<string, string> = {};
-  for (const { id } of DETAIL_FIELDS) if (input[id]?.trim()) details[id] = input[id].trim().slice(0, 300);
-  await savePerson({ ...(await getPerson(userId, now)), details });
+  const blank = await getPerson(userId, now);
+  // A form being filled at the same time writes here too.
+  await getStore().transaction(async tx => {
+    const person = (await tx.get<Person>(PEOPLE, userId)) ?? blank;
+    const details = { ...person.details };
+    for (const { id } of DETAIL_FIELDS) {
+      const value = input[id]?.trim().slice(0, 300);
+      if (value) details[id] = value;
+      else if (value === "") delete details[id];
+    }
+    tx.set(PEOPLE, userId, { ...person, details });
+  });
+  // Matching and forms go by the same years.
+  const years = Math.floor(parseFloat(input.experience ?? ""));
+  const profile = await getProfile(userId);
+  if (years >= 0 && years <= 50 && years !== profile.yearsExperience) await saveProfile(userId, { ...profile, yearsExperience: years });
 }
 
 /** What the person set up once wins over what the CV says. */
@@ -228,6 +246,7 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   const problem = cvProblem(app);
   if (problem) refuse(problem);
   const cv = renderCvPdf(cvSections(app), app.templateId);
+  const details = detailsFrom(cvSections(app), person.details ?? {}, (await getProfile(userId)).yearsExperience);
   await reserve(userId, settings, now);
 
   const id = recordId(applicationId);
@@ -246,8 +265,8 @@ export async function runCloudApply(userId: string, applicationId: string, submi
   let result: RunResult;
   try {
     if (submit) await getStore().set(RECORDS, id, record("sending", { cvAttached: true }));
-    result = await drive({ url, cv, fileName: cvFileName(cvSections(app), app.job.company), profile: withDetails(profileFrom(app), person.details ?? {}), answers: person.answers, submit,
-      details: DETAIL_FIELDS.filter(f => person.details?.[f.id]).map(f => ({ match: f.match.source, value: person.details![f.id] })),
+    result = await drive({ url, cv, fileName: cvFileName(cvSections(app), app.job.company), profile: withDetails(profileFrom(app), details), answers: person.answers, submit,
+      details: DETAIL_FIELDS.filter(f => details[f.id]).map(f => ({ match: f.match.source, value: details[f.id] })),
     });
   } catch (error) {
     await release(userId, Math.round((Date.now() - started) / 1000), "failed", now);

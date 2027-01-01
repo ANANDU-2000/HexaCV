@@ -14,13 +14,13 @@ import { templateOf } from "@shared/cvTemplates";
 import { extractSkills } from "@shared/skills";
 import { protectedProcedure, router } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
-import { getRule } from "../automation/access";
 import * as db from "../db";
 import { safeApplyUrl } from "../jobs/normalize";
 import { isEffectivelyPaid } from "../billing/plans";
 import { jobSkills } from "./draft";
 import { writeDraft } from "./draftService";
 import { composeEmail } from "./email";
+import { getDetails, mainResume } from "./mainCv";
 import {
   ApplicationError,
   createApplication,
@@ -51,11 +51,8 @@ async function run<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The CV to start from: the one chosen for Auto Apply, else the latest. */
 async function mainResumeId(userId: string): Promise<string> {
-  const [rule, resumes] = await Promise.all([getRule(userId), db.listResumes(userId)]);
-  // The list comes newest first.
-  const id = (resumes.find(r => r.id === rule.resumeId) ?? resumes[0])?.id;
+  const id = (await mainResume(userId))?.id;
   if (!id) throw new ApplicationError("PRECONDITION_FAILED", "Add your CV first.");
   return id;
 }
@@ -148,6 +145,7 @@ export const applicationsRouter = router({
       const email = await composeEmail(tailored, {
         useAi: !!app.draftedAt && !isAiPaused(),
         opts: { userId, planTier: paid ? "paid" : "free", applicationId: app.id },
+        details: await getDetails(userId),
       });
       return view(await patchApplication(userId, app.id, current => ({ email: replaceable(current) ? email : current.email })));
     })

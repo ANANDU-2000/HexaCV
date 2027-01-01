@@ -3,6 +3,7 @@ import { z } from "zod";
 import { formUrl } from "@shared/cloudApply";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { ApplicationError, getApplication } from "../applications/store";
+import { getDetails } from "../applications/mainCv";
 import { getJob } from "../jobs/search";
 import { cloudKey } from "./browser";
 import {
@@ -40,6 +41,8 @@ export const cloudApplyRouter = router({
     })
   ),
   consent: protectedProcedure.mutation(({ ctx }) => consent(ctx.user.id)),
+  /** Set up once; forms and emails are filled from it. */
+  myDetails: protectedProcedure.query(({ ctx }) => getDetails(ctx.user.id)),
   details: protectedProcedure
     .input(z.object({ details: z.record(z.string().max(30), z.string().max(300)) }))
     .mutation(({ ctx, input }) => saveDetails(ctx.user.id, input.details)),

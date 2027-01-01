@@ -1,44 +1,34 @@
-/** Which parts of setting up Auto Apply are done, from what is actually saved. */
-export type StepId = "cv" | "roles" | "gmail" | "limits" | "activate";
+/** What setting up still needs, from what is actually saved. */
+import { missingDetails, type Details } from "@shared/details";
 
-type State = {
-  rule: { confirmedAt: string | null; resumeId: string; status: string };
-  gmail: { status: string };
-};
+type Rule = { confirmedAt: string | null; status: string };
 
-export function setupSteps({ rule, gmail }: State, hasCv: boolean): { id: StepId; title: string; done: boolean }[] {
-  return [
-    { id: "cv", title: "Your CV", done: hasCv },
-    { id: "roles", title: "Roles and places", done: hasCv && !!rule.confirmedAt },
-    { id: "gmail", title: "Connect Gmail", done: gmail.status === "connected" },
-    // Saving the limits is what records the CV to start from.
-    { id: "limits", title: "Limits and hours", done: !!rule.resumeId },
-    { id: "activate", title: "Turn it on", done: rule.status !== "off" },
-  ];
+export type Left = string;
+
+/**
+ * The questions left after the first ones, in order: details the CV didn't have,
+ * then Gmail, times and one clear yes. Without a pass nothing can be sent, so
+ * Gmail isn't asked for.
+ */
+export function stepsLeft({ details, rule, allowed, gmail }: {
+  details: Details;
+  rule: Pick<Rule, "status">;
+  allowed: boolean;
+  gmail: { status: string; available: boolean };
+}, skipped: string[] = []): Left[] {
+  const asks = missingDetails(details).map(f => f.id);
+  const sending =
+    rule.status !== "off"
+      ? []
+      : !allowed
+        ? ["pass"]
+        : gmail.status === "connected"
+          ? ["times", "start"]
+          : gmail.available
+            ? skipped.includes("gmail") ? [] : ["gmail", "times", "start"]
+            : [];
+  return [...asks.filter(id => !skipped.includes(id)), ...sending];
 }
 
-/** The first thing everything else depends on that isn't filled in yet. */
-export function missingBasic(hasCv: boolean, profile: { skills: string[]; targetRoles: string[] }) {
-  if (!hasCv) {
-    return {
-      id: "cv" as const,
-      title: "Add your CV",
-      body: "Applications are tailored from it. Upload the one you have, or write one here.",
-      href: "/builder/upload",
-      action: "Upload a CV",
-    };
-  }
-  if (!profile.skills.length || !profile.targetRoles.length) {
-    return {
-      id: "profile" as const,
-      title: "Complete your career profile",
-      body: "Your roles and skills decide which jobs are shown first and what counts as a gap.",
-      href: "/profile",
-      action: "Open career profile",
-    };
-  }
-  return null;
-}
-
-/** Where setup goes on: the questions first, then Gmail, limits and turning it on. */
-export const setupHref = (rule: { confirmedAt: string | null }) => (rule.confirmedAt ? "/auto-apply" : "/onboarding");
+/** Where setup goes on, or its settings once it is done. */
+export const setupHref = (rule: Rule) => (rule.status !== "off" ? "/auto-apply" : rule.confirmedAt ? "/onboarding?step=more" : "/onboarding");

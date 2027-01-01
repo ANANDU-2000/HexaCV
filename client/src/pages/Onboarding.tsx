@@ -1,11 +1,12 @@
 /**
  * The first visit. Hexa asks one thing at a time: the CV, whether it was read
- * right, the jobs wanted and the places. Then the matching jobs, to swipe.
- * Nobody needs an account before the last question, and nothing is sent from here.
+ * right, the jobs wanted and the places. Nobody needs an account before that.
+ * Then, once, what is left for applying: see SetupMore.
  */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
 import { AddOwn, Ask, BigButton, BigLink, Chip, Chips, quiet } from "@/components/home/Ask";
+import SetupMore from "@/components/home/SetupMore";
 import { Hexa } from "@/components/landing/Characters";
 import { getLoginUrl } from "@/const";
 import { clearEntryDraft, createDraftId, loadEntryDraft, saveEntryDraft, summarizeParsed, type EntryDraft } from "@/lib/entryDraft";
@@ -40,7 +41,10 @@ export default function Onboarding() {
   const { user, loading } = useAuth();
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
-  const asked = new URLSearchParams(useSearch()).get("step") as Step | null;
+  const params = new URLSearchParams(useSearch());
+  // Google comes back with its own words in the address, and no step.
+  const more = params.get("step") === "more" || params.has("ticket") || params.has("gmail");
+  const asked = params.get("step") as Step | null;
 
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
   const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
@@ -60,6 +64,8 @@ export default function Onboarding() {
   const fileInput = useRef<HTMLInputElement>(null);
   /** Answered before this account was open. */
   const asGuest = useRef(!!draft);
+  /** Setting up for the first time, so there is more to ask after the jobs are found. */
+  const [firstTime, setFirstTime] = useState(false);
 
   useEffect(() => {
     document.title = "Get started | HexaCV";
@@ -88,7 +94,10 @@ export default function Onboarding() {
     setFailed(false);
     try {
       if (draft?.parsed) await saveCv(draft.parsed);
-      const saved = await utils.profile.get.fetch();
+      const [saved, before] = await Promise.all([utils.profile.get.fetch(), utils.automation.overview.fetch().catch(() => null)]);
+      // Going back to change a city doesn't end the setup early.
+      const first = firstTime || !before?.rule.confirmedAt;
+      setFirstTime(first);
       await saveProfile.mutateAsync(profileWith(last, saved, asGuest.current));
       await confirmProfile.mutateAsync();
       await Promise.all([utils.profile.invalidate(), utils.automation.invalidate(), utils.jobs.invalidate()]);
@@ -101,9 +110,12 @@ export default function Onboarding() {
         setSaving(false);
         return go("none", true);
       }
+      setAnswers({ ...last, ready: false });
+      // This page may be gone before that is kept; kept as ready, they would be saved again next time.
       keepAnswers(null);
-      navigate("/jobs?show=fits", { replace: true });
-      if (open) toast(`${open} open ${open === 1 ? "job fits" : "jobs fit"} you. Swipe right for yes.`, { id: "pick", position: "top-center", duration: 6000 });
+      setSaving(false);
+      navigate(first ? "/onboarding?step=more" : "/jobs?show=fits", { replace: true });
+      if (open) toast(`${open} open ${open === 1 ? "job fits" : "jobs fit"} you. ${first ? "A few quick questions first." : "Swipe right for yes."}`, { id: "pick", position: "top-center", duration: 6000 });
     } catch {
       setSaving(false);
       setFailed(true);
@@ -218,6 +230,8 @@ export default function Onboarding() {
     );
   }
 
+  if (user && more && resumes.data?.[0]) return <SetupMore resumeId={resumes.data[0].id} name={answers?.name || firstName(user.name)} />;
+
   if (failed && answers) {
     return (
       <Ask {...frame} id="failed" onBack={() => setFailed(false)} title="That didn't save" hint="Your answers are still here. Check the internet and try again." foot={<BigButton onClick={() => void finish(answers)}>Try again</BigButton>} />
@@ -246,7 +260,7 @@ export default function Onboarding() {
               <BigButton onClick={() => go("roles")}>Add another job name</BigButton>
             )}
             {(addCity || answers.cities.length > 0) && <button type="button" className={quiet} onClick={() => go("roles")}>Add another job name</button>}
-            <Link href="/jobs" className={quiet}>Show me close ones</Link>
+            {firstTime ? <button type="button" className={quiet} onClick={() => navigate("/onboarding?step=more")}>Go on anyway</button> : <Link href="/jobs" className={quiet}>Show me close ones</Link>}
           </>
         }
       >

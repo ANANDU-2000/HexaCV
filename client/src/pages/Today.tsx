@@ -12,6 +12,7 @@ import { firstName as nameOf } from "@/lib/firstVisit";
 import { asShow, homeLog, type Show } from "@/lib/homeLog";
 import { jobDomain } from "@shared/brand";
 import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
+import { setupHref } from "@/lib/setup";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -44,16 +45,17 @@ const plain = "inline-flex min-h-12 items-center justify-center rounded-full px-
 function NextThing({ name, data, hasCv }: { name: string; data: Overview; hasCv: boolean }) {
   const jobs = data.review.toPick;
   const kept = data.review.suitable - jobs;
+  const on = setupHref(data.rule);
   const [title, words, main, other]: [string, string, [string, string], [string, string]?] =
     !hasCv
       ? ["Give me your CV.", "I read it once and find open jobs that fit you.", ["/onboarding", "Start with my CV"]]
       : !data.rule.confirmedAt
         ? ["A few quick questions.", "Tell me the job and the places you want. Then I show you what fits.", ["/onboarding", "Answer them"]]
         : jobs
-          ? [`${jobs} open ${jobs === 1 ? "job fits" : "jobs fit"} you.`, "Swipe right for yes. Nothing is sent until you turn Auto Apply on.", ["/jobs?show=fits", "Look at my jobs"], ["/auto-apply", "Turn on Auto Apply"]]
+          ? [`${jobs} open ${jobs === 1 ? "job fits" : "jobs fit"} you.`, "Swipe right for yes. Nothing is sent until you turn Auto Apply on.", ["/jobs?show=fits", "Look at my jobs"], [on, "Turn on Auto Apply"]]
           : kept > 0
-            ? [`You kept ${kept} ${kept === 1 ? "job" : "jobs"}.`, "Hexa can send your CV to the ones that take email, from your Gmail.", ["/auto-apply", "Turn on Auto Apply"], ["/onboarding?step=roles", "Change my answers"]]
-            : ["Nothing new fits you right now.", "More places or more job names will show more.", ["/onboarding?step=roles", "Change my answers"], ["/auto-apply", "Turn on Auto Apply"]];
+            ? [`You kept ${kept} ${kept === 1 ? "job" : "jobs"}.`, "Hexa can send your CV to the ones that take email, from your Gmail.", [on, "Turn on Auto Apply"], ["/onboarding?step=roles", "Change my answers"]]
+            : ["Nothing new fits you right now.", "More places or more job names will show more.", ["/onboarding?step=roles", "Change my answers"], [on, "Turn on Auto Apply"]];
   return (
     <section className="grid min-h-[min(26rem,62dvh)] grid-rows-[1fr_auto] gap-5 rounded-3xl bg-loud p-5 text-white sm:min-h-0 sm:grid-cols-[minmax(0,1fr)_12rem] sm:grid-rows-1 sm:items-center sm:p-8">
       <Hexa mood={jobs && data.rule.confirmedAt ? "sending" : "happy"} className="mx-auto h-full max-h-52 min-h-28 w-auto sm:order-2 sm:max-h-60" />
