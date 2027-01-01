@@ -29,12 +29,27 @@ export default function Overview() {
     return { from: first.toISOString(), to: last.toISOString() };
   }, [range, start, end]);
 
+  const alerts = (trpc.admin.health.useQuery().data ?? []).filter(check => check.state !== "ok");
   const query = trpc.admin.overview.useQuery(input!, { enabled: Boolean(input) });
   const data = query.data;
   const top = data?.funnel[0]?.users ?? 0;
 
   return (
     <div className="space-y-5">
+      {alerts.length > 0 && (
+        <section aria-label="Needs attention" className="hx-card border border-border-subtle bg-card p-4">
+          <h2 className="text-sm font-semibold text-foreground">Needs attention ({alerts.length})</h2>
+          <ul className="mt-2 space-y-1">
+            {alerts.map(alert => (
+              <li key={alert.name} className="text-[13px] text-muted-foreground">
+                <span className={`font-semibold ${alert.state === "fail" ? "text-destructive" : "text-foreground"}`}>{alert.name}: </span>
+                {alert.detail}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Apple segmented pill control */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div

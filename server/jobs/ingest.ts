@@ -27,6 +27,8 @@ const WRITE_CONCURRENCY = 20;
 const LOCK_MS = 15 * 60_000;
 /** Company sites read in one run to check a contact address. */
 const SITES_PER_RUN = 25;
+/** Searches have request limits, so pressing Refresh again does not repeat one this soon. */
+const SEARCH_REPEAT_MS = 6 * 60 * 60_000;
 /** The hourly function stops at 9 minutes: no new source starts late, so there is time to save. */
 const FETCH_BUDGET_MS = 6 * 60_000;
 
@@ -161,6 +163,7 @@ async function run(options: IngestOptions): Promise<IngestResult> {
       continue;
     }
     if (!options.force && !isDue(source, settings, now)) continue;
+    if (options.force && isSearchSource(source.type) && source.lastRunAt && now.getTime() - Date.parse(source.lastRunAt) < SEARCH_REPEAT_MS) continue;
     // Left due, so the next run takes it first among the ones still waiting.
     if (result.ran && Date.now() - started >= (options.budgetMs ?? FETCH_BUDGET_MS)) continue;
 
