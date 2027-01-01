@@ -153,7 +153,9 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     if (!enabled.has(entry.sourceId)) close(entry);
   }
 
-  for (const source of sources) {
+  // Longest waiting first, so runs cut short by the time budget still reach every source.
+  const waiting = [...sources].sort((a, b) => (a.lastRunAt ?? "").localeCompare(b.lastRunAt ?? ""));
+  for (const source of waiting) {
     if (!source.enabled) {
       if (source.jobCount) await saveSource({ ...source, jobCount: 0 });
       continue;

@@ -235,7 +235,8 @@ export const jobSourcesRouter = router({
 
   /** Runs every enabled source now. Also applies removed or disabled sources. */
   refresh: adminProcedure.mutation(async () => {
-    const result = await runIngestion({ force: true });
+    // The web request is cut off at 120 seconds, so one press reads only a batch.
+    const result = await runIngestion({ force: true, budgetMs: 50_000 });
     if (!result) throw new TRPCError({ code: "CONFLICT", message: "A refresh is already running." });
     return result;
   }),
