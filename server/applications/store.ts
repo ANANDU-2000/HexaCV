@@ -199,6 +199,7 @@ export async function listApplications(userId: string): Promise<ApplicationSumma
       updatedAt,
       title: job.title,
       company: job.company,
+      location: job.location,
       cv: resumeTitle,
       fitted: !!draftedAt,
       subject: email?.subject ?? null,

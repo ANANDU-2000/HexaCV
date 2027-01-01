@@ -70,14 +70,18 @@ export function CvPdf({ resume, className }: { resume: Resume; className?: strin
 }
 
 /** The CV as it goes with one application. */
-export function ApplicationPdf({ id }: { id: string }) {
+export function ApplicationPdf({ id, small }: { id: string; small?: boolean }) {
   const utils = trpc.useUtils();
   const [busy, run] = useDownload(async () => {
     const { application: app, skills } = await utils.applications.get.fetch({ id });
     const sections = applyChanges(app.sections, app.changes, skills.matched);
     return { sections, templateId: app.templateId, name: applicationPdfName(app, sections) };
   });
-  return (
+  return small ? (
+    <button type="button" disabled={busy} onClick={run} className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-primary disabled:opacity-50">
+      <Download className="size-4" aria-hidden /> PDF
+    </button>
+  ) : (
     <Button type="button" variant="outline" className="h-11" loading={busy} onClick={run}>
       <Download className="size-4" aria-hidden /> CV PDF
     </Button>

@@ -116,6 +116,7 @@ export type ApplicationSummary = Pick<
 > & {
   title: string;
   company: string;
+  location?: string;
   /** The CV it was started from, whether it was fitted to this job, and the email's subject. */
   cv?: string;
   fitted?: boolean;
