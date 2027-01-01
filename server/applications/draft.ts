@@ -227,7 +227,7 @@ export async function checkDraft(app: Application, changes: ResumeChange[], lett
   if (!lines.length) return { changes, coverLetter: letter, reviewed: true };
   let rejected: Set<string>;
   try {
-    const facts = `Applying for: ${app.job.title} at ${app.job.company}\n${resumeText(mergeContent(app.sections))}`;
+    const facts = `${resumeText(mergeContent(app.sections)).slice(0, 8700)}\nApplying for: ${app.job.title} at ${app.job.company}`;
     const review = await reviewLines(lines, facts, opts, 25_000);
     rejected = new Set(
       review.findings

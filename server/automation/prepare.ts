@@ -5,7 +5,7 @@ import { asksOwnDetails } from "@shared/applyAsks";
 import { composeEmail } from "../applications/email";
 import { getDetails } from "../applications/mainCv";
 import { jobSkills } from "../applications/draft";
-import { writeDraft } from "../applications/draftService";
+import { writeQuickDraft } from "../applications/quickDraft";
 import {
   ApplicationError,
   createApplication,
@@ -42,9 +42,9 @@ export type PrepareDeps = {
 
 export const livePrepare: PrepareDeps = {
   // Auto Apply is paid for in sends, used only when Gmail accepts an email, not in credits.
-  draft: (userId, id) => writeDraft(userId, id, [], { chargeCredit: false }),
+  draft: writeQuickDraft,
   compose: async (userId, app, instructions) =>
-    composeEmail(app, { instructions, useAi: true, details: await getDetails(userId), opts: { userId, planTier: "paid", applicationId: app.id } }),
+    composeEmail(app, { instructions, useAi: true, orFail: true, details: await getDetails(userId), opts: { userId, planTier: "paid", applicationId: app.id } }),
 };
 
 /** The CV as it would be attached right now. */

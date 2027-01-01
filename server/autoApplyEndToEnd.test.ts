@@ -188,8 +188,12 @@ describe("email Auto Apply with a paid pass, end to end", () => {
     const [item] = await listItems(USER);
     expect(item).toMatchObject({ status: "scheduled", to: "careers@kochisoftworks.in", test: false, company: "Kochi Softworks" });
     expect(item.why.join(" ")).toMatch(/React Developer/);
-    expect(aiCalls).toEqual(expect.arrayContaining(["application_draft", "email_body"]));
+    expect(aiCalls).toEqual(expect.arrayContaining(["email_body", "cv_review"]));
+    // Bullets and a cover letter that wouldn't be sent aren't paid for.
+    expect(aiCalls).not.toContain("application_draft");
+    expect(aiCalls).not.toContain("cover_letter_generator");
     const app = await getApplication(USER, item.applicationId!);
+    expect(app.draftedAt).toBeTruthy();
     expect(app.email?.subject).toContain("React Developer");
     expect(app.email?.body).toContain("Zenith Labs");
     expect(app.delivery).toMatchObject({ status: "scheduled" });
