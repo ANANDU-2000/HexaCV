@@ -7,7 +7,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Confirm } from "@/shared/ui/confirm";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import type { JobSourceType } from "@shared/jobs";
+import { isSearchSource, type JobSourceType } from "@shared/jobs";
 import { Block, muted, Stat, State, Stats, Table, when } from "./parts";
 
 const STATE = {
@@ -23,9 +23,40 @@ const TYPE_LABEL = {
   ashby: "Ashby",
   smartrecruiters: "SmartRecruiters",
   jsearch: "JSearch",
+  adzuna: "Adzuna",
+  jooble: "Jooble",
   technopark: "Technopark",
   infopark: "Infopark",
 };
+
+function LatestJobs() {
+  const latest = trpc.jobSources.latest.useQuery();
+  return (
+    <State query={latest}>
+      {latest.data && (
+        <Block title="Latest jobs">
+          <p className="mb-3 text-sm text-muted-foreground">
+            {latest.data.newToday.toLocaleString("en-IN")} new in the last 24 hours. The newest {latest.data.jobs.length} are listed.
+          </p>
+          <Table
+            caption="Latest jobs"
+            head={["Job", "Company", "Place", "Apply", "Found"]}
+            rows={latest.data.jobs.map(job => ({
+              id: job.id,
+              cells: [
+                <a className="underline" href={`/jobs/${job.id}`}>{job.title}</a>,
+                job.company,
+                job.location,
+                job.byEmail ? "By email" : "Company site",
+                when(job.firstSeenAt),
+              ],
+            }))}
+          />
+        </Block>
+      )}
+    </State>
+  );
+}
 
 function Sources() {
   const utils = trpc.useUtils();
@@ -178,11 +209,13 @@ function Sources() {
               <option value="ashby">Ashby board</option>
               <option value="smartrecruiters">SmartRecruiters board</option>
               <option value="jsearch">JSearch query</option>
+              <option value="adzuna">Adzuna search</option>
+              <option value="jooble">Jooble search</option>
             </select>
             <Input
-              aria-label={type === "jsearch" ? "Search query" : "Board name"}
+              aria-label={isSearchSource(type) ? "Search query" : "Board name"}
               placeholder={
-                type === "jsearch"
+                isSearchSource(type)
                   ? "python developer jobs in Pune"
                   : "Board name from the careers URL"
               }
@@ -191,7 +224,7 @@ function Sources() {
               className="h-11 w-full sm:w-72"
               required
             />
-            {type !== "jsearch" && (
+            {!isSearchSource(type) && (
               <Input
                 aria-label="Company name"
                 placeholder="Company name"
@@ -220,7 +253,7 @@ function Sources() {
             rows={list.data.sources.map(source => {
               const name =
                 source.company ||
-                (source.type === "jsearch"
+                (isSearchSource(source.type)
                   ? source.token
                   : TYPE_LABEL[source.type]);
               return {
@@ -397,6 +430,7 @@ export default function Jobs() {
   return (
     <div>
       <Sources />
+      <LatestJobs />
       <Listings />
     </div>
   );

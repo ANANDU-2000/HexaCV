@@ -20,6 +20,7 @@ import { resumeSections } from "@shared/applications";
 import type { SendRules } from "@shared/automation";
 import { CITIES, type CareerProfile } from "@shared/jobs";
 import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
+import RoleSuggestions from "@/components/RoleSuggestions";
 import { Check, Minus, Plus, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -222,6 +223,7 @@ function RolesStep({ profile, cv, onDone }: { profile: CareerProfile; cv?: Resum
       <div className="space-y-2">
         <Label htmlFor="setup-roles">Roles you want (separate with commas)</Label>
         <Input id="setup-roles" className="h-11" placeholder="Frontend developer, Web developer" value={roles} onChange={e => setRoles(e.target.value)} />
+        <RoleSuggestions value={roles} onPick={setRoles} />
       </div>
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Cities you'd work in</legend>

@@ -9,7 +9,8 @@ import type { FetchDeps } from "./http";
 import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIndex";
 import { officialHiringPage, type OfficialDeps } from "../recipients/official";
 import { hashOf, minYearsOf, normalizeJob, type NormalizedJob } from "./normalize";
-import { PROVIDERS, isJSearchConfigured } from "./providers";
+import { PROVIDERS, isAdzunaConfigured, isJoobleConfigured, isJSearchConfigured } from "./providers";
+import { isSearchSource } from "@shared/jobs";
 import {
   getJobSettings,
   listSources,
@@ -57,7 +58,7 @@ async function inBatches<T>(items: T[], run: (item: T) => Promise<unknown>): Pro
 
 function isDue(source: JobSource, settings: JobSettings, now: Date): boolean {
   if (!source.lastRunAt) return true;
-  const hours = source.type === "jsearch" ? settings.searchIntervalHours : settings.intervalHours;
+  const hours = isSearchSource(source.type) ? settings.searchIntervalHours : settings.intervalHours;
   return now.getTime() - Date.parse(source.lastRunAt) >= hours * 3_600_000;
 }
 
@@ -86,9 +87,9 @@ async function closeJob(id: string, now: string): Promise<void> {
 
 /** Company boards win over search results that describe the same job. */
 function markDuplicates(entries: IndexEntry[]): IndexEntry[] {
-  const seen = new Set(entries.filter(e => e.source !== "jsearch").map(e => e.dedupeKey));
+  const seen = new Set(entries.filter(e => !isSearchSource(e.source)).map(e => e.dedupeKey));
   return entries.map(entry => {
-    if (entry.source !== "jsearch") return { ...entry, hidden: false };
+    if (!isSearchSource(entry.source)) return { ...entry, hidden: false };
     const hidden = seen.has(entry.dedupeKey);
     seen.add(entry.dedupeKey);
     return { ...entry, hidden };
@@ -170,6 +171,15 @@ async function run(options: IngestOptions): Promise<IngestResult> {
           : null;
       if (reason) {
         await saveSource({ ...source, lastStatus: "skipped", lastError: reason });
+        continue;
+      }
+    }
+
+    if (source.type === "adzuna" || source.type === "jooble") {
+      if (options.boardsOnly) continue;
+      if (!(source.type === "adzuna" ? isAdzunaConfigured() : isJoobleConfigured())) {
+        const name = source.type === "adzuna" ? "Adzuna ID and key" : "Jooble key";
+        await saveSource({ ...source, lastStatus: "skipped", lastError: `Add the ${name} to turn it on.` });
         continue;
       }
     }

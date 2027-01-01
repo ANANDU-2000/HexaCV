@@ -7,7 +7,7 @@ import { infopark, technopark } from "./parks";
 
 export type SourceRef = {
   type: JobSourceType;
-  /** Board token for Greenhouse and Lever; search query for JSearch. */
+  /** Board token for company boards; search words for JSearch and Adzuna. */
   token: string;
   company: string;
 };
@@ -297,12 +297,86 @@ const jsearch: JobProvider = {
   },
 };
 
+export function isAdzunaConfigured(): boolean {
+  return !!getConfigValue("ADZUNA_APP_ID") && !!getConfigValue("ADZUNA_APP_KEY");
+}
+
+/** Adzuna's India search. It returns a short description and a link back to Adzuna. */
+const adzuna: JobProvider = {
+  complete: false,
+  async fetchJobs(source, deps) {
+    if (!isAdzunaConfigured()) throw new SourceError("Adzuna is not configured (add its ID and key in Admin → Config & Keys)");
+    const params = new URLSearchParams({
+      app_id: getConfigValue("ADZUNA_APP_ID")!,
+      app_key: getConfigValue("ADZUNA_APP_KEY")!,
+      what: source.token,
+      results_per_page: "50",
+      max_days_old: "7",
+      sort_by: "date",
+    });
+    const body: any = await fetchJson(`https://api.adzuna.com/v1/api/jobs/in/search/1?${params}`, {}, deps);
+    if (!Array.isArray(body?.results)) throw new SourceError("Unexpected Adzuna response");
+    return {
+      requests: 1,
+      jobs: body.results.map((job: any): RawJob => ({
+        externalId: String(job.id ?? ""),
+        title: text(job.title).replace(/<[^>]+>/g, ""),
+        company: text(job.company?.display_name),
+        location: text(job.location?.display_name),
+        country: "IN",
+        descriptionText: text(job.description),
+        applyUrl: text(job.redirect_url),
+        postedAt: text(job.created) || null,
+        employmentType: text(job.contract_time).replace(/_/g, " ") || null,
+        publisher: "Adzuna",
+      })),
+    };
+  },
+};
+
+export function isJoobleConfigured(): boolean {
+  return !!getConfigValue("JOOBLE_API_KEY");
+}
+
+/** Jooble's search. The key allows 100 requests a day and is part of the address. */
+const jooble: JobProvider = {
+  complete: false,
+  async fetchJobs(source, deps) {
+    const key = getConfigValue("JOOBLE_API_KEY");
+    if (!key) throw new SourceError("Jooble is not configured (add its key in Admin → Config & Keys)");
+    const body: any = await fetchJson(
+      `https://jooble.org/api/${encodeURIComponent(key)}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keywords: source.token, location: "India" }) },
+      deps
+    );
+    if (!Array.isArray(body?.jobs)) throw new SourceError("Unexpected Jooble response");
+    return {
+      requests: 1,
+      jobs: body.jobs.map((job: any): RawJob => ({
+        externalId: String(job.id ?? ""),
+        title: text(job.title).replace(/<[^>]+>/g, ""),
+        company: text(job.company),
+        location: text(job.location),
+        country: "IN",
+        descriptionHtml: text(job.snippet),
+        applyUrl: text(job.link),
+        postedAt: text(job.updated) || null,
+        employmentType: text(job.type) || null,
+        salary: text(job.salary) || null,
+        publisher: "Jooble",
+      })),
+    };
+  },
+};
+
 export const PROVIDERS: Record<JobSourceType, JobProvider> = {
   greenhouse,
   lever,
   ashby,
   smartrecruiters,
   jsearch,
+  adzuna,
+  jooble,
   technopark,
   infopark,
 };

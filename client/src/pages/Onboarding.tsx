@@ -47,6 +47,7 @@ import {
 } from "@/shared/ui/Illustrations";
 import { CITIES, EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
 import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
+import RoleSuggestions from "@/components/RoleSuggestions";
 import type { ParsedResume } from "@shared/types";
 
 const STEPS = [
@@ -708,6 +709,7 @@ function OnboardingFlow() {
                   onChange={e => setRolesText(e.target.value)}
                   placeholder="Business Analyst, Sales Executive, Frontend Developer, HR Associate"
                 />
+                <RoleSuggestions value={rolesText} onPick={setRolesText} />
               </div>
 
               <fieldset>
