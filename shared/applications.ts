@@ -42,6 +42,8 @@ export type ResumeChange = {
   before: string[];
   after: string[];
   accepted: boolean;
+  /** Lines put back to the person's own words while the rest stays reworded, by place. */
+  own?: number[];
 };
 
 export type AnswerDraft = { question: string; answer: string };
@@ -74,6 +76,10 @@ export type Application = {
   job: ApplicationJob;
   resumeId: string;
   resumeTitle: string;
+  /** The person picked this CV for this job, so it stays when they switch their main one. */
+  ownCv?: boolean;
+  /** The letter or answers hold the person's own wording, which a remake keeps. */
+  ownLetter?: boolean;
   /** The CV's design. Missing on applications made before there was a choice. */
   templateId?: string;
   /** The resume as it was when the application started. */
@@ -209,6 +215,31 @@ export function reorderSkills(categories: SkillCategory[], wanted: string[]): Sk
     .sort((a, b) => named(b) - named(a));
 }
 
+/** A reworded part as it reads now: the new lines, except the ones put back. */
+export const keptLines = (change: ResumeChange): string[] =>
+  change.accepted ? change.after.map((line, i) => (change.own?.includes(i) ? change.before[i] ?? line : line)) : change.before;
+
+/** Whether one line uses the person's own words. */
+export const ownWords = (change: ResumeChange, line: number) => !change.accepted || !!change.own?.includes(line);
+
+/** Switches one line between the two wordings. With every line put back, the change is simply off. */
+export function toggleLine(change: ResumeChange, line: number): ResumeChange {
+  const differs = change.after.map((_, i) => i).filter(i => change.after[i] !== change.before[i]);
+  const was = new Set(differs.filter(i => ownWords(change, i)));
+  if (was.has(line)) was.delete(line);
+  else was.add(line);
+  const { own: _, ...rest } = change;
+  const own = differs.filter(i => was.has(i));
+  if (own.length === differs.length) return { ...rest, accepted: false };
+  return { ...rest, accepted: true, ...(own.length && { own }) };
+}
+
+/** The sample CV people can try the editor with. It must never reach an employer. */
+export function isSampleCv(sections: ResumeSection[]): boolean {
+  const header = mergeContent(sections).header;
+  return /\bdemo candidate\b/i.test(header?.name ?? "") || /@example\.(com|org|net)$|\.(test|invalid)$/i.test(header?.email?.trim() ?? "");
+}
+
 /** The resume to send: the snapshot with the changes the person kept. */
 export function applyChanges(
   sections: ResumeSection[],
@@ -219,18 +250,18 @@ export function applyChanges(
   return sections.map(section => {
     const content: Content = { ...section.content };
     const summary = kept.get("summary");
-    if (summary && content.summary !== undefined) content.summary = summary.after[0];
+    if (summary && content.summary !== undefined) content.summary = keptLines(summary)[0];
     if (kept.has("skills") && content.skills) content.skills = reorderSkills(content.skills, wantedSkills);
     if (content.experiences) {
       content.experiences = content.experiences.map(item => {
         const change = kept.get(`experience:${item.id}`);
-        return change ? { ...item, description: change.after } : item;
+        return change ? { ...item, description: keptLines(change) } : item;
       });
     }
     if (content.projects) {
       content.projects = content.projects.map(item => {
         const change = kept.get(`project:${item.id}`);
-        return change ? { ...item, description: change.after.join("\n") } : item;
+        return change ? { ...item, description: keptLines(change).join("\n") } : item;
       });
     }
     return { ...section, content };

@@ -5,6 +5,8 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import Log from "@/components/home/Log";
 import JobDeck from "@/components/home/JobDeck";
+import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
+import { MainCvPdf } from "@/components/CvPdf";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import AgentHome from "@/components/automation/AgentHome";
 import { Hexa } from "@/components/landing/Characters";
@@ -106,6 +108,7 @@ export default function Today() {
       return nextIn < 5 * 60_000 ? 25_000 : 60_000;
     },
   });
+  const cv = useCvNotice();
   useEffect(() => {
     document.title = "Home | HexaCV";
   }, []);
@@ -148,6 +151,10 @@ export default function Today() {
         <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} />
       ) : (
         <h1 className="type-page">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
+      )}
+      {cv && <CvNotice ask={cv} />}
+      {!!resumes.data?.length && (
+        <MainCvPdf className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary" label="Download my CV as PDF" />
       )}
       {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}

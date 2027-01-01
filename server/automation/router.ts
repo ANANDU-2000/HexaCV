@@ -11,6 +11,7 @@ import { connectionStatus } from "../gmail/connection";
 import { getProfile } from "../jobs/profile";
 import { readIndex } from "../jobs/jobIndex";
 import { ApplicationError, getApplication, patchApplication } from "../applications/store";
+import { remakeUnsent } from "../applications/useCv";
 import { aiBudgetSpent } from "../usageTracker";
 import { getRule, patchRule, planAllows } from "./access";
 import { workRestriction } from "@shared/workRules";
@@ -309,6 +310,10 @@ export const automationRouter = router({
       ...(goingLive && { status: "off", consentAt: null, note: "Activate again to send to employers." }),
     });
     const next = await getRule(ctx.user.id);
+    if (rule.resumeId && next.resumeId !== rule.resumeId) {
+      await patchRule(ctx.user.id, { cvAskedAt: new Date().toISOString() });
+      await remakeUnsent(ctx.user.id, next.resumeId);
+    }
     const replanned = (["startTime", "endTime", "timezone", "dailyLimit"] as const).some(key => next[key] !== rule[key]);
     if (replanned && !goingLive) await replan(next, settings, new Date());
     return { success: true, needsActivation: goingLive };

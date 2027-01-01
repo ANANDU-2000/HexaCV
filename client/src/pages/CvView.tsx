@@ -20,6 +20,8 @@ import ResumePreview from "@/components/ResumePreview";
 import { clearEntryDraft, loadEntryDraft, saveEntryDraft } from "@/lib/entryDraft";
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { buildResumeFromParsed } from "@/lib/resumeSections";
+import UseCv from "@/components/UseCv";
+import { ownWords } from "@shared/applications";
 import { trpc } from "@/lib/trpc";
 import { PageHead } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
@@ -137,7 +139,7 @@ function CvScreen() {
     setError(null);
     try {
       const result = await write.mutateAsync({ resumeId: id });
-      await Promise.all([utils.resume.list.invalidate(), utils.cv.writing.invalidate()]);
+      await Promise.all([utils.resume.list.invalidate(), utils.cv.invalidate()]);
       setVersion(v => v + 1);
       setLocation(`/cv/view?id=${result.resumeId}`, { replace: true });
     } catch (e) {
@@ -205,11 +207,11 @@ function CvScreen() {
     setLocation(`/dashboard/builder/edit?id=${encodeURIComponent(resume.id)}`);
   };
 
-  const keep = async (changeId: string, accepted: boolean) => {
+  const keep = async (changeId: string, accepted: boolean, line: number) => {
     if (!written) return;
     try {
-      await choose.mutateAsync({ writingId: written.id, changeId, accepted });
-      await utils.cv.writing.invalidate();
+      await choose.mutateAsync({ writingId: written.id, changeId, accepted, line });
+      await Promise.all([utils.cv.invalidate(), utils.resume.list.invalidate()]);
       setVersion(v => v + 1);
     } catch (e) {
       toast.error(message(e, "That didn't save."));
@@ -280,6 +282,7 @@ function CvScreen() {
           )}
         </div>
       )}
+      {isAuthenticated && id && !write.isPending && <UseCv resumeId={id} className={`${notice} justify-between`} />}
       {copyId && (
         <div className={notice}>
           <p className="min-w-0 flex-1 text-sm">A version with improved wording is ready.</p>
@@ -345,32 +348,31 @@ function CvScreen() {
                 {written.changes.map(change => (
                   <li key={change.id} className="py-3">
                     <p className="text-sm font-medium">{change.label}</p>
-                    {change.after.map((line, i) =>
-                      line === change.before[i] ? null : (
-                        <dl key={i} className="mt-2 overflow-hidden rounded-lg border border-border text-sm">
+                    {change.after.map((line, i) => {
+                      if (line === change.before[i]) return null;
+                      const mine = ownWords(change, i);
+                      return (
+                        <div key={i} className="mt-2">
+                        <dl className="overflow-hidden rounded-lg border border-border text-sm">
                           {change.before[i] && (
                             <div className="px-3 py-2.5">
-                              <dt className="text-muted-foreground">You wrote{change.accepted ? "" : ", used in this CV"}</dt>
+                              <dt className="text-muted-foreground">You wrote{mine ? ", used in this CV" : ""}</dt>
                               <dd className="mt-1 break-words">{change.before[i]}</dd>
                             </div>
                           )}
-                          <div className={change.accepted ? "bg-primary-soft px-3 py-2.5" : "bg-muted px-3 py-2.5"}>
-                            <dt className={change.accepted ? "font-medium text-primary-dark" : "text-muted-foreground"}>
-                              New wording{change.accepted ? ", used in this CV" : ", not used"}
+                          <div className={mine ? "bg-muted px-3 py-2.5" : "bg-primary-soft px-3 py-2.5"}>
+                            <dt className={mine ? "text-muted-foreground" : "font-medium text-primary-dark"}>
+                              New wording{mine ? ", not used" : ", used in this CV"}
                             </dt>
                             <dd className="mt-1 break-words">{line}</dd>
                           </div>
                         </dl>
-                      )
-                    )}
-                    <Button
-                      variant="outline"
-                      className="mt-3"
-                      disabled={choose.isPending}
-                      onClick={() => keep(change.id, !change.accepted)}
-                    >
-                      {change.accepted ? "Use my words" : "Use the new wording"}
-                    </Button>
+                        <Button variant="ghost" className="h-11 px-0 text-primary underline" disabled={choose.isPending} onClick={() => keep(change.id, mine, i)}>
+                          {mine ? "Use the new wording" : "Undo, use my words"}
+                        </Button>
+                        </div>
+                      );
+                    })}
                   </li>
                 ))}
               </ul>

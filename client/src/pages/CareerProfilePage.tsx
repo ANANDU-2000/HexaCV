@@ -9,6 +9,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { Switch } from "@/shared/ui/switch";
 import { CITIES, EDUCATION_LABEL, EDUCATION_LEVELS, EMPLOYMENT_TYPES, STATES, WORK_MODES, type CareerProfile } from "@shared/jobs";
 import { SKILL_NAMES, canonicalSkill } from "@shared/skills";
 import { CheckCircle2, CircleDashed, X } from "lucide-react";
@@ -294,6 +295,23 @@ function FormDetails() {
   );
 }
 
+/** How often Home asks whether anything is new. */
+function NewsOften() {
+  const utils = trpc.useUtils();
+  const state = trpc.cv.state.useQuery();
+  const save = trpc.cv.newsWeekly.useMutation({ onSuccess: () => utils.cv.state.invalidate(), onError: error => toast.error(error.message) });
+  if (!state.data) return null;
+  return (
+    <label className="mt-8 flex min-h-14 items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-3">
+      <span>
+        <span className="block font-semibold">Ask me every week if anything is new</span>
+        <span className="block text-sm text-muted-foreground">A new skill, job, course or pay. Otherwise we ask once a month.</span>
+      </span>
+      <Switch checked={save.isPending ? save.variables.weekly : state.data.weekly} disabled={save.isPending} onCheckedChange={weekly => save.mutate({ weekly })} />
+    </label>
+  );
+}
+
 export default function CareerProfilePage() {
   const { user } = useAuth();
   const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
@@ -305,7 +323,7 @@ export default function CareerProfilePage() {
         {!user && <div className="mt-8"><SignInPrompt title="Your profile lives in your account" body="Log in to add your skills and preferences." /></div>}
         {user && profile.isLoading && <Skeleton className="mt-8 h-96" />}
         {profile.isError && <p className="text-sm">{profile.error.message}</p>}
-        {user && profile.data && <><ProfileForm initial={profile.data} /><FormDetails /></>}
+        {user && profile.data && <><ProfileForm initial={profile.data} /><FormDetails /><NewsOften /></>}
       </div>
     </DashboardLayout>
   );
