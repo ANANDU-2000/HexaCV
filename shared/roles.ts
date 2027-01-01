@@ -32,3 +32,32 @@ const FAMILIES: Array<[RoleFamily, RegExp]> = [
 /** The line of work a title or target role belongs to, when it is plain. */
 export const roleFamily = (title: string): RoleFamily | null =>
   FAMILIES.find(([, pattern]) => pattern.test(title.toLowerCase()))?.[0] ?? null;
+
+/** Job titles as Indian listings write them, for someone who would rather tap than type. */
+const ROLE_NAMES: Record<RoleFamily, string[]> = {
+  marketing: ["Digital Marketing Executive", "Social Media Executive", "SEO Executive", "Marketing Executive"],
+  sales: ["Business Development Executive", "Sales Executive", "Inside Sales Executive", "Telecaller"],
+  hr: ["HR Executive", "HR Recruiter"],
+  accounts: ["Accountant", "Accounts Executive", "Finance Executive"],
+  design: ["Graphic Designer", "UI/UX Designer"],
+  data: ["Data Analyst", "MIS Executive"],
+  content: ["Content Writer", "Video Editor"],
+  teaching: ["Academic Coordinator", "Trainer"],
+  support: ["Customer Support Executive", "Technical Support Engineer"],
+  testing: ["Software Tester", "QA Engineer"],
+  software: ["Software Developer", "Web Developer", "Frontend Developer", "Backend Developer", "Full Stack Developer"],
+};
+const STARTERS = ["Customer Support Executive", "Sales Executive", "HR Executive", "Accountant", "Digital Marketing Executive", "Software Developer", "Data Analyst", "Graphic Designer"];
+
+/** Roles to offer: what they already named, its line of work, what their skills point to, then common ones. */
+export function suggestRoles(named: string[], skills: string[], most = 10): string[] {
+  // Google's ad tools are marketing work, whatever "analytics" means elsewhere.
+  const families = [...named, ...skills.map(s => s.replace(/^google (ads|analytics)$/i, "marketing"))].map(roleFamily).filter(family => family !== null);
+  // The line of work most of their skills sit in comes first, after the one they named.
+  const byCount = Array.from(new Set(families)).sort((a, b) => families.filter(f => f === b).length - families.filter(f => f === a).length);
+  const own = named.map(roleFamily).filter(family => family !== null);
+  const seen = new Set<string>();
+  return [...named, ...[...own, ...byCount].flatMap(family => ROLE_NAMES[family]), ...STARTERS]
+    .filter(role => role && !seen.has(role.toLowerCase()) && seen.add(role.toLowerCase()))
+    .slice(0, Math.max(most, named.length));
+}

@@ -5,6 +5,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import ItemActions from "@/components/automation/ItemActions";
 import Page, { hint } from "@/components/career/Page";
+import JobDeck from "@/components/home/JobDeck";
 import JobTabs from "@/components/jobs/JobTabs";
 import { companyDomain } from "@shared/brand";
 import { Chip, CompanyTile } from "@/components/jobs/parts";
@@ -37,8 +38,8 @@ export default function Recommended() {
   const count = data && { matched: data.matched.length, left: data.leftOut.length, done: data.items.length };
 
   return (
-    <Page title="Find Jobs" tabs={<JobTabs active="for-you" />} intro="Current listings in your line of work, sorted by your profile. No score, and no guess about who gets hired.">
-      <nav aria-label="Sorted jobs" className="flex gap-2">
+    <Page title="Find Jobs" tabs={<JobTabs active="for-you" />}>
+      <nav aria-label="Sorted jobs" className={cn("flex gap-2", view === "matched" && "max-md:hidden")}>
         {VIEWS.map(v => (
           <Link
             key={v.id}
@@ -64,7 +65,12 @@ export default function Recommended() {
           </Button>
         </div>
       )}
-      {data && view === "matched" && <Matched jobs={data.matched} />}
+      {data && view === "matched" && (
+        <div className="md:mt-4 md:grid md:grid-cols-[22rem_minmax(0,1fr)] md:gap-6">
+          <JobDeck className="h-[max(28rem,calc(100dvh-17rem))] max-h-[40rem] max-md:[@media(max-height:700px)]:h-[max(23rem,calc(100dvh-15rem))] md:sticky md:top-6 md:h-[min(36rem,calc(100dvh-14.25rem))]" />
+          <div className="max-md:hidden"><Matched jobs={data.matched} /></div>
+        </div>
+      )}
       {data && view === "left" && <LeftOutJobs jobs={data.leftOut} />}
       {data && view === "done" && <Done items={data.items} />}
     </Page>
@@ -89,7 +95,7 @@ function Matched({ jobs }: { jobs: Jobs["matched"] }) {
   return (
     <ul className="mt-6 space-y-3">
       {jobs.map(job => (
-        <li key={job.jobId ?? job.postId} className="grid gap-x-8 gap-y-3 rounded-2xl border border-border bg-card p-4 hover:border-input lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem]">
+        <li key={job.jobId ?? job.postId} className="grid gap-x-8 gap-y-3 rounded-2xl border border-border bg-card p-4 hover:border-input xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_9rem]">
           <div className="flex min-w-0 gap-3">
             <CompanyTile name={job.company} domain={companyDomain({ company: job.company, email: job.to, url: job.applyUrl })} />
             <div className="min-w-0">

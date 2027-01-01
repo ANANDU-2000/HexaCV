@@ -1,878 +1,431 @@
 /**
- * Unified 4-step linear onboarding:
- *   1. Upload or pick your CV (works as guest via EntryDraft)
- *   2. Confirm extracted profile & experience
- *   3. Choose target roles, cities & work mode
- *   4. Choose application channel (connect Gmail for Safe Mode Auto Apply, or apply manually)
- *
- * Reuses existing APIs and preserves guest drafts across login redirects.
+ * The first visit. Hexa asks one thing at a time: the CV, whether it was read
+ * right, the jobs wanted and the places. Then the matching jobs, to swipe.
+ * Nobody needs an account before the last question, and nothing is sent from here.
  */
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useSearch } from "wouter";
-import { Check, Mail, Search, Upload } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
-import {
-  RESUME_FILE_ACCEPT,
-  useResumeUpload,
-} from "@/_core/hooks/useResumeUpload";
-import { onError } from "@/components/automation/ItemActions";
-import DashboardLayout from "@/components/DashboardLayout";
-import { ToggleChip, selectClass } from "@/components/jobs/parts";
-import ParseLoader from "@/components/ParseLoader";
+import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUpload";
+import { AddOwn, Ask, BigButton, BigLink, Chip, Chips, quiet } from "@/components/home/Ask";
+import { Hexa } from "@/components/landing/Characters";
 import { getLoginUrl } from "@/const";
-import {
-  clearEntryDraft,
-  createDraftId,
-  loadEntryDraft,
-  saveEntryDraft,
-  summarizeParsed,
-  type EntryDraft,
-} from "@/lib/entryDraft";
+import { clearEntryDraft, createDraftId, loadEntryDraft, saveEntryDraft, summarizeParsed, type EntryDraft } from "@/lib/entryDraft";
+import { answersFrom, firstName, keepAnswers, loadAnswers, profileWith, questionsFor, stillCounts, type Answers, type Question } from "@/lib/firstVisit";
 import { buildResumeFromParsed } from "@/lib/resumeSections";
 import { prefillTargetRoleFromParsed } from "@/lib/targetDraft";
-import { trpc } from "@/lib/trpc";
-import { Button } from "@/shared/ui/button";
-import { Input } from "@/shared/ui/input";
-import { Label } from "@/shared/ui/label";
-import { Skeleton } from "@/shared/ui/skeleton";
+import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { resumeSections } from "@shared/applications";
-import { cn } from "@/lib/utils";
-import { PageHead } from "@/shared/layout/AppPage";
-import {
-  FindArt,
-  GrowthArt,
-  ProgressArt,
-  TailorArt,
-} from "@/shared/ui/Illustrations";
-import { CITIES, EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
-import { fillBlanks, suggestProfile } from "@shared/suggestProfile";
-import RoleSuggestions from "@/components/RoleSuggestions";
+import { CITIES, EMPTY_PROFILE, type City } from "@shared/jobs";
+import { suggestRoles } from "@shared/roles";
 import type { ParsedResume } from "@shared/types";
+import { Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Link, useLocation, useSearch } from "wouter";
 
-const STEPS = [
-  {
-    id: 1,
-    title: "Your CV",
-    short: "CV",
-    Art: TailorArt,
-    aside: "What HexaCV reads",
-    facts: [
-      "PDF, Word or text, up to 10 MB",
-      "Your work, skills and education",
-      "Nothing is added that you didn't write",
-    ],
-  },
-  {
-    id: 2,
-    title: "Your details",
-    short: "Details",
-    Art: ProgressArt,
-    aside: "Why we ask",
-    facts: [
-      "Years and skills are compared with each listing",
-      "Leave out skills you couldn't talk about",
-      "You can change these in Career profile",
-    ],
-  },
-  {
-    id: 3,
-    title: "The job you want",
-    short: "Job",
-    Art: FindArt,
-    aside: "What this changes",
-    facts: [
-      "Which listings appear first",
-      "The reasons shown beside each job",
-      "Nothing is hidden: you can still search every listing",
-    ],
-  },
-  {
-    id: 4,
-    title: "How you apply",
-    short: "Apply",
-    Art: GrowthArt,
-    aside: "You stay in charge",
-    facts: [
-      "Auto Apply is off until you turn it on",
-      "It sends email. It never submits a website form",
-      "Every application is kept in your tracker",
-    ],
-  },
-] as const;
+type Step = "cv" | "no-cv" | Question | "account" | "none";
 
-type StepNum = (typeof STEPS)[number]["id"];
+type Review = Pick<RouterOutputs["automation"]["overview"], "review" | "counts">;
+
+const MAX_ROLES = 5;
+/** A short phone holds fewer before the page has to scroll. */
+const FIRST_SKILLS = window.innerHeight < 700 ? 7 : 12;
+const PHASE: Record<string, string> = {
+  uploading: "Sending the file",
+  extracting: "Finding your work, skills and studies",
+  done: "Done",
+};
+const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter(i => i !== item) : [...list, item]);
 
 export default function Onboarding() {
-  return (
-    <DashboardLayout>
-      <OnboardingFlow />
-    </DashboardLayout>
-  );
-}
-
-function OnboardingFlow() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading } = useAuth();
   const utils = trpc.useUtils();
-  const search = useSearch();
   const [, navigate] = useLocation();
+  const asked = new URLSearchParams(useSearch()).get("step") as Step | null;
 
   const resumes = trpc.resume.list.useQuery(undefined, { enabled: !!user });
-  const profile = trpc.profile.get.useQuery(undefined, {
-    enabled: !!user,
-    refetchOnWindowFocus: false,
-  });
-  const overview = trpc.automation.overview.useQuery(undefined, {
-    enabled: !!user,
-  });
-
-  const [step, setStep] = useState<StepNum>(1);
-  const [draft, setDraft] = useState<EntryDraft | null>(() => loadEntryDraft());
-  const [selectedResumeId, setSelectedResumeId] = useState<string>("");
-  const [savingDraft, setSavingDraft] = useState(false);
-
-  // Profile confirmation & preference state
-  const [fullName, setFullName] = useState("");
-  const [rolesText, setRolesText] = useState("");
-  const [cities, setCities] = useState<string[]>([]);
-  const [remote, setRemote] = useState(true);
-  const [years, setYears] = useState<number | null>(null);
-  const [minSalary, setMinSalary] = useState("");
-  const [skillsText, setSkillsText] = useState("");
-  const [hydrated, setHydrated] = useState(false);
-
-  const fileInput = useRef<HTMLInputElement>(null);
+  const profile = trpc.profile.get.useQuery(undefined, { enabled: !!user, refetchOnWindowFocus: false });
+  const createResume = trpc.resume.create.useMutation();
+  const saveProfile = trpc.profile.save.useMutation();
+  const confirmProfile = trpc.automation.confirmProfile.useMutation();
   const { parseFile, parsing, phase, error: uploadError } = useResumeUpload();
-  const createResume = trpc.resume.create.useMutation({ onError });
-  const saveProfile = trpc.profile.save.useMutation({ onError });
-  const confirmProfile = trpc.automation.confirmProfile.useMutation({
-    onError,
-  });
-  const connectGmail = trpc.gmail.connect.useMutation({
-    onSuccess: r => window.location.assign(r.url),
-    onError,
-  });
-  const finishGmail = trpc.gmail.finish.useMutation({
-    onSuccess: () => {
-      toast.success("Gmail connected.");
-      void utils.automation.overview.invalidate();
-      setStep(4);
-    },
-    onError,
-  });
+
+  const [draft, setDraft] = useState<EntryDraft | null>(() => loadEntryDraft());
+  const [answers, setAnswers] = useState<Answers | null>(() => loadAnswers());
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** What was looked through when nothing fitted. */
+  const [empty, setEmpty] = useState<Review | null>(null);
+  const [shownSkills, setShownSkills] = useState(FIRST_SKILLS);
+  const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  /** Answered before this account was open. */
+  const asGuest = useRef(!!draft);
 
   useEffect(() => {
     document.title = "Get started | HexaCV";
   }, []);
+  useEffect(() => keepAnswers(answers), [answers]);
 
-  // A new step starts at its heading, for keyboards, screen readers and long phone pages.
-  const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(step);
-  useEffect(() => {
-    if (shown.current === step) return;
-    shown.current = step;
-    heading.current?.focus();
-  }, [step]);
+  const go = (step: Step, replace = false) => {
+    // A warning about this question is no help on the next one.
+    toast.dismiss("ask");
+    navigate(`/onboarding?step=${step}`, { replace });
+  };
+  const set = (patch: Partial<Answers>) => setAnswers(now => now && { ...now, ...patch });
+  const sectionsOf = (parsed: unknown) => buildResumeFromParsed(parsed as ParsedResume, { isAuthenticated: !!user });
 
-  // Handle Google OAuth return to /onboarding?ticket=...
-  const handledOAuth = useRef(false);
-  useEffect(() => {
-    const params = new URLSearchParams(search);
-    const ticket = params.get("ticket");
-    const result = params.get("gmail");
-    if (!user || handledOAuth.current || (!ticket && !result)) return;
-    handledOAuth.current = true;
-    if (ticket) finishGmail.mutate({ ticket });
-    else
-      toast.error(
-        result === "cancelled"
-          ? "Gmail wasn't connected."
-          : "Gmail couldn't be connected. Try again."
-      );
-    navigate("/onboarding", { replace: true });
-    setStep(4);
-  }, [user, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Saves a CV that so far lives only in this browser. */
+  const saveCv = async (parsed: unknown) => {
+    const built = sectionsOf(parsed);
+    await createResume.mutateAsync({ title: built.title, templateId: "classic-ats-blue", content: JSON.stringify({ sections: built.sections }) });
+    clearEntryDraft();
+    setDraft(null);
+    await Promise.all([utils.resume.list.invalidate(), utils.profile.invalidate(), utils.automation.invalidate()]);
+  };
 
-  // Auto-save guest EntryDraft once the user signs in so nothing is lost.
-  const syncedDraft = useRef(false);
-  useEffect(() => {
-    if (!user || !draft?.parsed || syncedDraft.current || savingDraft) return;
-    if (resumes.isLoading) return;
-    syncedDraft.current = true;
-    setSavingDraft(true);
-    const built = buildResumeFromParsed(draft.parsed as ParsedResume, {
-      isAuthenticated: true,
-    });
-    void createResume
-      .mutateAsync({
-        title: built.title,
-        templateId: "classic-ats-blue",
-        content: JSON.stringify({ sections: built.sections }),
-      })
-      .then(async created => {
-        clearEntryDraft();
-        setDraft(null);
-        setSelectedResumeId(created.id);
-        await Promise.all([
-          utils.resume.list.invalidate(),
-          utils.profile.invalidate(),
-          utils.automation.invalidate(),
-        ]);
-        toast.success("Your CV draft was saved to your account.");
-        setStep(2);
-      })
-      .catch(() => {
-        syncedDraft.current = false;
-      })
-      .finally(() => setSavingDraft(false));
-  }, [user, draft, resumes.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Pre-fill profile fields once from saved profile or active CV.
-  useEffect(() => {
-    if (hydrated) return;
-    const base: CareerProfile = profile.data ?? EMPTY_PROFILE;
-    const cv = resumes.data?.find(
-      r => r.id === (selectedResumeId || resumes.data?.[0]?.id)
-    );
-    const parsedFromDraft = draft?.parsed;
-
-    if (user && (profile.isLoading || resumes.isLoading)) return;
-    if (!user && !parsedFromDraft) return;
-
-    // Before the CV is saved to an account, it is still the draft in this browser.
-    const sections = cv
-      ? resumeSections(cv.content)
-      : parsedFromDraft
-        ? buildResumeFromParsed(parsedFromDraft as ParsedResume).sections
-        : null;
-    const filled =
-      (sections ? fillBlanks(base, suggestProfile(sections)) : null) ?? base;
-
-    const summaryName =
-      (parsedFromDraft ? summarizeParsed(parsedFromDraft).name : undefined) ??
-      user?.name ??
-      "";
-    setFullName(summaryName);
-    setSelectedResumeId(prev => prev || cv?.id || "");
-    setRolesText(filled.targetRoles.join(", "));
-    setCities(filled.cities);
-    setRemote(!filled.workModes.length || filled.workModes.includes("remote"));
-    setYears(filled.yearsExperience);
-    setMinSalary(filled.minSalaryLpa ? String(filled.minSalaryLpa) : "");
-    setSkillsText(filled.skills.join(", "));
-    setHydrated(true);
-
-    // If user already has a saved CV & came back to finish, land on the next incomplete step.
-    if (user && resumes.data && resumes.data.length > 0 && !draft?.parsed) {
-      if (!filled.targetRoles.length || filled.yearsExperience === null) {
-        setStep(2);
+  const finish = async (last: Answers) => {
+    setSaving(true);
+    setFailed(false);
+    try {
+      if (draft?.parsed) await saveCv(draft.parsed);
+      const saved = await utils.profile.get.fetch();
+      await saveProfile.mutateAsync(profileWith(last, saved, asGuest.current));
+      await confirmProfile.mutateAsync();
+      await Promise.all([utils.profile.invalidate(), utils.automation.invalidate(), utils.jobs.invalidate()]);
+      // The cards are what matters; if they can't be counted, their own page says so.
+      const found = await utils.automation.overview.fetch().catch(() => null);
+      const open = found?.review.toPick ?? 0;
+      if (found && !open) {
+        setEmpty(found);
+        setAnswers({ ...last, ready: false });
+        setSaving(false);
+        return go("none", true);
       }
+      keepAnswers(null);
+      navigate("/recommended", { replace: true });
+      if (open) toast(`${open} open ${open === 1 ? "job fits" : "jobs fit"} you. Swipe right for yes.`, { id: "pick", position: "top-center", duration: 6000 });
+    } catch {
+      setSaving(false);
+      setFailed(true);
     }
-  }, [
-    hydrated,
-    user,
-    profile.data,
-    profile.isLoading,
-    resumes.data,
-    resumes.isLoading,
-    draft,
-    selectedResumeId,
-  ]);
+  };
 
   const handleFile = async (file: File) => {
     const parsed = await parseFile(file);
     if (!parsed) return;
-    const summary = summarizeParsed(parsed);
-    const nextDraft: EntryDraft = {
-      id: createDraftId(),
-      source: "upload",
-      filename: file.name,
-      parsed,
-      name: summary.name,
-      sectionsFound: summary.sectionsFound,
-      createdAt: new Date().toISOString(),
-    };
-    saveEntryDraft(nextDraft);
-    setDraft(nextDraft);
+    const { name, sectionsFound } = summarizeParsed(parsed);
     prefillTargetRoleFromParsed(parsed);
-
-    if (user) {
-      const built = buildResumeFromParsed(parsed, { isAuthenticated: true });
-      const created = await createResume.mutateAsync({
-        title: built.title,
-        templateId: "classic-ats-blue",
-        content: JSON.stringify({ sections: built.sections }),
-      });
-      clearEntryDraft();
-      setDraft(null);
-      setSelectedResumeId(created.id);
-      setHydrated(false);
-      await Promise.all([
-        utils.resume.list.invalidate(),
-        utils.profile.invalidate(),
-        utils.automation.invalidate(),
-      ]);
-      toast.success("CV saved. Check the details we found.");
-    }
-    setStep(2);
+    const next: EntryDraft = { id: createDraftId(), source: "upload", filename: file.name, parsed, name, sectionsFound, createdAt: new Date().toISOString() };
+    // Kept here until an account holds it, so a failed save loses nothing.
+    saveEntryDraft(next);
+    setDraft(next);
+    asGuest.current = !user;
+    setAnswers({ ...answersFrom({ sections: sectionsOf(parsed).sections, profile: profile.data ?? EMPTY_PROFILE, name: name ?? user?.name, newCv: true }), draftId: next.id });
+    setShownSkills(FIRST_SKILLS);
+    go("found");
+    if (user) await saveCv(parsed).catch(() => undefined);
   };
 
-  const handleConfirmProfile = (e: FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      window.location.assign(getLoginUrl("/onboarding"));
-      return;
-    }
-    if (years === null) {
-      toast.error("Choose your years of experience.");
-      return;
-    }
-    setStep(3);
+  const fromSaved = () => {
+    const cv = resumes.data?.[0];
+    if (!cv || !profile.data) return;
+    setAnswers(answersFrom({ sections: resumeSections(cv.content), profile: profile.data, name: user?.name, newCv: false }));
   };
 
-  const handleSavePreferences = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user) {
-      window.location.assign(getLoginUrl("/onboarding"));
+  // What is already here, a CV from this browser or the account, is read instead of asked for.
+  const ready = !loading && (!user || (!!resumes.data && !!profile.data));
+  const started = useRef(false);
+  useEffect(() => {
+    if (!ready || started.current) return;
+    started.current = true;
+    if (stillCounts(answers, draft?.id, !!user)) {
+      if (user && answers.ready) void finish(answers);
       return;
     }
-    const targetRoles = rolesText
-      .split(",")
-      .map(r => r.trim().slice(0, 60))
-      .filter(Boolean)
-      .slice(0, 5);
-    if (!targetRoles.length) {
-      toast.error("Add at least one target role.");
-      return;
+    if (draft?.parsed) {
+      const { name } = summarizeParsed(draft.parsed);
+      setAnswers({ ...answersFrom({ sections: sectionsOf(draft.parsed).sections, profile: profile.data ?? EMPTY_PROFILE, name: name ?? user?.name, newCv: true }), draftId: draft.id });
+      if (user) void saveCv(draft.parsed).catch(() => undefined);
+    } else if (draft?.rawText) {
+      void handleFile(new File([draft.rawText], "cv.txt", { type: "text/plain" }));
+    } else {
+      setAnswers(null);
+      fromSaved();
     }
-    const skills = skillsText
-      .split(",")
-      .map(s => s.trim().slice(0, 50))
-      .filter(Boolean)
-      .slice(0, 40);
-    const currentModes = profile.data?.workModes ?? [];
-    const baseModes = currentModes.length
-      ? currentModes
-      : remote
-        ? []
-        : (["hybrid", "onsite"] as const);
-    const workModes = remote
-      ? baseModes.length
-        ? Array.from(new Set([...baseModes, "remote" as const]))
-        : []
-      : baseModes.filter(m => m !== "remote");
-    const parsedSalary = minSalary.trim()
-      ? Number(minSalary.replace(/[^\d.]/g, ""))
-      : null;
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    await saveProfile.mutateAsync({
-      ...(profile.data ? { ...profile.data } : EMPTY_PROFILE),
-      targetRoles,
-      cities: cities as (typeof CITIES)[number][],
-      workModes: [...workModes],
-      yearsExperience: years ?? 0,
-      minSalaryLpa:
-        parsedSalary && Number.isFinite(parsedSalary) && parsedSalary > 0
-          ? parsedSalary
-          : null,
-      skills: skills.length ? skills : (profile.data?.skills ?? []),
-    });
-    await confirmProfile.mutateAsync();
-    await Promise.all([
-      utils.profile.invalidate(),
-      utils.automation.invalidate(),
-      utils.jobs.invalidate(),
-    ]);
-    toast.success("Preferences saved.");
-    setStep(4);
+  const questions = answers ? questionsFor(answers) : [];
+  const step: Step = !answers
+    ? asked === "no-cv" ? "no-cv" : "cv"
+    : asked === "cv" || asked === "no-cv" || asked === "years" || (asked === "account" && !user) || (asked === "none" && !!empty) || questions.includes(asked as Question)
+      ? (asked as Step)
+      : "found";
+  const at = questions.indexOf(step as Question);
+  const of = Math.max(4, questions.length + 1);
+  const frame = {
+    id: step,
+    of,
+    done: step === "account" || step === "none" ? of : at < 0 ? 1 : at + 2,
+    leave: user ? "/dashboard" : "/",
+    onBack: step === "cv" ? undefined : () => go(step === "no-cv" ? "cv" : step === "account" || step === "none" ? "cities" : step === "years" && !answers?.askYears ? "found" : (questions[at - 1] ?? "cv")),
+  };
+  const onward = () => {
+    const next = questions[at + 1];
+    if (next) return go(next);
+    if (!answers) return;
+    const last = { ...answers, ready: true };
+    setAnswers(last);
+    if (user) void finish(last);
+    else go("account");
   };
 
-  if (authLoading || savingDraft) {
+  const picker = (
+    <input
+      ref={fileInput}
+      type="file"
+      accept={RESUME_FILE_ACCEPT}
+      aria-label="Your CV file"
+      className="sr-only"
+      tabIndex={-1}
+      onChange={event => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) void handleFile(file);
+      }}
+    />
+  );
+
+  if (resumes.isError || profile.isError) {
     return (
-      <div className="max-w-2xl space-y-4" role="status">
-        <h1 className="type-page">Setting up your profile…</h1>
-        <Skeleton className="h-48 rounded-2xl" />
+      <Ask {...frame} id="offline" onBack={undefined} title="That didn't load" hint="Check the internet and try again." foot={<BigButton onClick={() => void Promise.all([resumes.refetch(), profile.refetch()])}>Try again</BigButton>} />
+    );
+  }
+
+  if (!ready || saving || parsing) {
+    return (
+      <Ask {...frame} id="wait" onBack={undefined} mood={saving ? "sending" : "happy"} title={parsing ? "Reading your CV" : saving ? "Finding jobs that fit you" : "One moment"}>
+        <div className="grid flex-1 place-content-center justify-items-center gap-6 py-10 md:place-content-start md:justify-items-start md:pl-4" role="status">
+          {parsing ? (
+            <>
+              <div className="ask-scan" aria-hidden>{[60, 90, 80, 40, 95, 88, 70, 45, 92, 84].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>
+              <p className="text-lg">{PHASE[phase] ?? "Opening the file"}. Usually under a minute.</p>
+            </>
+          ) : (
+            <Hexa mood={saving ? "sending" : "happy"} className="h-56 w-auto md:hidden" />
+          )}
+        </div>
+      </Ask>
+    );
+  }
+
+  if (failed && answers) {
+    return (
+      <Ask {...frame} id="failed" onBack={() => setFailed(false)} title="That didn't save" hint="Your answers are still here. Check the internet and try again." foot={<BigButton onClick={() => void finish(answers)}>Try again</BigButton>} />
+    );
+  }
+
+  if (step === "none" && answers && empty) {
+    const { addCity } = empty.review;
+    const again = (cities: City[]) => {
+      const last = { ...answers, cities };
+      setAnswers(last);
+      void finish(last);
+    };
+    return (
+      <Ask
+        {...frame}
+        title="Nothing fits all of that today."
+        hint={`I looked through ${empty.counts.discovered.toLocaleString("en-IN")} jobs. Change one thing and I'll look again.`}
+        foot={
+          <>
+            {addCity ? (
+              <BigButton onClick={() => again([...answers.cities, addCity.city as City])}>Add {addCity.city}: {addCity.count} {addCity.count === 1 ? "job" : "jobs"}</BigButton>
+            ) : answers.cities.length ? (
+              <BigButton onClick={() => again([])}>Look anywhere in India</BigButton>
+            ) : (
+              <BigButton onClick={() => go("roles")}>Add another job name</BigButton>
+            )}
+            {(addCity || answers.cities.length > 0) && <button type="button" className={quiet} onClick={() => go("roles")}>Add another job name</button>}
+            <Link href="/jobs" className={quiet}>Show me close ones</Link>
+          </>
+        }
+      >
+        <div className="grid min-h-40 flex-1 place-items-center md:hidden"><Hexa className="h-[min(16rem,32dvh)] w-auto" /></div>
+      </Ask>
+    );
+  }
+
+  if (step === "no-cv") {
+    return (
+      <Ask
+        {...frame}
+        title="No problem. Which is easier?"
+        hint="Both make a CV you can use anywhere."
+        foot={<><BigLink href="/builder/scratch">Answer a few questions</BigLink><Link href="/builder/linkedin" className={quiet}>Paste my LinkedIn profile</Link></>}
+      >
+        <div className="grid flex-1 place-items-center md:hidden"><Hexa className="h-60 w-auto" /></div>
+      </Ask>
+    );
+  }
+
+  if (step === "cv" || !answers) {
+    const saved = resumes.data?.[0];
+    return (
+      <div
+        onDragOver={event => {
+          event.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={event => {
+          event.preventDefault();
+          setOver(false);
+          const file = event.dataTransfer.files[0];
+          if (file) void handleFile(file);
+        }}
+      >
+        <Ask
+          {...frame}
+          title={over ? "Drop it here" : <>Hi, I'm Hexa.<br />Give me your CV.</>}
+          hint="I read it once and find jobs that fit you."
+          foot={
+            <>
+              <BigButton onClick={() => fileInput.current?.click()}><Upload className="size-5" strokeWidth={2.75} aria-hidden /> Upload my CV</BigButton>
+              {saved ? (
+                <button type="button" className={quiet} onClick={() => { fromSaved(); go("found"); }}><span className="truncate">Use my saved CV</span></button>
+              ) : (
+                <button type="button" className={quiet} onClick={() => go("no-cv")}>I don't have a CV yet</button>
+              )}
+              <p className="text-center text-sm md:text-left">{user ? "PDF or Word." : "PDF or Word. No account needed."}</p>
+            </>
+          }
+        >
+          {picker}
+          {uploadError && <p role="alert" className="rounded-2xl bg-white px-4 py-3 font-medium text-[#B3361F]">{/temporarily unavailable/i.test(uploadError) ? "I can't read files right now. Try again in a few minutes." : uploadError}</p>}
+          <div className="grid min-h-44 flex-1 place-items-center md:hidden"><Hexa className="h-[min(17rem,34dvh)] w-auto" /></div>
+        </Ask>
       </div>
     );
   }
 
-  const gmail = overview.data?.gmail;
-  const gmailConnected = gmail?.status === "connected";
+  if (step === "found") {
+    const { skillChoices, skills, years } = answers;
+    return (
+      <Ask
+        {...frame}
+        title={`Here's what I found${answers.name ? `, ${answers.name}` : ""}.`}
+        hint={skillChoices.length ? "Tap any skill that's wrong to take it off." : "I couldn't see any skills I know. Add two or three."}
+        foot={
+          <BigButton onClick={() => (skills.length ? onward() : toast.error("Keep or add at least one skill.", { id: "ask", position: "top-center" }))}>Looks right</BigButton>
+        }
+      >
+        {years !== null && !answers.askYears && (
+          <p className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-white/12 py-1.5 pl-4 pr-1.5 font-semibold">
+            {years === 0 ? "No full-time job yet" : `${years} ${years === 1 ? "year" : "years"} of full-time work`}
+            <button type="button" className="min-h-11 rounded-full px-4 underline underline-offset-4" onClick={() => go("years")}>Change</button>
+          </p>
+        )}
+        <Chips label="Your skills">
+          {skillChoices.slice(0, shownSkills).map((skill, i) => <Chip key={skill} at={i} on={skills.includes(skill)} onClick={() => set({ skills: toggle(skills, skill) })}>{skill}</Chip>)}
+          {skillChoices.length > shownSkills && <button type="button" className={quiet} onClick={() => setShownSkills(40)}>Show {skillChoices.length - shownSkills} more</button>}
+        </Chips>
+        <AddOwn
+          label="Add a skill"
+          placeholder="Add a skill"
+          max={40}
+          onAdd={added => {
+            const fresh = added.filter(a => !skillChoices.some(s => s.toLowerCase() === a.toLowerCase()));
+            set({ skillChoices: [...fresh, ...skillChoices].slice(0, 40), skills: [...fresh, ...skills].slice(0, 40) });
+          }}
+        />
+      </Ask>
+    );
+  }
 
-  const current = STEPS[step - 1];
-  const hasCv = !!user && (resumes.data?.length ?? 0) > 0;
+  if (step === "years") {
+    const choose = (years: number) => {
+      set({ years });
+      if (answers.askYears) onward();
+      else go("found");
+    };
+    return (
+      <Ask {...frame} title="How long have you worked full time?" hint="Internships don't count here.">
+        <Chips label="Years of full-time work">
+          <Chip at={0} on={answers.years === 0} onClick={() => choose(0)}>Not yet, I'm a fresher</Chip>
+          {Array.from({ length: 9 }, (_, i) => i + 1).map(n => <Chip key={n} at={n} on={answers.years === n} onClick={() => choose(n)}>{n} {n === 1 ? "year" : "years"}</Chip>)}
+          <Chip at={10} on={(answers.years ?? 0) >= 10} onClick={() => choose(Math.max(10, answers.years ?? 0))}>10 or more</Chip>
+        </Chips>
+      </Ask>
+    );
+  }
+
+  if (step === "roles") {
+    const offered = suggestRoles(answers.roles, answers.skills, window.innerHeight < 700 ? 6 : 12);
+    return (
+      <Ask
+        {...frame}
+        title="What job do you want?"
+        hint={`Pick up to ${MAX_ROLES}.`}
+        foot={<BigButton onClick={() => (answers.roles.length ? onward() : toast.error("Pick or type at least one job.", { id: "ask", position: "top-center" }))}>Next</BigButton>}
+      >
+        <RoleChips key={offered.length ? "roles" : "none"} offered={offered} chosen={answers.roles} onChange={roles => set({ roles })} />
+      </Ask>
+    );
+  }
+
+  if (step === "cities") {
+    return (
+      <Ask {...frame} mood="sending" title="Where can you work?" hint="Pick as many as you like." foot={<BigButton onClick={onward}>Show my jobs</BigButton>}>
+        <Chips label="Places">
+          <Chip at={0} on={!answers.cities.length} onClick={() => set({ cities: [] })}>Anywhere in India</Chip>
+          <Chip at={1} on={answers.remote} onClick={() => set({ remote: !answers.remote })}>Work from home too</Chip>
+          {CITIES.map((city: City, i) => <Chip key={city} at={i + 2} on={answers.cities.includes(city)} onClick={() => set({ cities: toggle(answers.cities, city) })}>{city}</Chip>)}
+        </Chips>
+      </Ask>
+    );
+  }
 
   return (
-    <div className="pb-8">
-      <PageHead
-        title="Set up HexaCV"
-        intro="Four short steps. Nothing goes to an employer without your approval."
+    <Ask
+      {...frame}
+      title={`Last thing${answers.name ? `, ${answers.name}` : ""}. Save your answers.`}
+      hint="Make a free account and I'll show you the jobs that fit."
+      foot={
+        <>
+          <BigLink href={`/register?redirect=${encodeURIComponent("/onboarding")}`}>Make my free account</BigLink>
+          <Link href={getLoginUrl("/onboarding")} className={quiet}>I already have one</Link>
+          <p className="text-center text-sm md:text-left">No card. Nothing is sent until you say so.</p>
+        </>
+      }
+    >
+      <div className="grid flex-1 place-items-center md:hidden"><Hexa className="h-[min(17rem,34dvh)] w-auto" /></div>
+    </Ask>
+  );
+}
+
+/** The roles on offer stay put while they are tapped on and off. */
+function RoleChips({ offered, chosen, onChange }: { offered: string[]; chosen: string[]; onChange: (roles: string[]) => void }) {
+  const [list, setList] = useState(offered);
+  const full = () => toast(`That's ${MAX_ROLES}. Take one off to add another.`, { id: "ask", position: "top-center" });
+  return (
+    <>
+      <Chips label="Jobs">
+        {list.map((role, i) => (
+          <Chip key={role} at={i} on={chosen.includes(role)} onClick={() => (chosen.length >= MAX_ROLES && !chosen.includes(role) ? full() : onChange(toggle(chosen, role)))}>{role}</Chip>
+        ))}
+      </Chips>
+      <AddOwn
+        label="Type another job"
+        placeholder="Type another job"
+        max={60}
+        onAdd={added => {
+          const same = (a: string) => list.find(l => l.toLowerCase() === a.toLowerCase()) ?? a;
+          const wanted = Array.from(new Set([...chosen, ...added.map(same)]));
+          if (wanted.length > MAX_ROLES) full();
+          setList(now => Array.from(new Set([...wanted.slice(0, MAX_ROLES).filter(w => !now.includes(w)), ...now])));
+          onChange(wanted.slice(0, MAX_ROLES));
+        }}
       />
-
-      <ol
-        className="mt-6 grid grid-cols-4 overflow-hidden rounded-xl border border-border bg-card"
-        aria-label="Setup steps"
-      >
-        {STEPS.map(item => {
-          const done = step > item.id;
-          const active = step === item.id;
-          return (
-            <li
-              key={item.id}
-              className="min-w-0 border-l border-border first:border-l-0"
-            >
-              <button
-                type="button"
-                onClick={() => (done ? setStep(item.id) : undefined)}
-                disabled={!done && !active}
-                aria-current={active ? "step" : undefined}
-                className={cn(
-                  "flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:justify-start sm:gap-3 sm:px-4",
-                  active
-                    ? "bg-primary-soft text-primary-dark"
-                    : done
-                      ? "hover:bg-muted"
-                      : "text-muted-foreground"
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : done
-                        ? "bg-primary-soft text-primary-dark"
-                        : "bg-muted"
-                  )}
-                >
-                  {done ? (
-                    <Check className="hx-pop size-4" aria-label="Done" />
-                  ) : (
-                    item.id
-                  )}
-                </span>
-                <span className="text-sm font-semibold sm:hidden">
-                  {item.short}
-                </span>
-                <span className="hidden min-w-0 truncate text-left text-sm font-semibold sm:block">
-                  {item.title}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-
-      <ParseLoader open={parsing} phase={phase} />
-
-      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div key={step} className="hx-panel-in min-w-0">
-          {/* STEP 1 — CV */}
-          {step === 1 && (
-            <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-              <div>
-                <h2
-                  className="type-title outline-none"
-                  ref={heading}
-                  tabIndex={-1}
-                >
-                  Start with your CV
-                </h2>
-                <p className="mt-1 text-muted-foreground">
-                  HexaCV reads it once and fills in the rest. You don't need an
-                  account to start.
-                </p>
-              </div>
-
-              {hasCv && (
-                <div className="flex flex-col gap-2 rounded-xl bg-muted p-4">
-                  <Label htmlFor="onb-cv">Use a CV you saved</Label>
-                  <select
-                    id="onb-cv"
-                    className={cn(selectClass, "w-full")}
-                    value={selectedResumeId}
-                    onChange={e => setSelectedResumeId(e.target.value)}
-                  >
-                    {resumes.data!.map(cv => (
-                      <option key={cv.id} value={cv.id}>
-                        {cv.title}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    className="mt-2 h-11 w-full sm:w-auto"
-                    onClick={() => setStep(2)}
-                  >
-                    Continue with this CV
-                  </Button>
-                </div>
-              )}
-
-              {draft && !user && (
-                <div className="rounded-xl bg-highlight-wash p-4 text-[15px]">
-                  <p className="font-semibold text-foreground">
-                    Draft ready: {draft.name || draft.filename || "Your CV"}
-                  </p>
-                  {!!draft.sectionsFound?.length && (
-                    <p className="mt-0.5 text-muted-foreground">
-                      Found: {draft.sectionsFound.join(", ")}
-                    </p>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button className="h-11" asChild>
-                      <a href={getLoginUrl("/onboarding")}>
-                        Log in and continue
-                      </a>
-                    </Button>
-                    <Button variant="outline" className="h-11" asChild>
-                      <Link href="/cv/view?from=draft">Preview it first</Link>
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-input bg-highlight-wash px-5 py-8 text-center">
-                <p className="font-semibold">
-                  {hasCv ? "Or bring a newer one" : "Bring the CV you have"}
-                </p>
-                <Button
-                  variant={hasCv ? "outline" : "accent"}
-                  size="lg"
-                  className="w-full sm:w-auto"
-                  disabled={parsing || createResume.isPending}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <Upload aria-hidden />
-                  {parsing ? "Reading your CV…" : "Upload a CV"}
-                </Button>
-                <p className="text-sm text-muted-foreground">
-                  PDF, Word or text
-                </p>
-              </div>
-              <input
-                ref={fileInput}
-                type="file"
-                accept={RESUME_FILE_ACCEPT}
-                className="hidden"
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void handleFile(file);
-                }}
-              />
-              {uploadError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {uploadError}
-                </p>
-              )}
-              <p className="text-[15px] text-muted-foreground">
-                No CV yet?{" "}
-                <Link
-                  href="/builder/scratch"
-                  className="font-medium text-primary underline underline-offset-4"
-                >
-                  Write one
-                </Link>{" "}
-                or{" "}
-                <Link
-                  href="/builder/linkedin"
-                  className="font-medium text-primary underline underline-offset-4"
-                >
-                  paste your LinkedIn profile
-                </Link>
-                .
-              </p>
-            </section>
-          )}
-
-          {/* STEP 2 — Confirm Profile */}
-          {step === 2 && (
-            <form
-              onSubmit={handleConfirmProfile}
-              className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
-            >
-              <div>
-                <h2
-                  className="type-title outline-none"
-                  ref={heading}
-                  tabIndex={-1}
-                >
-                  Check your details
-                </h2>
-                <p className="mt-1 text-muted-foreground">
-                  This is what we read from your CV. Fix anything that's wrong.
-                </p>
-              </div>
-
-              {!user && (
-                <div className="rounded-xl bg-highlight-wash p-4 text-[15px]">
-                  <p className="font-medium text-foreground">
-                    Log in to keep going
-                  </p>
-                  <p className="mt-1 text-muted-foreground">
-                    Your CV stays in this browser until you do.
-                  </p>
-                  <Button asChild className="mt-3 h-11">
-                    <a href={getLoginUrl("/onboarding")}>Log in or sign up</a>
-                  </Button>
-                </div>
-              )}
-
-              {fullName && (
-                <p className="rounded-xl bg-muted px-4 py-3 text-[15px]">
-                  Name on your CV:{" "}
-                  <strong className="font-semibold">{fullName}</strong>
-                  <span className="block text-sm text-muted-foreground">
-                    You can change it in the CV editor.
-                  </span>
-                </p>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor="onb-years">Years of full-time experience</Label>
-                <select
-                  id="onb-years"
-                  className={cn(selectClass, "w-full")}
-                  value={years ?? ""}
-                  onChange={e =>
-                    setYears(
-                      e.target.value === "" ? null : Number(e.target.value)
-                    )
-                  }
-                >
-                  <option value="">Choose experience</option>
-                  <option value="0">None yet (fresher / student)</option>
-                  {Array.from({ length: 15 }, (_, i) => i + 1).map(n => (
-                    <option key={n} value={n}>
-                      {n} {n === 1 ? "year" : "years"}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="onb-skills">
-                  Key skills (separate with commas)
-                </Label>
-                <Input
-                  id="onb-skills"
-                  className="h-11"
-                  value={skillsText}
-                  onChange={e => setSkillsText(e.target.value)}
-                  placeholder="Excel, SQL, React, Sales, Tally, Digital Marketing…"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Button type="submit" size="lg">
-                  This is right
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  onClick={() => setStep(1)}
-                >
-                  Back
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {/* STEP 3 — Preferences */}
-          {step === 3 && (
-            <form
-              onSubmit={handleSavePreferences}
-              className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7"
-            >
-              <div>
-                <h2
-                  className="type-title outline-none"
-                  ref={heading}
-                  tabIndex={-1}
-                >
-                  What are you looking for?
-                </h2>
-                <p className="mt-1 text-muted-foreground">
-                  Any line of work: tech, sales, HR, finance or marketing.
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="onb-roles">
-                  Roles you want (up to five, with commas between)
-                </Label>
-                <Input
-                  id="onb-roles"
-                  className="h-11"
-                  value={rolesText}
-                  onChange={e => setRolesText(e.target.value)}
-                  placeholder="Business Analyst, Sales Executive, Frontend Developer, HR Associate"
-                />
-                <RoleSuggestions value={rolesText} onPick={setRolesText} />
-              </div>
-
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">
-                  Cities you would work in
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  {CITIES.map(city => (
-                    <ToggleChip
-                      key={city}
-                      pressed={cities.includes(city)}
-                      onClick={() =>
-                        setCities(list =>
-                          list.includes(city)
-                            ? list.filter(c => c !== city)
-                            : [...list, city]
-                        )
-                      }
-                    >
-                      {city}
-                    </ToggleChip>
-                  ))}
-                  <ToggleChip
-                    pressed={remote}
-                    onClick={() => setRemote(v => !v)}
-                  >
-                    Remote jobs too
-                  </ToggleChip>
-                </div>
-              </fieldset>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="onb-salary">
-                  Lowest yearly pay you would take, in lakh rupees (optional)
-                </Label>
-                <Input
-                  id="onb-salary"
-                  className="h-11"
-                  inputMode="decimal"
-                  value={minSalary}
-                  onChange={e => setMinSalary(e.target.value)}
-                  placeholder="e.g. 4.5"
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={saveProfile.isPending || confirmProfile.isPending}
-                >
-                  {saveProfile.isPending ? "Saving…" : "Save and continue"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="lg"
-                  onClick={() => setStep(2)}
-                >
-                  Back
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {/* STEP 4 — Channel selection */}
-          {step === 4 && (
-            <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-              <div>
-                <h2
-                  className="type-title outline-none"
-                  ref={heading}
-                  tabIndex={-1}
-                >
-                  Choose how you apply
-                </h2>
-                <p className="mt-1 text-muted-foreground">
-                  Pick one now. You can switch at any time.
-                </p>
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="flex flex-col rounded-xl border border-border p-5">
-                  <Search className="size-5 text-primary" aria-hidden />
-                  <h3 className="mt-3 font-semibold">Apply yourself</h3>
-                  <p className="mt-1 text-[15px] text-muted-foreground">
-                    Browse jobs that fit, check your CV for each one, and keep
-                    track of every application. Free.
-                  </p>
-                  <div className="mt-auto pt-5">
-                    <Button asChild className="w-full">
-                      <Link href="/jobs">Browse jobs</Link>
-                    </Button>
-                  </div>
-                </div>
-                <div className="flex flex-col rounded-xl border border-border p-5">
-                  <Mail className="size-5 text-primary" aria-hidden />
-                  <h3 className="mt-3 font-semibold">Auto Apply by email</h3>
-                  <p className="mt-1 text-[15px] text-muted-foreground [overflow-wrap:anywhere]">
-                    {gmailConnected
-                      ? `Connected as ${gmail?.email}. HexaCV can send email and can't read your inbox.`
-                      : "Sends from your own Gmail, only to verified application addresses. It can send email and can't read your inbox."}
-                  </p>
-                  <div className="mt-auto pt-5">
-                    {gmailConnected ? (
-                      <Button asChild variant="outline" className="w-full">
-                        <Link href="/auto-apply">Set limits and turn on</Link>
-                      </Button>
-                    ) : gmail?.available ? (
-                      <Button
-                        variant="outline"
-                        className="w-full"
-                        disabled={connectGmail.isPending}
-                        onClick={() => connectGmail.mutate()}
-                      >
-                        Connect Gmail
-                      </Button>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        Gmail sending isn't available here yet.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setStep(3)}
-                >
-                  Back
-                </Button>
-                <Button asChild variant="ghost">
-                  <Link href="/dashboard">Go to Home</Link>
-                </Button>
-              </div>
-            </section>
-          )}
-        </div>
-
-        <aside
-          className="rounded-2xl bg-highlight-wash p-6"
-          aria-labelledby="onb-aside"
-        >
-          <current.Art className="hidden lg:block" />
-          <h2 id="onb-aside" className="font-semibold lg:mt-5">
-            {current.aside}
-          </h2>
-          <ul className="mt-3 space-y-2.5 text-[15px]">
-            {current.facts.map(fact => (
-              <li key={fact} className="flex gap-2.5">
-                <Check
-                  className="mt-1 size-4 shrink-0 text-primary"
-                  aria-hidden
-                />
-                {fact}
-              </li>
-            ))}
-          </ul>
-        </aside>
-      </div>
-    </div>
+    </>
   );
 }

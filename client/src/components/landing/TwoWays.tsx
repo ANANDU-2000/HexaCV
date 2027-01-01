@@ -19,7 +19,7 @@ function Way({ tag, title, className, art, children, points }: {
           <p className="inline-block rounded-full border-2 border-coal bg-white px-3 py-0.5 text-sm font-semibold text-coal">{tag}</p>
           <h3 className="loud mt-3 whitespace-nowrap text-[1.75rem] font-extrabold leading-none md:text-[2.75rem]">{title}</h3>
         </div>
-        <div className="w-24 shrink-0 sm:w-52">{art}</div>
+        <div className="w-24 shrink-0 sm:w-52 lg:w-36 xl:w-52">{art}</div>
       </div>
       <div className="mt-4 max-w-[44ch] text-[17px] leading-snug md:text-lg">{children}</div>
       <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t-2 border-current pt-4 text-[15px] leading-snug sm:mt-5 sm:gap-x-6">
@@ -36,7 +36,7 @@ function Way({ tag, title, className, art, children, points }: {
 
 export default function TwoWays() {
   return (
-    <section aria-labelledby="ways-title" className="bg-background">
+    <section id="auto-apply" aria-labelledby="ways-title" className="scroll-mt-16 bg-background">
       <div className={block}>
         <h2 id="ways-title" className="loud-2">
           Two kinds of job post. <b>Two ways to apply.</b>

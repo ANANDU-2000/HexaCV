@@ -35,7 +35,7 @@ export default function Landing() {
 
   return (
     <div className={`${theme.dark ? "dark" : ""} min-h-screen bg-background font-sans text-foreground`}>
-      <SiteHeader theme={theme} />
+      <SiteHeader theme={theme} loud />
       <main id="main">
         <HeroSection />
         <Compare />

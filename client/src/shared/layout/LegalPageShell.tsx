@@ -28,7 +28,7 @@ export default function LegalPageShell({ title, contents, children }: Props) {
   return (
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
       <SiteHeader />
-      <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-20 pt-10 sm:px-8 md:pt-16">
+      <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-20 pt-10 sm:px-8 md:pt-16">
         {title && <h1 className="type-section">{title}</h1>}
         <div className={contents ? "gap-x-16 lg:grid lg:grid-cols-[17rem_minmax(0,45rem)]" : "max-w-[45rem]"}>
           {contents && (

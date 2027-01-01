@@ -39,3 +39,6 @@ export function missingBasic(hasCv: boolean, profile: { skills: string[]; target
   }
   return null;
 }
+
+/** Where setup goes on: the questions first, then Gmail, limits and turning it on. */
+export const setupHref = (rule: { confirmedAt: string | null }) => (rule.confirmedAt ? "/auto-apply" : "/onboarding");

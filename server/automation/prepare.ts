@@ -25,6 +25,7 @@ import { APPLIED, findCandidates, type Candidate } from "./match";
 import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reusable, roleKey, rolesTaken } from "./queue";
 import { dayLimit, takenTimes } from "./schedule";
 import { nextFreeSlot } from "./time";
+import { picksOf } from "./picks";
 import { usage } from "./usage";
 import { NO_SENDS_LEFT, sendAllowance } from "./sendCredits";
 
@@ -189,7 +190,11 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
 
   let added = 0;
   let note = monthNote;
-  for (const candidate of await findCandidates(userId, settings, now)) {
+  // What they said yes to goes first; what they skipped is left alone.
+  const picks = await picksOf(userId);
+  const first = (c: Candidate) => Number(!picks.get(roleKey(c)));
+  const candidates = (await findCandidates(userId, settings, now)).filter(c => picks.get(roleKey(c)) !== false).sort((a, b) => first(a) - first(b));
+  for (const candidate of candidates) {
     if (added >= budget) break;
     if (!candidate.to || recently.has(candidate.to.toLowerCase()) || taken.has(roleKey(candidate))) continue;
     // A test only reaches the person, so there is nothing to confirm.

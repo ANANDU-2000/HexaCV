@@ -21,6 +21,7 @@ import { ExternalLink, Plus, Search, Settings2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useSearch } from "wouter";
+import { setupHref } from "@/lib/setup";
 
 type WorkspaceTab = ApplicationView | "queue";
 
@@ -375,7 +376,7 @@ export default function Applications() {
               )}
             </div>
             <Link
-              href={agentStatus === "off" ? "/onboarding" : "/auto-apply"}
+              href={automation.data ? setupHref(automation.data.rule) : "/auto-apply"}
               className="inline-flex h-11 items-center font-medium text-primary hover:underline"
             >
               {agentStatus === "off" ? "Set it up" : "Change settings"}

@@ -51,7 +51,7 @@ const linkClass =
 export default function SiteFooter() {
   return (
     <footer aria-label="Site footer" className="border-t border-border-subtle bg-surface-warm text-foreground">
-      <div className="mx-auto max-w-[1200px] px-5 py-12 sm:px-8">
+      <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-b border-border pb-10 sm:gap-10 [&>:first-child]:max-sm:col-span-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" aria-label="HexaCV home" className="hx-press inline-flex min-h-11 items-center no-underline">

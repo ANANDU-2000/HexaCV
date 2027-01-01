@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 /**
  * The HexaCV mark: a hexagon opened by an H whose crossbar climbs out of the shape.
  * Same geometry as client/public/brand/hexacv-mark.svg. It takes the text colour.
+ * `live` sends a yellow streak up the crossbar and out, now and then.
  */
-export function BrandMark({ className }: { className?: string }) {
+export function BrandMark({ className, live }: { className?: string; live?: boolean }) {
   const id = useId();
   return (
     <svg viewBox="0 0 48 48" className={cn("size-7 shrink-0 text-primary", className)} aria-hidden focusable="false">
@@ -25,6 +26,7 @@ export function BrandMark({ className }: { className?: string }) {
         stroke="currentColor"
         mask={`url(#${id})`}
       />
+      {live && <path className="hx-send" pathLength={1} d="M16 27.5 48 17.5" fill="none" strokeWidth="5.2" />}
     </svg>
   );
 }
@@ -47,12 +49,12 @@ export function Wordmark({ className }: { className?: string }) {
   );
 }
 
-/** Mark and name together. `intro` draws the mark once, on the home page header. */
-export default function Brand({ intro, className }: { intro?: boolean; className?: string }) {
+/** Mark and name together. `site` is the public pages' larger one: it draws itself once, then stays alive. */
+export default function Brand({ site, className }: { site?: boolean; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", intro && "hx-mark-intro", className)}>
-      <BrandMark />
-      <Wordmark />
+    <span className={cn("inline-flex items-center gap-2", site && "hx-mark-intro gap-2.5", className)}>
+      <BrandMark live={site} className={site ? "size-9 text-[color:var(--mark,var(--primary))] lg:size-10" : undefined} />
+      <Wordmark className={site ? "h-5 text-current lg:h-[22px]" : undefined} />
     </span>
   );
 }

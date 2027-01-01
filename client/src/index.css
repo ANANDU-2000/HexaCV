@@ -311,6 +311,31 @@
 @keyframes hx-fade { from { opacity: 0; } }
 .hx-mark-intro .hx-word { animation: hx-fade 320ms ease-out 380ms backwards; }
 
+/* The public pages' mark: something leaves up the crossbar, like an application being sent. */
+@keyframes hx-send { 0% { stroke-dashoffset: 0.42; } 13%, 100% { stroke-dashoffset: -1; } }
+.hx-send { stroke: var(--color-sun); stroke-dasharray: 0.42 2; stroke-dashoffset: -1; animation: hx-send 6s cubic-bezier(0.5, 0, 0.3, 1) 1.1s infinite backwards; }
+
+/* The one loud button. */
+.hx-sun {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 1.125rem; height: 3.75rem; padding: 0 0.5rem 0 1.75rem;
+  border-radius: 999px; background: var(--color-sun); color: var(--color-coal);
+  font-size: 1.1875rem; font-weight: 800; text-decoration: none; outline: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 14px 28px -14px rgb(16 32 26 / 0.7);
+  transition: background-color var(--dur-fast) var(--ease-hx), transform 120ms var(--ease-hx);
+}
+.hx-sun:hover { background: #FFD36B; }
+.hx-sun:active { transform: scale(0.98); }
+.hx-sun:focus-visible { box-shadow: 0 0 0 4px #fff; }
+.hx-sun-arrow { position: relative; display: grid; place-items: center; overflow: hidden; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--color-coal); color: var(--color-sun); }
+.hx-sun-arrow svg { grid-area: 1 / 1; width: 1.25rem; height: 1.25rem; transition: transform 320ms var(--ease-hx); }
+.hx-sun-arrow svg:first-child { transform: translateX(-2.5rem); }
+.hx-sun:hover .hx-sun-arrow svg:first-child { transform: none; }
+.hx-sun:hover .hx-sun-arrow svg:last-child { transform: translateX(2.5rem); }
+
+/* Every button on a public page shares the round shape of the top bar. */
+.hx-bar [data-slot="button"], .hx-bar ~ * [data-slot="button"] { border-radius: 999px; font-weight: 700; }
+
 /* Loading: the crossbar climbs out of the mark, over and over. Still, with the bar in place, under reduced motion. */
 @keyframes hx-climb { 0% { stroke-dashoffset: 1; } 45%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
 .hx-mark-loading .hx-cut:last-child { stroke-dasharray: 1; animation: hx-climb 1.5s var(--ease-hx) infinite; }
@@ -447,6 +472,83 @@
 .rise-in { animation: rise-in var(--dur-slow) var(--ease-out) both; animation-delay: var(--delay, 0ms); }
 .bob { animation: bob 7s ease-in-out infinite; animation-delay: var(--delay, 0ms); }
 .drift { animation: drift 18s ease-in-out infinite; }
+
+/* Home, on one screen. Every movement marks something that really happened to an email. */
+.hs-home { display: flex; flex-direction: column; gap: 0.625rem; min-height: calc(100dvh - 4.75rem); }
+.hs-columns { display: grid; flex: 1; min-height: 0; gap: 1.25rem; }
+@media (max-width: 767px) and (min-height: 700px) { .hs-home { height: calc(100dvh - 4.75rem); } .hs-columns > section { min-height: 0; } }
+@media (min-width: 768px) {
+  .hs-home { gap: 1rem; min-height: 36rem; height: calc(100dvh - 2.5rem); }
+  .hs-columns:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); }
+}
+.hs-rail { display: flex; gap: 0.625rem; margin-inline: -0.75rem; padding-inline: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 0.75rem; scrollbar-width: none; flex: none; }
+.hs-rail::-webkit-scrollbar, .hs-log::-webkit-scrollbar { display: none; }
+.hs-log { scrollbar-width: none; }
+@media (min-width: 768px) { .hs-rail { display: none; } }
+.hs-art { position: absolute; right: 0.5rem; top: 0.5rem; width: 2.5rem; height: 2.5rem; }
+.hs-fan rect { transform-origin: 20px 36px; animation: hs-fan 3s var(--ease-out) infinite; }
+.hs-fan rect:nth-child(2) { animation: none; }
+.hs-fan rect:nth-child(3) { animation-direction: reverse; }
+@keyframes hs-fan { 50% { transform: rotate(9deg); } }
+.hs-tilt { transform-origin: 50% 90%; animation: hs-tilt 3.4s ease-in-out infinite; }
+@keyframes hs-tilt { 0%, 70%, 100% { transform: none; } 78%, 90% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } }
+.hs-bars rect { transform-box: fill-box; transform-origin: bottom; animation: hs-rise 0.6s var(--ease-out) backwards; }
+.hs-bars rect:nth-child(2) { animation-delay: 90ms; }
+.hs-bars rect:nth-child(3) { animation-delay: 180ms; }
+@keyframes hs-rise { from { transform: scaleY(0); } }
+.hs-ticket {
+  flex: 1; display: grid; place-items: center; height: 2.125rem; border-radius: 7px; font-size: 0.8125rem; font-weight: 700;
+  mask: radial-gradient(circle 5px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+@media (min-width: 1024px) { .hs-ticket { height: 2.75rem; } }
+.hs-road { position: relative; height: 30px; }
+.hs-road::before { content: ""; position: absolute; inset: 14px 0 auto; border-top: 3px dotted rgb(255 255 255 / 0.55); }
+.hs-env { position: absolute; top: 1px; width: 38px; margin-left: -19px; transition: left 1s linear; }
+.is-sending .hs-env { animation: hs-zip 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+@keyframes hs-zip { 0% { left: 0; transform: scale(0.7); } 50% { transform: translateY(-5px) rotate(-6deg); } 100% { left: 100%; transform: scale(0.7); } }
+.is-sent .hs-hexa { animation: hs-hop 0.5s var(--ease-out) 3; }
+@keyframes hs-hop { 50% { transform: translateY(-16px) rotate(-4deg); } }
+.is-sent .hs-end { animation: hs-hit 0.5s var(--ease-out); }
+@keyframes hs-hit { 30% { transform: scale(1.35); } }
+.hx-slam { animation: hx-slam 0.55s var(--ease-out); }
+@keyframes hx-slam { 0% { transform: scale(2.1) rotate(-14deg); opacity: 0; } 55% { transform: scale(0.9); } }
+.hx-pop { animation: hx-pop 0.4s var(--ease-out); }
+@keyframes hx-pop { 40% { transform: scale(1.25) rotate(-6deg); } }
+.hs-log > li { animation: hs-row 0.45s var(--ease-out) backwards; }
+.hs-log > li:nth-child(2) { animation-delay: 50ms; } .hs-log > li:nth-child(3) { animation-delay: 100ms; } .hs-log > li:nth-child(4) { animation-delay: 150ms; } .hs-log > li:nth-child(5) { animation-delay: 200ms; } .hs-log > li:nth-child(n + 6) { animation-delay: 250ms; }
+@keyframes hs-row { from { opacity: 0; transform: translateY(14px); } }
+.hs-sending { background: var(--color-primary-soft); }
+.hs-sending::after { content: ""; position: absolute; left: -40%; bottom: 0; width: 40%; height: 4px; border-radius: 4px; background: linear-gradient(90deg, transparent, var(--color-loud)); animation: hs-load 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+@keyframes hs-load { to { left: 100%; } }
+.hs-log > li.hs-just { animation: hs-wash 1.8s ease-out; }
+@keyframes hs-wash { from { background: var(--color-sun); } }
+.hs-just .hs-status { animation: hx-slam 0.5s var(--ease-out); }
+.hs-log > li.hs-no { animation: hs-no 0.45s linear; }
+@keyframes hs-no { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.hx-bit { position: fixed; z-index: 90; pointer-events: none; animation: hx-bit var(--d) cubic-bezier(0.15, 0.7, 0.4, 1) forwards; }
+@keyframes hx-bit { 0% { transform: scale(0.4); } 60% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); opacity: 0; } }
+
+/* The first visit: one question fills the screen and slides in. */
+.ask { --chip-line: rgb(255 255 255 / 0.55); }
+.ask-in { animation: ask-in 0.42s var(--ease-out); }
+@keyframes ask-in { from { opacity: 0; transform: translateX(32px); } }
+.ask-bar { height: 6px; flex: 1; overflow: hidden; border-radius: 3px; background: rgb(255 255 255 / 0.28); }
+.ask-bar::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--color-sun); transform: scaleX(0); transform-origin: left; transition: transform 0.5s var(--ease-out); }
+.ask-bar.is-done::after { transform: none; }
+.ask-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.875rem; padding: 0.25rem 1.125rem; border-radius: 999px;
+  border: 1.5px solid var(--chip-line); background: transparent; color: #fff; font-size: 1.0625rem; font-weight: 600; text-align: left;
+  transition: background-color 140ms, transform 120ms; animation: hs-row 0.4s var(--ease-out) backwards; animation-delay: calc(min(var(--i, 0), 12) * 28ms);
+}
+@media (max-height: 700px) and (max-width: 767px) { .ask-chip { min-height: 2.75rem; padding-inline: 0.875rem; font-size: 1rem; } }
+.ask-chip:hover { background: rgb(255 255 255 / 0.12); }
+.ask-chip:active { transform: scale(0.95); }
+.ask-chip[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--color-coal); }
+.ask :is(button, a, input):focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; }
+.ask-scan { position: relative; width: 176px; padding: 20px 16px 12px; border: 3px solid var(--color-coal); border-radius: 14px; background: #fff; }
+.ask-scan i { display: block; height: 7px; margin-bottom: 10px; border-radius: 4px; background: #D3DED8; }
+.ask-scan::after { content: ""; position: absolute; left: -16px; right: -16px; height: 5px; border-radius: 4px; background: var(--color-sun); animation: ask-scan 1.5s ease-in-out infinite alternate; }
+@keyframes ask-scan { from { top: 5%; } to { top: 93%; } }
 
 html { scroll-behavior: smooth; }
 section[id] { scroll-margin-top: 4rem; }

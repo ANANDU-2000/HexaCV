@@ -577,6 +577,37 @@ describe("automatic sending", () => {
     expect(await userSpendUsd(USER, new Date(Date.now() + 31 * 86_400_000))).toBe(0);
   });
 
+  it("writes a job the person said yes to first, leaves a skipped one alone, and undo brings it back", async () => {
+    const first = await post("Acme");
+    const second = await post("Bolt");
+    const skipped = await post("Corex");
+    const pick = (postId: string, yes: boolean | null) => caller().automation.pick({ jobId: null, postId, yes });
+    await pick(skipped.id, false);
+    await pick(first.id, true);
+    expect((await caller().automation.overview()).review.toPick).toBe(1);
+    expect((await caller().automation.jobs()).matched.filter(j => !j.picked).map(j => j.company)).toEqual(["Bolt"]);
+    expect(sent).toHaveLength(0);
+
+    await pick(first.id, null);
+    await pick(second.id, true);
+    await saveSettings({ ...(await getSettings()), maxDailyLimit: 1 });
+    await run(MORNING);
+    expect((await items()).map(i => i.company)).toEqual(["Bolt"]);
+    // Acme is still to answer; Bolt is in line, so it isn't asked about again.
+    expect((await caller().automation.overview()).review.toPick).toBe(1);
+
+    await saveSettings({ ...(await getSettings()), maxDailyLimit: 10 });
+    await run(later(24 * 60));
+    expect((await items()).map(i => i.company).sort()).toEqual(["Acme", "Bolt"]);
+    await pick(skipped.id, null);
+    await run(later(48 * 60));
+    expect((await items()).map(i => i.company)).toContain("Corex");
+  });
+
+  it("refuses a pick for a job that is gone", async () => {
+    await expect(caller().automation.pick({ jobId: "gone", postId: null, yes: true })).rejects.toThrow(/isn't open/);
+  });
+
   it("needs a Pro pass when the admin says so", async () => {
     await saveSettings({ ...(await getSettings()), requirePaid: true });
     await post("Acme");

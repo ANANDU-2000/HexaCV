@@ -1,6 +1,6 @@
 /** One application on one line: when, to whom, from which job site, and where it has got to. */
 import ItemActions, { onError } from "@/components/automation/ItemActions";
-import { whenParts } from "@/lib/agentHome";
+import { shortCompany, shortPlace, whenParts } from "@/lib/agentHome";
 import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/shared/ui/input";
 import { CompanyTile, SiteMark } from "@/shared/ui/Logo";
 import { clock, QUEUE_LABEL } from "@shared/automation";
 import type { Site } from "@shared/brand";
-import { AlertTriangle, Ban, Check, ChevronDown, Clock, FileText, Hand, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, Check, ChevronDown, Clock, Hand, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -17,16 +17,16 @@ type Overview = RouterOutputs["automation"]["overview"];
 export type Item = Overview["items"][number];
 
 const TONE = {
-  done: "bg-success-soft text-success",
-  next: "bg-info-soft text-info",
-  you: "bg-warning-soft text-warning",
-  off: "bg-muted text-muted-foreground",
+  done: "text-success",
+  next: "text-foreground",
+  you: "text-warning",
+  off: "text-muted-foreground",
 };
 
 export function Pill({ tone, icon: Icon, children }: { tone: keyof typeof TONE; icon?: LucideIcon; children: ReactNode }) {
   return (
-    <span className={cn("inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold", TONE[tone])}>
-      {Icon ? <Icon className="size-3.5" strokeWidth={2.5} aria-hidden /> : <Dots />}
+    <span className={cn("hs-status inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-bold", TONE[tone])}>
+      {Icon ? <Icon className="size-4" strokeWidth={2.75} aria-hidden /> : <Dots />}
       {children}
     </span>
   );
@@ -56,7 +56,7 @@ export function RowShell({ company, domain, site, siteLabel, title, detail, time
 }) {
   return (
     <details open={open} className="group">
-      <summary className="grid min-h-16 cursor-pointer list-none grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5.5rem_8rem_1rem] @3xl:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem_6rem_8.5rem_1rem] @xl:gap-x-4 [&::-webkit-details-marker]:hidden">
+      <summary className="grid min-h-[3.75rem] cursor-pointer list-none grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2 sm:px-4 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5.5rem_8rem_1rem] @3xl:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem_6rem_8.5rem_1rem] @xl:gap-x-4 [&::-webkit-details-marker]:hidden">
         <span className="@xl:hidden"><CompanyTile name={company} domain={domain} site={site} /></span>
         <span className="hidden @xl:block"><CompanyTile name={company} domain={domain} /></span>
         <span className="min-w-0">
@@ -71,34 +71,14 @@ export function RowShell({ company, domain, site, siteLabel, title, detail, time
           <span className="block whitespace-nowrap font-semibold tabular-nums">{time}</span>
           {day && <span className="block text-sm text-muted-foreground">{day}</span>}
         </span>
-        <span className="grid justify-items-end gap-1 @xl:justify-items-start">
-          <span className="whitespace-nowrap text-sm font-semibold tabular-nums @xl:hidden">{day && day !== "Today" ? `${day}, ${time}` : time}</span>
+        <span className="grid justify-items-end gap-0.5 @xl:justify-items-start">
+          <span className="whitespace-nowrap text-sm tabular-nums @xl:hidden">{day && day !== "Today" ? `${day}, ${time}` : time}</span>
           {pill}
         </span>
         <ChevronDown className="hidden size-4 text-muted-foreground transition-transform group-open:rotate-180 @xl:block" aria-hidden />
       </summary>
       <div className="space-y-3 bg-muted/40 px-4 pb-4 pt-3 text-sm @xl:pl-[4.75rem]">{children}</div>
     </details>
-  );
-}
-
-/** The CV on its way to the company. Shown only while the email is really being sent. */
-function Flight({ item }: { item: Item }) {
-  return (
-    <div role="status" className="grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-x-2 border-t border-border bg-primary-soft px-4 py-2.5">
-      <span className="grid size-9 place-items-center rounded-lg bg-white text-loud ring-1 ring-black/10"><FileText className="size-5" aria-hidden /></span>
-      <span className="relative h-9 overflow-hidden" aria-hidden>
-        <span className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-loud/40" />
-        <svg viewBox="0 0 36 28" className="hx-fly absolute top-1/2 -mt-3.5 h-7 w-9" fill="#fff" stroke="#10201A" strokeWidth="2.5" strokeLinejoin="round">
-          <rect x="2" y="3" width="32" height="22" rx="4" />
-          <path d="m3 6 15 11L33 6" fill="none" />
-        </svg>
-      </span>
-      <CompanyTile name={item.company} domain={item.domain} className="size-9" />
-      <span className="col-span-3 mt-1 text-sm font-medium text-primary-dark">
-        Sending your CV {item.test ? "to your own inbox" : `to ${item.company}`} from your Gmail
-      </span>
-    </div>
   );
 }
 
@@ -146,13 +126,21 @@ function pillOf(item: Item, sending: boolean) {
   if (sending) return <Pill tone="next">Sending</Pill>;
   if (item.bouncedAt) return <Pill tone="you" icon={AlertTriangle}>Bounced</Pill>;
   if (item.status === "sent") return <Pill tone="done" icon={Check}>{item.test ? "Sent to you" : "Sent"}</Pill>;
-  if (item.status === "scheduled") return <Pill tone="next" icon={Clock}>Scheduled</Pill>;
+  if (item.status === "scheduled") return <Pill tone="next" icon={Clock}>In line</Pill>;
   if (item.status === "cancelled") return <Pill tone="off" icon={Ban}>Cancelled</Pill>;
   if (item.status === "check") return <Pill tone="you" icon={Hand}>Check it</Pill>;
+  if (item.status === "confirm") return <Pill tone="you" icon={Hand}>Your turn</Pill>;
   return <Pill tone="you" icon={item.status === "failed" ? AlertTriangle : Hand}>{QUEUE_LABEL[item.status]}</Pill>;
 }
 
-export default function SendRow({ item, rule, now, open }: { item: Item; rule: Overview["rule"]; now: Date; open?: boolean }) {
+export default function SendRow({ item, rule, now, open, moment }: {
+  item: Item;
+  rule: Overview["rule"];
+  now: Date;
+  open?: boolean;
+  /** What has just happened to it, shown once. */
+  moment?: "sent" | "failed";
+}) {
   const utils = trpc.useUtils();
   const [moving, setMoving] = useState(false);
   const send = trpc.automation.send.useMutation({
@@ -173,15 +161,15 @@ export default function SendRow({ item, rule, now, open }: { item: Item; rule: O
   const asking = item.status === "confirm";
 
   return (
-    <li>
+    <li className={cn("relative overflow-hidden", sending && "hs-sending", moment === "sent" && "hs-just", moment === "failed" && "hs-no", item.status === "failed" && "bg-warning-soft")}>
       <RowShell
         company={item.company}
         domain={item.domain}
         site={item.site}
         siteLabel={item.postId ? "You added it" : "Company site"}
         title={item.title}
-        detail={[item.company, item.location].filter(Boolean).join(", ")}
-        time={asking ? "Your call" : time}
+        detail={[shortCompany(item.company), shortPlace(item.location)].filter(Boolean).join(", ")}
+        time={asking ? "Any time" : time}
         day={asking ? undefined : day}
         pill={pillOf(item, sending)}
         open={open}
@@ -230,12 +218,11 @@ export default function SendRow({ item, rule, now, open }: { item: Item; rule: O
           )
         )}
       </RowShell>
-      {sending && <Flight item={item} />}
     </li>
   );
 }
 
 /** Rows in one card. The columns follow the width of the card, not of the screen. */
 export const RowList = ({ children }: { children: ReactNode }) => (
-  <ul className="@container divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{children}</ul>
+  <ul className="hs-log @container min-h-0 divide-y divide-border overflow-y-auto overscroll-contain sm:rounded-2xl sm:border sm:border-border sm:bg-card">{children}</ul>
 );
