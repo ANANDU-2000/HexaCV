@@ -203,8 +203,10 @@ type UsageRow = {
 function perApplication(rows: UsageRow[]) {
   const costs = new Map<string, number>();
   let unlinked = 0;
+  let calls = 0;
   for (const row of rows) {
     if (row.status === "error") continue;
+    if (row.applicationId) calls++;
     if (row.applicationId) costs.set(row.applicationId, (costs.get(row.applicationId) ?? 0) + (Number(row.costUsd) || 0));
     else if (row.stage === "application_tailor" || row.stage === "application_email") unlinked++;
   }
@@ -214,6 +216,7 @@ function perApplication(rows: UsageRow[]) {
     count: all.length,
     costUsd,
     averageUsd: all.length ? costUsd / all.length : 0,
+    averageCalls: all.length ? calls / all.length : 0,
     highestUsd: all.length ? Math.max(...all) : 0,
     /** Writing calls recorded without an application, so left out of the average. */
     unlinkedCalls: unlinked,

@@ -163,10 +163,10 @@ function Features() {
             <div className="mb-3 grid grid-cols-2 gap-3">
               <Stat
                 label="AI cost per application"
-                value={data.applications.count ? `$${data.applications.averageUsd.toFixed(4)}` : "—"}
+                value={data.applications.count ? `₹${(data.applications.averageUsd * 90).toFixed(2)}` : "—"}
                 note={
                   data.applications.count
-                    ? `Average of ${data.applications.count}; the highest was $${data.applications.highestUsd.toFixed(4)}`
+                    ? `Average of ${data.applications.count} at ₹90 a dollar, ${data.applications.averageCalls?.toFixed(1) ?? "?"} AI calls each. Highest ₹${(data.applications.highestUsd * 90).toFixed(2)}. Goal: ₹0.50 or less`
                     : "No applications were written in this period"
                 }
               />

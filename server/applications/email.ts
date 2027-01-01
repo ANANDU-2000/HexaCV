@@ -14,6 +14,7 @@ import { reviewLines } from "../cv/review";
 import { validateCoverLetterClaims } from "../coverLetterGenerator";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "../usageTracker";
 import { jobSkills } from "./draft";
+import { ApplicationError } from "./store";
 
 const numbers = (text: string) => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
 
@@ -151,7 +152,8 @@ async function reviewEmail(app: Application, paragraphs: string[], opts: Tracked
       proposed: sentence,
     }))
   );
-  const known = `Applying for: ${app.job.title} at ${app.job.company}\n${resumeText(mergeContent(app.sections))}`;
+  // The CV first: what repeats between calls is charged less when it opens the message.
+  const known = `${resumeText(mergeContent(app.sections)).slice(0, 8700)}\nApplying for: ${app.job.title} at ${app.job.company}`;
   const { findings } = await reviewLines(lines, known, opts, 20_000, EMAIL_REVIEW);
   const wrong = findings.filter(f => ["unsupported", "stock_language"].includes(f.problem));
   const dropped = new Set(wrong.map(f => f.id));
@@ -174,7 +176,7 @@ export function subjectFor(title: string, name: string, asked: string, reference
 
 export async function composeEmail(
   app: Application,
-  { instructions = "", useAi, opts, details = {} }: { instructions?: string; useAi: boolean; opts: TrackedInvokeOptions; details?: Details }
+  { instructions = "", useAi, orFail = false, opts, details = {} }: { instructions?: string; useAi: boolean; /** With AI down, say so instead of using the plain version: nobody reads this one first. */ orFail?: boolean; opts: TrackedInvokeOptions; details?: Details }
 ): Promise<ApplicationEmail> {
   const header = mergeContent(app.sections).header;
   const name = header?.name?.trim() ?? "";
@@ -237,6 +239,7 @@ export async function composeEmail(
       if (trimmed.length) return email(named(trimmed), "ai");
     } catch (error) {
       console.warn("[applications] email draft failed:", (error as Error).message);
+      if (orFail) throw new ApplicationError("INTERNAL_SERVER_ERROR", "Couldn't write the email. Hexa tries again later.");
     }
   }
   return email([factualParagraph(app)], "template");
