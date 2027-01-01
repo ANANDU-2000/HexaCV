@@ -186,6 +186,9 @@ describe("M3 — MV3 Co-Pilot extension integrity", () => {
     expect(manifest.manifest_version).toBe(3);
     expect(manifest.permissions).toEqual(["activeTab", "storage", "scripting"]);
     expect(manifest.host_permissions).toBeUndefined();
-    expect(manifest.content_scripts).toBeUndefined();
+    // Always on only on HexaCV. Company pages are asked for once, by the person pressing Start.
+    expect(manifest.content_scripts.flatMap((s: { matches: string[] }) => s.matches)).toEqual(["https://hexacv.online/*", "https://www.hexacv.online/*"]);
+    expect(manifest.content_scripts.flatMap((s: { js: string[] }) => s.js)).toEqual(["bridge.js"]);
+    expect(manifest.optional_host_permissions).toEqual(["https://*/*"]);
   });
 });

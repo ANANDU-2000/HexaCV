@@ -10,6 +10,16 @@ const said = (label: string, details: Record<string, string> = told, over: Parti
   formAnswers(details, { ...context, ...over }).find(a => new RegExp(a.match).test(label.toLowerCase().slice(0, 140)))?.value;
 
 describe("answers to common form questions", () => {
+  it("gives notice in days and both halves of a pay question", () => {
+    expect(said("Notice Period (in days)")).toBe("30");
+    expect(said("Notice Period (in days)", { ...told, noticePeriod: "Immediately" })).toBe("0");
+    expect(said("What is your notice period?")).toBe("30 days");
+    const pay = { ...told, currentCtc: "0", expectedCtc: "4 LPA" };
+    expect(said("What is your current CTC? And what is your expected CTC?", pay)).toBe("Current: 0. Expected: 4 LPA.");
+    expect(said("What is your current CTC?", pay)).toBe("0");
+    expect(said("What is your expected CTC?", pay)).toBe("4 LPA");
+  });
+
   it("knows the right to work and the visa question, for India only", () => {
     expect(said("Are you legally authorized to work in the country in which you are applying?")).toBe("Yes");
     expect(said("Do you now or will you in the future require sponsorship for an employment visa?")).toBe("No");

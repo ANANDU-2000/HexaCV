@@ -17,6 +17,7 @@ import { chargeSend } from "../automation/sendCredits";
 import { usage } from "../automation/usage";
 import { getDetails } from "../applications/mainCv";
 import { detailsFrom } from "@shared/details";
+import type { ResumeSection } from "@shared/types";
 import { formAnswers } from "@shared/formAnswers";
 import { getPass, sendRoom } from "../billing/plans";
 import { cvFileName, renderCvPdf } from "../cv/pdf";
@@ -156,8 +157,10 @@ export function withDetails(profile: Record<string, string>, details: Record<str
 }
 
 /** What the form filler may type, taken from the CV that is being attached. */
-export function profileFrom(app: ApplicationRecord): Record<string, string> {
-  const header = mergeContent(cvSections(app)).header;
+export const profileFrom = (app: ApplicationRecord): Record<string, string> => ({ ...profileOf(cvSections(app)), coverLetter: app.coverLetter ?? "" });
+
+export function profileOf(sections: ResumeSection[]): Record<string, string> {
+  const header = mergeContent(sections).header;
   const links = header?.links ?? [];
   const find = (pattern: RegExp) => links.find(l => pattern.test(l.url))?.url ?? "";
   return {
@@ -169,7 +172,6 @@ export function profileFrom(app: ApplicationRecord): Record<string, string> {
     github: find(/github\./i),
     portfolio: links.find(l => !/linkedin\.|github\./i.test(l.url))?.url ?? "",
     currentRole: header?.jobTitle ?? "",
-    coverLetter: app.coverLetter ?? "",
   };
 }
 

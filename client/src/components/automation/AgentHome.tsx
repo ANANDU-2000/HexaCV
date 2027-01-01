@@ -8,6 +8,7 @@ import { FixButton } from "@/components/automation/Fixes";
 import Log from "@/components/home/Log";
 import HexaSheet from "@/components/home/HexaSheet";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
+import FastApply from "@/components/home/FastApply";
 import { MainCvPdf } from "@/components/CvPdf";
 import Stage, { useMoment } from "@/components/home/Stage";
 import Tell from "@/components/home/Tell";
@@ -120,6 +121,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
 
       {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addMore.isPending} onAdd={addToProfile} />}
       {cv && <CvNotice ask={cv} />}
+      <FastApply className="max-md:hidden" />
 
         <Log
           entries={entries}

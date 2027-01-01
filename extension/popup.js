@@ -155,7 +155,21 @@ $("saveJobBtn").addEventListener("click", () => {
   chrome.tabs.create({ url: target.toString() });
 });
 
+async function showLine() {
+  const state = await chrome.runtime.sendMessage({ type: "state" }).catch(() => null);
+  $("line").hidden = !state?.running;
+  if (!state?.running) return;
+  $("lineTitle").textContent = `Fast Apply: ${state.at + 1} of ${state.count}`;
+  $("lineNote").textContent = `${state.title}, ${state.company}`;
+}
+$("stopBtn").addEventListener("click", async () => {
+  await chrome.runtime.sendMessage({ type: "stop" });
+  await showLine();
+  setStatus("Stopped. Start again from HexaCV.");
+});
+
 (async () => {
+  void showLine();
   const [saved, tabs] = await Promise.all([chrome.storage.local.get(KEY), chrome.tabs.query({ active: true, currentWindow: true })]);
   tab = tabs[0] ?? null;
   profile = saved[KEY] || {};
