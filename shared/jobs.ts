@@ -1,11 +1,18 @@
 /** Job, career profile and match shapes shared by the server and the web app. */
-export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "jsearch", "adzuna", "jooble", "technopark", "infopark"] as const;
+export const JOB_SOURCE_TYPES = ["greenhouse", "lever", "ashby", "smartrecruiters", "successfactors", "phenom", "jsearch", "adzuna", "jooble", "technopark", "infopark"] as const;
 export type JobSourceType = (typeof JOB_SOURCE_TYPES)[number];
+
+/** Gulf countries whose jobs are kept, apart from the jobs in India. */
+export const GULF_COUNTRIES = ["UAE", "Saudi Arabia", "Qatar", "Kuwait", "Bahrain", "Oman"] as const;
+export type GulfCountry = (typeof GULF_COUNTRIES)[number];
+
+/** Read one page at a time, so they come after the quick ones in a refresh. */
+export const isBigBoard = (source: JobSourceType): boolean => source === "successfactors" || source === "phenom";
 
 /** Public company ATS feeds (direct employer boards, not third-party aggregators). */
 /** Sources that are a search query, not one company's board. */
 export const isSearchSource = (source: JobSourceType): boolean => source === "jsearch" || source === "adzuna" || source === "jooble";
-export const DIRECT_ATS_SOURCES: readonly JobSourceType[] = ["greenhouse", "lever", "ashby", "smartrecruiters"];
+export const DIRECT_ATS_SOURCES: readonly JobSourceType[] = ["greenhouse", "lever", "ashby", "smartrecruiters", "successfactors", "phenom"];
 export const isDirectAts = (source: JobSourceType): boolean => DIRECT_ATS_SOURCES.includes(source);
 
 export const WORK_MODES = ["remote", "hybrid", "onsite"] as const;
@@ -26,6 +33,8 @@ export type JobSummary = {
   title: string;
   company: string;
   location: string;
+  /** Set only for a job in the Gulf. Every other job is in India. */
+  country?: GulfCountry;
   cities: string[];
   workMode: WorkMode;
   level: JobLevel;

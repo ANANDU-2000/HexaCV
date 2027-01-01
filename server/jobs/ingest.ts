@@ -10,7 +10,7 @@ import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIn
 import { officialHiringPage, type OfficialDeps } from "../recipients/official";
 import { hashOf, minYearsOf, normalizeJob, type NormalizedJob } from "./normalize";
 import { PROVIDERS, isAdzunaConfigured, isJoobleConfigured, isJSearchConfigured } from "./providers";
-import { isSearchSource } from "@shared/jobs";
+import { isBigBoard, isSearchSource } from "@shared/jobs";
 import {
   getJobSettings,
   listSources,
@@ -90,7 +90,15 @@ async function closeJob(id: string, now: string): Promise<void> {
 /** Company boards win over search results that describe the same job. */
 function markDuplicates(entries: IndexEntry[]): IndexEntry[] {
   const seen = new Set(entries.filter(e => !isSearchSource(e.source)).map(e => e.dedupeKey));
+  // Large employers post the same job many times over; one of each is shown.
+  const repeated = new Set<string>();
   return entries.map(entry => {
+    if (isBigBoard(entry.source)) {
+      const same = `${entry.dedupeKey} ${entry.location}`;
+      const hidden = repeated.has(same);
+      repeated.add(same);
+      return { ...entry, hidden };
+    }
     if (!isSearchSource(entry.source)) return { ...entry, hidden: false };
     const hidden = seen.has(entry.dedupeKey);
     seen.add(entry.dedupeKey);
@@ -156,7 +164,10 @@ async function run(options: IngestOptions): Promise<IngestResult> {
   }
 
   // Longest waiting first, so runs cut short by the time budget still reach every source.
-  const waiting = [...sources].sort((a, b) => (a.lastRunAt ?? "").localeCompare(b.lastRunAt ?? ""));
+  // Ones that take minutes, or are still catching up, come last and take turns, so they never hold up the rest.
+  const slow = (source: JobSource) => Number(isBigBoard(source.type) || (!source.lastRunAt && !!source.lastOkAt));
+  const last = (source: JobSource) => source.lastRunAt ?? source.lastOkAt ?? "";
+  const waiting = [...sources].sort((a, b) => slow(a) - slow(b) || last(a).localeCompare(last(b)));
   for (const source of waiting) {
     if (!source.enabled) {
       if (source.jobCount) await saveSource({ ...source, jobCount: 0 });
@@ -194,7 +205,11 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     result.ran++;
     try {
       const held = new Map(mine.map(e => [e.id, e]));
-      const fetched = await provider.fetchJobs(source, options.deps, externalId => held.has(hashOf(source.id, externalId)));
+      const away = new Set(isBigBoard(source.type) ? (await getStore().get<{ ids: string[] }>("jobElsewhere", source.id))?.ids : []);
+      const fetched = await provider.fetchJobs(source, options.deps, externalId => held.has(hashOf(source.id, externalId)), externalId => away.has(externalId));
+      if (fetched.elsewhere?.length) {
+        await getStore().set("jobElsewhere", source.id, { ids: [...Array.from(away), ...fetched.elsewhere].slice(-5000) });
+      }
       if (source.type === "jsearch") await recordSearchRequests(fetched.requests, now);
       const jobs = fetched.jobs
         .map(raw => normalizeJob(source.type, source.id, raw))

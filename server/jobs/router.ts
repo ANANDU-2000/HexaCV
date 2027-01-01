@@ -36,7 +36,7 @@ const jobId = z.string().regex(/^[a-f0-9]{32}$/);
 export const jobsRouter = router({
   snapshot: publicProcedure.query(async () => {
     const index = await readIndex();
-    const open = index.entries.filter(entry => !entry.hidden).map(publicSummary);
+    const open = index.entries.filter(entry => !entry.hidden && !entry.country).map(publicSummary);
     return { fields: hiringSnapshot(open), updatedAt: index.builtAt };
   }),
 
@@ -44,6 +44,7 @@ export const jobsRouter = router({
     .input(
       z.object({
         q: z.string().max(100).optional(),
+        place: z.enum(["india", "gulf"]).optional(),
         city: z.enum(CITIES).optional(),
         workMode: z.enum(WORK_MODES).optional(),
         earlyCareer: z.boolean().optional(),

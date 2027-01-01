@@ -18,7 +18,7 @@ export async function profileForMatching(userId: string): Promise<{ profile: Car
   return { profile, basis: profile.targetRoles.length ? "profile" : "none" };
 }
 
-const openJobs = async () => (await readIndex()).entries.filter(e => !e.hidden).map(publicSummary);
+const openJobs = async () => (await readIndex()).entries.filter(e => !e.hidden && !e.country).map(publicSummary);
 
 export async function recommendations(userId: string) {
   const { profile, basis } = await profileForMatching(userId);
