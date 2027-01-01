@@ -326,6 +326,27 @@ function Sources() {
   );
 }
 
+/** What stops Hexa finishing a company's form, so the next setup question is chosen from facts. */
+function Forms() {
+  const forms = trpc.jobSources.forms.useQuery();
+  const rows = forms.data ?? [];
+  return (
+    <Block title="Company forms">
+      <p className="mb-3 text-sm text-muted-foreground">
+        Required questions nothing saved at setup answers. {rows.length ? `${rows.filter(r => !r.missing.length).length} of ${rows.length} forms read have none.` : ""}{" "}
+        <a className="text-primary underline" href="/companies">See the public company list</a>
+      </p>
+      <State query={forms} empty={!rows.length && "No form read yet. A few are read at each refresh."}>
+        <Table
+          caption="Company forms"
+          head={["Company", "Required", "Left to the person", "Checked"]}
+          rows={rows.map(r => ({ id: r.id, cells: [r.company, r.required, r.missing.length ? <ul className="grid gap-1">{r.missing.map(q => <li key={q}>{q}</li>)}</ul> : "None", when(r.checkedAt)] }))}
+        />
+      </State>
+    </Block>
+  );
+}
+
 function Listings() {
   const utils = trpc.useUtils();
   const [text, setText] = useState("");
@@ -434,6 +455,7 @@ export default function Jobs() {
   return (
     <div>
       <Sources />
+      <Forms />
       <LatestJobs />
       <Listings />
     </div>

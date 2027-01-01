@@ -3,7 +3,7 @@ import type { JobSourceType } from "@shared/jobs";
 import { getConfigValue } from "../config/runtimeConfig";
 import { fetchJson, SourceError, type FetchDeps } from "./http";
 import { placeOf, type RawJob } from "./normalize";
-import { phenom, successfactors } from "./bigBoards";
+import { BIG_BOARD_JOBS, phenom, successfactors } from "./bigBoards";
 import { infopark, technopark } from "./parks";
 
 export type SourceRef = {
@@ -173,19 +173,21 @@ const smartrecruiters: JobProvider = {
 
     // Checked again, so a service that ignores the country can't add jobs from elsewhere.
     const seen = new Set<string>();
-    const indiaRows = summaries.filter((row: any) => {
+    const held = summaries.filter((row: any) => {
       const loc = row?.location;
       if (seen.has(text(row?.id))) return false;
       seen.add(text(row?.id));
       return placeOf(`${text(loc?.city)} ${text(loc?.region)} ${text(loc?.fullLocation)}`, text(loc?.country));
     });
+    // The newest ones, so a hotel chain doesn't fill the list.
+    const taken = held.sort((a: any, b: any) => text(b.releasedDate).localeCompare(text(a.releasedDate))).slice(0, BIG_BOARD_JOBS);
 
     const jobs: RawJob[] = [];
     const kept: Array<{ externalId: string; closesAt: string | null }> = [];
     let detailsFetched = 0;
     let more = false;
 
-    for (const row of indiaRows) {
+    for (const row of taken) {
       const id = text(row.id);
       if (!id) continue;
       if (known?.(id)) {

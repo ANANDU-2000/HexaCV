@@ -5,6 +5,7 @@
 import type { JobDetail } from "@shared/jobs";
 import { loadRuntimeConfig } from "../config/runtimeConfig";
 import { getStore } from "../store";
+import { checkForms } from "./formQuestions";
 import type { FetchDeps } from "./http";
 import { clearIndexCache, readIndex, writeIndex, type IndexEntry } from "./jobIndex";
 import { officialHiringPage, type OfficialDeps } from "../recipients/official";
@@ -275,7 +276,9 @@ async function run(options: IngestOptions): Promise<IngestResult> {
     // Tests and injected fetches never reach real company sites by accident.
     const official = options.official ?? (options.deps?.fetch ? null : {});
     if (official) await proveContacts(Array.from(next.values()), official, now);
-    await writeIndex(markDuplicates(Array.from(next.values())), now);
+    const entries = markDuplicates(Array.from(next.values()));
+    await writeIndex(entries, now);
+    if (!options.deps?.fetch) await checkForms(sources, entries, {}, now).catch(error => console.warn("[jobs] forms not checked:", (error as Error).message));
   }
   for (const source of read) await saveSource(source);
 
