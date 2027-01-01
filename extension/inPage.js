@@ -1,4 +1,4 @@
-/** Runs inside the employer's form page. Plain script: it is sent to the browser as text. */
+/** Runs inside the employer's form page, in the cloud browser and in the extension. Plain script: the cloud sends it as text. */
 (() => {
   const clean = text => (text || "").replace(/[*✱]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
   const key = label => label.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 80);
@@ -25,7 +25,7 @@
   const isCombo = el => el.getAttribute("role") === "combobox" || (el.name === "location" && /lever\.co$/.test(location.hostname));
   const comboDone = el =>
     !!el.closest("[class*=control]")?.querySelector("[class*=single-value], [class*=multi-value]") ||
-    (el.name === "location" ? !!document.querySelector("input[name=selectedLocation]")?.value : !!el.value.trim());
+    (!!el.value.trim() && (el.name !== "location" || !!document.querySelector("input[name=selectedLocation]")?.value));
   const fields = () =>
     [...document.querySelectorAll("input, textarea, select")].filter(
       el =>
@@ -128,9 +128,11 @@
     /** Marks the open drop-down's choice that says one of these. */
     option(values, lone) {
       document.querySelectorAll("[data-hexacv-option]").forEach(x => x.removeAttribute("data-hexacv-option"));
-      const open = [...document.querySelectorAll('[role=option], [class*="select__option"]')].filter(x => x.getBoundingClientRect().height > 2);
+      const open = [...document.querySelectorAll('[role=option], [class*="select__option"], .dropdown-location')].filter(x => x.getBoundingClientRect().height > 2);
       const list = open.filter(x => !open.some(y => y !== x && x.contains(y)));
-      const pick = lone || list.length > 1 ? choose(list, x => x.textContent || "", values) : match(list, x => x.textContent || "", values[0]);
+      // Lever lists one Indian city a few ways, best first.
+      const place = list.find(x => x.matches(".dropdown-location") && key(x.textContent).startsWith(key(values[0])) && /\b(IND|India)\b/.test(x.textContent));
+      const pick = place ?? (lone || list.length > 1 ? choose(list, x => x.textContent || "", values) : match(list, x => x.textContent || "", values[0]));
       pick?.setAttribute("data-hexacv-option", "1");
       return !!pick;
     },
@@ -148,6 +150,60 @@
         seen.set(key(label), { label, type, options: type === "checkbox" && options.length === 1 ? ["Yes"] : options.slice(0, 60) });
       }
       return [...seen.values()].slice(0, 30);
+    },
+    /** An application form: a place for a file, or a name and an email. */
+    isForm() {
+      if (document.querySelector("input[type=file]")) return true;
+      const labels = fields().filter(el => !el.closest("[role=search], header, footer, nav")).map(el => `${rawLabel(el)} ${el.name}`.toLowerCase());
+      return labels.some(l => /\bname\b|firstname|fullname/.test(l)) && labels.some(l => /e-?mail/.test(l));
+    },
+    /** Every box to type in is empty. */
+    blank() {
+      const typed = fields().filter(el => !single(el) && el.tagName !== "SELECT" && !isCombo(el));
+      return typed.length > 2 && typed.every(el => !el.value.trim());
+    },
+    /** Changes when the page shows another set of questions. */
+    shape: () => fields().map(el => `${el.type}:${el.name || el.id}`).join("|") + `#${document.querySelectorAll("input[type=file]").length}`,
+    /** What these questions say now. */
+    read(labels) {
+      const wanted = new Set(labels.map(key));
+      const found = new Map();
+      for (const el of fields()) {
+        const label = clean(rawLabel(el));
+        // A long text is written for one company.
+        if (!wanted.has(key(label)) || found.has(key(label)) || el.tagName === "TEXTAREA" || !filled(el)) continue;
+        const value = single(el)
+          ? optionLabel(group(el).find(x => x.checked))
+          : el.tagName === "SELECT"
+            ? clean(el.selectedOptions[0]?.textContent)
+            : isCombo(el)
+              ? clean(el.closest("[class*=control]")?.querySelector("[class*=single-value]")?.textContent) || el.value.trim()
+              : el.value.trim();
+        if (value) found.set(key(label), { label, value: value.slice(0, 300) });
+      }
+      return [...found.values()];
+    },
+    /** Rings the required questions that are still empty. */
+    ring() {
+      for (const el of fields()) {
+        const box = single(el) ? boxOf(el) : el.closest("[class*=control]") || el;
+        if (box.dataset.hexacvRing && filled(el)) {
+          box.style.outline = "";
+          delete box.dataset.hexacvRing;
+        } else if (required(el) && !filled(el)) {
+          box.style.outline = "3px solid #FFC53D";
+          box.style.outlineOffset = "2px";
+          box.dataset.hexacvRing = "1";
+        }
+      }
+    },
+    /** Puts text in a search box that opens choices, without leaving it. */
+    search(el, text) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, text);
+      const typed = type => el.dispatchEvent(new KeyboardEvent(type, { key: text.slice(-1), bubbles: true }));
+      typed("keydown");
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      typed("keyup");
     },
     /** A CAPTCHA box a person would have to solve. It is never solved here. */
     challenge() {

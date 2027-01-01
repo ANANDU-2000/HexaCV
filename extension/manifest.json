@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "HexaCV: fill job applications",
-  "version": "0.2.0",
-  "description": "Fills empty fields in a job application with details you saved. You check them and submit yourself.",
+  "version": "0.3.0",
+  "description": "Opens the jobs you picked in HexaCV and fills each form. You check it and press Submit yourself.",
   "permissions": [
     "activeTab",
     "storage",
@@ -25,5 +25,20 @@
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  }
+  },
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hexacv.online/*",
+        "https://www.hexacv.online/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

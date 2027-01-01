@@ -39,13 +39,15 @@
       return true;
     }
     if (el.disabled || el.readOnly) return true;
+    // A site's own search, newsletter or job alert is not the application.
+    if (type === "search" || el.closest("[role=search], header, footer, nav") || /\b(search|keywords?|newsletter|subscribe|job ?alerts?)\b/.test(hint)) return true;
     if (SENSITIVE.test(hint)) {
       return true;
     }
     return false;
   }
 
-  function pickValue(hint, profile) {
+  function pickValue(hint, label, profile) {
     const fullName = (profile.fullName || "").trim();
     const nameParts = fullName ? fullName.split(/\s+/) : [];
     const firstName = profile.firstName || nameParts[0] || "";
@@ -60,16 +62,17 @@
       { key: "linkedin", match: /\blinkedin\b/, value: profile.linkedin },
       { key: "github", match: /\bgithub\b/, value: profile.github },
       { key: "portfolio", match: /\b(portfolio|website|personal site|blog)\b/, value: profile.portfolio },
-      { key: "city", match: /\b(current city|location|city|where are you based|residing)\b/, value: profile.city },
+      // "Will you relocate to this location?" is a question, not a place to type a city.
+      { key: "city", only: !/\baddress\b/.test(hint) && label.length <= 45, match: /\b(current city|location|city|where are you based|residing)\b/, value: profile.city },
       { key: "currentRole", match: /\b(current title|current role|job title|headline|designation)\b/, value: profile.currentRole },
       { key: "yearsExperience", match: /\b(years of experience|total experience|work experience.*year|exp in years)\b/, value: profile.yearsExperience },
-      { key: "expectedCtc", match: /\b(expected salary|expected ctc|desired salary|compensation expectation|salary expectation)\b/, value: profile.expectedCtc },
-      { key: "noticePeriod", match: /\b(notice period|when can you start|availability to join)\b/, value: profile.noticePeriod },
+      { key: "expectedCtc", only: !/\bcurrent\b/.test(label), match: /\b(expected salary|expected ctc|desired salary|compensation expectation|salary expectation)\b/, value: profile.expectedCtc },
+      { key: "noticePeriod", match: /\b(notice period|when can you start|availability to join)\b/, value: /\b(in|number of|no of) days\b/.test(hint) ? noticeDays(profile.noticePeriod) : profile.noticePeriod },
       { key: "coverLetter", match: /\b(cover letter|why do you want|why are you a good fit|additional information|message to hiring)\b/, value: profile.coverLetter },
     ];
 
     for (const rule of rules) {
-      if (rule.match.test(hint) && rule.value && String(rule.value).trim()) {
+      if (rule.only !== false && rule.match.test(hint) && rule.value && String(rule.value).trim()) {
         return { key: rule.key, value: String(rule.value).trim() };
       }
     }
@@ -88,7 +91,18 @@
 
   const SENSITIVE = /\b(password|passwd|otp|one[- ]time|captcha|recaptcha|turnstile|cvv|card number|iban|aadhaar|aadhar|pan number|ssn|social security|passport)\b/;
 
+  /** "Immediately" is 0 and "2 months" is 60 where the form asks for days. */
+  function noticeDays(text) {
+    const said = (text || "").toLowerCase();
+    const n = Number(/\d+/.exec(said)?.[0]);
+    if (/immediate/.test(said)) return "0";
+    if (!n) return text;
+    return String(/month/.test(said) ? n * 30 : /week/.test(said) ? n * 7 : n);
+  }
+
   function isVisible(el) {
+    // Some forms keep helper boxes that only their own code should fill.
+    if (el.closest('[aria-hidden="true"]')) return false;
     // A file or choice input is often hidden behind a styled label, so its label counts too.
     return [el, ...(el.labels || [])].some(node => {
       const box = node.getBoundingClientRect();
@@ -144,7 +158,7 @@
       const hint = labelTextFor(el);
       if (isBlockedField(el, hint) || !isVisible(el)) continue;
       if ((el.value || "").trim().length > 0) continue; // Never overwrite what the user typed
-      const match = pickValue(hint, profile);
+      const match = pickValue(hint, readableLabel(el), profile);
       if (!match) continue;
       if (el.tagName === "INPUT" && match.key === "coverLetter") continue;
 

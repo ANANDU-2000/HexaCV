@@ -67,6 +67,11 @@ function levelOf(degree = ""): string[] {
   return [];
 }
 
+/** "Immediately" is 0 where a form asks for days. */
+function noticeDays(text = ""): string | undefined {
+  return /^immediate/i.test(text) ? "0" : /^(\d+) days$/i.exec(text)?.[1];
+}
+
 export function formAnswers(details: Details, context: FormContext): FormAnswer[] {
   const list: FormAnswer[] = [];
   const add = (value: string | undefined, match: string, rest: Omit<FormAnswer, "match" | "value"> = {}) => {
@@ -101,6 +106,12 @@ export function formAnswers(details: Details, context: FormContext): FormAnswer[
   add("HexaCV", "how did you (first )?(hear|learn|find|come (across|to know))|where did you (hear|learn|find|see)", { or: ["=Job board", "=Job boards", "Online job board", "External job board", "Other job board", "Job site", "Job portal", "Other"] });
 
   if (/^india$/i.test(details.country ?? "")) add("Yes", "^are you (currently |presently )?(based|located|living|residing) in india\\b");
+
+  // One question that asks for both gets both, or stays theirs.
+  const pay = "(?=.*current)(?=.*(expected|expectation|desired)).*(\\bctc\\b|salary|compensation)";
+  add(details.currentCtc && details.expectedCtc ? `Current: ${details.currentCtc}. Expected: ${details.expectedCtc}.` : "", `^${pay}`);
+  const days = noticeDays(details.noticePeriod);
+  if (days) add(days, "notice period.*\\b(in|number of|no of) days\\b|\\bdays\\b.{0,12}notice period", { or: [details.noticePeriod!] });
 
   for (const field of DETAIL_FIELDS) if (field.match) add(details[field.id], field.match.source, field.id === "degree" ? { or: levelOf(details.degree) } : {});
   return list;

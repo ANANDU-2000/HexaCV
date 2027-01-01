@@ -3,6 +3,7 @@
  */
 import { useAuth } from "@/_core/hooks/useAuth";
 import Page, { hint } from "@/components/career/Page";
+import FastApply from "@/components/home/FastApply";
 import JobDeck from "@/components/home/JobDeck";
 import JobTabs from "@/components/jobs/JobTabs";
 import { companyDomain } from "@shared/brand";
@@ -64,6 +65,7 @@ export default function Recommended() {
       )}
       {data && view === "matched" && (
         <div className="md:mt-4 md:grid md:grid-cols-[22rem_minmax(0,1fr)] md:gap-6">
+          <div className="max-md:hidden md:col-span-2"><FastApply /></div>
           <JobDeck className="h-[max(28rem,calc(100dvh-17rem))] max-h-[40rem] max-md:[@media(max-height:700px)]:h-[max(23rem,calc(100dvh-15rem))] md:sticky md:top-6 md:h-[min(36rem,calc(100dvh-14.25rem))]" />
           <div className="max-md:hidden"><Matched jobs={data.matched} /></div>
         </div>

@@ -61,7 +61,7 @@ export const runInCloud: Driver = async input => {
   const key = cloudKey();
   if (!key) throw new Error("CloudBrowser key is not set");
   const filler = script("content.js", "extension/content.js");
-  const helpers = script("inPage.js", "server/cloudApply/inPage.js");
+  const helpers = script("inPage.js", "extension/inPage.js");
   const { default: puppeteer } = await import("puppeteer-core");
   // Stealth is on by default there. The browser is not disguised, and no proxy is used.
   const { address } = await call("Open", key, { headless: false, stealth: false, keepOpen: 120 });
