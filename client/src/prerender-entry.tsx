@@ -11,6 +11,8 @@ import superjson from "superjson";
 import { trpc } from "@/lib/trpc";
 import App from "./App";
 
+export { preloadPublicPages } from "@/lib/publicPages";
+
 function ensureLocalStorageStub() {
   if (typeof globalThis.localStorage !== "undefined") return;
   const store = new Map<string, string>();

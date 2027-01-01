@@ -18,6 +18,7 @@ import {
 
 type Marketing = typeof import("../client/src/lib/marketing");
 type ComparisonsMod = typeof import("../client/src/lib/comparisons");
+type SearchFiles = typeof import("../client/src/lib/searchFiles");
 
 const SITE_URL = "https://www.hexacv.online";
 
@@ -58,35 +59,10 @@ const STATIC_ROUTES: RouteSpec[] = [
 const ld = (data: object) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
 
-/** The home page FAQ and the search pages, from the same words the pages show. */
-function marketingRoutes({ HOME_FAQ, HOME_META, SEO_PAGES }: Marketing): RouteSpec[] {
+/** The home page and the search pages, from the same words the pages show. */
+function marketingRoutes({ HOME_META, SEO_PAGES }: Marketing, { homeGraph }: SearchFiles): RouteSpec[] {
   return [
-    {
-      path: "/",
-      ...HOME_META,
-      jsonLd: {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "FAQPage",
-            mainEntity: HOME_FAQ.map(item => ({
-              "@type": "Question",
-              name: item.q,
-              acceptedAnswer: { "@type": "Answer", text: item.a },
-            })),
-          },
-          {
-            "@type": "VideoObject",
-            name: "How HexaCV auto applies for jobs",
-            description: "Applied to 200 jobs and no interview? See how HexaCV finds jobs that fit, writes a CV and email for each one and sends them from your own Gmail. Example data.",
-            thumbnailUrl: `${SITE_URL}/video/hexacv-tour.jpg`,
-            contentUrl: `${SITE_URL}/video/hexacv-tour.mp4`,
-            uploadDate: "2027-01-01T00:00:00+05:30",
-            duration: "PT39S",
-          },
-        ],
-      },
-    },
+    { path: "/", ...HOME_META, jsonLd: homeGraph(SITE_URL) },
     ...SEO_PAGES.map(page => ({
       path: page.path,
       title: page.title,
@@ -103,9 +79,9 @@ function marketingRoutes({ HOME_FAQ, HOME_META, SEO_PAGES }: Marketing): RouteSp
   ];
 }
 
-function buildRouteList(marketing: Marketing, comparisons: ComparisonsMod): RouteSpec[] {
+function buildRouteList(marketing: Marketing, comparisons: ComparisonsMod, search: SearchFiles): RouteSpec[] {
   const routes = [
-    ...marketingRoutes(marketing),
+    ...marketingRoutes(marketing, search),
     ...STATIC_ROUTES,
     ...comparisons.COMPARISONS.map(page => ({
       path: page.path,
@@ -151,6 +127,13 @@ function appShell(template: string): string {
       /<meta name="robots" content="[^"]*" \/>/,
       '<meta name="robots" content="noindex, follow" />'
     );
+}
+
+/** Served with a 404 status for any address that is neither a file nor a screen of the app. */
+function notFoundPage(template: string, body: string): string {
+  return appShell(template)
+    .replace(/<title>[^<]*<\/title>/, "<title>Page not found | HexaCV</title>")
+    .replace(ROOT_MARKER, () => `<div id="root">${body}</div>`);
 }
 
 function sitemapXml(routes: RouteSpec[]): string {
@@ -266,13 +249,16 @@ async function main(): Promise<void> {
     logLevel: "error",
   });
   try {
-    const { render } = (await server.ssrLoadModule(
+    const { render, preloadPublicPages } = (await server.ssrLoadModule(
       "/client/src/prerender-entry.tsx"
-    )) as { render: (url: string) => string };
+    )) as { render: (url: string) => string; preloadPublicPages: () => Promise<void> };
+    await preloadPublicPages();
 
+    const search = (await server.ssrLoadModule("/client/src/lib/searchFiles.ts")) as SearchFiles;
     const routes = buildRouteList(
       (await server.ssrLoadModule("/client/src/lib/marketing.ts")) as Marketing,
-      (await server.ssrLoadModule("/client/src/lib/comparisons.ts")) as ComparisonsMod
+      (await server.ssrLoadModule("/client/src/lib/comparisons.ts")) as ComparisonsMod,
+      search
     );
     for (const route of routes) {
       const html = render(route.path);
@@ -284,9 +270,11 @@ async function main(): Promise<void> {
       console.log(`[prerender] ${route.path} -> ${out} (${page.length} bytes)`);
     }
     await writeFile(path.join(DIST, "app.html"), appShell(template));
+    await writeFile(path.join(DIST, "404.html"), notFoundPage(template, render("/404")));
+    await writeFile(path.join(DIST, "llms.txt"), search.llmsTxt(SITE_URL));
     await writeFile(path.join(DIST, "sitemap.xml"), sitemapXml(routes));
     await writeFile(path.join(DIST, "robots.txt"), ROBOTS_TXT);
-    console.log(`[prerender] done — ${routes.length} pages, app shell, sitemap, robots`);
+    console.log(`[prerender] done — ${routes.length} pages, app shell, 404, sitemap, robots, llms.txt`);
   } finally {
     await server.close();
   }

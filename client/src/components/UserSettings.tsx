@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { analyticsAvailable, openConsentBanner } from "@/lib/analytics";
-import { getFirebaseAuth } from "@/lib/firebase";
+import { loadFirebaseAuth } from "@/lib/firebase";
 import { trpc } from "@/lib/trpc";
 import { PageHead, Section } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
@@ -63,10 +63,11 @@ function SignIn() {
   const [sending, setSending] = useState(false);
   const usesPassword = user?.loginMethod === "password";
   const reset = async () => {
-    const auth = getFirebaseAuth();
-    if (!auth || !user?.email) return;
+    if (!user?.email) return;
     setSending(true);
     try {
+      const auth = await loadFirebaseAuth();
+      if (!auth) return;
       await sendPasswordResetEmail(auth, user.email);
       toast.success("Check your email for the reset link.");
     } catch {
