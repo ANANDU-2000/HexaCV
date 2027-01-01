@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { DEFAULT_PLANS, isPaidTier, offersFrom, rupees, type PaidTier } from "@shared/plans";
+import { advertisedPerDay, DEFAULT_PLANS, isPaidTier, offersFrom, rupees, type PaidTier } from "@shared/plans";
 import { useProCheckout } from "@/lib/checkout";
 import { trpc } from "@/lib/trpc";
 import { bar } from "@/components/career/Page";
@@ -60,7 +60,7 @@ export default function BillingPortal() {
               </p>
               {usage.sends ? (
                 <p className="mt-1 text-sm">
-                  Auto Apply: {usage.sends.sent} of {usage.sends.total} emails sent, up to {usage.sends.perDay} a day.
+                  Auto Apply: {usage.sends.sent} of {usage.sends.total} applications sent, up to {advertisedPerDay(usage.sends.perDay)} a day.
                 </p>
               ) : null}
             </div>
@@ -96,7 +96,7 @@ export default function BillingPortal() {
                       </span>
                     </span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {plan.hasSends ? `Up to ${plan.sends} Auto Apply emails, ${plan.sendsPerDay} a day, and ` : ""}
+                      {plan.hasSends ? `Up to ${advertisedPerDay(plan.sendsPerDay)} applications a day, ${plan.sends} sent by Hexa in all, and ` : ""}
                       {plan.credits} credits
                     </span>
                   </span>

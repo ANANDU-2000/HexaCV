@@ -3,7 +3,7 @@
  * structured data and llms.txt. Built from the same words and plan defaults the
  * pages use, by scripts/prerender.mts.
  */
-import { DEFAULT_PLANS, PAID_TIERS, rupees } from "@shared/plans";
+import { advertisedPerDay, DEFAULT_PLANS, PAID_TIERS, rupees } from "@shared/plans";
 import { COMPARISONS } from "./comparisons";
 import { HOME_FAQ, HOME_META, SEO_PAGES, seoPage } from "./marketing";
 
@@ -12,7 +12,7 @@ const COMPANY = { name: "HexaStack Solutions", url: "https://www.hexastacksoluti
 const plansForSale = () => PAID_TIERS.map(tier => DEFAULT_PLANS[tier]).filter(plan => plan.forSale);
 
 const planLine = (plan: ReturnType<typeof plansForSale>[number]) =>
-  `${plan.credits} AI credits and up to ${plan.sends} Auto Apply emails (${plan.sendsPerDay} a day) for ${plan.days} days`;
+  `${plan.credits} AI credits and up to ${plan.sends} applications sent by Hexa (up to ${advertisedPerDay(plan.sendsPerDay)} a day) for ${plan.days} days`;
 
 export function homeGraph(site: string) {
   const company = { "@id": `${site}/#company` };

@@ -3,6 +3,7 @@
  * Only the outside services are stood in for: OpenRouter, Razorpay's API and Gmail.
  * Set E2E_OUT=<folder> to keep the sent email and its CV PDF for a person to look at.
  */
+import { changePerson } from "./cloudApply/people";
 import { createHmac } from "crypto";
 import { mkdirSync, writeFileSync } from "fs";
 import type { AddressInfo } from "net";
@@ -155,7 +156,8 @@ describe("email Auto Apply with a paid pass, end to end", () => {
     });
   });
 
-  it("prepares nothing without a pass, and says why", async () => {
+  it("prepares nothing once the free ones are used, and says why", async () => {
+    await changePerson(USER, MORNING, () => ({ freeUsed: 5 }));
     expect((await getSettings()).requirePaid).toBe(true);
     await runAutomation({ now: MORNING, gmail });
     expect(await listItems(USER)).toHaveLength(0);
@@ -178,9 +180,9 @@ describe("email Auto Apply with a paid pass, end to end", () => {
     expect(forged.status).toBe(400);
 
     const pass = await getPass(USER);
-    expect(pass).toMatchObject({ tier: "starter", sends: 25, sent: 0, sendsPerDay: 5 });
+    expect(pass).toMatchObject({ tier: "starter", sends: 50, sent: 0, sendsPerDay: 20 });
     const status = await caller().billing.status();
-    expect(status).toMatchObject({ tier: "starter", sends: { total: 25, sent: 0, perDay: 5 } });
+    expect(status).toMatchObject({ tier: "starter", sends: { total: 50, sent: 0, perDay: 20 } });
   });
 
   it("finds the job, tailors the CV, writes the email and schedules it", async () => {

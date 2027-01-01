@@ -4,7 +4,8 @@ import { createApplication, getApplication } from "./applications/store";
 import { getPass, setPass } from "./billing/plans";
 import type { Driver, RunResult } from "./cloudApply/browser";
 import { getUsage } from "./credits";
-import { consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
+import { changePerson } from "./cloudApply/people";
+import { allowance, consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
 import { getDetails } from "./applications/mainCv";
 import { getProfile } from "./jobs/profile";
 import * as db from "./db";
@@ -135,7 +136,7 @@ describe("cloud apply", () => {
   });
 
   it("unlocks for a person the admin gives a pass, with no payment", async () => {
-    await saveCloudSettings({ freeTotal: 0 });
+    await changePerson(USER, NOW, () => ({ freeUsed: 5 }));
     const id = await job("1");
     await expect(runCloudApply(USER, id, false, NOW, driver())).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
     await setPass(USER, "pro");
@@ -174,11 +175,24 @@ describe("cloud apply", () => {
     expect((await monthUsage(NOW)).handover).toBe(1);
   });
 
-  it("gives three free, then asks for a pass", async () => {
-    for (const n of ["1", "2", "3"]) await apply(await job(n));
+  it("gives five free, then asks for a pass", async () => {
+    for (const n of ["1", "2", "3", "5", "6"]) await apply(await job(n));
     const drive = driver();
     await expect(runCloudApply(USER, await job("4"), false, NOW, drive)).rejects.toMatchObject({ code: "PAYMENT_REQUIRED" });
     expect(drive).not.toHaveBeenCalled();
+  });
+
+  it("sends ten forms a day, whatever the pass, and counts emails and Fast Apply in the day", async () => {
+    await setPass(USER, "proPlus");
+    const now = new Date();
+    await changePerson(USER, now, () => ({ sentToday: 9 }));
+    expect((await allowance(USER, now)).left).toBe(1);
+    await changePerson(USER, now, () => ({ sentToday: 10 }));
+    expect(await allowance(USER, now)).toMatchObject({ left: 0, reason: expect.stringContaining("10 forms a day") });
+    await changePerson(USER, now, () => ({ sentToday: 2, fastToday: 48 }));
+    expect(await allowance(USER, now)).toMatchObject({ left: 0, reason: expect.stringContaining("today's limit") });
+    // A new day starts from nothing.
+    expect((await allowance(USER, new Date(now.getTime() + 86_400_000))).left).toBe(10);
   });
 
   it("uses one send of a pass only when confirmed", async () => {

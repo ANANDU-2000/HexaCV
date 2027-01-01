@@ -29,7 +29,7 @@ import {
   paymentMode,
   adminRefundPaymentOrder,
 } from "./payments/razorpay";
-import { getPass, getPlans, isActivePass, isEffectivelyPaid } from "./billing/plans";
+import { getPass, getPlans, isActivePass, isEffectivelyPaid, perDayOf } from "./billing/plans";
 import {
   getUsage,
   consumeBuildCredit,
@@ -1110,7 +1110,7 @@ export const appRouter = router({
         // Auto Apply emails on the current pass: used only when Gmail accepts one.
         sends:
           active && pass.sends !== undefined
-            ? { total: pass.sends, sent: pass.sent ?? 0, perDay: pass.sendsPerDay ?? 0 }
+            ? { total: pass.sends, sent: pass.sent ?? 0, perDay: perDayOf(pass) }
             : null,
       };
     }),

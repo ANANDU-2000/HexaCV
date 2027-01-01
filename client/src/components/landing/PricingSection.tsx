@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { rupees } from "@shared/plans";
+import { advertisedPerDay, rupees } from "@shared/plans";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -18,7 +18,7 @@ const TRUST = [
 
 /** The Auto Apply passes, short. The Pricing page has everything each one includes. */
 export default function PricingSection() {
-  const { offers, loading, failed } = usePlanOffers();
+  const { free, offers, loading, failed } = usePlanOffers();
   const passes = offers.filter(offer => offer.hasSends).slice(0, 3);
   return (
     <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-16 bg-background">
@@ -26,7 +26,7 @@ export default function PricingSection() {
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-1">
           <div>
             <h2 id="pricing-title" className="loud-2">Pay once. <b>No auto-renewal.</b></h2>
-            <p className={lead}>Job search, saved jobs and the tracker stay free. A pass switches on Auto Apply.</p>
+            <p className={lead}>Job search, saved jobs and the tracker stay free.{free.sends ? ` Hexa's first ${free.sends} applications are free too.` : " A pass switches on Auto Apply."}</p>
           </div>
           <Link href="/pricing" className={textLink}>Compare every plan</Link>
         </div>
@@ -39,7 +39,7 @@ export default function PricingSection() {
                   <span className="loud text-4xl font-extrabold leading-none tabular-nums md:text-6xl">{rupees(plan.pricePaise)}</span>
                   <span className="text-muted-foreground">for {plan.days} days</span>
                 </p>
-                <p className="mt-1 text-[15px] text-muted-foreground md:mt-3 md:text-base">Up to {plan.sends} applications sent</p>
+                <p className="mt-1 text-[15px] text-muted-foreground md:mt-3 md:text-base">Up to {advertisedPerDay(plan.sendsPerDay)} a day, {plan.sends} in all</p>
               </div>
               <Button asChild variant={plan.tier === "pro" ? "default" : "outline"} className="h-11 md:mt-6 md:w-full">
                 <Link href={`/dashboard/billing?tier=${plan.tier}`}>Get {plan.name}</Link>
@@ -65,8 +65,8 @@ export default function PricingSection() {
         </dl>
         {failed && <p role="alert" className="mt-4 text-destructive">The passes didn't load. Reload the page to see them.</p>}
         <p className="mt-5 max-w-[80ch] text-[15px] text-muted-foreground">
-          These are upper limits. HexaCV sends only when a job fits you and takes CVs by email. Today it finds those by itself in
-          Kerala; in other cities, paste hiring posts that give an email. Sends you don't use carry over to your next pass.
+          These are upper limits. Hexa applies only when a job fits you, and a new Gmail sender starts at 5 emails a day. Most jobs
+          that take CVs by email are in Kerala today; in other cities, paste hiring posts that give an email. Sends you don't use carry over to your next pass.
         </p>
       </div>
     </section>

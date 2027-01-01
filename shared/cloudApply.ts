@@ -60,8 +60,6 @@ export type CloudSettings = {
   dailyRuns: number;
   /** Most browser runs for one person in a day, previews included. */
   userDailyRuns: number;
-  /** Applications a person without a pass can send, in all. */
-  freeTotal: number;
   /** yyyy-mm-dd, shown to the admin. */
   trialEndsAt: string;
 };
@@ -71,7 +69,6 @@ export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
   monthlyHours: 225,
   dailyRuns: 250,
   userDailyRuns: 15,
-  freeTotal: 3,
   trialEndsAt: "",
 };
 

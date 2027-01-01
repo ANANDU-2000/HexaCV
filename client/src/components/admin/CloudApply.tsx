@@ -11,7 +11,6 @@ const NUMBERS = [
   ["monthlyHours", "Browser hours a month (plan has 250)"],
   ["dailyRuns", "Runs a day, everyone"],
   ["userDailyRuns", "Runs a day, one person"],
-  ["freeTotal", "Free applications per new user"],
 ] as const;
 
 export default function CloudApplyAdmin() {

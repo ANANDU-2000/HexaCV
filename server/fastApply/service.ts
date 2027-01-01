@@ -10,6 +10,10 @@ import type { ResumeSection } from "@shared/types";
 import { mainResume } from "../applications/mainCv";
 import { createApplication, getApplication, patchApplication, stable } from "../applications/store";
 import { reviewJobs } from "../automation/match";
+import { listItems } from "../automation/queue";
+import { sendAllowance } from "../automation/sendCredits";
+import { usage } from "../automation/usage";
+import { changePerson } from "../cloudApply/people";
 import { getSettings } from "../automation/settings";
 import { getPerson, profileOf, saveAnswers, withDetails } from "../cloudApply/service";
 import { cvFileName, renderCvPdf } from "../cv/pdf";
@@ -27,7 +31,19 @@ async function formJobs(userId: string, now: Date) {
     .slice(0, FAST_APPLY_MAX);
 }
 
-export const fastCount = async (userId: string, now = new Date()) => (await formJobs(userId, now)).length;
+/** Applications still allowed today. The Hexa total isn't touched: the person submits these. */
+async function roomToday(userId: string, now: Date) {
+  const [plan, items] = await Promise.all([sendAllowance(userId, { ...(await getSettings()), requirePaid: true }, now), listItems(userId)]);
+  const perDay = Math.min(plan.perDay, FAST_APPLY_MAX);
+  return { perDay, left: Math.max(0, perDay - plan.other - usage(items.filter(i => !i.test), now, "Asia/Kolkata").today) };
+}
+
+export async function fastToday(userId: string, now = new Date()) {
+  const [jobs, room] = await Promise.all([formJobs(userId, now), roomToday(userId, now)]);
+  return { ready: Math.min(jobs.length, room.left), fits: jobs.length, perDay: room.perDay };
+}
+
+export const fastCount = async (userId: string, now = new Date()) => (await fastToday(userId, now)).ready;
 
 /** The CV with the summary already checked for a line of work, if Hexa wrote one from this same CV. */
 async function cvFor(userId: string, family: string | null, sections: ResumeSection[]): Promise<ResumeSection[]> {
@@ -39,7 +55,8 @@ async function cvFor(userId: string, family: string | null, sections: ResumeSect
 export async function fastKit(userId: string, now = new Date()): Promise<FastKit | null> {
   const resume = await mainResume(userId);
   if (!resume) return null;
-  const [found, person, wants, index] = await Promise.all([formJobs(userId, now), getPerson(userId, now), getProfile(userId), readIndex()]);
+  const [fits, room, person, wants, index] = await Promise.all([formJobs(userId, now), roomToday(userId, now), getPerson(userId, now), getProfile(userId), readIndex()]);
+  const found = fits.slice(0, room.left);
   const sections = resumeSections(resume.content);
   if (isSampleCv(sections)) return null;
   const details = detailsFrom(sections, person.details ?? {}, wants.yearsExperience);
@@ -77,7 +94,12 @@ export async function fastDone(userId: string, jobId: string, answers: CloudAnsw
   const id = await createApplication(userId, { resumeId: resume.id, jobId });
   const { job, status } = await getApplication(userId, id);
   if (["draft", "ready"].includes(status)) {
-    await patchApplication(userId, id, current => (["draft", "ready"].includes(current.status) ? { status: "applied", appliedAt: now.toISOString() } : {}));
+    let first = false;
+    await patchApplication(userId, id, current => {
+      first = ["draft", "ready"].includes(current.status);
+      return first ? { status: "applied", appliedAt: now.toISOString() } : {};
+    });
+    if (first) await changePerson(userId, now, p => ({ fastToday: (p.fastToday ?? 0) + 1 }));
   }
   const keep = answers.filter(a => worthKeeping(a, job.company));
   if (keep.length) await saveAnswers(userId, keep, now);

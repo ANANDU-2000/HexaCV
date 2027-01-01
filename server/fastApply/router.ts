@@ -2,11 +2,13 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import { ApplicationError } from "../applications/store";
-import { fastCount, fastDone, fastKit } from "./service";
+import { fastCount, fastDone, fastKit, fastToday } from "./service";
 
 export const fastApplyRouter = router({
   /** How many jobs are ready to fill. */
   count: protectedProcedure.query(({ ctx }) => fastCount(ctx.user.id)),
+  /** The same, with today's limit and how many fit in all. */
+  today: protectedProcedure.query(({ ctx }) => fastToday(ctx.user.id)),
   /** The jobs, answers and CV handed to the person's own extension. */
   kit: protectedProcedure.mutation(async ({ ctx }) => {
     const kit = await fastKit(ctx.user.id);

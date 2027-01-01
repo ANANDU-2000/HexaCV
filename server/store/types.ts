@@ -13,6 +13,8 @@ export type ListOptions = {
   where?: Where[];
   orderBy?: [field: string, direction: "asc" | "desc"];
   limit?: number;
+  /** Reads only these. A store may return more. */
+  fields?: string[];
 };
 
 export interface Transaction {

@@ -16,9 +16,10 @@ import { getRule, planAllows } from "./access";
 import { rememberContact } from "./contacts";
 import { cvSections } from "./prepare";
 import { getItem, listItems, logActivity, QUEUE, queueId, recentAddresses, removeItem } from "./queue";
-import { sendOne } from "./send";
+import { sendOne, tooSoon } from "./send";
+import { NEEDS_PASS } from "./sendCredits";
 import { getSettings } from "./settings";
-import { usage } from "./usage";
+import { emailsPerDay, usage } from "./usage";
 
 const MAX_AHEAD_DAYS = 60;
 
@@ -57,7 +58,7 @@ async function enqueue(
   const settings = await getSettings();
   if (!settings.enabled) refuse("Sending is switched off right now.");
   if (!test && settings.forceSafeMode) refuse("Emails to employers are paused for now. You can still send a test to yourself.");
-  if (!(await planAllows(userId, settings))) refuse("Sending from HexaCV needs a Pro pass.");
+  if (!(await planAllows(userId, settings))) refuse(NEEDS_PASS);
   if ((await getConnection(userId))?.status !== "connected") refuse("Connect Gmail first.");
 
   const app = await getApplication(userId, applicationId);
@@ -85,6 +86,8 @@ async function enqueue(
   const daily = Math.min(rule.dailyLimit, settings.maxDailyLimit);
   const weekly = Math.min(rule.weeklyLimit, settings.maxWeeklyLimit);
   if (at <= now && used.today >= daily) refuse(`You've reached today's limit of ${daily} emails.`);
+  const warm = emailsPerDay(items, now);
+  if (!test && at <= now && used.today >= warm) refuse(tooSoon(warm));
   if (at <= now && used.week >= weekly) refuse(`You've reached this week's limit of ${weekly} emails.`);
   const monthly = Math.min(rule.monthlyLimit, settings.maxMonthlyLimit);
   if (at <= now && used.month >= monthly) refuse(`You've reached the ${monthly} emails allowed in 30 days.`);

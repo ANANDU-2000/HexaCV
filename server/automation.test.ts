@@ -17,7 +17,11 @@ import { removePost, savePost } from "./hiring/posts";
 import { writeIndex, type IndexEntry } from "./jobs/jobIndex";
 import { saveProfile } from "./jobs/profile";
 import { appRouter } from "./routers";
+import type { QueueItem } from "@shared/automation";
 import { getStore, resetStoreForTests } from "./store";
+import { changePerson, getPerson } from "./cloudApply/people";
+import { NEEDS_PASS, sendAllowance } from "./automation/sendCredits";
+import { emailsPerDay } from "./automation/usage";
 import { EMPTY_PROFILE } from "@shared/jobs";
 import { AI_BUDGET_MESSAGE, AI_DAY_MESSAGE, assertQuotaAllowed, logUsage, userSpendUsd } from "./usageTracker";
 
@@ -473,6 +477,19 @@ describe("automatic sending", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("pauses when two emails come back in a week", async () => {
+    await post("Acme");
+    await post("Globex");
+    await run(MORNING);
+    const [one, two] = await items();
+    // The router reads the real clock.
+    for (const item of [one, two]) await getStore().set("automationQueue", item.id, { ...item, status: "sent", sentAt: new Date().toISOString() });
+    await caller().automation.bounced({ id: one.id });
+    expect((await getRule(USER)).status).toBe("active");
+    await caller().automation.bounced({ id: two.id });
+    expect(await getRule(USER)).toMatchObject({ status: "paused", note: expect.stringContaining("2 emails came back") });
+  });
+
   it("marks a bounced email, and asks again before using that address", async () => {
     await list([["a", "React Developer", { company: "Beta", applyEmail: "hr@beta.in", emailBasis: "contact" }]]);
     await run(MORNING);
@@ -586,7 +603,7 @@ describe("automatic sending", () => {
   });
 
   it("stops preparing when the person's AI allowance is used up", async () => {
-    await logUsage({ stage: "cover_letter", provider: "x", model: "m", userId: USER, tokensIn: 1, tokensOut: 1, costUsd: 3, latencyMs: 1, status: "success" });
+    await logUsage({ stage: "cover_letter", provider: "x", model: "m", userId: USER, tokensIn: 1, tokensOut: 1, costUsd: 5, latencyMs: 1, status: "success" });
     await post("Acme");
     await run(MORNING);
     expect(await items()).toEqual([]);
@@ -638,12 +655,13 @@ describe("automatic sending", () => {
     await expect(caller().automation.pick({ jobId: "gone", postId: null, yes: true })).rejects.toThrow(/isn't open/);
   });
 
-  it("needs a Pro pass when the admin says so", async () => {
+  it("needs a pass once the free ones are used", async () => {
     await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await changePerson(USER, MORNING, () => ({ freeUsed: 5 }));
     await post("Acme");
     await run(MORNING);
     expect(await items()).toEqual([]);
-    expect((await caller().automation.overview()).rule.note).toBe("Auto Apply needs a Pro pass.");
+    expect((await caller().automation.overview()).rule.note).toBe(NEEDS_PASS);
   });
 
   it("is off until the person authorises it", async () => {
@@ -705,11 +723,12 @@ describe("sending it yourself", () => {
     expect(sent[2]).toContain("To: jobs@acme.in");
   });
 
-  it("needs a Pro pass", async () => {
+  it("needs a pass once the free ones are used", async () => {
     await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await changePerson(USER, MORNING, () => ({ freeUsed: 5 }));
     const id = await ready("Acme");
-    await expect(sendNow(USER, id, false, MORNING, gmail)).rejects.toThrow("Pro pass");
-    await expect(sendNow(USER, id, true, MORNING, gmail)).rejects.toThrow("Pro pass");
+    await expect(sendNow(USER, id, false, MORNING, gmail)).rejects.toThrow(NEEDS_PASS);
+    await expect(sendNow(USER, id, true, MORNING, gmail)).rejects.toThrow(NEEDS_PASS);
     expect(sent).toHaveLength(0);
     expect(await items()).toEqual([]);
   });
@@ -722,7 +741,7 @@ describe("sending it yourself", () => {
     expect((await getPass(USER))?.sent).toBe(0);
     await sendNow(USER, id, false, later(1), gmail);
     const pass = await getPass(USER);
-    expect(pass).toMatchObject({ tier: "starter", sends: 25, sent: 1, sendsPerDay: 5 });
+    expect(pass).toMatchObject({ tier: "starter", sends: 50, sent: 1, sendsPerDay: 20 });
     expect(await getStore().list("sendCharges")).toHaveLength(1);
   });
 
@@ -746,7 +765,49 @@ describe("sending it yourself", () => {
     // An ended pass with sends left over carries them into the next one.
     await getStore().set("subscriptions", USER, { ...(await getPass(USER))!, sends: 5, sent: 2, endDate: new Date(Date.now() - 1000) });
     await db.updateSubscription(USER, "starter");
-    expect(await getPass(USER)).toMatchObject({ sends: 28, sent: 0 });
+    expect(await getPass(USER)).toMatchObject({ sends: 53, sent: 0 });
+  });
+
+  it("gives five free sends, one by one, and no more when two go at once", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await sendNow(USER, await ready("Acme"), false, MORNING, gmail);
+    expect((await getPerson(USER, MORNING)).freeUsed).toBe(1);
+    await changePerson(USER, MORNING, () => ({ freeUsed: 4 }));
+    const two = [await ready("Beta"), await ready("Gamma")];
+    await Promise.allSettled(two.map(id => sendNow(USER, id, false, later(1), gmail)));
+    expect(sent).toHaveLength(2);
+    expect((await getPerson(USER, MORNING)).freeUsed).toBe(5);
+  });
+
+  it("counts cloud and Fast Apply forms in the same day", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await db.updateSubscription(USER, "starter");
+    await changePerson(USER, MORNING, () => ({ sentToday: 4, fastToday: 16 }));
+    await expect(sendNow(USER, await ready("Acme"), false, MORNING, gmail)).rejects.toThrow("20 applications a day");
+    await sendNow(USER, await ready("Beta"), false, later(24 * 60), gmail);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("starts a new Gmail at 5 a day, then 10, then 20", async () => {
+    const gone = (days: number) => [{ test: false, sentAt: later(-days * 24 * 60).toISOString() }] as QueueItem[];
+    expect([[], gone(6), gone(7), gone(13), gone(14)].map(list => emailsPerDay(list, MORNING))).toEqual([5, 5, 10, 10, 20]);
+    await patchRule(USER, { dailyLimit: 20, weeklyLimit: 140 });
+    for (const n of ["A1", "B1", "C1", "D1", "E1"]) await sendNow(USER, await ready(n), false, MORNING, gmail);
+    await expect(sendNow(USER, await ready("F1"), false, later(1), gmail)).rejects.toThrow("up to 5 emails a day");
+    expect(sent).toHaveLength(5);
+  });
+
+  it("gives an older pass the new daily number, and nothing once it has ended", async () => {
+    await saveSettings({ ...(await getSettings()), requirePaid: true });
+    await db.updateSubscription(USER, "pro");
+    const { raised: _, ...old } = (await getPass(USER))!;
+    for (const [was, now] of [[5, 20], [10, 35], [15, 50], [20, 50]]) {
+      await getStore().set("subscriptions", USER, { ...old, sends: 100, sent: 30, sendsPerDay: was });
+      expect(await sendAllowance(USER, { requirePaid: true })).toEqual({ perDay: now, left: 70, other: 0 });
+    }
+    await changePerson(USER, new Date(), () => ({ freeUsed: 5 }));
+    await getStore().set("subscriptions", USER, { ...old, sends: 100, sent: 30, endDate: new Date(Date.now() - 1000) });
+    expect((await sendAllowance(USER, { requirePaid: true })).left).toBe(0);
   });
 
   it("holds to the plan's daily cap even when the person's own limit is higher", async () => {
@@ -756,7 +817,7 @@ describe("sending it yourself", () => {
     const pass = (await getPass(USER))!;
     await getStore().set("subscriptions", USER, { ...pass, sendsPerDay: 1 });
     await sendNow(USER, await ready("Acme"), false, MORNING, gmail);
-    await expect(sendNow(USER, await ready("Beta"), false, later(1), gmail)).rejects.toThrow("1 emails a day");
+    await expect(sendNow(USER, await ready("Beta"), false, later(1), gmail)).rejects.toThrow("1 applications a day");
     expect(sent).toHaveLength(1);
   });
 

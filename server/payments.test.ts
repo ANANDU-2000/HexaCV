@@ -345,18 +345,18 @@ describe("plans", () => {
     expect(starter.amount).toBe(DEFAULT_PLANS.starter.pricePaise);
     await pay("order_s");
     expect(await daysLeft()).toBe(7);
-    expect(await getPass("u1")).toMatchObject({ tier: "starter", sends: 25, sent: 0, sendsPerDay: 5 });
+    expect(await getPass("u1")).toMatchObject({ tier: "starter", sends: 50, sent: 0, sendsPerDay: 20 });
 
     expect((await tierOrder("proPlus", "order_p")).amount).toBe(DEFAULT_PLANS.proPlus.pricePaise);
     await pay("order_p");
     expect(await daysLeft()).toBe(37);
-    expect(await getPass("u1")).toMatchObject({ tier: "proPlus", sends: 225, sendsPerDay: 20 });
+    expect(await getPass("u1")).toMatchObject({ tier: "proPlus", sends: 550, sendsPerDay: 50 });
 
     const sprint = await tierOrder("sprint90", "order_s90");
     expect(sprint.amount).toBe(DEFAULT_PLANS.sprint90.pricePaise);
     await pay("order_s90");
     expect(await daysLeft()).toBe(127);
-    expect(await getPass("u1")).toMatchObject({ tier: "sprint90", sends: 825, sendsPerDay: 20 });
+    expect(await getPass("u1")).toMatchObject({ tier: "sprint90", sends: 1750, sendsPerDay: 50 });
   });
 
   it("refuses a tier that isn't on sale and makes no order", async () => {

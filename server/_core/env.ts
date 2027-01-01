@@ -14,10 +14,10 @@ export const ENV = {
   /** B3: daily LLM call quotas by plan tier. */
   aiQuotaGuest: process.env.AI_QUOTA_GUEST ?? "3",
   aiQuotaFree: process.env.AI_QUOTA_FREE ?? "20",
-  aiQuotaPaid: process.env.AI_QUOTA_PAID ?? "200",
+  aiQuotaPaid: process.env.AI_QUOTA_PAID ?? "300",
   /** Most one person's AI calls may cost in any 30 days. */
   aiBudgetFreeUsd: process.env.AI_USER_BUDGET_FREE_USD ?? "0.25",
-  aiBudgetPaidUsd: process.env.AI_USER_BUDGET_PAID_USD ?? "2",
+  aiBudgetPaidUsd: process.env.AI_USER_BUDGET_PAID_USD ?? "4",
   razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? "",
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? "",
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",

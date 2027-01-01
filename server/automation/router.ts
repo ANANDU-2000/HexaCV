@@ -25,13 +25,13 @@ import { sendReport, withoutAddresses } from "./report";
 import { cancelItem, setDelivery } from "./send";
 import { getSettings, saveSettings } from "./settings";
 import { freeSlot, replan, reschedule } from "./schedule";
-import { sendAllowance } from "./sendCredits";
+import { NEEDS_PASS, sendAllowance } from "./sendCredits";
 import { companyDomain, siteOf } from "@shared/brand";
 import type { HiringPost } from "@shared/hiring";
 import type { IndexEntry } from "../jobs/jobIndex";
 import { listPosts } from "../hiring/posts";
 import { isTimezone } from "./time";
-import { usage } from "./usage";
+import { emailsPerDay, usage } from "./usage";
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:30.");
 const rulesInput = z
@@ -113,7 +113,7 @@ function brander(entries: IndexEntry[], posts: HiringPost[]) {
 async function readyToSend(userId: string, resumeId: string) {
   const settings = await getSettings();
   if (!settings.enabled) fail("Auto Apply is switched off right now.");
-  if (!(await planAllows(userId, settings))) fail("Auto Apply needs a Pro pass.");
+  if (!(await planAllows(userId, settings))) fail(NEEDS_PASS);
   if ((await connectionStatus(userId)).status !== "connected") fail("Connect Gmail first.");
   const resume = await db.getResume(resumeId);
   if (!resume || resume.userId !== userId || resume.deletedAt) fail("Choose a CV.");
@@ -124,6 +124,9 @@ async function readyToSend(userId: string, resumeId: string) {
     fail("Add the roles you want, or at least two skills, to your career profile.");
   }
 }
+
+/** Emails that came back in a week before sending stops. */
+const MAX_BOUNCES = 2;
 
 export const automationRouter = router({
   overview: protectedProcedure.query(async ({ ctx }) => {
@@ -186,6 +189,8 @@ export const automationRouter = router({
       plan: {
         perDay: Number.isFinite(plan.perDay) ? plan.perDay : null,
         left: Number.isFinite(plan.left) ? plan.left : null,
+        /** Emails a day for now, while their Gmail is new to this. */
+        warm: emailsPerDay(items, now),
       },
       items: items.slice(0, 50).map(item => ({ ...item, ...brand({ ...item, email: item.to }) })),
       // Suitable jobs that must be applied to on a website.
@@ -240,6 +245,12 @@ export const automationRouter = router({
       );
     }
     await logActivity(ctx.user.id, "bounced", `${item.title} at ${item.company}, to ${item.to}`);
+    // Emails that keep coming back are what gets a Gmail account blocked.
+    const week = Date.now() - 7 * 86_400_000;
+    const back = (await listItems(ctx.user.id)).filter(i => !i.test && i.bouncedAt && Date.parse(i.bouncedAt) > week).length;
+    if (back >= MAX_BOUNCES && (await getRule(ctx.user.id)).status === "active") {
+      await patchRule(ctx.user.id, { status: "paused", note: `${back} emails came back this week, so Hexa paused to protect your Gmail. Start again when you're ready.` });
+    }
     return { success: true };
   }),
 

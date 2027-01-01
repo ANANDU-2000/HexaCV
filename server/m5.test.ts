@@ -211,7 +211,7 @@ describe("follow-up emails", () => {
 
   it("needs the same pass as sending the application", async () => {
     await settings({ requirePaid: true });
-    await expect(send()).rejects.toThrow(/Pro pass/);
+    await expect(send()).rejects.toThrow(/need a pass/);
     expect(sends).toBe(0);
   });
 

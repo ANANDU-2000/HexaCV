@@ -22,7 +22,7 @@ import { getProfile } from "../jobs/profile";
 import { getPost } from "../hiring/posts";
 import { AI_BUDGET_MESSAGE, aiBudgetSpent, aiStopReason } from "../usageTracker";
 import { getJob } from "../jobs/search";
-import { getSubscription } from "../db";
+import { getSubscription, getUser } from "../db";
 import { isEffectivelyPaid } from "../billing/plans";
 import { getRule, patchRule, planAllows, type RuleRecord } from "./access";
 import { APPLIED, findCandidates, type Candidate } from "./match";
@@ -30,10 +30,10 @@ import { addItem, getItem, listItems, logActivity, queueId, recentAddresses, reu
 import { dayLimit, takenTimes } from "./schedule";
 import { nextFreeSlot } from "./time";
 import { picksOf } from "./picks";
-import { usage } from "./usage";
-import { NO_SENDS_LEFT, sendAllowance } from "./sendCredits";
+import { emailsPerDay, usage } from "./usage";
+import { NEEDS_PASS, NO_SENDS_LEFT, sendAllowance } from "./sendCredits";
 
-const PER_PERSON_PER_RUN = 2;
+const PER_PERSON_PER_RUN = 3;
 
 export type PrepareDeps = {
   draft(userId: string, applicationId: string): Promise<unknown>;
@@ -152,12 +152,14 @@ async function prepareOne(
 /** Why nothing can be prepared for this person at all, or null. */
 export async function blockedReason(rule: RuleRecord, settings: AutomationSettings): Promise<string | null> {
   if (!settings.enabled) return "Auto Apply is switched off for everyone right now.";
-  if (!(await planAllows(rule.userId, settings))) return "Auto Apply needs a Pro pass.";
+  if (!(await planAllows(rule.userId, settings))) return NEEDS_PASS;
   if ((await getConnection(rule.userId))?.status !== "connected") return "Connect Gmail again.";
   if ((await getProfile(rule.userId)).yearsExperience === null) return "Add your years of experience to your profile.";
-  if (await aiBudgetSpent(rule.userId, true)) return AI_BUDGET_MESSAGE;
   // Drafts run on the person's own plan, so the same plan decides here.
-  return aiStopReason(rule.userId, isEffectivelyPaid(await getSubscription(rule.userId)));
+  const user = await getUser(rule.userId);
+  const paid = user?.role === "admin" || isEffectivelyPaid(await getSubscription(rule.userId));
+  if (await aiBudgetSpent(rule.userId, paid)) return AI_BUDGET_MESSAGE;
+  return aiStopReason(rule.userId, paid);
 }
 
 export async function prepareFor(userId: string, settings: AutomationSettings, now: Date, deps: PrepareDeps, limit: number) {
@@ -184,9 +186,9 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   let monthNote = monthLeft <= 0 ? `You've reached the ${monthly} emails allowed in 30 days.` : null;
   if (!test) {
     // Prepare no more than the plan can still send, so AI isn't spent on emails that can't go.
-    const plan = await sendAllowance(userId, settings);
+    const plan = await sendAllowance(userId, settings, now);
     const planLeft = plan.left - used.waiting;
-    room = Math.min(room, planLeft, plan.perDay - used.today - used.waiting);
+    room = Math.min(room, planLeft, plan.perDay - plan.other - used.today - used.waiting, emailsPerDay(items, now) - used.today - used.waiting);
     if (plan.left <= 0) monthNote = NO_SENDS_LEFT;
   }
   const budget = Math.min(PER_PERSON_PER_RUN, limit);
@@ -204,7 +206,7 @@ export async function prepareFor(userId: string, settings: AutomationSettings, n
   }
 
   const times = takenTimes(items, test);
-  const perDay = Math.max(1, await dayLimit(rule, settings, test));
+  const perDay = Math.max(1, await dayLimit(rule, settings, test, now));
   const slot = () => nextFreeSlot(new Date(now.getTime() + settings.delayMinutes * 60_000), rule, times, perDay);
 
   let added = 0;

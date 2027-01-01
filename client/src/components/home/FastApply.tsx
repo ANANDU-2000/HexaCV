@@ -3,14 +3,13 @@
  * applied to on company sites, and writes down what the person submitted there.
  * Shown only when the extension is installed, or can be.
  */
+import { FAST_APPLY_URL as STORE_URL } from "@shared/fastApply";
 import { trpc } from "@/lib/trpc";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-
-/** Its page in the Chrome Web Store, once it is published there. */
-const STORE_URL = "";
 
 type State = {
   running: boolean;
@@ -26,7 +25,7 @@ const tell = (message: object) => window.postMessage({ from: "hexacv", ...messag
 export default function FastApply({ className }: { className?: string }) {
   const utils = trpc.useUtils();
   const [state, setState] = useState<State | null>(null);
-  const count = trpc.fastApply.count.useQuery(undefined, { enabled: !!state || !!STORE_URL, staleTime: 60_000 });
+  const count = trpc.fastApply.today.useQuery(undefined, { enabled: !!state || !!STORE_URL, staleTime: 60_000 });
   const kit = trpc.fastApply.kit.useMutation();
   const { mutateAsync: record } = trpc.fastApply.done.useMutation();
   const recording = useRef(new Set<string>());
@@ -59,8 +58,10 @@ export default function FastApply({ className }: { className?: string }) {
     })();
   }, [state, record, utils]);
 
-  const ready = count.data ?? 0;
-  if (!state ? !STORE_URL || !ready : !state.running && !ready) return null;
+  const ready = count.data?.ready ?? 0;
+  /** Jobs are waiting, but today's applications are used. */
+  const full = !ready && !!count.data?.fits;
+  if (!state ? !STORE_URL || !ready : !state.running && !ready && !full) return null;
 
   const start = async () => {
     try {
@@ -75,11 +76,15 @@ export default function FastApply({ className }: { className?: string }) {
       <p className="min-w-0 text-sm font-medium">
         {state?.running ? (
           <><b className="font-bold">Job {state.at + 1} of {state.count}.</b> {state.title}, {state.company}</>
+        ) : full ? (
+          <><b className="font-bold">{count.data!.perDay} a day is your limit.</b> {count.data!.fits} more {count.data!.fits === 1 ? "job fits" : "jobs fit"} you. They open again tomorrow.</>
         ) : (
           <><b className="font-bold">{ready} {ready === 1 ? "job" : "jobs"} ready.</b> Hexa fills each company form. You press Submit.</>
         )}
       </p>
-      {state ? (
+      {state && full && !state.running ? (
+        <Link href="/pricing" className="grid h-10 shrink-0 place-items-center rounded-full bg-coal px-5 text-sm font-bold text-white hover:bg-coal/90">See passes</Link>
+      ) : state ? (
         !state.running && <Button className="h-10 shrink-0 rounded-full bg-coal px-5 font-bold text-white hover:bg-coal/90" loading={kit.isPending} onClick={start}>Start</Button>
       ) : (
         <Button asChild className="h-10 shrink-0 rounded-full bg-coal px-5 font-bold text-white hover:bg-coal/90"><a href={STORE_URL} target="_blank" rel="noreferrer">Add to Chrome</a></Button>

@@ -141,7 +141,7 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     description: "Max AI calls per day for paid plans.",
     isSecret: false,
     inputType: "number",
-    defaultValue: "200",
+    defaultValue: "300",
   },
   {
     keyName: "AI_USER_BUDGET_FREE_USD",
@@ -159,7 +159,7 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     description: "Hard 30-day rolling AI spend limit per paid user.",
     isSecret: false,
     inputType: "number",
-    defaultValue: "2",
+    defaultValue: "4",
   },
   {
     keyName: "AI_PAUSED",

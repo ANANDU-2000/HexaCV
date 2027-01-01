@@ -6,9 +6,13 @@
  * or runs one AI check. Auto Apply uses sends instead: one send is used only when
  * Gmail accepts the email, never for a test, a failure or a duplicate.
  *
- * Sends are upper limits, not a promise: the agent sends only when it finds
- * eligible jobs that ask for applications by email.
+ * A day's limit covers every way of applying: emails, cloud forms and the forms
+ * the person submits with Fast Apply. Fast Apply uses none of the sends.
+ *
+ * Both are upper limits, not a promise: the agent applies only to jobs that fit.
  */
+import { FAST_APPLY_URL } from "./fastApply";
+
 export type PaidTier = "starter" | "pro" | "proPlus" | "sprint90";
 
 export type PaidPlan = {
@@ -16,16 +20,17 @@ export type PaidPlan = {
   pricePaise: number;
   days: number;
   credits: number;
-  /** Most Auto Apply emails on one day. */
+  /** Most applications on one day, all ways together. */
   sendsPerDay: number;
-  /** Auto Apply emails the pass includes in all. */
+  /** Applications Hexa sends on this pass in all, by email or cloud form. */
   sends: number;
   /** False hides it from checkout without removing it for people who hold it. */
   forSale: boolean;
 };
 
 export type Plans = {
-  free: { creditsPerMonth: number };
+  /** `sends` is once per account, not every month. */
+  free: { creditsPerMonth: number; sendsPerDay: number; sends: number };
   starter: PaidPlan;
   pro: PaidPlan;
   proPlus: PaidPlan;
@@ -38,12 +43,17 @@ export const isPaidTier = (tier: unknown): tier is PaidTier =>
   typeof tier === "string" && (PAID_TIERS as readonly string[]).includes(tier);
 
 export const DEFAULT_PLANS: Plans = {
-  free: { creditsPerMonth: 2 },
-  starter: { name: "Starter", pricePaise: 14900, days: 7, credits: 15, sendsPerDay: 5, sends: 25, forSale: true },
-  pro: { name: "Pro", pricePaise: 49900, days: 30, credits: 60, sendsPerDay: 10, sends: 100, forSale: true },
-  proPlus: { name: "Pro Plus", pricePaise: 99900, days: 30, credits: 120, sendsPerDay: 20, sends: 200, forSale: true },
-  sprint90: { name: "Sprint 90", pricePaise: 249900, days: 90, credits: 300, sendsPerDay: 15, sends: 600, forSale: true },
+  free: { creditsPerMonth: 2, sendsPerDay: 5, sends: 5 },
+  starter: { name: "Starter", pricePaise: 14900, days: 7, credits: 15, sendsPerDay: 20, sends: 50, forSale: true },
+  pro: { name: "Pro", pricePaise: 49900, days: 30, credits: 60, sendsPerDay: 35, sends: 250, forSale: true },
+  proPlus: { name: "Pro Plus", pricePaise: 99900, days: 30, credits: 120, sendsPerDay: 50, sends: 500, forSale: true },
+  sprint90: { name: "Sprint 90", pricePaise: 249900, days: 90, credits: 300, sendsPerDay: 50, sends: 1200, forSale: true },
 };
+
+/** Most a person can really reach in a day before Fast Apply is published: 20 emails and 10 cloud forms. */
+const WITHOUT_FAST_APPLY = 30;
+/** A plan's daily number as we may advertise it today. */
+export const advertisedPerDay = (perDay: number) => (FAST_APPLY_URL ? perDay : Math.min(perDay, WITHOUT_FAST_APPLY));
 
 export const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;

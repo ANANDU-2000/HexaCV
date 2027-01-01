@@ -6,7 +6,7 @@ import { wrap } from "./styles";
 
 /** The whole first screen: words, video and the four steps fit without scrolling. */
 export default function HeroSection() {
-  const { offers } = usePlanOffers();
+  const { free, offers } = usePlanOffers();
   const first = offers.find(offer => offer.hasSends);
   return (
     <section aria-labelledby="hero-title" className="bg-loud text-white">
@@ -27,10 +27,8 @@ export default function HeroSection() {
               <p className="min-w-0 text-sm leading-snug sm:text-[15px]">
                 No card needed.
                 <br />
-                Auto Apply
-                {first
-                  ? ` from ${rupees(first.pricePaise)}, paid once.`
-                  : " needs a pass, paid once."}
+                {free.sends ? `First ${free.sends} applications free` : "Auto Apply"}
+                {first ? `${free.sends ? ", then" : ""} from ${rupees(first.pricePaise)}, paid once.` : "."}
               </p>
             </div>
           </div>

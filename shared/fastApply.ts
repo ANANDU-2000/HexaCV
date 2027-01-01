@@ -4,6 +4,8 @@ import type { FormAnswer } from "./formAnswers";
 
 /** Most jobs in one line. */
 export const FAST_APPLY_MAX = 50;
+/** The extension's page in the Chrome Web Store. Empty until it is published there. */
+export const FAST_APPLY_URL: string = "";
 
 export type FastJob = {
   id: string;

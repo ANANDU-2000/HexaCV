@@ -21,8 +21,10 @@ export type Pass = {
   sent?: number;
   /** Of `sends`, how many were left unused on an earlier pass. */
   carried?: number;
-  /** Most Auto Apply emails on one day, from the tier bought last. */
+  /** Most applications on one day, from the largest tier bought. */
   sendsPerDay?: number;
+  /** The daily number is from the larger limits of January 2027. */
+  raised?: boolean;
 };
 
 export type PassView = { tier: string; endDate: Date | null };
@@ -57,6 +59,8 @@ export async function getPlans(): Promise<Plans> {
   return {
     free: {
       creditsPerMonth: whole(saved?.free?.creditsPerMonth, DEFAULT_PLANS.free.creditsPerMonth, 0),
+      sendsPerDay: whole(saved?.free?.sendsPerDay, DEFAULT_PLANS.free.sendsPerDay, 0),
+      sends: whole(saved?.free?.sends, DEFAULT_PLANS.free.sends, 0),
     },
     starter: readPaid(saved?.starter, DEFAULT_PLANS.starter),
     pro: readPaid(saved?.pro, DEFAULT_PLANS.pro),
@@ -71,6 +75,10 @@ export function planFor(plans: Plans, tier: string): PaidPlan {
 }
 
 export { PAID_TIERS, type PaidTier };
+
+/** Passes bought before the daily limits went up get the new ones too. */
+const RAISED: Record<number, number> = { 5: 20, 10: 35, 15: 50, 20: 50 };
+export const perDayOf = (pass: Pass): number => (pass.raised ? pass.sendsPerDay ?? 0 : RAISED[pass.sendsPerDay ?? 0] ?? pass.sendsPerDay ?? 0);
 
 export function isActivePass(pass: Pass | null | undefined): pass is Pass {
   return Boolean(
@@ -103,7 +111,8 @@ export function extendPass(
       credits: current.credits + add.credits,
       sends: (current.sends ?? 0) + addSends,
       sent: current.sent ?? 0,
-      sendsPerDay: Math.max(current.sendsPerDay ?? 0, add.sendsPerDay ?? 0),
+      sendsPerDay: Math.max(perDayOf(current), add.sendsPerDay ?? 0),
+      raised: true,
     };
   }
   const now = Date.now();
@@ -121,6 +130,7 @@ export function extendPass(
     carried: leftOver,
     sent: 0,
     sendsPerDay: add.sendsPerDay ?? 0,
+    raised: true,
   };
 }
 
@@ -147,12 +157,12 @@ export function dropCarried(current: Pass, remove: PassGrant): Pass {
   };
 }
 
-/** Auto Apply emails this pass still allows, today's cap and in all. Null: no pass. */
+/** Applications this pass allows in a day, and how many Hexa can still send on it. Null: no pass. */
 export function sendRoom(pass: Pass | null | undefined): { perDay: number; left: number } | null {
   if (!isActivePass(pass)) return null;
   // A pass bought before sends existed keeps working under the person's own limits.
   if (pass.sends === undefined) return { perDay: Number.POSITIVE_INFINITY, left: Number.POSITIVE_INFINITY };
-  return { perDay: pass.sendsPerDay ?? 0, left: Math.max(0, pass.sends - (pass.sent ?? 0)) };
+  return { perDay: perDayOf(pass), left: Math.max(0, pass.sends - (pass.sent ?? 0)) };
 }
 
 export function getPass(userId: string): Promise<Pass | null> {

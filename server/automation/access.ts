@@ -4,6 +4,7 @@ import { DEFAULT_RULE, type AutomationRule, type AutomationSettings } from "@sha
 import { isEffectivelyPaid } from "../billing/plans";
 import * as db from "../db";
 import { getStore } from "../store";
+import { sendAllowance } from "./sendCredits";
 
 const RULES = "automationRules";
 
@@ -11,6 +12,8 @@ export type RuleRecord = AutomationRule & { userId: string; lastPreparedAt: stri
 
 export async function getRule(userId: string): Promise<RuleRecord> {
   const saved = await getStore().get<RuleRecord>(RULES, userId);
+  // The old starting value, kept for them before plans allowed more. Their own daily limit still holds.
+  if (saved?.monthlyLimit === 200 && saved.updatedAt < "2027-01-03") saved.monthlyLimit = DEFAULT_RULE.monthlyLimit;
   return { ...DEFAULT_RULE, lastPreparedAt: null, ...saved, userId };
 }
 
@@ -26,7 +29,13 @@ export async function planAllows(userId: string, settings: AutomationSettings): 
   const user = await db.getUser(userId);
   if (user?.suspended) return false;
   if (!settings.requirePaid || user?.role === "admin") return true;
-  return isEffectivelyPaid(await db.getSubscription(userId));
+  // Without a pass, while some of the free ones are left.
+  return isEffectivelyPaid(await db.getSubscription(userId)) || (await sendAllowance(userId, settings)).left > 0;
 }
+
+/** Follow-ups use up no send, so they come with a pass only. */
+export const hasPass = async (userId: string, settings: AutomationSettings): Promise<boolean> =>
+  (await planAllows(userId, settings)) &&
+  (!settings.requirePaid || (await db.getUser(userId))?.role === "admin" || isEffectivelyPaid(await db.getSubscription(userId)));
 
 export const newId = () => randomUUID();

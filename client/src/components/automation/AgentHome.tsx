@@ -3,6 +3,7 @@
  * goes, what needs the person, and a line for each application. Every number
  * comes from the person's own queue and the listings open now.
  */
+import { advertisedPerDay } from "@shared/plans";
 import { onError } from "@/components/automation/ItemActions";
 import { FixButton } from "@/components/automation/Fixes";
 import Log from "@/components/home/Log";
@@ -60,7 +61,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   const sent = mine.filter(i => i.status === "sent" && i.sentAt).sort((a, b) => b.sentAt!.localeCompare(a.sentAt!));
   const coming = mine.filter(i => i.status === "scheduled" || i.status === "sending").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const next = coming.find(i => i.status === "scheduled");
-  const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : (plan.perDay ?? Infinity)));
+  const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : Math.min(plan.warm, plan.perDay ?? Infinity)));
   const left = test ? null : plan.left;
 
   const entries = homeLog(mine, apps);
@@ -99,6 +100,8 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
         sentToday={sent.filter(i => dayOf(new Date(i.sentAt!)) === today).length}
         totals={sentTotals(test ? sent.map(i => i.sentAt) : apps.map(a => a.appliedAt), now, zone)}
         limit={limit}
+        fits={review.suitable}
+        perDay={plan.perDay && advertisedPerDay(plan.perDay)}
         left={left}
         zone={zone}
         busy={pause.isPending || resume.isPending}
