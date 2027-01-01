@@ -481,21 +481,8 @@
   .hs-home { gap: 1rem; min-height: 36rem; height: calc(100dvh - 2.5rem); }
   .hs-columns:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); }
 }
-.hs-rail { display: flex; gap: 0.625rem; margin-inline: -0.75rem; padding-inline: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 0.75rem; scrollbar-width: none; flex: none; }
-.hs-rail::-webkit-scrollbar, .hs-log::-webkit-scrollbar { display: none; }
+.hs-log::-webkit-scrollbar { display: none; }
 .hs-log { scrollbar-width: none; }
-@media (min-width: 768px) { .hs-rail { display: none; } }
-.hs-art { position: absolute; right: 0.5rem; top: 0.5rem; width: 2.5rem; height: 2.5rem; }
-.hs-fan rect { transform-origin: 20px 36px; animation: hs-fan 3s var(--ease-out) infinite; }
-.hs-fan rect:nth-child(2) { animation: none; }
-.hs-fan rect:nth-child(3) { animation-direction: reverse; }
-@keyframes hs-fan { 50% { transform: rotate(9deg); } }
-.hs-tilt { transform-origin: 50% 90%; animation: hs-tilt 3.4s ease-in-out infinite; }
-@keyframes hs-tilt { 0%, 70%, 100% { transform: none; } 78%, 90% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } }
-.hs-bars rect { transform-box: fill-box; transform-origin: bottom; animation: hs-rise 0.6s var(--ease-out) backwards; }
-.hs-bars rect:nth-child(2) { animation-delay: 90ms; }
-.hs-bars rect:nth-child(3) { animation-delay: 180ms; }
-@keyframes hs-rise { from { transform: scaleY(0); } }
 .hs-ticket {
   flex: 1; display: grid; place-items: center; height: 2.125rem; border-radius: 7px; font-size: 0.8125rem; font-weight: 700;
   mask: radial-gradient(circle 5px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;

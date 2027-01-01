@@ -1,9 +1,7 @@
 /**
- * Find Jobs, "For you": what matched, what was left out and why, and what has
- * been done. The same rules Auto Apply uses, so the numbers on Home add up.
+ * Jobs, "Fits me": what matched, and what was left out and why. The same rules Auto Apply uses, so the numbers on Home add up.
  */
 import { useAuth } from "@/_core/hooks/useAuth";
-import ItemActions from "@/components/automation/ItemActions";
 import Page, { hint } from "@/components/career/Page";
 import JobDeck from "@/components/home/JobDeck";
 import JobTabs from "@/components/jobs/JobTabs";
@@ -15,7 +13,7 @@ import { Section } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { EmptyArt } from "@/shared/ui/Illustrations";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { LEFT_LABEL, QUEUE_LABEL, type LeftReason } from "@shared/automation";
+import { LEFT_LABEL, type LeftReason } from "@shared/automation";
 import { Check } from "lucide-react";
 import { Link, useSearch } from "wouter";
 
@@ -24,7 +22,6 @@ type Jobs = RouterOutputs["automation"]["jobs"];
 const VIEWS = [
   { id: "matched", label: "Matched" },
   { id: "left", label: "Left out" },
-  { id: "done", label: "Done" },
 ] as const;
 
 const linkTo = (job: { jobId: string | null; postId: string | null }) => (job.jobId ? `/jobs/${job.jobId}` : `/apply/new?post=${job.postId}`);
@@ -35,15 +32,15 @@ export default function Recommended() {
   const requested = new URLSearchParams(useSearch()).get("view");
   const view = VIEWS.find(v => v.id === requested)?.id ?? "matched";
   const data = query.data;
-  const count = data && { matched: data.matched.length, left: data.leftOut.length, done: data.items.length };
+  const count = data && { matched: data.matched.length, left: data.leftOut.length };
 
   return (
-    <Page title="Find Jobs" tabs={<JobTabs active="for-you" />}>
+    <Page title="Jobs" tabs={<JobTabs active="fits" />}>
       <nav aria-label="Sorted jobs" className={cn("flex gap-2", view === "matched" && "max-md:hidden")}>
         {VIEWS.map(v => (
           <Link
             key={v.id}
-            href={`/recommended?view=${v.id}`}
+            href={`/jobs?show=fits&view=${v.id}`}
             replace
             aria-current={v.id === view ? "page" : undefined}
             className={cn(
@@ -72,7 +69,6 @@ export default function Recommended() {
         </div>
       )}
       {data && view === "left" && <LeftOutJobs jobs={data.leftOut} />}
-      {data && view === "done" && <Done items={data.items} />}
     </Page>
   );
 }
@@ -149,39 +145,5 @@ function LeftOutJobs({ jobs }: { jobs: Jobs["leftOut"] }) {
         );
       })}
     </div>
-  );
-}
-
-function Done({ items }: { items: Jobs["items"] }) {
-  if (!items.length) {
-    return (
-      <div className="mt-6 border-t border-border py-8">
-        <h2 className="type-title">Nothing yet</h2>
-        <p className="mt-1 text-muted-foreground">Applications that are queued or sent show here.</p>
-      </div>
-    );
-  }
-  return (
-    <ul className="mt-6 divide-y divide-border border-y border-border">
-      {items.map(item => (
-        <li key={item.id} className="py-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <Link href={`/applications/${item.applicationId}`} className="min-w-0 text-foreground no-underline hover:underline">
-              <span className="block font-medium">{item.title}</span>
-              <span className={hint}>
-                {item.company}
-                {item.test ? " (test, to you)" : ""}
-              </span>
-            </Link>
-            <Chip tone={item.bouncedAt || item.status === "cancelled" ? "missing" : item.status === "sent" ? "have" : "plain"}>
-              {item.bouncedAt ? "Bounced" : QUEUE_LABEL[item.status]}
-            </Chip>
-          </div>
-          <div className="mt-2">
-            <ItemActions item={item} />
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }

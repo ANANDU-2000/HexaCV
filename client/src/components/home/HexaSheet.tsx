@@ -1,4 +1,4 @@
-/** What Hexa does and when, one tap from anywhere: pause, hours, tools and settings. */
+/** What Hexa does and when, one tap from anywhere: pause, hours and the career tools. */
 import { onError } from "@/components/automation/ItemActions";
 import SchedulePanel from "@/components/automation/SchedulePanel";
 import { Hexa } from "@/components/landing/Characters";
@@ -9,16 +9,9 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { useIsMobile } from "@/shared/hooks/useMobile";
-import { ChevronRight, CreditCard, Pause, Play, Settings, Zap } from "lucide-react";
+import { ChevronRight, Pause, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
-
-const PLACES = [
-  { icon: Zap, label: "Auto Apply settings", href: "/auto-apply" },
-  ...CAREER_TOOLS,
-  { icon: CreditCard, label: "Plan and billing", href: "/dashboard/billing" },
-  { icon: Settings, label: "Account settings", href: "/dashboard/settings" },
-];
 
 function Controls() {
   const utils = trpc.useUtils();
@@ -70,7 +63,7 @@ export default function HexaSheet({ children }: { children: ReactNode }) {
         <div className="z-10 grid gap-4 bg-card p-4 pb-8">
           {user && open && <Controls />}
           <ul className="grid gap-1.5" onClick={e => (e.target as Element).closest("a") && setOpen(false)}>
-            {PLACES.map(place => (
+            {CAREER_TOOLS.map(place => (
               <li key={place.href}>
                 <Link href={place.href} className="flex min-h-12 items-center gap-3 rounded-xl bg-muted px-4 font-medium text-foreground no-underline active:scale-[0.98]">
                   <place.icon className="size-5" strokeWidth={1.9} aria-hidden />

@@ -192,7 +192,7 @@ export default function JobDeck({ className, heading, compact: small }: { classN
               <Button asChild className="mt-2 h-12 rounded-full px-6"><Link href="/jobs/add"><Plus className="size-4" aria-hidden /> Paste a job post</Link></Button>
             </>
           )}
-          <Link href="/recommended?view=left" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See what was left out</Link>
+          <Link href="/jobs?show=fits&view=left" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">See what was left out</Link>
         </div>
       )}
     </section>

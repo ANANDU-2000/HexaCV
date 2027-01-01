@@ -5,6 +5,7 @@ import { appendCredit, getCreditBalance } from "./credits";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 import { isSafeRewrite } from "./applications/guard";
+import { writeDraft } from "./applications/draftService";
 import { patchApplication } from "./applications/store";
 import { appRouter } from "./routers";
 
@@ -180,6 +181,16 @@ describe("applications", () => {
     await me.applications.draft({ id, questions: [] });
     const kept = await me.applications.writeEmail({ id });
     expect(kept.application.email?.body).toBe("My own words");
+  });
+
+  it("charges nothing to write one that HexaCV itself failed to write", async () => {
+    const { me, id } = await setUp(0);
+    llm.mockRejectedValue(new Error("model down"));
+    await expect(writeDraft("me", id, [], { chargeCredit: false })).rejects.toThrow("Couldn't write the draft");
+    expect((await me.applications.get({ id })).freeRetry).toBe(true);
+    tailoring(good);
+    await me.applications.draft({ id, questions: [] });
+    expect(await getCreditBalance("me")).toBe(0);
   });
 
   it("gives the credit back when drafting fails, and asks for one when there is none", async () => {

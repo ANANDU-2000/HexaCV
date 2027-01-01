@@ -557,7 +557,7 @@ export const SEO_PAGES: SeoPage[] = [
     heading: "Job application tracker",
     intro:
       "Know what you sent, where it stands and who to follow up with, without keeping a spreadsheet.",
-    cta: { label: "Open my tracker", href: "/applications", needsAccount: true },
+    cta: { label: "Open my tracker", href: "/dashboard", needsAccount: true },
     sections: [
       {
         heading: "What you can track",

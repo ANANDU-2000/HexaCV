@@ -107,7 +107,14 @@ export type Application = {
 export type ApplicationSummary = Pick<
   Application,
   "id" | "status" | "followUpDate" | "appliedAt" | "interviewAt" | "updatedAt" | "delivery"
-> & { title: string; company: string };
+> & {
+  title: string;
+  company: string;
+  /** The CV it was started from, whether it was fitted to this job, and the email's subject. */
+  cv?: string;
+  fitted?: boolean;
+  subject?: string | null;
+};
 
 type Content = ResumeSection["content"];
 

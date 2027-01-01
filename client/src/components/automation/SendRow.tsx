@@ -1,4 +1,5 @@
 /** One application on one line: when, to whom, from which job site, and where it has got to. */
+import type { ApplicationSummary } from "@shared/applications";
 import ItemActions, { onError } from "@/components/automation/ItemActions";
 import { shortCompany, shortPlace, whenParts } from "@/lib/agentHome";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ const Dots = () => (
 );
 
 /** The shared shape of a row, for emails and for jobs that need the person. */
-export function RowShell({ company, domain, site, siteLabel, title, detail, time, day, pill, open, children }: {
+export function RowShell({ company, domain, site, siteLabel, title, detail, time, day, pill, open, href, children }: {
   company: string;
   domain: string | null;
   site: Site | null;
@@ -52,11 +53,14 @@ export function RowShell({ company, domain, site, siteLabel, title, detail, time
   day?: string;
   pill: ReactNode;
   open?: boolean;
+  /** Where "Open" goes: shown on the row when pointed at, as the row itself unfolds. */
+  href?: string;
   children: ReactNode;
 }) {
   return (
+    <div className="group/row relative">
     <details open={open} className="group">
-      <summary className="grid min-h-[3.75rem] cursor-pointer list-none grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2 sm:px-4 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5.5rem_8rem_1rem] @3xl:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem_6rem_8.5rem_1rem] @xl:gap-x-4 [&::-webkit-details-marker]:hidden">
+      <summary className="grid min-h-[3.75rem] cursor-pointer list-none grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-2 sm:px-4 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5.5rem_8rem_1rem] @2xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5.5rem_11rem_1rem] @3xl:grid-cols-[2.75rem_minmax(0,1fr)_8.5rem_6rem_11rem_1rem] @xl:gap-x-4 [&::-webkit-details-marker]:hidden">
         <span className="@xl:hidden"><CompanyTile name={company} domain={domain} site={site} /></span>
         <span className="hidden @xl:block"><CompanyTile name={company} domain={domain} /></span>
         <span className="min-w-0">
@@ -79,6 +83,12 @@ export function RowShell({ company, domain, site, siteLabel, title, detail, time
       </summary>
       <div className="space-y-3 bg-muted/40 px-4 pb-4 pt-3 text-sm @xl:pl-[4.75rem]">{children}</div>
     </details>
+    {href && (
+      <Button asChild size="sm" variant="outline" className="absolute right-10 top-2.5 hidden h-10 bg-card @2xl:pointer-fine:group-hover/row:inline-flex group-has-[[open]]/row:hidden!">
+        <Link href={href} tabIndex={-1}>Open</Link>
+      </Button>
+    )}
+    </div>
   );
 }
 
@@ -122,6 +132,26 @@ function ChangeTime({ item, rule, onDone }: { item: Item; rule: Overview["rule"]
   );
 }
 
+/** Which CV and email this job gets, so no two are mixed up. */
+export function Goes({ app }: { app?: ApplicationSummary }) {
+  if (!app?.cv) return null;
+  const line = "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2";
+  return (
+    <dl className="grid gap-1 rounded-lg bg-card px-3 py-2">
+      <div className={line}>
+        <dt className="text-muted-foreground">CV</dt>
+        <dd className="break-words font-medium">{app.cv}, {app.fitted ? "fitted to this job" : "not fitted to this job yet"}</dd>
+      </div>
+      {app.subject && (
+        <div className={line}>
+          <dt className="text-muted-foreground">Email</dt>
+          <dd className="break-words font-medium">{app.subject}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 function pillOf(item: Item, sending: boolean) {
   if (sending) return <Pill tone="next">Sending</Pill>;
   if (item.bouncedAt) return <Pill tone="you" icon={AlertTriangle}>Bounced</Pill>;
@@ -133,8 +163,9 @@ function pillOf(item: Item, sending: boolean) {
   return <Pill tone="you" icon={item.status === "failed" ? AlertTriangle : Hand}>{QUEUE_LABEL[item.status]}</Pill>;
 }
 
-export default function SendRow({ item, rule, now, open, moment }: {
+export default function SendRow({ item, about, rule, now, open, moment }: {
   item: Item;
+  about?: ApplicationSummary;
   rule: Overview["rule"];
   now: Date;
   open?: boolean;
@@ -172,6 +203,7 @@ export default function SendRow({ item, rule, now, open, moment }: {
         time={asking ? "Any time" : time}
         day={asking ? undefined : day}
         pill={pillOf(item, sending)}
+        href={`/applications/${item.applicationId}`}
         open={open}
       >
         <p>
@@ -179,6 +211,7 @@ export default function SendRow({ item, rule, now, open, moment }: {
           <b className="break-all">{item.to}</b>
           {sent && !item.test && !item.bouncedAt && ". Gmail accepted it; that doesn't mean it was read"}.
         </p>
+        <Goes app={about} />
         {item.quote && <p className="rounded-lg bg-card px-3 py-2 text-muted-foreground">The listing says: "{item.quote}"</p>}
         {!!item.why?.length && (
           <ul className="grid gap-1">

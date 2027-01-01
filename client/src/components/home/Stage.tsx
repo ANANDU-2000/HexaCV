@@ -130,11 +130,11 @@ export default function Stage(p: Props) {
   return (
     <section
       aria-label="Auto Apply"
-      className={cn("hs-stage relative overflow-hidden rounded-3xl bg-loud p-4 text-white lg:grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(16rem,26rem)] lg:items-center lg:gap-x-8 lg:px-7 lg:py-5", p.going && "is-sending", sent && "is-sent")}
+      className={cn("hs-stage relative overflow-hidden rounded-2xl bg-loud px-4 py-3 text-white lg:rounded-3xl lg:grid lg:grid-cols-[auto_minmax(0,1fr)_minmax(16rem,26rem)] lg:items-center lg:gap-x-8 lg:px-7 lg:py-5", p.going && "is-sending", sent && "is-sent")}
     >
       <Hexa
         mood={p.paused || usedUp ? "asleep" : p.going ? "sending" : "happy"}
-        className="hs-hexa absolute right-12 top-4 h-[7.25rem] max-[379px]:h-24 w-auto lg:static lg:row-span-2 lg:row-start-1 lg:h-36"
+        className="hs-hexa absolute right-14 top-2 h-[4.5rem] w-auto lg:static lg:row-span-2 lg:row-start-1 lg:h-36"
       />
       <div className="min-w-0 lg:row-start-1">
         <p className="flex min-h-7 items-center gap-2 text-sm font-semibold">
@@ -150,10 +150,10 @@ export default function Stage(p: Props) {
             {p.paused ? <Play className="size-5" fill="currentColor" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
         </p>
-        <h1 className={cn("loud whitespace-nowrap font-extrabold tabular-nums", big.length > 5 ? "py-1.5 text-[2.375rem] leading-[2.75rem] lg:text-5xl" : "text-6xl leading-none max-[379px]:text-5xl lg:text-7xl")}>{big}</h1>
-        <p className="min-h-[2.6em] max-w-[13.5rem] leading-[1.3] lg:mt-1 lg:min-h-0 lg:max-w-none lg:text-lg" role="status">{words}</p>
+        <h1 className={cn("loud whitespace-nowrap font-extrabold tabular-nums", "text-[2rem] leading-[2.25rem]", big.length > 5 ? "lg:text-5xl" : "lg:text-7xl")}>{big}</h1>
+        <p className="truncate leading-snug lg:mt-1 lg:whitespace-normal lg:text-lg" role="status">{words}</p>
       </div>
-      <div className="mt-2.5 grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:mt-3" aria-hidden>
+      <div className="hidden grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2 lg:col-span-2 lg:col-start-2 lg:row-start-2 lg:mt-3 lg:grid" aria-hidden>
         <span className="grid size-9 place-items-center rounded-[0.625rem] bg-white text-loud"><FileText className="size-5" /></span>
         <span className="hs-road">
           {target && !p.going && <span className="absolute left-0 top-3.5 h-[3px] rounded bg-sun" style={{ width: along }} />}
@@ -165,9 +165,12 @@ export default function Stage(p: Props) {
           <span className="grid size-9 place-items-center rounded-[0.625rem] bg-white text-loud"><Clock className="size-5" /></span>
         )}
       </div>
-      <div className="mt-3 lg:col-start-3 lg:row-start-1 lg:mt-0">
-        <Tickets sent={p.sentToday} waiting={p.waitingToday} limit={p.limit} stamped={!!sent} />
-        <p className="mt-2 flex items-center justify-between gap-3 text-sm">
+      <div className="mt-2 lg:col-start-3 lg:row-start-1 lg:mt-0">
+        <span className="block h-1.5 overflow-hidden rounded-full bg-white/25 lg:hidden" aria-hidden>
+          <span className="block h-full rounded-full bg-sun transition-[width] duration-500" style={{ width: `${Math.min(100, (p.sentToday / p.limit) * 100)}%` }} />
+        </span>
+        <span className="hidden lg:block"><Tickets sent={p.sentToday} waiting={p.waitingToday} limit={p.limit} stamped={!!sent} /></span>
+        <p className="mt-1 flex min-h-9 items-center justify-between gap-3 text-sm">
           <span>{p.sentToday} of {p.limit} sent today</span>
           {p.settings}
         </p>

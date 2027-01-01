@@ -214,7 +214,7 @@ export default function ApplicationPage() {
   const remove = trpc.applications.remove.useMutation({
     onSuccess: async () => {
       await utils.applications.list.invalidate();
-      setLocation("/applications");
+      setLocation("/dashboard");
     },
     onError,
   });
@@ -475,8 +475,8 @@ export default function ApplicationPage() {
   return (
     <DashboardLayout>
       <div>
-        <Link href="/applications" className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
-          <ArrowLeft className="size-4" aria-hidden /> All applications
+        <Link href="/dashboard" className="-mt-3 inline-flex h-11 items-center gap-1.5 text-sm text-muted-foreground no-underline hover:text-foreground">
+          <ArrowLeft className="size-4" aria-hidden /> Home
         </Link>
 
         {!user && <SignInPrompt title="Your applications" body="Log in to see this application." />}
@@ -547,7 +547,7 @@ export default function ApplicationPage() {
                     <Button className="h-11 w-full sm:w-auto" onClick={prepare}>
                       {app.email ? "Fit my CV to this job" : "Prepare my CV and email"}
                     </Button>
-                    {canFit && <span className="text-sm text-muted-foreground">Uses 1 credit</span>}
+                    {canFit && <span className="text-sm text-muted-foreground">{data.freeRetry ? "Free: our last try failed" : "Uses 1 credit"}</span>}
                   </div>
                 </>
               ) : (
@@ -561,6 +561,8 @@ export default function ApplicationPage() {
                 </div>
               ))}
             </section>
+
+            <CloudApply applicationId={app.id} onSent={() => void utils.applications.invalidate()} />
 
             <Part title="Your CV for this job">
               {app.unchecked && (
@@ -822,8 +824,6 @@ export default function ApplicationPage() {
                 )
               )}
             </Part>
-
-            <CloudApply applicationId={app.id} onSent={() => void utils.applications.invalidate()} />
 
             {app.draftedAt && (
               <More title="Cover letter and form answers">

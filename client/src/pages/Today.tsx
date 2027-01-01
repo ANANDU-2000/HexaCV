@@ -3,30 +3,23 @@
  * points to setting it up, and shows what is waiting and jobs worth a look.
  */
 import { useAuth } from "@/_core/hooks/useAuth";
+import Log from "@/components/home/Log";
 import JobDeck from "@/components/home/JobDeck";
 import { useIsMobile } from "@/shared/hooks/useMobile";
 import AgentHome from "@/components/automation/AgentHome";
 import { Hexa } from "@/components/landing/Characters";
 import { firstName as nameOf } from "@/lib/firstVisit";
-import { CAREER_TOOLS } from "@/lib/careerTools";
-import { companyDomain, jobDomain } from "@shared/brand";
+import { asShow, homeLog, type Show } from "@/lib/homeLog";
+import { jobDomain } from "@shared/brand";
 import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
-import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
-
-const NEXT_STEP: Record<Attention["kind"], string> = {
-  interview: "Prepare for the interview",
-  "follow-up": "Follow up",
-  ready: "Apply and mark it sent",
-  draft: "Finish preparing",
-};
 
 function Section({ title, more, children }: { title: string; more?: { href: string; label: string }; children: React.ReactNode }) {
   return (
@@ -44,54 +37,6 @@ function Section({ title, more, children }: { title: string; more?: { href: stri
   );
 }
 
-function CvCard({ resume }: { resume?: { id: string; title: string } }) {
-  return (
-      <section>
-        <h2 className="type-title">Your CV</h2>
-        <div className="mt-2 rounded-2xl border border-border bg-card p-4">
-          <p className="truncate font-medium">{resume?.title ?? "No CV yet"}</p>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {resume ? "Applications are tailored from it." : "Upload one or write it here."}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button asChild className="h-11 flex-1">
-              <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : "/onboarding"}>
-                {resume ? "Open" : "Upload a CV"}
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="h-11 flex-1">
-              <Link href="/builder/target">New CV</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-  );
-}
-
-/** The CV and the tools, one tap from Home. */
-function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
-  return (
-    <aside aria-label="Shortcuts" className="space-y-6">
-      <CvCard resume={resume} />
-      <section>
-        <h2 className="type-title">Career tools</h2>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {CAREER_TOOLS.map(tool => (
-            <Link
-              key={tool.href}
-              href={tool.href}
-              className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-3 text-sm font-medium text-foreground no-underline transition-colors hover:border-primary"
-            >
-              <tool.icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden />
-              {tool.label}
-            </Link>
-          ))}
-        </div>
-      </section>
-    </aside>
-  );
-}
-
 const sun = "loud inline-flex min-h-14 w-full items-center justify-center rounded-full bg-sun px-7 text-lg font-extrabold text-coal no-underline transition-transform hover:bg-[#FFD36B] active:scale-[0.98] sm:w-auto";
 const plain = "inline-flex min-h-12 items-center justify-center rounded-full px-4 text-base font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white";
 
@@ -105,7 +50,7 @@ function NextThing({ name, data, hasCv }: { name: string; data: Overview; hasCv:
       : !data.rule.confirmedAt
         ? ["A few quick questions.", "Tell me the job and the places you want. Then I show you what fits.", ["/onboarding", "Answer them"]]
         : jobs
-          ? [`${jobs} open ${jobs === 1 ? "job fits" : "jobs fit"} you.`, "Swipe right for yes. Nothing is sent until you turn Auto Apply on.", ["/recommended", "Look at my jobs"], ["/auto-apply", "Turn on Auto Apply"]]
+          ? [`${jobs} open ${jobs === 1 ? "job fits" : "jobs fit"} you.`, "Swipe right for yes. Nothing is sent until you turn Auto Apply on.", ["/jobs?show=fits", "Look at my jobs"], ["/auto-apply", "Turn on Auto Apply"]]
           : kept > 0
             ? [`You kept ${kept} ${kept === 1 ? "job" : "jobs"}.`, "Hexa can send your CV to the ones that take email, from your Gmail.", ["/auto-apply", "Turn on Auto Apply"], ["/onboarding?step=roles", "Change my answers"]]
             : ["Nothing new fits you right now.", "More places or more job names will show more.", ["/onboarding?step=roles", "Change my answers"], ["/auto-apply", "Turn on Auto Apply"]];
@@ -142,6 +87,9 @@ function Row({ href, title, detail, note, company, domain, badge }: { href: stri
 export default function Today() {
   const { user } = useAuth();
   const wide = !useIsMobile();
+  const [, navigate] = useLocation();
+  const show = asShow(new URLSearchParams(useSearch()).get("show"));
+  const setShow = (next: Show) => navigate(next === "all" ? "/dashboard" : `/dashboard?show=${next}`, { replace: true });
   const enabled = { enabled: !!user };
   const applications = trpc.applications.list.useQuery(undefined, enabled);
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
@@ -178,35 +126,7 @@ export default function Today() {
 
   const apps = applications.data ?? [];
   const overview = agent.data;
-  // What the agent has queued or is asking about is already on its own line, not the person's to apply for.
-  const queued = new Set(
-    overview?.items.filter(i => ["confirm", "scheduled", "sending", "failed", "check"].includes(i.status)).map(i => i.applicationId)
-  );
-  const waiting = needsAttention(apps).filter(({ app, kind }) => !(kind === "ready" && queued.has(app.id)));
   const firstName = nameOf(user.name);
-  const followUpRows = waiting.slice(0, 5).map(({ app, kind }) => ({
-    id: app.id,
-    node: (
-      <Row
-        key={app.id}
-        href={`/applications/${app.id}`}
-        company={app.company}
-        domain={companyDomain({ company: app.company, email: app.delivery?.to })}
-        title={app.title}
-        detail={app.company}
-        note={kind === "follow-up" && followUpDue(app) ? "Follow-up due" : NEXT_STEP[kind]}
-      />
-    ),
-  }));
-  const followUps = waiting.length > 0 && (
-    <Section title="Waiting on you" more={{ href: "/applications", label: "All applications" }}>
-      {followUpRows.map(row => row.node)}
-    </Section>
-  );
-
-  // On a phone the menu and Hexa already hold these.
-  const shortcuts = wide && <Shortcuts resume={resumes.data?.[0]} />;
-  const columns = "grid grid-cols-1 gap-6 pb-4 max-md:pt-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
 
   if (agent.isLoading) {
     return (
@@ -217,12 +137,11 @@ export default function Today() {
   }
 
   if (overview && overview.rule.status !== "off") {
-    return <AgentHome data={overview} name={firstName} extra={followUpRows} aside={wide ? <JobDeck compact heading="New jobs that fit you" /> : undefined} />;
+    return <AgentHome data={overview} name={firstName} apps={apps} show={show} onShow={setShow} aside={wide ? <JobDeck compact heading="New jobs that fit you" /> : undefined} />;
   }
 
   return (
-    <div className={columns}>
-      <div className="min-w-0 space-y-6">
+    <div className="space-y-6 pb-4 max-md:pt-3">
       {overview && resumes.data ? (
         <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} />
       ) : (
@@ -231,27 +150,11 @@ export default function Today() {
       {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
-      {followUps}
-
-      {apps.length > 0 && (
-        <section>
-          <h2 className="type-title">Where things stand</h2>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {APPLICATION_VIEWS.slice(1).map(({ id, label }) => (
-              <Link
-                key={id}
-                href={`/applications?view=${id}`}
-                className="rounded-2xl border border-border bg-card p-3 text-foreground no-underline transition-colors hover:border-primary"
-              >
-                <span className="block text-2xl font-semibold tabular-nums">{apps.filter(a => inView(a, id)).length}</span>
-                <span className="block text-sm text-muted-foreground">{label}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {overview && apps.length > 0 && (
+        <Log entries={homeLog(overview.items, apps)} rule={overview.rule} now={new Date()} show={show} onShow={setShow} />
       )}
 
-      {!!jobs.data?.items.length && (wide || !overview?.review.toPick) && (
+      {!!jobs.data?.items.length && !apps.length && !overview?.review.toPick && (
         <Section title={jobs.data.hasProfile ? "Close to what you want" : "Recent jobs"} more={{ href: "/jobs", label: "All jobs" }}>
           {jobs.data.items.slice(0, wide ? 5 : 3).map(({ job, match }) => (
             <Row
@@ -267,7 +170,7 @@ export default function Today() {
           ))}
         </Section>
       )}
-      {jobs.data?.hasProfile && !jobs.data.items.length && (
+      {jobs.data?.hasProfile && !jobs.data.items.length && !apps.length && (
         <Section title="Close to what you want" more={{ href: "/jobs", label: "All jobs" }}>
           <div className="p-4">
             <p className="font-medium">No current listing fits your roles and level</p>
@@ -280,8 +183,6 @@ export default function Today() {
           </div>
         </Section>
       )}
-      </div>
-      {shortcuts}
     </div>
   );
 }

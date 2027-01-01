@@ -102,7 +102,7 @@ export default function Onboarding() {
         return go("none", true);
       }
       keepAnswers(null);
-      navigate("/recommended", { replace: true });
+      navigate("/jobs?show=fits", { replace: true });
       if (open) toast(`${open} open ${open === 1 ? "job fits" : "jobs fit"} you. Swipe right for yes.`, { id: "pick", position: "top-center", duration: 6000 });
     } catch {
       setSaving(false);

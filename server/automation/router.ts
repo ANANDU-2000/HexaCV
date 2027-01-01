@@ -333,7 +333,8 @@ export const automationRouter = router({
 
   resume: protectedProcedure.mutation(async ({ ctx }) => {
     const rule = await getRule(ctx.user.id);
-    if (rule.status !== "paused" || !rule.consentAt) fail("Activate Auto Apply first.");
+    // Also clears a problem while it is on, so the next run tries again straight away.
+    if (rule.status === "off" || !rule.consentAt) fail("Activate Auto Apply first.");
     await readyToSend(ctx.user.id, rule.resumeId);
     await patchRule(ctx.user.id, { status: "active", note: null, lastPreparedAt: null });
     await logActivity(ctx.user.id, "resumed", "Sending is on again.");

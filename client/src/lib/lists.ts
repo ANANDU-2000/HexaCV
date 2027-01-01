@@ -7,26 +7,6 @@ const words = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: 
 const dated = (a: string | null | undefined, b: string | null | undefined, newestFirst: boolean) =>
   !a || !b ? Number(!a) - Number(!b) : newestFirst ? b.localeCompare(a) : a.localeCompare(b);
 
-export const APPLICATION_SORTS = [
-  { id: "changed", label: "Last changed" },
-  { id: "followUp", label: "Follow-up date" },
-  { id: "applied", label: "Date applied" },
-  { id: "company", label: "Company" },
-] as const;
-export type ApplicationSort = (typeof APPLICATION_SORTS)[number]["id"];
-
-const followUp = (a: ApplicationSummary) => (a.status === "rejected" || a.status === "withdrawn" ? null : a.followUpDate);
-
-export function sortApplications(list: ApplicationSummary[], by: ApplicationSort): ApplicationSummary[] {
-  const compare: Record<ApplicationSort, (a: ApplicationSummary, b: ApplicationSummary) => number> = {
-    changed: (a, b) => dated(a.updatedAt, b.updatedAt, true),
-    followUp: (a, b) => dated(followUp(a), followUp(b), false),
-    applied: (a, b) => dated(a.appliedAt, b.appliedAt, true),
-    company: (a, b) => words(a.company, b.company),
-  };
-  return [...list].sort(compare[by]);
-}
-
 export const SAVED_SORTS = [
   { id: "newest", label: "Newest saved" },
   { id: "oldest", label: "Oldest saved" },

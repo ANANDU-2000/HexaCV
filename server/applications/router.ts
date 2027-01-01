@@ -61,7 +61,7 @@ async function mainResumeId(userId: string): Promise<string> {
 }
 
 function view(record: ApplicationRecord) {
-  const { userId: _, draftingUntil: __, ...application } = record;
+  const { userId: _, draftingUntil: __, freeRetry, ...application } = record;
   const have = new Set(extractSkills(resumeText(mergeContent(record.sections))));
   const wanted = jobSkills(record);
   return {
@@ -72,6 +72,7 @@ function view(record: ApplicationRecord) {
     },
     draftsLeft: Math.max(0, MAX_DRAFTS - record.draftCount),
     canDraft: record.job.description.length >= MIN_DESCRIPTION,
+    freeRetry: !!freeRetry,
   };
 }
 

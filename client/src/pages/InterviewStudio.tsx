@@ -413,7 +413,7 @@ export default function InterviewStudio() {
           tracker.
         </p>
         <Link
-          href="/applications?view=replies"
+          href="/dashboard?show=sent"
           className="inline-flex h-11 items-center text-sm font-medium text-primary hover:underline"
         >
           Open your applications
