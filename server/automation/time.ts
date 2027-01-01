@@ -1,7 +1,7 @@
 /** Sending hours in the person's own time zone. */
 import { sendGap } from "@shared/automation";
 
-type Window = { startTime: string; endTime: string; timezone: string; weekdaysOnly?: boolean };
+type Window = { startTime: string; endTime: string; timezone: string; weekdaysOnly?: boolean; quietDay?: string | null };
 
 export function isTimezone(value: string): boolean {
   try {
@@ -33,6 +33,7 @@ const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(val
 
 export function inWindow(at: Date, window: Window): boolean {
   const { day, minutes } = localParts(at, window.timezone);
+  if (day === window.quietDay) return false;
   if (window.weekdaysOnly && [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())) return false;
   return minutes >= toMinutes(window.startTime) && minutes < toMinutes(window.endTime);
 }

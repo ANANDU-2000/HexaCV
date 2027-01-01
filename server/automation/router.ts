@@ -324,7 +324,7 @@ export const automationRouter = router({
   activate: protectedProcedure.input(z.object({ consent: z.literal(true) })).mutation(async ({ ctx }) => {
     const rule = await getRule(ctx.user.id);
     await readyToSend(ctx.user.id, rule.resumeId);
-    await patchRule(ctx.user.id, { status: "active", consentAt: new Date().toISOString(), note: null, lastPreparedAt: null });
+    await patchRule(ctx.user.id, { status: "active", consentAt: new Date().toISOString(), note: null, lastPreparedAt: null, quietDay: null });
     await logActivity(ctx.user.id, "activated", rule.safeMode ? "Test mode: emails go to you" : "Emails go to employers");
     return { success: true };
   }),
@@ -342,7 +342,7 @@ export const automationRouter = router({
     // Also clears a problem while it is on, so the next run tries again straight away.
     if (rule.status === "off" || !rule.consentAt) fail("Activate Auto Apply first.");
     await readyToSend(ctx.user.id, rule.resumeId);
-    await patchRule(ctx.user.id, { status: "active", note: null, lastPreparedAt: null });
+    await patchRule(ctx.user.id, { status: "active", note: null, lastPreparedAt: null, quietDay: null });
     await logActivity(ctx.user.id, "resumed", "Sending is on again.");
     return { success: true };
   }),

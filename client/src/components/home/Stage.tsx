@@ -41,6 +41,8 @@ const Envelope = ({ style }: { style?: React.CSSProperties }) => (
 
 type Props = {
   paused: boolean;
+  /** They asked for nothing more today. */
+  quiet: boolean;
   test: boolean;
   /** Being sent now, and the next one waiting. */
   going?: Item;
@@ -85,6 +87,8 @@ export default function Stage(p: Props) {
       : ["Not sent", <>It didn't go to {who(p.moment.item)}. No send was used.</>]
     : p.paused
       ? ["Paused", "Nothing goes out until you start again."]
+      : p.quiet && !p.going
+        ? ["Resting", "Nothing more goes out today."]
       : p.going
         ? ["Sending", <>Your CV is on its way to {who(p.going)}.</>]
         : usedUp
@@ -112,7 +116,7 @@ export default function Stage(p: Props) {
       className={cn("hs-stage relative shrink-0 overflow-hidden rounded-2xl bg-loud px-4 py-2.5 text-white lg:grid lg:min-h-[5.5rem] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-x-5 xl:grid-cols-[auto_auto_minmax(4rem,1fr)_auto] lg:py-2 lg:pl-5 lg:pr-3", p.going && "is-sending", sent && "is-sent")}
     >
       <Hexa
-        mood={p.paused || usedUp ? "asleep" : p.going ? "sending" : "happy"}
+        mood={p.paused || p.quiet || usedUp ? "asleep" : p.going ? "sending" : "happy"}
         className="hs-hexa absolute right-14 top-2 h-16 w-auto lg:static lg:-mb-5 lg:h-[5.5rem]"
       />
       <div className="min-w-0 lg:max-w-80">
@@ -151,11 +155,11 @@ export default function Stage(p: Props) {
         <button
           type="button"
           disabled={p.busy}
-          onClick={p.paused ? p.onResume : p.onPause}
-          aria-label={p.paused ? "Start again" : "Pause"}
+          onClick={p.paused || p.quiet ? p.onResume : p.onPause}
+          aria-label={p.paused || p.quiet ? "Start again" : "Pause"}
           className="absolute right-1.5 top-1.5 grid size-11 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-sun active:scale-95 lg:static lg:size-12 lg:bg-white lg:text-loud lg:hover:bg-white/90"
         >
-          {p.paused ? <Play className="size-5" fill="currentColor" aria-hidden /> : <Pause className="size-5" aria-hidden />}
+          {p.paused || p.quiet ? <Play className="size-5" fill="currentColor" aria-hidden /> : <Pause className="size-5" aria-hidden />}
         </button>
       </div>
     </section>
