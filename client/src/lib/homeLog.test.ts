@@ -43,5 +43,6 @@ describe("noteFix", () => {
     expect(fix("This is a sample CV, not yours. Add your own in My CV, then start this application again.")).toBe("/cv");
     expect(fix("AppSaas: Couldn't write the draft. Try again.")).toBe("retry");
     expect(fix("You've used your AI allowance for the last 30 days. It frees up as older use drops off.")).toBeNull();
+    expect(fix("Today's AI limit is used up. It starts again at 5:30 am India time.")).toBeNull();
   });
 });

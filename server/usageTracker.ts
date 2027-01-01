@@ -304,14 +304,22 @@ export async function getAiQuotaStatus(
   };
 }
 
-const QUOTA_MESSAGE = "AI daily quota exceeded for your plan. Try again tomorrow or upgrade.";
+/** Days are counted in UTC, and midnight there is 5:30 am in India. */
+export const AI_DAY_MESSAGE = "Today's AI limit is used up. It starts again at 5:30 am India time.";
+
+/** Why no AI call can be made for this person right now, or null. */
+export async function aiStopReason(userId: string, paid: boolean): Promise<string | null> {
+  if (await aiBudgetSpent(userId, paid)) return AI_BUDGET_MESSAGE;
+  const { remaining } = await getAiQuotaStatus({ userId, planTier: paid ? "paid" : "free" });
+  return remaining > 0 ? null : AI_DAY_MESSAGE;
+}
 
 export async function assertQuotaAllowed(
   opts?: TrackedInvokeOptions
 ): Promise<AiQuotaStatus> {
   const status = await getAiQuotaStatus(opts);
   if (status.usedToday >= status.limit) {
-    throw new Error(QUOTA_MESSAGE);
+    throw new Error(AI_DAY_MESSAGE);
   }
   if (opts?.userId != null && status.planTier !== "guest" && (await aiBudgetSpent(opts.userId, status.planTier === "paid"))) {
     throw new Error(AI_BUDGET_MESSAGE);
@@ -607,7 +615,7 @@ export async function trackedInvokeLLM(
   }
 
   const guest = resolvePlanTier(opts) === "guest" ? opts?.guestKey || "anonymous" : null;
-  if (guest && !(await takeGuestCall(guest, quotaStatus.limit))) throw new Error(QUOTA_MESSAGE);
+  if (guest && !(await takeGuestCall(guest, quotaStatus.limit))) throw new Error(AI_DAY_MESSAGE);
 
   const contacts = hideContacts(params.messages);
   const invokeParams: InvokeParams = {
