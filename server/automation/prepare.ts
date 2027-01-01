@@ -3,6 +3,7 @@ import type { AutomationSettings, QueueItem } from "@shared/automation";
 import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail, mergeContent } from "@shared/applications";
 import { asksOwnDetails } from "@shared/applyAsks";
 import { composeEmail } from "../applications/email";
+import { getDetails } from "../applications/mainCv";
 import { jobSkills } from "../applications/draft";
 import { writeDraft } from "../applications/draftService";
 import {
@@ -41,8 +42,8 @@ export type PrepareDeps = {
 export const livePrepare: PrepareDeps = {
   // Auto Apply is paid for in sends, used only when Gmail accepts an email, not in credits.
   draft: (userId, id) => writeDraft(userId, id, [], { chargeCredit: false }),
-  compose: (userId, app, instructions) =>
-    composeEmail(app, { instructions, useAi: true, opts: { userId, planTier: "paid", applicationId: app.id } }),
+  compose: async (userId, app, instructions) =>
+    composeEmail(app, { instructions, useAi: true, details: await getDetails(userId), opts: { userId, planTier: "paid", applicationId: app.id } }),
 };
 
 /** The CV as it would be attached right now. */

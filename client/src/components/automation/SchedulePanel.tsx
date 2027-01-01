@@ -1,6 +1,6 @@
 /** When Auto Apply sends and how many a day, changed in two taps. */
 import { onError } from "@/components/automation/ItemActions";
-import { rulesOf, Stepper } from "@/components/automation/Setup";
+import { rulesOf, Stepper } from "@/components/automation/rules";
 import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";

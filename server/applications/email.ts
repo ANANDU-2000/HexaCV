@@ -7,6 +7,7 @@
  */
 import { mergeContent, resumeText, type Application, type ApplicationEmail } from "@shared/applications";
 import { applyAsks } from "@shared/applyAsks";
+import { detailLine, type Details } from "@shared/details";
 import { extractSkills } from "@shared/skills";
 import { addedStockPhrases, addsLevel, claimsMore, CLAIMS_FIT, EMAIL_PADDING, EMAIL_RULES, FACT_RULES, sentences, withoutBackReference, withoutRepeats, withoutSecondNaming } from "@shared/writingRules";
 import { reviewLines } from "../cv/review";
@@ -173,7 +174,7 @@ export function subjectFor(title: string, name: string, asked: string, reference
 
 export async function composeEmail(
   app: Application,
-  { instructions = "", useAi, opts }: { instructions?: string; useAi: boolean; opts: TrackedInvokeOptions }
+  { instructions = "", useAi, opts, details = {} }: { instructions?: string; useAi: boolean; opts: TrackedInvokeOptions; details?: Details }
 ): Promise<ApplicationEmail> {
   const header = mergeContent(app.sections).header;
   const name = header?.name?.trim() ?? "";
@@ -183,6 +184,7 @@ export async function composeEmail(
   const asked = [
     asks.wantsLocation && header?.location?.trim() ? `I'm based in ${header.location.trim()}.` : "",
     asks.reference ? `Reference: ${asks.reference}.` : "",
+    detailLine(app.job.description, details),
   ].filter(Boolean).join(" ");
   // Their own links from the CV: a hiring team can look before opening the file.
   const links = (header?.links ?? []).map(link => link.url?.trim() ?? "").filter(Boolean).slice(0, 3);

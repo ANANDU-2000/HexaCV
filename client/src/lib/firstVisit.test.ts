@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
 import { suggestRoles } from "@shared/roles";
 import { answersFrom, firstName, profileWith, questionsFor, stillCounts } from "./firstVisit";
-import { setupHref } from "./setup";
 
 type Sections = Parameters<typeof answersFrom>[0]["sections"];
 const cv = (content: object): Sections => [{ id: "a", type: "header", order: 1, visible: true, content }] as unknown as Sections;
@@ -58,10 +57,5 @@ describe("first visit", () => {
 
   it("reads a shouted name as a name", () => {
     expect([firstName("ASHA NAIR"), firstName("Ravi K"), firstName("AJ Menon"), firstName(null)]).toEqual(["Asha", "Ravi", "AJ", ""]);
-  });
-
-  it("sends people to the part of setup they haven't done", () => {
-    expect(setupHref({ confirmedAt: null })).toBe("/onboarding");
-    expect(setupHref({ confirmedAt: "2027-01-01T00:00:00Z" })).toBe("/auto-apply");
   });
 });

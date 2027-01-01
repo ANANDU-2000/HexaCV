@@ -28,7 +28,7 @@ export const gmailAvailable = () => !!oauthConfig() && !!encryptionKey();
 const oneTime = () => randomBytes(24).toString("base64url");
 
 /** Our own pages that may ask for Gmail, and get the person back afterwards. */
-const RETURN_PATH = /^\/(auto-apply|applications\/[A-Za-z0-9_-]{1,200})$/;
+const RETURN_PATH = /^\/(auto-apply|onboarding|applications\/[A-Za-z0-9_-]{1,200})$/;
 
 export async function returnPath(state: unknown): Promise<string> {
   const found =

@@ -5,6 +5,8 @@ import { getPass, setPass } from "./billing/plans";
 import type { Driver, RunResult } from "./cloudApply/browser";
 import { getUsage } from "./credits";
 import { consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
+import { getDetails } from "./applications/mainCv";
+import { getProfile } from "./jobs/profile";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 
@@ -95,7 +97,18 @@ describe("cloud apply", () => {
     await runCloudApply(USER, await job("1"), false, NOW, drive);
     const [input] = drive.mock.calls[0];
     expect(input.profile).toMatchObject({ phone: "9111111111", yearsExperience: "0", noticePeriod: "Immediately" });
-    expect(input.details?.map(d => d.value).sort()).toEqual(["0", "0", "9111111111", "Immediately"]);
+    // What they saved, and what the CV adds to it.
+    expect(input.details?.map(d => d.value)).toEqual(expect.arrayContaining(["0", "9111111111", "Immediately", "Kochi", "India"]));
+  });
+
+  it("saves one answer at a time, over the CV, and keeps the profile's years the same", async () => {
+    expect(await getDetails(USER)).toMatchObject({ phone: "9000000000", city: "Kochi" });
+    await saveDetails(USER, { expectedCtc: "6 LPA" }, NOW);
+    await saveDetails(USER, { city: "Pune", experience: "2" }, NOW);
+    expect(await getDetails(USER)).toMatchObject({ phone: "9000000000", city: "Pune", expectedCtc: "6 LPA", experience: "2" });
+    expect((await getProfile(USER)).yearsExperience).toBe(2);
+    await saveDetails(USER, { city: "" }, NOW);
+    expect(await getDetails(USER)).toMatchObject({ city: "Kochi", expectedCtc: "6 LPA" });
   });
 
   it("matches common questions and leaves the risky ones alone", () => {

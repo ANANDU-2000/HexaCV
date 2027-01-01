@@ -1,8 +1,9 @@
-/** Auto Apply: setting it up, then its settings and every email. */
+/** Auto Apply's settings. Setting it up is done in the questions at /onboarding. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { onError } from "@/components/automation/ItemActions";
 import { FixButton, GmailCard } from "@/components/automation/Fixes";
-import Setup, { rulesOf, Stepper } from "@/components/automation/Setup";
+import { rulesOf, Stepper } from "@/components/automation/rules";
+import { setupHref } from "@/lib/setup";
 import { previewCvPdf } from "@/lib/pdfExport";
 import { resumeSections } from "@shared/applications";
 import Page, { hint } from "@/components/career/Page";
@@ -18,7 +19,7 @@ import { Switch } from "@/shared/ui/switch";
 import type { SendRules } from "@shared/automation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link, Redirect, useLocation, useSearch } from "wouter";
 
 const moment = (iso: string, timezone: string) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -112,8 +113,13 @@ function Controls() {
 
   const data = overview.data;
   const { rule, settings, gmail } = data;
-  // While it is off, the page is the setup.
-  if (rule.status === "off") return <Setup data={data} />;
+  // While it is off, setting it up comes first, once Gmail's answer is in.
+  if (rule.status === "off")
+    return finish.isPending || /\b(ticket|gmail)=/.test(search) ? (
+      <Skeleton className="h-64 rounded-xl" />
+    ) : (
+      <Redirect to={setupHref(rule)} replace />
+    );
   const rules: SendRules =
     edited ?? rulesOf(data, rule.resumeId || resumes.data?.[0]?.id || "");
   const set = (patch: Partial<SendRules>) => setEdited({ ...rules, ...patch });
