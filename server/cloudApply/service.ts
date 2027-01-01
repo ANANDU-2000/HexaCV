@@ -79,7 +79,7 @@ export async function monthUsage(now = new Date()): Promise<Month> {
   return { ...emptyMonth(), ...(await getStore().get<Month>(USAGE, dayOf(now).slice(0, 7))) };
 }
 
-async function getPerson(userId: string, now: Date): Promise<Person> {
+export async function getPerson(userId: string, now = new Date()): Promise<Person> {
   const saved = await getStore().get<Person>(PEOPLE, userId);
   const today = dayOf(now);
   const base: Person = { userId, consentAt: null, answers: [], freeUsed: 0, day: today, runsToday: 0, sentToday: 0, ...saved };

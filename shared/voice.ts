@@ -6,6 +6,7 @@ export const VOICE_PER_DAY = 60;
 
 /** The questions, as the listener is told them. Only these are accepted. */
 export const VOICE_ASKS = {
+  tell: "What should change? Write it as one short sentence in English, like: I learned React. Translate it if it is in another language.",
   skills: "Which skills do you have? Separate them with commas.",
   roles: "Which jobs do you want? Separate the job names with commas.",
   cities: "Which Indian cities can you work in? Separate them with commas.",

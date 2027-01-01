@@ -29,6 +29,8 @@ export type AutomationRule = SendRules & {
   /** When they last answered "Anything new?", and whether they want it weekly. */
   newsAt?: string | null;
   newsWeekly?: boolean;
+  /** "Nothing more today": the day, in the person's time zone. It starts again by itself after it. */
+  quietDay?: string | null;
   /** Why nothing is happening, when that is so. */
   note: string | null;
   updatedAt: string;

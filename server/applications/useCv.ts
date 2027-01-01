@@ -49,6 +49,13 @@ async function remake(app: ApplicationRecord, resumeId: string, items: QueueItem
 
 const allOf = (userId: string) => getStore().list<ApplicationRecord>("applications", { where: [["userId", "==", userId]] });
 
+/** Every application that hasn't gone and isn't going. */
+export async function unsentOf(userId: string): Promise<ApplicationRecord[]> {
+  const [apps, items] = await Promise.all([allOf(userId), listItems(userId)]);
+  const went = await Promise.all(apps.map(app => gone(app, items)));
+  return apps.filter((_, i) => !went[i]);
+}
+
 /** Moves every unsent application to this CV, except those given another by hand. */
 export async function remakeUnsent(userId: string, resumeId: string) {
   const [resume, apps, items] = await Promise.all([ownCv(userId, resumeId), allOf(userId), listItems(userId)]);
@@ -131,11 +138,20 @@ export async function cvState(userId: string, now = new Date()) {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function withSection(sections: ResumeSection[], type: "skills" | "certifications", change: (content: ResumeSection["content"]) => ResumeSection["content"]) {
+export function withSection(sections: ResumeSection[], type: "skills" | "certifications" | "experience", change: (content: ResumeSection["content"]) => ResumeSection["content"]) {
   const at = sections.findIndex(s => s.type === type);
   if (at >= 0) return sections.map((s, i) => (i === at ? { ...s, visible: true, content: change(s.content) } : s));
   const order = Math.max(0, ...sections.map(s => s.order ?? 0)) + 1;
   return [...sections, { id: `${type}-${randomUUID().slice(0, 8)}`, type, order, visible: true, content: change({}) }];
+}
+
+/** Saves a changed CV. The one before it is kept as a version. */
+export async function putSections(userId: string, cv: db.ResumeRecord, sections: ResumeSection[]) {
+  const content = JSON.stringify({ sections });
+  const [latest] = await db.getResumeHistory(cv.id, userId);
+  if (latest?.content !== cv.content) await db.saveResumeHistory(userId, cv.id, cv.title, cv.templateId, cv.content);
+  await db.updateResume(cv.id, userId, { content });
+  await db.saveResumeHistory(userId, cv.id, cv.title, cv.templateId, content);
 }
 
 export type News = { skills?: string[]; course?: { name: string; issuer: string; date: string } };
@@ -177,11 +193,7 @@ export async function addNews(userId: string, { skills = [], course }: News, now
   }
   const added = fresh.length + (newCourse ? 1 : 0);
   if (added) {
-    const content = JSON.stringify({ sections });
-    const [latest] = await db.getResumeHistory(current.id, userId);
-    if (latest?.content !== current.content) await db.saveResumeHistory(userId, current.id, current.title, current.templateId, current.content);
-    await db.updateResume(current.id, userId, { content });
-    await db.saveResumeHistory(userId, current.id, current.title, current.templateId, content);
+    await putSections(userId, current, sections);
   }
   if (skills.length) {
     // Matching goes by the profile's skills, so a new one finds new jobs too.

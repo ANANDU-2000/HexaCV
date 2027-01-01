@@ -134,6 +134,10 @@ export async function sendOne(
   const postpone = (to: Date) => moveItem(item.id, ["scheduled"], { scheduledAt: to.toISOString() });
 
   if (!direct && held(item, rule)) return false;
+  if (!direct && rule.quietDay === localParts(now, rule.timezone).day) {
+    await postpone(nextSendTime(now, rule));
+    return false;
+  }
   if (item.manual) {
     if (!item.test && settings.forceSafeMode) return fail(item, "Emails to employers are paused for now.");
   } else if (item.test !== (rule.safeMode || settings.forceSafeMode)) {

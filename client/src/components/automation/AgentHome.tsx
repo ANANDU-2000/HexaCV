@@ -10,6 +10,7 @@ import HexaSheet from "@/components/home/HexaSheet";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
 import { MainCvPdf } from "@/components/CvPdf";
 import Stage, { useMoment } from "@/components/home/Stage";
+import Tell from "@/components/home/Tell";
 import { greeting } from "@/lib/agentHome";
 import { sentTotals } from "@/lib/desk";
 import { homeLog, inThisMode, type Show } from "@/lib/homeLog";
@@ -54,6 +55,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   const mine = inThisMode(data);
   const dayOf = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: zone });
   const today = dayOf(now);
+  const quiet = !paused && rule.quietDay === today;
   const sent = mine.filter(i => i.status === "sent" && i.sentAt).sort((a, b) => b.sentAt!.localeCompare(a.sentAt!));
   const coming = mine.filter(i => i.status === "scheduled" || i.status === "sending").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const next = coming.find(i => i.status === "scheduled");
@@ -84,6 +86,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
 
       <Stage
         paused={paused}
+        quiet={quiet}
         test={test}
         going={coming.find(i => i.status === "sending")}
         next={next}
@@ -108,6 +111,9 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
           </span>
         }
       />
+
+      {/* A phone has this behind the round Hexa button. */}
+      <div className="max-md:hidden"><Tell floating /></div>
 
       {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />}
       {cv && <CvNotice ask={cv} />}

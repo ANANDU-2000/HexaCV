@@ -1,6 +1,7 @@
 /** What Hexa does and when, one tap from anywhere: pause, hours and the career tools. */
 import { onError } from "@/components/automation/ItemActions";
 import SchedulePanel from "@/components/automation/SchedulePanel";
+import Tell from "@/components/home/Tell";
 import { Hexa } from "@/components/landing/Characters";
 import { CAREER_TOOLS } from "@/lib/careerTools";
 import { setupHref } from "@/lib/setup";
@@ -57,10 +58,11 @@ export default function HexaSheet({ children }: { children: ReactNode }) {
           <Hexa className="-mb-6 h-28 w-auto" />
           <div className="pb-5">
             <SheetTitle className="loud text-2xl font-extrabold leading-none text-white">What should Hexa do?</SheetTitle>
-            <SheetDescription className="sr-only">Pause sending, change the hours, or open a tool.</SheetDescription>
+            <SheetDescription className="sr-only">Tell Hexa a change, pause sending, change the hours, or open a tool.</SheetDescription>
           </div>
         </div>
         <div className="z-10 grid gap-4 bg-card p-4 pb-8">
+          {user && open && <Tell onDone={() => setOpen(false)} />}
           {user && open && <Controls />}
           <ul className="grid gap-1.5" onClick={e => (e.target as Element).closest("a") && setOpen(false)}>
             {CAREER_TOOLS.map(place => (
