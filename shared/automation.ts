@@ -22,6 +22,11 @@ export type AutomationRule = SendRules & {
   consentAt: string | null;
   /** When the person confirmed the roles and places in setup. */
   confirmedAt: string | null;
+  /** When they last chose which CV to use, or kept the one they had. */
+  cvAskedAt?: string | null;
+  /** When they last answered "Anything new?", and whether they want it weekly. */
+  newsAt?: string | null;
+  newsWeekly?: boolean;
   /** Why nothing is happening, when that is so. */
   note: string | null;
   updatedAt: string;

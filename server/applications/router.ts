@@ -21,6 +21,7 @@ import { jobSkills } from "./draft";
 import { writeDraft } from "./draftService";
 import { composeEmail } from "./email";
 import { getDetails, mainResume } from "./mainCv";
+import { changeCv } from "./useCv";
 import {
   ApplicationError,
   createApplication,
@@ -28,6 +29,7 @@ import {
   listApplications,
   patchApplication,
   removeApplication,
+  stable,
   type ApplicationRecord,
 } from "./store";
 
@@ -147,7 +149,10 @@ export const applicationsRouter = router({
         opts: { userId, planTier: paid ? "paid" : "free", applicationId: app.id },
         details: await getDetails(userId),
       });
-      return view(await patchApplication(userId, app.id, current => ({ email: replaceable(current) ? email : current.email })));
+      return view(await patchApplication(userId, app.id, current => ({
+        // Not if another CV was chosen while it was being written.
+        email: replaceable(current) && stable(current.sections) === stable(app.sections) ? email : current.email,
+      })));
     })
   ),
 
@@ -156,6 +161,7 @@ export const applicationsRouter = router({
       z.object({
         id: applicationId,
         accepted: z.record(z.string().max(120), z.boolean()).optional(),
+        own: z.record(z.string().max(120), z.array(z.number().int().min(0).max(200)).max(200)).optional(),
         coverLetter: z.string().max(6000).optional(),
         email: z.object({ subject: z.string().max(200), body: z.string().max(4000) }).optional(),
         answers: z
@@ -179,7 +185,7 @@ export const applicationsRouter = router({
     )
     .mutation(({ input, ctx }) =>
       run(async () => {
-        const { id, accepted, email, ...fields } = input;
+        const { id, accepted, own, email, ...fields } = input;
         const saved = await patchApplication(ctx.user.id, id, current => ({
           ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)),
           ...(email && {
@@ -190,14 +196,21 @@ export const applicationsRouter = router({
             },
           }),
           ...(accepted && {
-            changes: current.changes.map(c => ({ ...c, accepted: accepted[c.id] ?? c.accepted })),
+            changes: current.changes.map(c => ({ ...c, accepted: accepted[c.id] ?? c.accepted, ...(own && { own: own[c.id] ?? [] }) })),
           }),
+          ...(((fields.coverLetter !== undefined && fields.coverLetter !== current.coverLetter) ||
+            (fields.answers && JSON.stringify(fields.answers.map(a => a.answer)) !== JSON.stringify(current.answers.map(a => a.answer)))) && { ownLetter: true }),
           ...((fields.status === "applied" || fields.status === "replied") && !current.appliedAt && { appliedAt: new Date().toISOString() }),
           ...(fields.status === "replied" && !current.repliedAt && { repliedAt: new Date().toISOString() }),
         }));
         return view(saved);
       })
     ),
+
+  /** Another CV for this one job. Everything written from the old one is written again. */
+  changeCv: protectedProcedure
+    .input(z.object({ id: applicationId, resumeId: z.string().min(1).max(64) }))
+    .mutation(({ input, ctx }) => run(async () => view(await changeCv(ctx.user.id, input.id, input.resumeId)))),
 
   /** Keeps the tailored version, with the accepted changes, as its own resume. */
   saveAsResume: protectedProcedure.input(z.object({ id: applicationId })).mutation(({ input, ctx }) =>
@@ -211,6 +224,7 @@ export const applicationsRouter = router({
         templateId: templateOf(app.templateId).id,
         content: JSON.stringify({ sections }),
         jobDescriptionId: null,
+        tailored: true,
       });
       return { resumeId: resume.id };
     })

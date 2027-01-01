@@ -142,6 +142,8 @@ export type ResumeRecord = {
   templateId: string;
   content: string;
   jobDescriptionId?: string | null;
+  /** Saved from an application, so written for one job only. */
+  tailored?: boolean;
   createdAt: Date;
   updatedAt: Date;
   deletedAt?: Date | null;

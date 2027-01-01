@@ -6,7 +6,8 @@ import FollowUpEmailCard from "@/components/automation/FollowUpEmailCard";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumePreview from "@/components/ResumePreview";
 import { Chip, SignInPrompt, selectClass } from "@/components/jobs/parts";
-import { buildExportFilename } from "@/lib/exportFilename";
+import CvChoice from "@/components/CvChoice";
+import { applicationPdfName } from "@/components/CvPdf";
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { track } from "@/lib/analytics";
 import { applyAsks } from "@shared/applyAsks";
@@ -26,7 +27,6 @@ import { PageHead, WithAside } from "@/shared/layout/AppPage";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { Switch } from "@/shared/ui/switch";
 import { Textarea } from "@/shared/ui/textarea";
 import {
   APPLICATION_STATUSES,
@@ -34,7 +34,8 @@ import {
   MAX_QUESTIONS,
   STATUS_LABEL,
   applyChanges,
-  mergeContent,
+  ownWords,
+  toggleLine,
   type AnswerDraft,
   type ApplicationStatus,
 } from "@shared/applications";
@@ -48,6 +49,8 @@ import { Link, useLocation, useParams, useSearch } from "wouter";
 
 type Form = {
   accepted: Record<string, boolean>;
+  /** Lines put back to the person's own words, by change. */
+  own: Record<string, number[]>;
   coverLetter: string;
   subject: string;
   body: string;
@@ -170,6 +173,7 @@ export default function ApplicationPage() {
     document.title = `${app.job.title} at ${app.job.company} | HexaCV`;
     setForm({
       accepted: Object.fromEntries(app.changes.map(c => [c.id, c.accepted])),
+      own: Object.fromEntries(app.changes.map(c => [c.id, c.own ?? []])),
       coverLetter: app.coverLetter,
       subject: app.email?.subject ?? "",
       body: app.email?.body ?? "",
@@ -328,14 +332,14 @@ export default function ApplicationPage() {
             templateId: templateOf(app.templateId).id,
             sections: applyChanges(
               app.sections,
-              app.changes.map(c => ({ ...c, accepted: form.accepted[c.id] ?? c.accepted })),
+              app.changes.map(c => ({ ...c, accepted: form.accepted[c.id] ?? c.accepted, own: form.own[c.id] })),
               data.skills.matched
             ),
             createdAt: new Date(app.createdAt),
             updatedAt: new Date(app.updatedAt),
           }
         : null,
-    [data, form?.accepted]
+    [data, form?.accepted, form?.own]
   );
   const page = useMemo(() => {
     if (!resume) return { layout: null, blocked: null };
@@ -349,12 +353,7 @@ export default function ApplicationPage() {
 
   const download = async () => {
     if (!resume || !app) return;
-    const filename = buildExportFilename({
-      name: mergeContent(resume.sections).header?.name,
-      targetRole: `${app.job.title} ${app.job.company}`,
-      titleFallback: app.resumeTitle,
-      ext: "pdf",
-    });
+    const filename = applicationPdfName(app, resume.sections);
     try {
       const kind = await downloadCvPdf(resume.sections, resume.templateId, filename, exportRef.current);
       toast.success(`Downloaded ${filename}${kind === "picture" ? " as a picture: some letters can't go in a text PDF." : ""}`);
@@ -578,6 +577,7 @@ export default function ApplicationPage() {
                     : `“${app.resumeTitle}” already suits this job, so nothing was reworded.`
                   : `This is “${app.resumeTitle}” as it stands.`}
               </p>
+              {open && <CvChoice app={app} disabled={busy} before={saved} onChanged={refresh} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="outline" className="h-11" onClick={download} disabled={!!page.blocked}>
                   <Download className="size-4" aria-hidden /> Download PDF
@@ -609,30 +609,43 @@ export default function ApplicationPage() {
                   <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline">
                     {app.changes.every(change => change.accepted) ? "What changed for this job" : "Changes and suggested rewording"} ({app.changes.length})
                   </summary>
-                  {app.changes.map(change => {
-                    const on = form.accepted[change.id] ?? change.accepted;
+                  {app.changes.map(saved => {
+                    const change = { ...saved, accepted: form.accepted[saved.id] ?? saved.accepted, own: form.own[saved.id] ?? [] };
+                    const put = (next: typeof change | ReturnType<typeof toggleLine>) =>
+                      edit({ accepted: { ...form.accepted, [change.id]: next.accepted }, own: { ...form.own, [change.id]: next.own ?? [] } });
+                    // Skills are only put in another order, so they go as one; the rest line by line.
+                    const rows = change.kind === "skills" ? [null] : change.after.flatMap((line, i) => (line === change.before[i] ? [] : [i]));
                     return (
                       <div key={change.id} className="border-t border-border py-3">
-                        <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">
-                          <span className="min-w-0 break-words">{change.label}</span>
-                          <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted-foreground">
-                            {on ? "Using new" : "Using yours"}
-                            <Switch checked={on} onCheckedChange={v => edit({ accepted: { ...form.accepted, [change.id]: v } })} />
-                          </span>
-                        </label>
-                        {(
-                          [
-                            ["Yours", change.before, !on],
-                            ["New", change.after, on],
-                          ] as const
-                        ).map(([name, lines, used]) => (
-                          <div key={name} className={`mt-2 border-l-2 py-1 pl-3 text-sm ${used ? "border-success" : "border-border text-muted-foreground"}`}>
-                            <p className="text-xs font-semibold">{used ? `${name}, in the CV` : name}</p>
-                            {lines.map((line, i) => (
-                              <p key={i} className="mt-1 break-words">{line}</p>
-                            ))}
-                          </div>
-                        ))}
+                        <p className="break-words text-sm font-medium">{change.label}</p>
+                        {rows.map(i => {
+                          const mine = i === null ? !change.accepted : ownWords(change, i);
+                          return (
+                            <div key={i ?? "all"}>
+                              {(
+                                [
+                                  ["Yours", i === null ? change.before : [change.before[i] ?? ""], mine],
+                                  ["New", i === null ? change.after : [change.after[i]], !mine],
+                                ] as const
+                              ).map(([name, lines, used]) => (
+                                <div key={name} className={`mt-2 border-l-2 py-1 pl-3 text-sm ${used ? "border-success" : "border-border text-muted-foreground"}`}>
+                                  <p className="text-xs font-semibold">{used ? `${name}, in the CV` : name}</p>
+                                  {lines.map((line, n) => (
+                                    <p key={n} className="mt-1 break-words">{line}</p>
+                                  ))}
+                                </div>
+                              ))}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="h-11 px-0 text-primary underline"
+                                onClick={() => put(i === null ? { ...change, accepted: mine, own: [] } : toggleLine(change, i))}
+                              >
+                                {mine ? "Use the new one" : "Undo, use mine"}
+                              </Button>
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })}

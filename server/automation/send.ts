@@ -2,7 +2,7 @@
 import type { AutomationSettings, QueueItem } from "@shared/automation";
 import { workRestriction } from "@shared/workRules";
 import { isConfirmed } from "./contacts";
-import { ApplicationError, cvChanged, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
+import { ApplicationError, cvChanged, cvFor, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { PdfError, cvFileName, renderCvPdf } from "../cv/pdf";
 import { GmailError, type GmailDeps } from "../gmail/client";
 import { openSender } from "../gmail/connection";
@@ -40,7 +40,7 @@ export async function setDelivery(item: QueueItem, status: "scheduled" | "sent" 
   }
 }
 
-const CV_CHANGED = "Your CV changed after this was written.";
+export const CV_CHANGED = "Your CV changed after this was written.";
 const SAME_ADDRESS = "You already emailed that address in the last 30 days.";
 /** Reasons that can pass, so the job may be prepared again. */
 const PASSING = [CV_CHANGED, SAME_ADDRESS, "That address needs your yes first."];
@@ -103,7 +103,7 @@ async function noLongerValid(item: QueueItem, now: Date, awaiting = false): Prom
   if (!item.test && !["draft", "ready"].includes(app.status)) return "You already applied or closed it.";
   // What the person sends themselves is what they looked at; Auto Apply checks again.
   if (item.manual) return null;
-  if (await cvChanged(app, (await getRule(item.userId)).resumeId)) return CV_CHANGED;
+  if (await cvChanged(app, await cvFor(app, (await getRule(item.userId)).resumeId))) return CV_CHANGED;
   if (!item.test) {
     const gone = (await listItems(item.userId)).filter(
       i => i.id !== item.id && !i.test && ["sent", "sending", "check"].includes(i.status)

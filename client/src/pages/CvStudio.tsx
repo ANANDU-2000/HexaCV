@@ -8,7 +8,9 @@ import { RESUME_FILE_ACCEPT, useResumeUpload } from "@/_core/hooks/useResumeUplo
 import AnalyzerPanel from "@/components/AnalyzerPanel";
 import ATSScanner from "@/components/ATSScanner";
 import CoverLetterPanel from "@/components/CoverLetterPanel";
+import { CvPdf } from "@/components/CvPdf";
 import CvPages from "@/components/CvPages";
+import UseCv from "@/components/UseCv";
 import DashboardLayout from "@/components/DashboardLayout";
 import JDAnalyzerPanel from "@/components/JDAnalyzerPanel";
 import { SignInPrompt } from "@/components/jobs/parts";
@@ -18,6 +20,7 @@ import ResumeOptimizerPanel from "@/components/ResumeOptimizerPanel";
 import { createDraftId, saveEntryDraft } from "@/lib/entryDraft";
 import { cvParts } from "@/lib/cvParts";
 import { cn } from "@/lib/utils";
+import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Confirm } from "@/shared/ui/confirm";
 import { TailorArt } from "@/shared/ui/Illustrations";
@@ -73,15 +76,19 @@ function LivePreview({ resume, onOpen }: { resume: Resume; onOpen: (id: string) 
 
   return (
     <aside aria-label="Selected CV" className="overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 className="truncate font-semibold">{resume.title || "Untitled CV"}</h2>
           <p className="text-sm text-muted-foreground">Updated {formatDate(resume.updatedAt)}</p>
         </div>
-        <Button onClick={() => onOpen(resume.id)} className="shrink-0">
-          <Pencil aria-hidden /> Edit CV
-        </Button>
+        <div className="flex gap-2">
+          <CvPdf resume={resume} />
+          <Button onClick={() => onOpen(resume.id)} className="h-11 shrink-0">
+            <Pencil aria-hidden /> Open CV
+          </Button>
+        </div>
       </div>
+      <UseCv resumeId={resume.id} className="border-b border-border px-5 py-3" />
       <div className="grid gap-px bg-border sm:grid-cols-[minmax(0,1fr)_13rem]">
         <div className="bg-muted p-5">
           <div className="overflow-hidden rounded-md bg-white shadow-[var(--shadow-float)]">
@@ -203,6 +210,7 @@ function CvList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; refresh after mutations
   }, []);
 
+  const inUse = trpc.cv.state.useQuery(undefined, { enabled: isAuthenticated }).data?.current?.id;
   const activeResume = resumes.find(r => r.id === selectedResumeId) ?? resumes[0] ?? null;
   const guestDraftCount = !isAuthenticated ? resumes.length : 0;
   const showGuestBanner = !isAuthenticated && guestDraftCount >= GUEST_BANNER_AT;
@@ -423,7 +431,9 @@ function CvList() {
                         className="min-h-14 min-w-0 flex-1 rounded-xl px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="block truncate font-medium">{name}</span>
-                        <span className="block text-sm text-muted-foreground">Updated {formatDate(resume.updatedAt)}</span>
+                        <span className="block text-sm text-muted-foreground">
+                          {resume.id === inUse && <b className="font-semibold text-primary">In use. </b>}Updated {formatDate(resume.updatedAt)}
+                        </span>
                       </button>
                       <Button variant="ghost" size="icon-lg" onClick={() => handleOpen(resume.id)} aria-label={`Edit ${name}`}>
                         <Pencil aria-hidden />

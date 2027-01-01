@@ -10,7 +10,7 @@ import { consumeBuildCredit, releaseBuildCredit } from "../credits";
 import * as db from "../db";
 import { aiStopReason } from "../usageTracker";
 import { draftApplication } from "./draft";
-import { ApplicationError, patchApplication, type ApplicationRecord } from "./store";
+import { ApplicationError, patchApplication, stable, type ApplicationRecord } from "./store";
 
 const LOCK_MS = 3 * 60_000;
 const MIN_DESCRIPTION = 80;
@@ -56,16 +56,23 @@ export async function writeDraft(
     if (!draft.changes.length && !draft.coverLetter && !draft.answers.some(a => a.answer)) {
       throw new Error("Nothing usable came back");
     }
-    return await patchApplication(userId, app.id, current => ({
-      changes: draft.changes,
-      answers: draft.answers,
-      coverLetter: draft.coverLetter || current.coverLetter,
-      draftedAt: new Date().toISOString(),
-      // An unchecked letter carried over keeps the warning with it.
-      unchecked: !draft.reviewed || (!draft.coverLetter && !!current.coverLetter && !!current.unchecked),
-      draftCount: current.draftCount + 1,
-      draftingUntil: null,
-    }));
+    return await patchApplication(userId, app.id, current => {
+      // Another CV was chosen meanwhile, so these lines belong to the old one.
+      if (stable(current.sections) !== stable(app.sections)) throw new Error("the CV changed while this was written");
+      // Right after a switch of CV, the person's own letter and answers stay.
+      const keep = current.ownLetter && !current.draftedAt;
+      return {
+        changes: draft.changes,
+        answers: keep && current.answers.length ? current.answers : draft.answers,
+        coverLetter: keep && current.coverLetter ? current.coverLetter : draft.coverLetter || current.coverLetter,
+        ownLetter: !!keep,
+        draftedAt: new Date().toISOString(),
+        // An unchecked letter carried over keeps the warning with it.
+        unchecked: !draft.reviewed || (!draft.coverLetter && !!current.coverLetter && !!current.unchecked),
+        draftCount: current.draftCount + 1,
+        draftingUntil: null,
+      };
+    });
   } catch (error) {
     console.warn("[applications] draft failed:", (error as Error).message);
     if (charged) await releaseBuildCredit(userId, app.id);

@@ -1,5 +1,6 @@
 /** An application with no email in line: a form, a job applied to by hand, or one that has had an answer. */
 import { Goes, Pill, RowShell } from "@/components/automation/SendRow";
+import { ApplicationPdf } from "@/components/CvPdf";
 import { onError } from "@/components/automation/ItemActions";
 import { shortCompany, whenParts } from "@/lib/agentHome";
 import { nextStep, type Attention } from "@/lib/today";
@@ -49,6 +50,7 @@ export default function AppRow({ app, kind, zone, now }: { app: ApplicationSumma
         <Goes app={app} />
         <div className="flex flex-wrap gap-2">
           <Button asChild className="h-11"><Link href={`/applications/${app.id}`}>{kind === "ready" || kind === "draft" ? "Open and apply" : "Open"}</Link></Button>
+          <ApplicationPdf id={app.id} />
           {kind === "ready" && mark("I sent it", "applied")}
           {app.status === "applied" && mark("They replied", "replied")}
           {app.status === "applied" && mark("No luck", "rejected")}

@@ -222,6 +222,11 @@ export async function getCloudRecord(userId: string, applicationId: string, now 
   return { ...record, screenshot: shot?.image ?? null };
 }
 
+/** A form filled with an earlier CV must be filled and looked over again before it can go. */
+export async function forgetFilledForm(applicationId: string): Promise<void> {
+  await Promise.all([getStore().delete(RECORDS, recordId(applicationId)), getStore().delete(SHOTS, recordId(applicationId))]);
+}
+
 /** Fills the form in the cloud. With `submit`, sends it if nothing is left for the person. */
 export async function runCloudApply(userId: string, applicationId: string, submit: boolean, now = new Date(), drive: Driver = runInCloud) {
   const settings = await getCloudSettings();

@@ -122,7 +122,7 @@ export async function createApplication(
 }
 
 /** The same data written the same way, whatever order a database returns it in. */
-const stable = (value: unknown): string =>
+export const stable = (value: unknown): string =>
   Array.isArray(value)
     ? `[${value.map(stable).join(",")}]`
     : value && typeof value === "object"
@@ -133,28 +133,38 @@ const stable = (value: unknown): string =>
           .join(",")}}`
       : JSON.stringify(value) ?? "";
 
+/** The CV an application should go with: the one picked for it while that exists, else the main one. */
+export async function cvFor(app: ApplicationRecord, mainId: string): Promise<string> {
+  if (!app.ownCv) return mainId;
+  const own = await db.getResume(app.resumeId);
+  return own && own.userId === app.userId && !own.deletedAt ? own.id : mainId;
+}
+
+export const differs = (app: ApplicationRecord, resume: db.ResumeRecord) =>
+  stable(resumeSections(resume.content)) !== stable(app.sections);
+
 /** True when the application was written from a CV that has since changed, or another one. */
 export async function cvChanged(app: ApplicationRecord, resumeId: string): Promise<boolean> {
   const resume = await db.getResume(resumeId);
-  if (!resume || resume.userId !== app.userId || resume.deletedAt) return true;
-  return stable(resumeSections(resume.content)) !== stable(app.sections);
+  return !resume || resume.userId !== app.userId || !!resume.deletedAt || differs(app, resume);
 }
 
-/** Starts the writing again from the CV as it is now. Status and notes are kept. */
+/** Starts the writing again from the CV as it is now. Status, notes and the person's own wording are kept. */
 export async function refreshFromCv(userId: string, id: string, resumeId: string): Promise<ApplicationRecord> {
   const resume = await db.getResume(resumeId);
   if (!resume || resume.userId !== userId || resume.deletedAt) {
     throw new ApplicationError("NOT_FOUND", "Resume not found.");
   }
-  return patchApplication(userId, id, () => ({
+  return patchApplication(userId, id, app => ({
     resumeId: resume.id,
     resumeTitle: resume.title,
     templateId: resume.templateId,
     sections: resumeSections(resume.content),
     changes: [],
-    coverLetter: "",
+    ...(!app.ownLetter && { coverLetter: "", answers: [] }),
     draftedAt: null,
-    email: undefined,
+    draftingUntil: null,
+    email: app.email?.edited ? app.email : null,
     unchecked: false,
   }));
 }

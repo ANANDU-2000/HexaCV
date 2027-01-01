@@ -1,6 +1,7 @@
 /** One application on one line: when, to whom, from which job site, and where it has got to. */
 import type { ApplicationSummary } from "@shared/applications";
 import ItemActions, { onError } from "@/components/automation/ItemActions";
+import { ApplicationPdf } from "@/components/CvPdf";
 import { shortCompany, shortPlace, whenParts } from "@/lib/agentHome";
 import { cn } from "@/lib/utils";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
@@ -241,6 +242,7 @@ export default function SendRow({ item, about, rule, now, open, moment }: {
               <Button asChild variant="outline" className="h-11">
                 <Link href={`/applications/${item.applicationId}`}>{waiting || asking ? "Read it first" : "See email and CV"}</Link>
               </Button>
+              <ApplicationPdf id={item.applicationId} />
               {waiting && (
                 <>
                   <Button type="button" variant="outline" className="h-11" onClick={() => setMoving(true)}>Change time</Button>

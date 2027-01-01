@@ -8,6 +8,8 @@ import { FixButton } from "@/components/automation/Fixes";
 import { Pill, RowShell } from "@/components/automation/SendRow";
 import Log from "@/components/home/Log";
 import HexaSheet from "@/components/home/HexaSheet";
+import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
+import { MainCvPdf } from "@/components/CvPdf";
 import Stage, { useMoment } from "@/components/home/Stage";
 import { greeting, shortCompany, shortPlace } from "@/lib/agentHome";
 import { homeLog, inThisMode, type Show } from "@/lib/homeLog";
@@ -45,6 +47,7 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
     onError,
   });
   const moment = useMoment(data.items);
+  const cv = useCvNotice();
 
   const { rule, settings, review, plan, byHand } = data;
   const zone = rule.timezone;
@@ -125,15 +128,19 @@ export default function AgentHome({ data, name, apps, show, onShow, aside }: {
         onPause={() => pause.mutate()}
         onResume={() => resume.mutate()}
         settings={
+          <span className="flex items-center gap-4">
+          <MainCvPdf className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline" />
           <HexaSheet>
             <button type="button" className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline">
               <SlidersHorizontal className="size-4" aria-hidden /> {hours}
             </button>
           </HexaSheet>
+          </span>
         }
       />
 
-      <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />
+      {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addCity.isPending} onAddCity={addTheCity} />}
+      {cv && <CvNotice ask={cv} />}
 
       <div className="hs-columns">
         <Log

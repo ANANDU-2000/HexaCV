@@ -1,16 +1,23 @@
-/** The CV to start from: the one chosen for Auto Apply, else the latest. */
-import { resumeSections } from "@shared/applications";
+/** The CV to start from: the one chosen for Auto Apply, else their latest real one. */
+import { isSampleCv, resumeSections } from "@shared/applications";
 import { detailsFrom, type Details } from "@shared/details";
 import { getRule } from "../automation/access";
 import * as db from "../db";
+import type { ResumeRecord } from "../db";
 import { getProfile } from "../jobs/profile";
 import { getStore } from "../store";
 
 export async function mainResume(userId: string) {
   const [rule, resumes] = await Promise.all([getRule(userId), db.listResumes(userId)]);
-  // The list comes newest first.
-  return resumes.find(r => r.id === rule.resumeId) ?? resumes[0] ?? null;
+  return pickMain(rule.resumeId, resumes);
 }
+
+/** The list comes newest first. A version made for one job, or the sample, is the last resort. */
+export const pickMain = (chosen: string, resumes: ResumeRecord[]) =>
+  resumes.find(r => r.id === chosen) ??
+  resumes.find(r => !r.tailored && !isSampleCv(resumeSections(r.content))) ??
+  resumes[0] ??
+  null;
 
 /** Everything known about them, with what they saved themselves first. */
 export async function getDetails(userId: string): Promise<Details> {

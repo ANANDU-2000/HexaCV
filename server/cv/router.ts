@@ -6,12 +6,15 @@ import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { applyChanges, mergeContent, resumeSections, type ResumeChange } from "@shared/applications";
+import { applyChanges, keptLines, mergeContent, ownWords, resumeSections, toggleLine, type ResumeChange } from "@shared/applications";
 import type { ResumeSection } from "@shared/types";
 import { protectedProcedure, router, singleFlight } from "../_core/trpc";
 import { isAiPaused } from "../apiKeyManager";
 import { isEffectivelyPaid } from "../billing/plans";
 import * as db from "../db";
+import { ApplicationError } from "../applications/store";
+import { addNews, cvState, useCv } from "../applications/useCv";
+import { patchRule } from "../automation/access";
 import { getStore } from "../store";
 import { cvLines, writeCv, type CvWriting } from "./writer";
 import { isInternship } from "@shared/cvOrder";
@@ -105,7 +108,41 @@ const view = ({ id, resumeId, sourceResumeId, changes, questions, reviewed, crea
   createdAt,
 });
 
+/** Turns expected failures into the matching tRPC error. */
+async function run<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ApplicationError) throw new TRPCError({ code: error.code, message: error.message });
+    throw error;
+  }
+}
+
+const line = z.string().trim().max(120);
+
 export const cvRouter = router({
+  /** The CV in use, whether a newer one is waiting for a yes, and what still has an older one. */
+  state: protectedProcedure.query(({ ctx }) => cvState(ctx.user.id)),
+
+  /** "Use this CV": for new applications, and for every one that hasn't gone. */
+  use: protectedProcedure.input(z.object({ resumeId: id })).mutation(({ input, ctx }) => run(() => useCv(ctx.user.id, input.resumeId))),
+
+  /** "Not now": the CV in use stays, and isn't asked about until there is another. */
+  keep: protectedProcedure.mutation(async ({ ctx }) => {
+    await patchRule(ctx.user.id, { cvAskedAt: new Date().toISOString() });
+    return { success: true };
+  }),
+
+  /** The answer to "Anything new?". With nothing given, it only notes that they answered. */
+  news: protectedProcedure
+    .input(z.object({ skills: z.array(line.min(1).max(40)).max(10).optional(), course: z.object({ name: line.min(2), issuer: line, date: line.max(20) }).optional() }))
+    .mutation(({ input, ctx }) => run(() => addNews(ctx.user.id, input))),
+
+  newsWeekly: protectedProcedure.input(z.object({ weekly: z.boolean() })).mutation(async ({ input, ctx }) => {
+    await patchRule(ctx.user.id, { newsWeekly: input.weekly });
+    return { success: true };
+  }),
+
   /** The writing behind a written CV, or behind the latest written copy of an original. */
   writing: protectedProcedure.input(z.object({ resumeId: id })).query(async ({ input, ctx }) => {
     const found = (await writingsFor(ctx.user.id))
@@ -181,21 +218,29 @@ export const cvRouter = router({
 
   /** Keep a rewrite, or go back to the person's own words. Other edits are left alone. */
   choose: protectedProcedure
-    .input(z.object({ writingId: id, changeId: z.string().max(120), accepted: z.boolean() }))
+    .input(z.object({ writingId: id, changeId: z.string().max(120), accepted: z.boolean(), line: z.number().int().min(0).max(200).optional() }))
     .mutation(async ({ input, ctx }) => {
       const record = await getStore().get<CvWritingRecord>(COLLECTION, input.writingId);
       if (!record || record.userId !== ctx.user.id) throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
       const change = record.changes.find(c => c.id === input.changeId);
       if (!change) throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
       const copy = await ownResume(ctx.user.id, record.resumeId);
-      if (input.accepted === change.accepted) return view(record);
-      const [from, to] = input.accepted ? [change.before, change.after] : [change.after, change.before];
+      let next: ResumeChange;
+      if (input.line === undefined) {
+        const { own: _, ...rest } = change;
+        next = { ...rest, accepted: input.accepted };
+      } else {
+        if (change.after[input.line] === undefined) throw new TRPCError({ code: "NOT_FOUND", message: "Not found." });
+        next = ownWords(change, input.line) === input.accepted ? toggleLine(change, input.line) : change;
+      }
+      const [from, to] = [keptLines(change), keptLines(next)];
+      if (JSON.stringify(from) === JSON.stringify(to)) return view(record);
       const sections = swapWording(resumeSections(copy.content), change, from, to);
       if (!sections) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "You've edited these lines since. Change them in the editor." });
       }
       await db.updateResume(copy.id, ctx.user.id, { content: JSON.stringify({ sections }) });
-      const changes = record.changes.map(c => (c.id === change.id ? { ...c, accepted: input.accepted } : c));
+      const changes = record.changes.map(c => (c.id === change.id ? next : c));
       await getStore().set(COLLECTION, record.id, { ...record, changes });
       return view({ ...record, changes });
     }),

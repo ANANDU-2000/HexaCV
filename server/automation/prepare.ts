@@ -1,6 +1,6 @@
 /** Turns qualifying jobs into scheduled emails, each with its own CV. */
 import type { AutomationSettings, QueueItem } from "@shared/automation";
-import { applyChanges, MAX_DRAFTS, type Application, type ApplicationEmail, mergeContent } from "@shared/applications";
+import { applyChanges, isSampleCv, MAX_DRAFTS, type Application, type ApplicationEmail, mergeContent } from "@shared/applications";
 import { asksOwnDetails } from "@shared/applyAsks";
 import { composeEmail } from "../applications/email";
 import { getDetails } from "../applications/mainCv";
@@ -10,6 +10,7 @@ import {
   ApplicationError,
   createApplication,
   cvChanged,
+  cvFor,
   getApplication,
   listApplications,
   patchApplication,
@@ -51,11 +52,12 @@ export const cvSections = (app: Application) => applyChanges(app.sections, app.c
 
 /** Why this CV must not reach an employer, if it mustn't. */
 export function cvProblem(app: Application): string | null {
-  const header = mergeContent(cvSections(app)).header;
+  const sections = cvSections(app);
+  const header = mergeContent(sections).header;
   const name = header?.name?.trim() ?? "";
   const email = header?.email?.trim() ?? "";
   if (!name || !email) return "Your CV has no name or email. Add both in My CV, then start this application again.";
-  if (/@example\.(com|org|net)$|\.(test|invalid)$/i.test(email) || /\bdemo candidate\b/i.test(name)) {
+  if (isSampleCv(sections)) {
     return "This is a sample CV, not yours. Add your own in My CV, then start this application again.";
   }
   return null;
@@ -99,9 +101,10 @@ async function prepareOne(
   if (details && (!candidate.jobId || !canAsk)) return false;
   ask ||= details;
   // Written from an older CV: write it again, unless the person has made the email their own.
-  if (await cvChanged(app, rule.resumeId)) {
+  const cv = await cvFor(app, rule.resumeId);
+  if (await cvChanged(app, cv)) {
     if (app.email?.edited || app.draftCount >= MAX_DRAFTS) return false;
-    app = await refreshFromCv(userId, applicationId, rule.resumeId);
+    app = await refreshFromCv(userId, applicationId, cv);
   }
   if (!app.draftedAt) {
     await deps.draft(userId, applicationId);

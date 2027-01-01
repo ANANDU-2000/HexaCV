@@ -230,7 +230,8 @@ export default function Onboarding() {
     );
   }
 
-  if (user && more && resumes.data?.[0]) return <SetupMore resumeId={resumes.data[0].id} name={answers?.name || firstName(user.name)} />;
+  const mine = resumes.data?.find(r => !r.tailored) ?? resumes.data?.[0];
+  if (user && more && mine) return <SetupMore resumeId={mine.id} name={answers?.name || firstName(user.name)} />;
 
   if (failed && answers) {
     return (
