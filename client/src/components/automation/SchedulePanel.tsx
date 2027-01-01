@@ -87,6 +87,7 @@ export default function SchedulePanel({ data }: { data: RouterOutputs["automatio
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         At least {sendGap({ startTime: now.start, endTime: now.end }, now.daily)} minutes apart, up to {weekly} a week, only when a job fits you.
+        {plan.warm < now.daily && <> Your Gmail is new to this, so Hexa starts with {plan.warm} a day and builds up to 20.</>}
         {plan.perDay !== null && now.daily >= plan.perDay && (
           <> Your pass allows {plan.perDay} a day. <Link href="/pricing" className="underline">See passes</Link></>
         )}

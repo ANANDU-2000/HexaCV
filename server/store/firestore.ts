@@ -33,6 +33,7 @@ export function createFirestoreStore(app: App): DocStore {
     }
     if (options.orderBy) q = q.orderBy(...options.orderBy);
     if (options.limit) q = q.limit(options.limit);
+    if (options.fields) q = q.select(...options.fields);
     return q;
   };
 

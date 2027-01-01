@@ -13,7 +13,8 @@ import type { QueueItem } from "@shared/automation";
 import { ApplicationError, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { cvProblem, cvSections } from "../automation/prepare";
 import { listItems } from "../automation/queue";
-import { chargeSend } from "../automation/sendCredits";
+import { chargeSend, sendAllowance } from "../automation/sendCredits";
+import { getSettings } from "../automation/settings";
 import { usage } from "../automation/usage";
 import { getDetails } from "../applications/mainCv";
 import { detailsFrom } from "@shared/details";
@@ -26,27 +27,18 @@ import { getProfile, saveProfile } from "../jobs/profile";
 import { getJob } from "../jobs/search";
 import { getStore } from "../store";
 import { cloudKey, runInCloud, type Driver, type RunResult } from "./browser";
+import { changePerson, dayOf, getPerson, PEOPLE, personFrom, type Person } from "./people";
 
 const RECORDS = "cloudApplications";
 const SHOTS = "cloudShots";
-const PEOPLE = "cloudPeople";
 const USAGE = "cloudUsage";
 /** Browsers open at once, everyone together. The plan allows 10. */
 const AT_ONCE = 5;
 /** A run that hasn't finished by now was cut off. */
 const LEASE_MS = 150_000;
 const TIMEZONE = "Asia/Kolkata";
-
-type Person = {
-  userId: string;
-  consentAt: string | null;
-  answers: CloudAnswer[];
-  details?: Record<string, string>;
-  freeUsed: number;
-  day: string;
-  runsToday: number;
-  sentToday: number;
-};
+/** Most forms one person can send in the cloud on one day. */
+const SENT_A_DAY = 10;
 
 export type Month = {
   runs: number;
@@ -62,7 +54,6 @@ const refuse = (message: string): never => {
   throw new ApplicationError("PRECONDITION_FAILED", message);
 };
 
-const dayOf = (now: Date) => now.toLocaleDateString("en-CA", { timeZone: TIMEZONE });
 const recordId = (applicationId: string) => applicationId;
 const emptyMonth = (): Month => ({ runs: 0, seconds: 0, sent: 0, handover: 0, failed: 0, days: {}, open: [] });
 
@@ -80,32 +71,27 @@ export async function monthUsage(now = new Date()): Promise<Month> {
   return { ...emptyMonth(), ...(await getStore().get<Month>(USAGE, dayOf(now).slice(0, 7))) };
 }
 
-export async function getPerson(userId: string, now = new Date()): Promise<Person> {
-  const saved = await getStore().get<Person>(PEOPLE, userId);
-  const today = dayOf(now);
-  const base: Person = { userId, consentAt: null, answers: [], freeUsed: 0, day: today, runsToday: 0, sentToday: 0, ...saved };
-  return base.day === today ? base : { ...base, day: today, runsToday: 0, sentToday: 0 };
-}
+export { getPerson };
 
 export const cloudUsers = async () => (await getStore().list<Person>(PEOPLE)).filter(p => p.consentAt).length;
 
-const savePerson = (person: Person) => getStore().set(PEOPLE, person.userId, person);
-
 /** How many more this person can send, and why not when it's none. */
 export async function allowance(userId: string, now = new Date()) {
-  const [user, pass, settings, person] = await Promise.all([db.getUser(userId), getPass(userId), getCloudSettings(), getPerson(userId, now)]);
+  const [user, pass, person, settings] = await Promise.all([db.getUser(userId), getPass(userId), getPerson(userId, now), getSettings()]);
   if (user?.suspended) return { paid: false, left: 0, reason: "This account is suspended." };
   if (user?.role === "admin") return { paid: true, left: 99, reason: null };
-  const room = sendRoom(pass);
-  if (room) {
-    const emailed = usage((await listItems(userId)).filter(i => !i.test), now, TIMEZONE).today;
-    const today = Math.max(0, room.perDay - emailed - person.sentToday);
-    const left = Math.min(room.left, today);
-    const reason = left > 0 ? null : room.left <= 0 ? "Your pass has no sends left." : "You've reached today's limit on your pass.";
-    return { paid: true, left: Number.isFinite(left) ? left : 99, reason };
-  }
-  const left = Math.max(0, settings.freeTotal - person.freeUsed);
-  return { paid: false, left, reason: left ? null : `You've used your ${settings.freeTotal} free cloud applications. Get a pass to keep going.` };
+  const paid = !!sendRoom(pass);
+  const room = await sendAllowance(userId, { ...settings, requirePaid: true }, now);
+  const emailed = usage((await listItems(userId)).filter(i => !i.test), now, TIMEZONE).today;
+  const cloud = SENT_A_DAY - person.sentToday;
+  const left = Math.max(0, Math.min(room.left, room.perDay - emailed - room.other, cloud));
+  const reason =
+    left > 0 ? null
+    : room.left <= 0 ? (paid ? "Your pass has no sends left." : "Your free applications are used. Get a pass to keep going.")
+    : cloud <= 0 ? `Hexa sends up to ${SENT_A_DAY} forms a day. Try again tomorrow.`
+    : paid ? "You've reached today's limit on your pass."
+    : "You've reached today's free limit. Try again tomorrow.";
+  return { paid, left, reason };
 }
 
 export async function cloudState(userId: string, now = new Date()) {
@@ -115,17 +101,18 @@ export async function cloudState(userId: string, now = new Date()) {
 }
 
 export async function consent(userId: string, now = new Date()) {
-  await savePerson({ ...(await getPerson(userId, now)), consentAt: now.toISOString() });
+  await changePerson(userId, now, () => ({ consentAt: now.toISOString() }));
 }
 
 export async function saveAnswers(userId: string, answers: CloudAnswer[], now = new Date()) {
-  const person = await getPerson(userId, now);
-  const next = new Map(person.answers.map(a => [answerKey(a.label), a]));
-  for (const answer of answers) {
-    if (answer.value.trim()) next.set(answerKey(answer.label), { label: answer.label, value: answer.value.trim() });
-    else next.delete(answerKey(answer.label));
-  }
-  await savePerson({ ...person, answers: Array.from(next.values()).slice(-100) });
+  await changePerson(userId, now, person => {
+    const next = new Map(person.answers.map(a => [answerKey(a.label), a]));
+    for (const answer of answers) {
+      if (answer.value.trim()) next.set(answerKey(answer.label), { label: answer.label, value: answer.value.trim() });
+      else next.delete(answerKey(answer.label));
+    }
+    return { answers: Array.from(next.values()).slice(-100) };
+  });
 }
 
 /** Changes only the answers given; an empty one is taken away. */
@@ -181,8 +168,8 @@ async function reserve(userId: string, settings: CloudSettings, now: Date) {
   await getStore().transaction(async tx => {
     const month = { ...emptyMonth(), ...(await tx.get<Month>(USAGE, today.slice(0, 7))) };
     const saved = await tx.get<Person>(PEOPLE, userId);
-    const person = saved ?? { userId, consentAt: null, answers: [], freeUsed: 0, day: today, runsToday: 0, sentToday: 0 };
-    const runs = person.day === today ? person.runsToday : 0;
+    const person = personFrom(saved, userId, now);
+    const runs = person.runsToday;
     const open = month.open.filter(o => o.until > now.getTime());
     if (open.some(o => o.userId === userId)) refuse("One of yours is running. Wait for it to finish.");
     if (month.seconds >= settings.monthlyHours * 3600 || (month.days[today] ?? 0) >= settings.dailyRuns) {
@@ -196,7 +183,7 @@ async function reserve(userId: string, settings: CloudSettings, now: Date) {
       days: { ...month.days, [today]: (month.days[today] ?? 0) + 1 },
       open: [...open, { userId, until: now.getTime() + LEASE_MS }],
     });
-    tx.set(PEOPLE, userId, { ...person, day: today, runsToday: runs + 1, sentToday: person.day === today ? person.sentToday : 0 });
+    tx.set(PEOPLE, userId, { ...person, runsToday: runs + 1 });
   });
 }
 
@@ -303,8 +290,7 @@ export async function runCloudApply(userId: string, applicationId: string, submi
     const paid = !!sendRoom(pass);
     // A pass is charged only for a confirmed one. A free one is used up either way, as it may have gone.
     if (paid && result.outcome === "sent") await chargeSend({ id: `cloud_${id}`, userId, test: false } as QueueItem, null, now);
-    const latest = await getPerson(userId, now);
-    await savePerson({ ...latest, sentToday: latest.sentToday + 1, freeUsed: latest.freeUsed + (paid ? 0 : 1) });
+    await changePerson(userId, now, p => ({ sentToday: p.sentToday + 1, freeUsed: p.freeUsed + (paid ? 0 : 1) }));
   }
   if (result.outcome === "sent") {
     await patchApplication(userId, applicationId, () => ({ status: "applied", appliedAt: new Date().toISOString() }));

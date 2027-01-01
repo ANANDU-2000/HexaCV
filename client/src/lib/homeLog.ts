@@ -62,7 +62,7 @@ export const waitingOnYou = <T extends QueueItem>(data: Sending<T>, apps: Applic
 
 /** What fixes the reason Auto Apply gives for stopping. Null when only waiting helps. */
 export function noteFix(note: string): { kind: "link"; href: string; label: string } | { kind: "gmail" | "retry"; label: string } | null {
-  if (/pro pass|sends left/i.test(note)) return { kind: "link", href: "/pricing", label: "See passes" };
+  if (/needs a pass|sends left/i.test(note)) return { kind: "link", href: "/pricing", label: "See passes" };
   if (/connect gmail|gmail.*(again|access)/i.test(note)) return { kind: "gmail", label: "Connect Gmail" };
   if (/years of experience/i.test(note)) return { kind: "link", href: "/profile", label: "Add it" };
   if (/sample CV|no name or email/i.test(note)) return { kind: "link", href: "/cv", label: "Open My CV" };

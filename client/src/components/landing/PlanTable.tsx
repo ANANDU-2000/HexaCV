@@ -1,7 +1,7 @@
 /** Plans as the server sells them, side by side. Used on the home page and on Pricing. */
 import { Link } from "wouter";
 import { Check, Lock } from "lucide-react";
-import { DEFAULT_PLANS, offersFrom, rupees, type PaidTier } from "@shared/plans";
+import { advertisedPerDay, DEFAULT_PLANS, offersFrom, rupees, type PaidTier } from "@shared/plans";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -15,7 +15,7 @@ const INCLUDED = [
 const NOTE: Record<PaidTier, string> = {
   starter: "Try Auto Apply for a week",
   pro: "For an active month of applying",
-  proPlus: "More sends a day for a wider search",
+  proPlus: "More applications for a wider search",
   sprint90: "90-day structured job-search sprint",
 };
 
@@ -40,6 +40,8 @@ export default function PlanTable({ heading: Heading = "h3" }: { heading?: "h2" 
           <p className="mt-3 text-[2rem] font-bold tracking-[-0.03em] tabular-nums">₹0</p>
           <p className="mt-1 text-sm text-muted-foreground">No time limit</p>
           <ul className="mb-6 mt-5 list-none space-y-2 text-sm">
+            {!!free.sends && <li className="text-base font-semibold">Up to {free.sendsPerDay} applications a day</li>}
+            {!!free.sends && <li>{free.sends} sent by Hexa, to try it</li>}
             <li>{free.creditsPerMonth} credits every month</li>
             <li>Everything listed below</li>
           </ul>
@@ -57,8 +59,8 @@ export default function PlanTable({ heading: Heading = "h3" }: { heading?: "h2" 
             <p className="mt-1 text-sm text-muted-foreground">{NOTE[plan.tier]}</p>
             <ul className="mb-6 mt-5 list-none space-y-2 text-sm">
               <li>{plan.credits} credits for tailoring by hand</li>
-              {plan.hasSends && <li className="text-base font-semibold">Up to {plan.sendsPerDay} applications a day</li>}
-              {plan.hasSends && <li>Up to {plan.sends} Auto Apply emails in all</li>}
+              {plan.hasSends && <li className="text-base font-semibold">Up to {advertisedPerDay(plan.sendsPerDay)} applications a day</li>}
+              {plan.hasSends && <li>Up to {plan.sends} sent by Hexa in all</li>}
               {plan.hasSends && <li>A tailored CV and email for each one</li>}
             </ul>
             <Button asChild variant={plan.tier === "pro" ? "default" : "outline"} className="mt-auto h-11">

@@ -55,6 +55,9 @@ type Props = {
   /** Every application that went out, by email or on a form. */
   totals: { today: number; week: number; month: number };
   limit: number;
+  /** Jobs that fit right now, and the most the plan allows in a day. */
+  fits: number;
+  perDay: number | null;
   /** Sends left in the pass; null when nothing limits it. */
   left: number | null;
   zone: string;
@@ -97,7 +100,7 @@ export default function Stage(p: Props) {
             ? [wait.big, wait.kind === "due" ? <>Your CV goes to {who(p.next)}.</> : wait.kind === "date" ? <>is when your CV goes to {who(p.next)}</> : <>until your CV goes to {who(p.next)}</>]
             : p.sentToday >= p.limit
               ? ["All done", "Every send for today is out. More go tomorrow."]
-              : ["Looking", "Hexa checks for jobs that fit you every few minutes."];
+              : ["Looking", p.perDay && p.fits ? `Up to ${p.perDay} a day. Today: ${p.fits} good ${p.fits === 1 ? "job" : "jobs"} for you.` : "Hexa checks for jobs that fit you every few minutes."];
 
   const from = Math.max(p.since, 0);
   const share = p.next ? (now.getTime() - from) / Math.max(1, Date.parse(p.next.scheduledAt) - from) : 0;

@@ -12,7 +12,7 @@ import { getSettings } from "./settings";
 
 const LOCK_MS = 8 * 60_000;
 /** Each new email needs AI calls, so a run prepares only a few. */
-const PREPARE_PER_RUN = 3;
+const PREPARE_PER_RUN = 6;
 
 export type WorkerDeps = { now?: Date; prepare?: PrepareDeps; gmail?: GmailDeps };
 

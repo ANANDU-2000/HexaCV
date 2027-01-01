@@ -6,13 +6,15 @@ import { listItems, moveItem } from "./queue";
 import { setDelivery } from "./send";
 import { sendAllowance } from "./sendCredits";
 import { inWindow, nextFreeSlot } from "./time";
+import { emailsPerDay } from "./usage";
 
 const MAX_AHEAD_DAYS = 14;
 
-/** Most emails on one day: the lowest of the person's, the admin's and the pass's limit. */
-export async function dayLimit(rule: RuleRecord, settings: AutomationSettings, test: boolean): Promise<number> {
+/** Most emails on one day: the lowest of the person's, the admin's, the pass's and a new sender's limit. */
+export async function dayLimit(rule: RuleRecord, settings: AutomationSettings, test: boolean, now = new Date()): Promise<number> {
   const own = Math.min(rule.dailyLimit, settings.maxDailyLimit);
-  return test ? own : Math.min(own, (await sendAllowance(rule.userId, settings)).perDay);
+  if (test) return own;
+  return Math.min(own, emailsPerDay(await listItems(rule.userId), now), (await sendAllowance(rule.userId, settings, now)).perDay);
 }
 
 /** Times already spoken for: what is waiting, and what went lately. */

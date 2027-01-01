@@ -36,7 +36,7 @@ describe("noteFix", () => {
       const f = noteFix(note);
       return f && (f.kind === "link" ? f.href : f.kind);
     };
-    expect(fix("Auto Apply needs a Pro pass.")).toBe("/pricing");
+    expect(fix("Your free applications are used. Auto Apply needs a pass to keep going.")).toBe("/pricing");
     expect(fix("Your pass has no Auto Apply sends left. Buy another pass to keep going; any you don't use carry over.")).toBe("/pricing");
     expect(fix("Connect Gmail again.")).toBe("gmail");
     expect(fix("Add your years of experience to your profile.")).toBe("/profile");

@@ -14,7 +14,7 @@ import { getJob } from "../jobs/search";
 import { getStore } from "../store";
 
 const COLLECTION = "applications";
-export const MAX_APPLICATIONS = 300;
+export const MAX_APPLICATIONS = 3000;
 
 export type ApplicationRecord = Application & {
   userId: string;
@@ -186,7 +186,11 @@ export async function patchApplication(
 }
 
 export async function listApplications(userId: string): Promise<ApplicationSummary[]> {
-  const rows = await getStore().list<ApplicationRecord>(COLLECTION, { where: [["userId", "==", userId]] });
+  const rows = await getStore().list<ApplicationRecord>(COLLECTION, {
+    where: [["userId", "==", userId]],
+    // Each holds a whole CV and job text, which a list of thousands must not read.
+    fields: ["id", "status", "followUpDate", "appliedAt", "interviewAt", "updatedAt", "delivery", "job.title", "job.company", "job.location", "resumeTitle", "draftedAt", "email.subject"],
+  });
   return rows
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map(({ id, status, followUpDate, appliedAt, interviewAt, updatedAt, delivery, job, resumeTitle, draftedAt, email }) => ({

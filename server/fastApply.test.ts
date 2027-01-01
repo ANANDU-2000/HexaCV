@@ -4,7 +4,8 @@ import { fastUrl, isPortal, worthKeeping } from "@shared/fastApply";
 import { getApplication, jobApplicationId, patchApplication } from "./applications/store";
 import { getPerson } from "./cloudApply/service";
 import { createResume, syncUser } from "./db";
-import { fastDone, fastKit } from "./fastApply/service";
+import { getPass, setPass } from "./billing/plans";
+import { fastDone, fastKit, fastToday } from "./fastApply/service";
 import { clearIndexCache, writeIndex, type IndexEntry } from "./jobs/jobIndex";
 import { getProfile, saveProfile } from "./jobs/profile";
 import { getStore, resetStoreForTests } from "./store";
@@ -50,6 +51,21 @@ describe("the list for the extension", () => {
     await createResume({ id: "demo", userId: USER, title: "CV", templateId: "classic", content: cv("Demo Candidate", "demo@example.com"), jobDescriptionId: null });
     await list([entry("a")]);
     expect(await fastKit(USER)).toBeNull();
+  });
+});
+
+describe("today's limit", () => {
+  it("lists only what the plan still allows today, and uses no Hexa send", async () => {
+    await list(["a", "b", "c", "d", "e", "f", "1"].map(n => entry(n)));
+    expect(await fastToday(USER)).toEqual({ ready: 5, fits: 7, perDay: 5 });
+    await fastDone(USER, "a".repeat(32), []);
+    await fastDone(USER, "a".repeat(32), []);
+    expect(await fastToday(USER)).toEqual({ ready: 4, fits: 6, perDay: 5 });
+    expect((await fastKit(USER))!.jobs).toHaveLength(4);
+    expect((await getPerson(USER)).freeUsed).toBe(0);
+    await setPass(USER, "starter");
+    expect(await fastToday(USER)).toEqual({ ready: 6, fits: 6, perDay: 20 });
+    expect((await getPass(USER))!.sent ?? 0).toBe(0);
   });
 });
 

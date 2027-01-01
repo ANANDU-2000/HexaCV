@@ -47,7 +47,7 @@ export const HOME_FAQ: Faq[] = [
   },
   {
     q: "Is auto apply free?",
-    a: `Searching, saving and tracking jobs are free, and a free account gets ${free.creditsPerMonth} AI credits a month. Auto Apply needs a pass. You pay once by UPI, card or net banking, and it never renews by itself.`,
+    a: `Searching, saving and tracking jobs are free, and a free account gets ${free.creditsPerMonth} AI credits a month and ${free.sends} applications sent by Hexa, to try it. After that Auto Apply needs a pass. You pay once by UPI, card or net banking, and it never renews by itself.`,
   },
   {
     q: "Does it work in my city?",
@@ -140,7 +140,7 @@ export const SEO_PAGES: SeoPage[] = [
     faq: [
       {
         q: "Is there a free auto apply for jobs?",
-        a: "On HexaCV, job search, saved jobs and the tracker are free. Auto Apply itself needs a pass, paid once. The Pricing page shows what each one includes.",
+        a: `On HexaCV, job search, saved jobs and the tracker are free, and so are the first ${free.sends} applications Hexa sends. After that Auto Apply needs a pass, paid once. The Pricing page shows what each one includes.`,
       },
       {
         q: "Can I stop it?",

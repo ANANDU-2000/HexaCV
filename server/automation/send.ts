@@ -16,8 +16,8 @@ import { deadlinePassed, postAsJob, qualifies } from "./match";
 import { cvProblem, cvSections } from "./prepare";
 import { listByStatus, listItems, logActivity, moveItem, recentAddresses, removeItem, roleKey } from "./queue";
 import { inWindow, localParts, nextSendTime } from "./time";
-import { usage } from "./usage";
-import { NO_SENDS_LEFT, chargeSend, sendAllowance } from "./sendCredits";
+import { emailsPerDay, usage } from "./usage";
+import { NEEDS_PASS, NO_SENDS_LEFT, chargeSend, sendAllowance } from "./sendCredits";
 
 const MAX_ATTEMPTS = 3;
 const RETRY_MINUTES = 15;
@@ -147,8 +147,8 @@ export async function sendOne(
     return false;
   }
   if (!(await planAllows(item.userId, settings))) {
-    if (item.manual) return fail(item, "Sending from HexaCV needs a Pro pass.");
-    await patchRule(item.userId, { status: "paused", note: "Auto Apply needs a Pro pass." });
+    if (item.manual) return fail(item, NEEDS_PASS);
+    await patchRule(item.userId, { status: "paused", note: NEEDS_PASS });
     return false;
   }
   const invalid = await noLongerValid(item, now);
@@ -185,10 +185,13 @@ async function holdSlot(userId: string): Promise<boolean> {
   });
 }
 
+export const tooSoon = (n: number) => `Gmail trusts a new sender slowly, so Hexa sends up to ${n} emails a day for now. Try again tomorrow.`;
+
 /** Takes the item for sending, if the limits still have room for it. */
 async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSettings, now: Date) {
   const postpone = (to: Date) => moveItem(item.id, ["scheduled"], { scheduledAt: to.toISOString() });
-  const used = usage((await listItems(item.userId)).filter(i => i.test === item.test), now, rule.timezone);
+  const items = await listItems(item.userId);
+  const used = usage(items.filter(i => i.test === item.test), now, rule.timezone);
   if (
     used.today >= Math.min(rule.dailyLimit, settings.maxDailyLimit) ||
     used.week >= Math.min(rule.weeklyLimit, settings.maxWeeklyLimit) ||
@@ -199,8 +202,10 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
   }
   // The plan's own allowance. Tests reach only the person, so they don't count.
   if (!item.test) {
-    const room = await sendAllowance(item.userId, settings);
-    if (room.left <= 0) {
+    const room = await sendAllowance(item.userId, settings, now);
+    const warm = emailsPerDay(items, now);
+    // One on its way isn't counted until Gmail accepts it, but its place is taken.
+    if (room.left - items.filter(i => !i.test && i.status === "sending").length <= 0) {
       if (item.manual) {
         await moveItem(item.id, ["scheduled"], { status: "failed", error: NO_SENDS_LEFT });
         await setDelivery(item, "failed");
@@ -209,9 +214,10 @@ async function claim(item: QueueItem, rule: RuleRecord, settings: AutomationSett
       }
       return null;
     }
-    if (used.today >= room.perDay) {
+    const planFull = used.today + room.other >= room.perDay;
+    if (planFull || used.today >= warm) {
       if (item.manual) {
-        await moveItem(item.id, ["scheduled"], { status: "failed", error: `Your plan allows ${room.perDay} emails a day. Try again tomorrow.` });
+        await moveItem(item.id, ["scheduled"], { status: "failed", error: planFull ? `Your plan allows ${room.perDay} applications a day. Try again tomorrow.` : tooSoon(warm) });
         await setDelivery(item, "failed");
       } else {
         await postpone(nextSendTime(now, rule, localParts(now, rule.timezone).day));

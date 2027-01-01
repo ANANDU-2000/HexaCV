@@ -5,7 +5,7 @@
 import { ApplicationError, getApplication, patchApplication, type ApplicationRecord } from "../applications/store";
 import { GmailError, type GmailDeps } from "../gmail/client";
 import { connectionStatus, openSender } from "../gmail/connection";
-import { planAllows } from "./access";
+import { hasPass } from "./access";
 import { logActivity } from "./queue";
 import { getSettings } from "./settings";
 
@@ -135,8 +135,8 @@ export async function sendFollowUpEmail(
 
   // The same gates as sending the application itself.
   if (!settings.enabled) throw new ApplicationError("PRECONDITION_FAILED", "Sending is switched off right now.");
-  if (!(await planAllows(userId, settings))) {
-    throw new ApplicationError("PRECONDITION_FAILED", "Sending from HexaCV needs a Pro pass.");
+  if (!(await hasPass(userId, settings))) {
+    throw new ApplicationError("PRECONDITION_FAILED", "Follow-up emails need a pass.");
   }
 
   // Acquire transactional lock so double-clicks cannot send two follow-ups.

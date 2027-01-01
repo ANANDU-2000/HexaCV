@@ -163,7 +163,7 @@ export function getAiQuotaConfig(): AiQuotaConfig {
   return {
     guestDailyCalls: getConfigNumber("AI_QUOTA_GUEST", 3, 0),
     freeDailyCalls: getConfigNumber("AI_QUOTA_FREE", 20, 0),
-    paidDailyCalls: getConfigNumber("AI_QUOTA_PAID", 200, 0),
+    paidDailyCalls: getConfigNumber("AI_QUOTA_PAID", 300, 0),
     dailySpendCeilingUsd: getConfigNumber("AI_DAILY_SPEND_CEILING_USD", 5, 0),
   };
 }
@@ -275,7 +275,7 @@ export const AI_BUDGET_MESSAGE = "You've used your AI allowance for the last 30 
 /** True when this person's AI calls have cost as much as their plan allows. */
 export async function aiBudgetSpent(userId: string, paid: boolean): Promise<boolean> {
   const budget = paid
-    ? getConfigNumber("AI_USER_BUDGET_PAID_USD", 2, 0)
+    ? getConfigNumber("AI_USER_BUDGET_PAID_USD", 4, 0)
     : getConfigNumber("AI_USER_BUDGET_FREE_USD", 0.25, 0);
   return (await userSpendUsd(userId)) >= budget;
 }

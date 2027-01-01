@@ -63,7 +63,6 @@ export const cloudApplyRouter = router({
         monthlyHours: z.number().int().min(0).max(250),
         dailyRuns: z.number().int().min(0).max(5000),
         userDailyRuns: z.number().int().min(1).max(100),
-        freeTotal: z.number().int().min(0).max(50),
         trialEndsAt: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
       })
     )

@@ -36,7 +36,7 @@ export default function Pricing() {
         </div>
         <p className={`${wrap} pb-16 text-sm text-muted-foreground`}>
           {offers.some(offer => offer.hasSends)
-            ? "Send numbers are upper limits, not a promise: HexaCV emails only jobs you're eligible for that ask for applications by email. "
+            ? "These numbers are upper limits, not a promise: Hexa applies only to jobs that fit you. A new Gmail sender starts at 5 emails a day, then 10, then 20, so Google doesn't treat you as spam. "
             : ""}
           A pass does not guarantee interviews or a job. By buying you agree to our{" "}
           <Link href="/terms" className="text-primary underline">Terms</Link>,{" "}
