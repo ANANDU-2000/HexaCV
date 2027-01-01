@@ -5,7 +5,7 @@ import { PageHead } from "@/shared/layout/AppPage";
 import { SignInPrompt } from "@/components/jobs/parts";
 import { useEffect, type ReactNode } from "react";
 
-type Props = { title: string; intro: string; tabs?: ReactNode; children: ReactNode };
+type Props = { title: string; intro?: string; tabs?: ReactNode; children: ReactNode };
 
 export default function Page({ title, intro, tabs, children }: Props) {
   const { user } = useAuth();
@@ -14,9 +14,12 @@ export default function Page({ title, intro, tabs, children }: Props) {
   }, [title]);
   return (
     <DashboardLayout>
-      <PageHead title={title} intro={intro} />
+      {/* On a short phone the tabs already say where this is. */}
+      <div className={intro ? undefined : "max-md:[@media(max-height:700px)]:sr-only"}>
+        <PageHead title={title} intro={intro} />
+      </div>
       {tabs}
-      <div className="mt-8">
+      <div className={intro ? "mt-8" : "mt-4"}>
         {user ? children : <SignInPrompt title={title} body="Log in to use this with your profile." />}
       </div>
     </DashboardLayout>

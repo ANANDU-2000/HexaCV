@@ -129,6 +129,8 @@ function DashboardLayoutContent({
     ? adminMenuItems.find(item => item.tab === activeAdminTab)?.label
     : section && SECTION_LABEL[section];
   const isMobile = useIsMobile();
+  // Home fills the screen and has its own top line.
+  const onHome = currentPath === "/dashboard" && !!user;
   // A tool listed on its own is highlighted alone, not along with the section it sits under.
   const onTool = CAREER_TOOLS.some(tool => tool.section === section);
 
@@ -372,7 +374,7 @@ function DashboardLayoutContent({
       </div>
 
       <SidebarInset>
-        {isMobile && (
+        {isMobile && !onHome && (
           <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
             {/* The page's own heading names it, so the bar carries the brand. */}
             {isAdminRoute ? (
@@ -392,7 +394,7 @@ function DashboardLayoutContent({
             )}
           </div>
         )}
-        <main className={`flex-1 px-4 py-5 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
+        <main className={onHome ? "flex-1 px-3 pb-[4.75rem] md:px-6 md:py-5" : `flex-1 px-4 py-5 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
           {/* Balanced fluid container up to 1280px so desktop workspaces fill the screen cleanly. */}
           <div className="mx-auto w-full max-w-[1280px]">{children}</div>
         </main>

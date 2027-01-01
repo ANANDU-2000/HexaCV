@@ -1,11 +1,11 @@
-/** The product video: the real app with a made-up person. Its four chapters are the "how it works". */
+/** The product video beside the words given as children, with its four chapters in a row below: the "how it works". */
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const CHAPTERS = [
   { at: 0, end: 14.8, title: "200 jobs, no reply", text: "The same CV everywhere gets lost." },
-  { at: 14.8, end: 22.8, title: "Give your CV to Hexa", text: "Once. It finds jobs that fit and skips the rest." },
+  { at: 14.8, end: 22.8, title: "Give your CV to Hexa", text: "It picks the jobs that fit you." },
   { at: 22.8, end: 26.8, title: "It writes for each job", text: "A new CV and email, only from your facts." },
   { at: 26.8, end: 39.4, title: "It sends, you prepare", text: "At your hours, or when you press Send." },
 ];
@@ -14,7 +14,7 @@ const CHAPTERS = [
 export const SPOKEN =
   "You applied to two hundred jobs. Not one interview call. It's not only you. In Indeed's fresher hiring report, sixty-one percent said they rarely hear back. One CV, sent to every job, gets lost in the pile. So give your CV to Hexa. Just once. Hexa finds the jobs that fit you, and skips the ones that don't. Every job gets its own CV, and its own email. It goes from your own Gmail, at the hour you pick. Or right now. You prepare for the interview. So when a company calls, you're ready. HexaCV. Start free today.";
 
-export default function ProductVideo() {
+export default function ProductVideo({ children }: { children: React.ReactNode }) {
   const video = useRef<HTMLVideoElement>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -51,8 +51,10 @@ export default function ProductVideo() {
   };
 
   return (
-    <div id="how-it-works" className="grid scroll-mt-20 gap-5 lg:grid-cols-[minmax(0,2.35fr)_minmax(0,1fr)] lg:gap-8">
-      <figure className="relative m-0 overflow-hidden rounded-2xl border-[3px] border-coal bg-coal md:rounded-3xl">
+    <div id="how-it-works" className="grid scroll-mt-20 items-center gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.16fr)] lg:gap-y-7">
+      {children}
+      {/* Narrower on a short window, so the steps below stay in view. */}
+      <figure className="relative m-0 w-full overflow-hidden rounded-2xl border-[3px] border-coal bg-coal lg:max-w-[calc((100svh-18rem)*16/9)] lg:justify-self-end lg:rounded-[1.75rem]">
         <video
           ref={video}
           className="block aspect-video w-full"
@@ -74,7 +76,7 @@ export default function ProductVideo() {
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause the video" : "Play the video"}
-          className="absolute bottom-3 left-3 grid size-11 place-items-center rounded-full border-2 border-coal bg-white text-coal outline-none hover:bg-sun focus-visible:ring-4 focus-visible:ring-sun"
+          className="hx-press absolute bottom-3 left-3 grid size-11 place-items-center rounded-full bg-white text-coal shadow-[0_6px_18px_-6px_rgb(16_32_26/0.6)] outline-none hover:bg-sun focus-visible:ring-4 focus-visible:ring-sun"
         >
           {playing ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
         </button>
@@ -82,18 +84,18 @@ export default function ProductVideo() {
           type="button"
           onClick={toggleSound}
           aria-label={sound ? "Sound off" : "Play with sound"}
-          className="absolute bottom-3 left-[4.25rem] flex h-11 items-center gap-2 rounded-full border-2 border-coal bg-sun px-4 text-[15px] font-bold text-coal outline-none hover:bg-white focus-visible:ring-4 focus-visible:ring-white"
+          className="hx-press absolute bottom-3 left-[4.25rem] flex h-11 items-center gap-2 rounded-full bg-sun px-4 text-[15px] font-bold text-coal shadow-[0_6px_18px_-6px_rgb(16_32_26/0.6)] outline-none hover:bg-white focus-visible:ring-4 focus-visible:ring-white"
         >
           {sound ? <VolumeX className="size-5" aria-hidden /> : <Volume2 className="size-5" aria-hidden />}
           <span className="sm:hidden">{sound ? "Off" : "Sound"}</span>
           <span className="hidden sm:inline">{sound ? "Sound off" : "Play with sound"}</span>
         </button>
       </figure>
-      <ol className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1 p-0 lg:flex lg:flex-col lg:justify-between lg:gap-0">
+      <ol className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-1 p-0 lg:col-span-2 lg:grid-cols-4 lg:gap-x-7">
         {CHAPTERS.map(({ at, end, title, text }) => {
           const on = time >= at && time < end;
           return (
-            <li key={at} className="lg:flex-1">
+            <li key={at}>
               <button
                 type="button"
                 onClick={() => jump(at)}
@@ -106,7 +108,7 @@ export default function ProductVideo() {
                     style={{ transform: `scaleX(${time >= end ? 1 : on ? (time - at) / (end - at) : 0})` }}
                   />
                 </span>
-                <span className={cn("loud mt-1.5 text-base leading-tight group-hover:text-sun sm:text-lg lg:text-xl", on ? "font-extrabold" : "font-semibold")}>{title}</span>
+                <span className={cn("loud mt-1.5 text-base leading-tight group-hover:text-sun sm:text-lg", on ? "font-extrabold" : "font-semibold")}>{title}</span>
                 <span className="hidden text-[15px] leading-snug text-white sm:block">{text}</span>
               </button>
             </li>

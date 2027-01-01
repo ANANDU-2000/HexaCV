@@ -2,15 +2,15 @@ import { cn } from "@/lib/utils";
 import { Link } from "wouter";
 
 const TABS = [
-  { id: "all", href: "/jobs", label: "All" },
   { id: "for-you", href: "/recommended", label: "For you" },
+  { id: "all", href: "/jobs", label: "All jobs" },
   { id: "saved", href: "/saved", label: "Saved" },
 ] as const;
 
 /** The three views of Find Jobs. */
 export default function JobTabs({ active }: { active: (typeof TABS)[number]["id"] }) {
   return (
-    <nav aria-label="Find jobs" className="mt-5 flex gap-6 border-b border-border">
+    <nav aria-label="Find jobs" className="mt-2 flex gap-6 sm:mt-5 border-b border-border">
       {TABS.map(tab => (
         <Link
           key={tab.id}

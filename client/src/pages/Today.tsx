@@ -3,18 +3,23 @@
  * points to setting it up, and shows what is waiting and jobs worth a look.
  */
 import { useAuth } from "@/_core/hooks/useAuth";
+import JobDeck from "@/components/home/JobDeck";
+import { useIsMobile } from "@/shared/hooks/useMobile";
 import AgentHome from "@/components/automation/AgentHome";
-import { setupSteps } from "@/lib/setup";
+import { Hexa } from "@/components/landing/Characters";
+import { firstName as nameOf } from "@/lib/firstVisit";
 import { CAREER_TOOLS } from "@/lib/careerTools";
 import { companyDomain, jobDomain } from "@shared/brand";
 import { CompanyTile, FitBadge, SignInPrompt, listedWhen, skillSummary } from "@/components/jobs/parts";
 import { APPLICATION_VIEWS, followUpDue, inView, needsAttention, type Attention } from "@/lib/today";
-import { trpc } from "@/lib/trpc";
+import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "wouter";
+
+type Overview = RouterOutputs["automation"]["overview"];
 
 const NEXT_STEP: Record<Attention["kind"], string> = {
   interview: "Prepare for the interview",
@@ -50,7 +55,7 @@ function CvCard({ resume }: { resume?: { id: string; title: string } }) {
           </p>
           <div className="mt-3 flex gap-2">
             <Button asChild className="h-11 flex-1">
-              <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : "/builder/upload"}>
+              <Link href={resume ? `/cv/view?id=${encodeURIComponent(resume.id)}` : "/onboarding"}>
                 {resume ? "Open" : "Upload a CV"}
               </Link>
             </Button>
@@ -87,26 +92,33 @@ function Shortcuts({ resume }: { resume?: { id: string; title: string } }) {
   );
 }
 
-/** How far setting up Auto Apply has got, and the way in. */
-function SetupCard({ steps }: { steps: ReturnType<typeof setupSteps> }) {
-  const next = steps.find(step => !step.done);
-  if (!next) return null;
-  const done = steps.filter(step => step.done).length;
+const sun = "loud inline-flex min-h-14 w-full items-center justify-center rounded-full bg-sun px-7 text-lg font-extrabold text-coal no-underline transition-transform hover:bg-[#FFD36B] active:scale-[0.98] sm:w-auto";
+const plain = "inline-flex min-h-12 items-center justify-center rounded-full px-4 text-base font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white";
+
+/** The one thing to do next until Auto Apply is on: answer, swipe, then let Hexa send. */
+function NextThing({ name, data, hasCv }: { name: string; data: Overview; hasCv: boolean }) {
+  const jobs = data.review.toPick;
+  const kept = data.review.suitable - jobs;
+  const [title, words, main, other]: [string, string, [string, string], [string, string]?] =
+    !hasCv
+      ? ["Give me your CV.", "I read it once and find open jobs that fit you.", ["/onboarding", "Start with my CV"]]
+      : !data.rule.confirmedAt
+        ? ["A few quick questions.", "Tell me the job and the places you want. Then I show you what fits.", ["/onboarding", "Answer them"]]
+        : jobs
+          ? [`${jobs} open ${jobs === 1 ? "job fits" : "jobs fit"} you.`, "Swipe right for yes. Nothing is sent until you turn Auto Apply on.", ["/recommended", "Look at my jobs"], ["/auto-apply", "Turn on Auto Apply"]]
+          : kept > 0
+            ? [`You kept ${kept} ${kept === 1 ? "job" : "jobs"}.`, "Hexa can send your CV to the ones that take email, from your Gmail.", ["/auto-apply", "Turn on Auto Apply"], ["/onboarding?step=roles", "Change my answers"]]
+            : ["Nothing new fits you right now.", "More places or more job names will show more.", ["/onboarding?step=roles", "Change my answers"], ["/auto-apply", "Turn on Auto Apply"]];
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-[#14201B] p-6 text-white sm:p-8">
-      <svg viewBox="0 0 320 180" className="pointer-events-none absolute bottom-0 right-0 hidden h-full sm:block" fill="none" aria-hidden>
-        <path d="M0 176 110 132l70-6 140-74" stroke="#4FE0A0" strokeWidth="6" pathLength={1} className="hx-draw" />
-      </svg>
-      <div className="relative max-w-[30rem]">
-        <p className="text-sm text-white/80">
-          Auto Apply is off. {done} of {steps.length} steps done.
-        </p>
-        <h2 className="mt-2 text-balance text-2xl font-semibold leading-tight tracking-tight">
-          Set it up once. It finds, writes and emails suitable jobs from your Gmail.
-        </h2>
-        <Button asChild size="lg" className="mt-5 w-full bg-white text-[#14201B] hover:bg-white/90 sm:w-auto">
-          <Link href="/onboarding">{done ? `Continue: ${next.title}` : "Start with your CV"}</Link>
-        </Button>
+    <section className="grid min-h-[min(26rem,62dvh)] grid-rows-[1fr_auto] gap-5 rounded-3xl bg-loud p-5 text-white sm:min-h-0 sm:grid-cols-[minmax(0,1fr)_12rem] sm:grid-rows-1 sm:items-center sm:p-8">
+      <Hexa mood={jobs && data.rule.confirmedAt ? "sending" : "happy"} className="mx-auto h-full max-h-52 min-h-28 w-auto sm:order-2 sm:max-h-60" />
+      <div>
+        <h1 className="loud text-balance text-[2rem] font-extrabold leading-[1.05] sm:text-[2.75rem]">{name && <>Hi, {name}.<br /></>}{title}</h1>
+        <p className="mt-2 text-lg leading-snug">{words}</p>
+        <div className="mt-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <Link href={main[0]} className={sun}>{main[1]}</Link>
+          {other && <Link href={other[0]} className={plain}>{other[1]}</Link>}
+        </div>
       </div>
     </section>
   );
@@ -129,6 +141,7 @@ function Row({ href, title, detail, note, company, domain, badge }: { href: stri
 
 export default function Today() {
   const { user } = useAuth();
+  const wide = !useIsMobile();
   const enabled = { enabled: !!user };
   const applications = trpc.applications.list.useQuery(undefined, enabled);
   const resumes = trpc.resume.list.useQuery(undefined, enabled);
@@ -138,8 +151,9 @@ export default function Today() {
     // Quicker while an email is leaving or about to, so the row is seen to move.
     refetchInterval: ({ state }) => {
       const items = state.data?.items ?? [];
-      if (items.some(i => i.status === "sending")) return 10_000;
-      return items.some(i => i.status === "scheduled" && Date.parse(i.scheduledAt) - Date.now() < 5 * 60_000) ? 25_000 : 60_000;
+      const nextIn = Math.min(...items.filter(i => i.status === "scheduled").map(i => Date.parse(i.scheduledAt) - Date.now()));
+      if (items.some(i => i.status === "sending") || nextIn < 20_000) return 10_000;
+      return nextIn < 5 * 60_000 ? 25_000 : 60_000;
     },
   });
   useEffect(() => {
@@ -169,7 +183,7 @@ export default function Today() {
     overview?.items.filter(i => ["confirm", "scheduled", "sending", "failed", "check"].includes(i.status)).map(i => i.applicationId)
   );
   const waiting = needsAttention(apps).filter(({ app, kind }) => !(kind === "ready" && queued.has(app.id)));
-  const firstName = user.name?.split(" ")[0] ?? "";
+  const firstName = nameOf(user.name);
   const followUpRows = waiting.slice(0, 5).map(({ app, kind }) => ({
     id: app.id,
     node: (
@@ -190,8 +204,9 @@ export default function Today() {
     </Section>
   );
 
-  const shortcuts = <Shortcuts resume={resumes.data?.[0]} />;
-  const columns = "grid grid-cols-1 gap-6 pb-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
+  // On a phone the menu and Hexa already hold these.
+  const shortcuts = wide && <Shortcuts resume={resumes.data?.[0]} />;
+  const columns = "grid grid-cols-1 gap-6 pb-4 max-md:pt-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
 
   if (agent.isLoading) {
     return (
@@ -202,21 +217,18 @@ export default function Today() {
   }
 
   if (overview && overview.rule.status !== "off") {
-    return <AgentHome data={overview} name={firstName} extra={followUpRows} cv={<CvCard resume={resumes.data?.[0]} />} />;
+    return <AgentHome data={overview} name={firstName} extra={followUpRows} aside={wide ? <JobDeck compact heading="New jobs that fit you" /> : undefined} />;
   }
 
   return (
     <div className={columns}>
       <div className="min-w-0 space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-        </p>
+      {overview && resumes.data ? (
+        <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} />
+      ) : (
         <h1 className="type-page">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
-      </div>
-
+      )}
       {agent.isError && <p className="text-sm">Auto Apply didn't load. Refresh to try again.</p>}
-      {overview && resumes.data && <SetupCard steps={setupSteps(overview, resumes.data.length > 0)} />}
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
       {followUps}
@@ -239,9 +251,9 @@ export default function Today() {
         </section>
       )}
 
-      {!!jobs.data?.items.length && (
-        <Section title={jobs.data.hasProfile ? "Closest to your profile" : "Recent jobs"} more={{ href: "/jobs", label: "All jobs" }}>
-          {jobs.data.items.slice(0, 5).map(({ job, match }) => (
+      {!!jobs.data?.items.length && (wide || !overview?.review.toPick) && (
+        <Section title={jobs.data.hasProfile ? "Close to what you want" : "Recent jobs"} more={{ href: "/jobs", label: "All jobs" }}>
+          {jobs.data.items.slice(0, wide ? 5 : 3).map(({ job, match }) => (
             <Row
               key={job.id}
               company={job.company}
@@ -256,7 +268,7 @@ export default function Today() {
         </Section>
       )}
       {jobs.data?.hasProfile && !jobs.data.items.length && (
-        <Section title="Closest to your profile" more={{ href: "/jobs", label: "All jobs" }}>
+        <Section title="Close to what you want" more={{ href: "/jobs", label: "All jobs" }}>
           <div className="p-4">
             <p className="font-medium">No current listing fits your roles and level</p>
             <p className="mt-1 text-sm text-muted-foreground">

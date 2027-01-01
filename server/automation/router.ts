@@ -17,7 +17,8 @@ import { workRestriction } from "@shared/workRules";
 import { forgetContact, rememberContact } from "./contacts";
 import { previewFollowUp, sendFollowUpEmail } from "./followUp";
 import { itemsFor, listingFor, recipientFor, scheduleSend, sendNow } from "./manual";
-import { reviewJobs } from "./match";
+import { findCandidates, reviewJobs } from "./match";
+import { savePick } from "./picks";
 import { getItem, listByStatus, listItems, logActivity, moveItem, QUEUE, recentActivity } from "./queue";
 import { sendReport, withoutAddresses } from "./report";
 import { cancelItem, setDelivery } from "./send";
@@ -25,6 +26,8 @@ import { getSettings, saveSettings } from "./settings";
 import { freeSlot, replan, reschedule } from "./schedule";
 import { sendAllowance } from "./sendCredits";
 import { companyDomain, siteOf } from "@shared/brand";
+import type { HiringPost } from "@shared/hiring";
+import type { IndexEntry } from "../jobs/jobIndex";
 import { listPosts } from "../hiring/posts";
 import { isTimezone } from "./time";
 import { usage } from "./usage";
@@ -81,6 +84,21 @@ function cityToAdd(leftOut: LeftOut[]) {
   return best ? { city: best[0], count: best[1] } : null;
 }
 
+/** Whose logo to show for a job, and which job site it came from. */
+function brander(entries: IndexEntry[], posts: HiringPost[]) {
+  const byId = new Map(entries.map(e => [e.id, e]));
+  const links = new Map(posts.map(p => [p.id, p]));
+  return (from: { jobId: string | null; postId: string | null; company: string; email?: string | null; url?: string | null }) => {
+    const entry = from.jobId ? byId.get(from.jobId) : undefined;
+    const post = from.postId ? links.get(from.postId) : undefined;
+    return {
+      location: entry?.location ?? post?.location ?? null,
+      domain: companyDomain({ company: from.company, email: from.email, url: from.url ?? entry?.applyUrl }),
+      site: from.postId ? siteOf(post?.sourceUrl) : siteOf(from.url ?? entry?.applyUrl, entry?.publisher),
+    };
+  };
+}
+
 /** Everything that must be true before anything can be sent on someone's behalf. */
 async function readyToSend(userId: string, resumeId: string) {
   const settings = await getSettings();
@@ -115,17 +133,7 @@ export const automationRouter = router({
       planAllows(userId, settings),
       sendAllowance(userId, settings),
     ]);
-    const entries = new Map(index.entries.map(e => [e.id, e]));
-    const links = new Map(posts.map(p => [p.id, p.sourceUrl]));
-    /** Whose logo to show, and which job site it came from. */
-    const brand = (from: { jobId: string | null; postId: string | null; company: string; email?: string | null; url?: string | null }) => {
-      const entry = from.jobId ? entries.get(from.jobId) : undefined;
-      return {
-        location: entry?.location ?? null,
-        domain: companyDomain({ company: from.company, email: from.email, url: from.url ?? entry?.applyUrl }),
-        site: from.postId ? siteOf(links.get(from.postId)) : siteOf(from.url ?? entry?.applyUrl, entry?.publisher),
-      };
-    };
+    const brand = brander(index.entries, posts);
     const test = rule.safeMode || settings.forceSafeMode;
     const used = usage(items.filter(i => i.test === test), now, rule.timezone);
     const count = (status: QueueItem["status"]) => items.filter(i => i.status === status).length;
@@ -147,6 +155,8 @@ export const automationRouter = router({
       review: {
         found: candidates.length + leftOut.length,
         suitable: candidates.length,
+        /** Still waiting for a yes or a skip. */
+        toPick: candidates.filter(c => !c.picked).length,
         leftOut: reasonCounts(leftOut),
         addCity: cityToAdd(leftOut),
       },
@@ -175,9 +185,28 @@ export const automationRouter = router({
 
   /** The jobs behind the counts, for Find Jobs. */
   jobs: protectedProcedure.query(async ({ ctx }) => {
-    const { matched, leftOut } = await reviewJobs(ctx.user.id, await getSettings(), new Date());
-    return { matched: matched.slice(0, 100), leftOut: leftOut.slice(0, 200), items: (await listItems(ctx.user.id)).slice(0, 100) };
+    const [{ matched, leftOut }, index, posts] = await Promise.all([reviewJobs(ctx.user.id, await getSettings(), new Date()), readIndex(), listPosts(ctx.user.id)]);
+    const brand = brander(index.entries, posts);
+    return { matched: matched.slice(0, 100).map(c => ({ ...c, ...brand({ ...c, email: c.to, url: c.applyUrl }) })), leftOut: leftOut.slice(0, 200), items: (await listItems(ctx.user.id)).slice(0, 100) };
   }),
+
+  /** A yes or a skip from the job cards; `null` takes it back. Nothing is sent from here. */
+  pick: protectedProcedure
+    .input(z.object({ jobId: z.string().max(200).nullable(), postId: z.string().max(200).nullable(), yes: z.boolean().nullable() }))
+    .mutation(async ({ input, ctx }) => {
+      const userId = ctx.user.id;
+      const job = (await findCandidates(userId, await getSettings(), new Date())).find(c => (input.jobId ? c.jobId === input.jobId : !!input.postId && c.postId === input.postId));
+      if (!job) throw new TRPCError({ code: "NOT_FOUND", message: "That job isn't open any more." });
+      // The card shows the address, so a yes there is the yes for it too.
+      const entry = job.to ? (await readIndex()).entries.find(e => e.id === job.jobId && e.emailBasis === "contact") : undefined;
+      const contact = entry && { company: entry.company, source: entry.source, email: job.to! };
+      if (contact && input.yes) await rememberContact(userId, contact);
+      if (contact && input.yes === null) await forgetContact(userId, contact);
+      await savePick(userId, job, input.yes);
+      // Written at the next check instead of waiting for its turn.
+      if (input.yes && job.to && (await getRule(userId)).status === "active") await patchRule(userId, { lastPreparedAt: null });
+      return { success: true };
+    }),
 
   /** The person checked the roles and places read from their CV. */
   confirmProfile: protectedProcedure.mutation(async ({ ctx }) => {

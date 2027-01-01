@@ -11,28 +11,29 @@ export function dayAndTime(iso: string, timeZone: string, now: Date): string {
   return day(at, timeZone) === day(now, timeZone) ? time : `${at.toLocaleDateString("en-IN", { weekday: "short", timeZone })} ${time}`;
 }
 
-type Day = {
-  sent: number;
-  /** When the next email goes, if one is waiting. */
-  next?: string;
-  needYou: number;
-  found: number;
-  suitable: number;
-  zone: string;
-  now: Date;
-};
+/** How the wait for the next email reads: running digits inside an hour, words beyond it. */
+export function countdown(iso: string, now: Date, timeZone: string): { big: string; kind: "due" | "left" | "date" } {
+  const seconds = Math.ceil((Date.parse(iso) - now.getTime()) / 1000);
+  if (seconds <= 0) return { big: "Any moment", kind: "due" };
+  const two = (n: number) => String(n).padStart(2, "0");
+  if (seconds < 3600) return { big: `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`, kind: "left" };
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 12 * 60) return { big: `${Math.floor(minutes / 60)} h ${minutes % 60} min`, kind: "left" };
+  return { big: dayAndTime(iso, timeZone, now), kind: "date" };
+}
 
-export function headline({ sent, next, needYou, found, suitable, zone, now }: Day): { lead: string; next?: string } {
-  const when = next && dayAndTime(next, zone, now);
-  if (sent) {
-    const lead = `${sent} ${sent === 1 ? "application" : "applications"} went out today.`;
-    return { lead, next: when ? `The next goes at ${when}.` : undefined };
-  }
-  if (when) return { lead: "Your next application is ready.", next: `It goes at ${when}.` };
-  if (needYou) return { lead: "Nothing has gone yet.", next: `${needYou} ${needYou === 1 ? "job needs" : "jobs need"} you.` };
-  if (!found) return { lead: "No new jobs for your roles yet." };
-  if (!suitable) return { lead: "Nothing suitable right now,", next: "so nothing was sent." };
-  return { lead: "Nothing is waiting to go.", next: "The agent checks every few minutes." };
+/** A company as people say it, without the legal ending. */
+export const shortCompany = (name: string) =>
+  name.replace(/[\s,(]*\b(private|pvt)?\.?\s*(limited|ltd|llp|llc|inc)\b\.?\)?\s*$/i, "").trim() || name;
+
+/** The first part of a listing's place: "Infopark Kochi Phase 1, Kerala, India" reads "Infopark Kochi". */
+export const shortPlace = (place: string | null) => place?.split(",")[0].replace(/\s+phase\s+\w+$/i, "").trim() || null;
+
+/** The first words on Home. The new year is greeted for its first two weeks. */
+export function greeting(name: string, now: Date): string {
+  const newYear = now.getMonth() === 0 && now.getDate() <= 14;
+  const hello = newYear ? `Hello ${now.getFullYear()}` : "Hi";
+  return name ? `${hello}, ${name}` : newYear ? hello : "Home";
 }
 
 /** A row's time and the day it belongs to, on two lines. */
@@ -42,15 +43,4 @@ export function whenParts(iso: string, timeZone: string, now: Date): [time: stri
   const near = { [-1]: "Yesterday", 0: "Today", 1: "Tomorrow" }[gap];
   const name = Math.abs(gap) < 7 ? at.toLocaleDateString("en-IN", { weekday: "short", timeZone }) : at.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone });
   return [timeOf(iso, timeZone), near ?? name];
-}
-
-/** How long until something waiting goes. */
-export function untilText(iso: string, now: Date): string {
-  const minutes = Math.ceil((Date.parse(iso) - now.getTime()) / 60_000);
-  if (minutes <= 1) return "goes any minute";
-  if (minutes < 60) return `goes in ${minutes} minutes`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `goes in ${hours} ${hours === 1 ? "hour" : "hours"}`;
-  const days = Math.round(hours / 24);
-  return `goes in ${days} ${days === 1 ? "day" : "days"}`;
 }

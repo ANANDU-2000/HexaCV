@@ -10,6 +10,7 @@ import { listApplications } from "../applications/store";
 import { listPosts } from "../hiring/posts";
 import { confirmedIds, contactId } from "./contacts";
 import { listItems, roleKey } from "./queue";
+import { picksOf } from "./picks";
 import { getProfile } from "../jobs/profile";
 import { publicSummary } from "../jobs/search";
 import { readIndex } from "../jobs/jobIndex";
@@ -30,6 +31,8 @@ export type Candidate = {
   note?: string | null;
   postedAt: string | null;
   reasons: string[];
+  /** Nothing left to ask: the person said yes to it, or its email is already queued or sent. */
+  picked?: boolean;
 };
 
 export function postAsJob(post: HiringPost): JobSummary {
@@ -162,8 +165,9 @@ export const APPLIED = ["applied", "replied", "interview", "offer", "rejected", 
  * A role they applied to elsewhere, or said no to, counts as left out.
  */
 export async function reviewJobs(userId: string, settings: AutomationSettings, now: Date) {
-  const [{ candidates, leftOut }, items, applications] = await Promise.all([
+  const [{ candidates, leftOut }, picks, items, applications] = await Promise.all([
     sortJobs(userId, settings, now),
+    picksOf(userId),
     listItems(userId),
     listApplications(userId),
   ]);
@@ -174,8 +178,8 @@ export async function reviewJobs(userId: string, settings: AutomationSettings, n
   const matched: Candidate[] = [];
   for (const candidate of candidates) {
     const key = roleKey(candidate);
-    const reason: LeftReason | null = handled.has(key) ? null : declined.has(key) ? "declined" : applied.has(key) ? "applied" : null;
-    if (!reason) matched.push(candidate);
+    const reason: LeftReason | null = handled.has(key) ? null : declined.has(key) || picks.get(key) === false ? "declined" : applied.has(key) ? "applied" : null;
+    if (!reason) matched.push(picks.get(key) || handled.has(key) ? { ...candidate, picked: true } : candidate);
     else {
       const { jobId, postId, title, company } = candidate;
       leftOut.push({ jobId, postId, title, company, reason });

@@ -136,7 +136,7 @@ export default function Market() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground">
       <SiteHeader variant="scroll-blur" />
-      <main id="main" className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-20 pt-12 sm:px-6 lg:px-8 lg:pt-20">
+      <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-20 pt-12 sm:px-6 lg:px-8 lg:pt-20">
         <h1 className="type-display max-w-[18ch]">What employers are asking for, {shownAt}</h1>
         <p className="type-lead mt-5 max-w-[60ch] text-muted-foreground">
           Counted from the open listings HexaCV holds from company careers pages in India. It is not the whole job market.
