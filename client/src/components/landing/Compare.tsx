@@ -6,7 +6,7 @@ import { block, textLink } from "./styles";
 
 const ROWS: [what: string, byHand: string, withHexa: string][] = [
   ["Which jobs", "You apply to everything, even jobs asking for 3\u00a0years", "It skips jobs asking for years you don't have, and tells you why"],
-  ["Your CV", "The same CV for every job, lost in the pile", "A new CV and email for each job, only from your facts"],
+  ["Your CV", "The same CV for every job, lost in the pile", "Your CV matched to each job, with its own email, only from your facts"],
   ["When", "You find the job days later", "It checks for new jobs every hour"],
   ["Where it lands", "In a long list on a job site", "In the inbox the employer gave for applications"],
 ];
