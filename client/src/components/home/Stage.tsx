@@ -1,14 +1,14 @@
 /**
- * The strip on top of Home: when the next CV goes, to whom, and how many have
+ * The green part of Home: when the next CV goes, to whom, and how many have
  * really gone. It moves only when something real happens to an email.
  */
 import type { Item } from "@/components/automation/SendRow";
 import { Hexa } from "@/components/landing/Characters";
-import { countdown, shortCompany } from "@/lib/agentHome";
+import { countdown, liveSteps, shortCompany } from "@/lib/agentHome";
 import { burst } from "@/lib/burst";
 import { cn } from "@/lib/utils";
 import { CompanyTile } from "@/shared/ui/Logo";
-import { Clock, FileText, Pause, Play } from "lucide-react";
+import { Check, Clock, FileText, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 
@@ -61,16 +61,20 @@ type Props = {
   /** Sends left in the pass; null when nothing limits it. */
   left: number | null;
   zone: string;
+  /** Something only the person can put right holds everything up. */
+  stopped: boolean;
   onPause: () => void;
   onResume: () => void;
   busy: boolean;
+  /** Brings an email up close, to read before it goes. */
+  onRead: (id: string) => void;
   /** Opens hours and limits. */
   settings: ReactNode;
 };
 
 export default function Stage(p: Props) {
   const [now, setNow] = useState(() => new Date());
-  const ticking = !p.paused && !!p.next && !p.going && !p.moment;
+  const ticking = !p.paused && !p.stopped && !!p.next && !p.going && !p.moment;
   useEffect(() => {
     if (!ticking) return;
     setNow(new Date());
@@ -78,7 +82,7 @@ export default function Stage(p: Props) {
     return () => clearInterval(timer);
   }, [ticking]);
 
-  const target = p.moment?.item ?? p.going ?? (p.paused ? undefined : p.next);
+  const target = p.moment?.item ?? p.going ?? (p.paused || p.stopped ? undefined : p.next);
   const sent = p.moment?.ok;
   const wait = p.next && countdown(p.next.scheduledAt, now, p.zone);
   const usedUp = p.left === 0;
@@ -94,13 +98,15 @@ export default function Stage(p: Props) {
         ? ["Resting", "Nothing more goes out today."]
       : p.going
         ? ["Sending", <>Your CV is on its way to {who(p.going)}.</>]
+        : p.stopped
+          ? ["I need you", "Fix the yellow box and I go on."]
         : usedUp
           ? ["0 left", <>Hexa still finds jobs. <Link href="/pricing" className="font-semibold text-white underline">Get more sends</Link></>]
           : p.next && wait
             ? [wait.big, wait.kind === "due" ? <>Your CV goes to {who(p.next)}.</> : wait.kind === "date" ? <>is when your CV goes to {who(p.next)}</> : <>until your CV goes to {who(p.next)}</>]
             : p.sentToday >= p.limit
               ? ["All done", "Every send for today is out. More go tomorrow."]
-              : ["Looking", p.perDay && p.fits ? `Up to ${p.perDay} a day. Today: ${p.fits} good ${p.fits === 1 ? "job" : "jobs"} for you.` : "Hexa checks for jobs that fit you every few minutes."];
+              : ["Looking", p.fits ? <>{p.perDay && <span className="lg:hidden">Up to {p.perDay} a day. </span>}Today: {p.fits} good {p.fits === 1 ? "job" : "jobs"} for you.</> : "Hexa checks for jobs that fit you every few minutes."];
 
   const from = Math.max(p.since, 0);
   const share = p.next ? (now.getTime() - from) / Math.max(1, Date.parse(p.next.scheduledAt) - from) : 0;
@@ -113,57 +119,88 @@ export default function Stage(p: Props) {
     navigator.vibrate?.(30);
   }, [sent, p.sentToday, p.limit]);
 
+  const resting = p.paused || (p.quiet && !p.going) || usedUp || (p.stopped && !p.going);
+  const steps = liveSteps({
+    fits: p.fits,
+    stage: p.moment ? (sent ? "sent" : "failed") : p.going ? "sending" : p.next && !resting ? "waiting" : null,
+    test: p.test,
+    resting: resting || p.sentToday >= p.limit,
+  });
+  const off = p.paused || p.quiet;
+
   return (
     <section
       aria-label="Auto Apply"
-      className={cn("hs-stage relative shrink-0 overflow-hidden rounded-2xl bg-loud px-4 py-2.5 text-white lg:grid lg:min-h-[5.5rem] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-x-5 xl:grid-cols-[auto_auto_minmax(4rem,1fr)_auto] lg:py-2 lg:pl-5 lg:pr-3", p.going && "is-sending", sent && "is-sent")}
+      className={cn("hs-stage relative shrink-0 overflow-hidden rounded-2xl bg-loud px-4 py-2.5 text-white lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-center lg:gap-5 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:p-0 lg:[scrollbar-width:none]", p.going && "is-sending", sent && "is-sent")}
     >
-      <Hexa
-        mood={p.paused || p.quiet || usedUp ? "asleep" : p.going ? "sending" : "happy"}
-        className="hs-hexa absolute right-14 top-2 h-16 w-auto lg:static lg:-mb-5 lg:h-[5.5rem]"
-      />
-      <div className="min-w-0 lg:max-w-80">
-        <p className="flex min-h-6 items-center gap-2 text-sm font-semibold">
-          <span className={cn("size-2.5 shrink-0 rounded-full", p.paused ? "bg-white/50" : "hx-ring bg-sun")} aria-hidden />
-          {p.paused ? "Auto Apply is paused" : p.test ? "Test mode: emails come to you" : "Auto Apply is on"}
-        </p>
-        <h1 className="loud whitespace-nowrap text-[1.75rem] font-extrabold leading-8 tabular-nums">{big}</h1>
-        <p className="truncate text-sm leading-snug" role="status">{words}</p>
+      <div className="lg:flex lg:items-center lg:gap-4">
+        <div className="min-w-0 lg:flex-1">
+          <p className="flex min-h-6 items-center gap-2 text-sm font-semibold lg:text-base">
+            <span className={cn("size-2.5 shrink-0 rounded-full", p.paused || p.stopped ? "bg-white/50" : "hx-ring bg-sun")} aria-hidden />
+            {p.paused ? "Auto Apply is paused" : p.stopped ? "Auto Apply is waiting" : p.test ? "Test mode: emails come to you" : "Auto Apply is on"}
+          </p>
+          <h1 className="loud whitespace-nowrap text-[1.75rem] font-extrabold leading-8 tabular-nums lg:mt-1 lg:text-5xl lg:leading-[1.05]">{big}</h1>
+          <p className="truncate text-sm leading-snug lg:mt-1 lg:whitespace-normal lg:text-lg" role="status">{words}</p>
+        </div>
+        <Hexa
+          mood={p.stopped && !p.paused ? "happy" : resting ? "asleep" : p.going ? "sending" : "happy"}
+          className="hs-hexa absolute right-14 top-2 h-16 w-auto shrink-0 lg:static lg:h-36 [@media(max-height:700px)]:lg:h-28"
+        />
       </div>
-      <div className="hidden grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-2 xl:grid" aria-hidden>
-        <span className="grid size-8 place-items-center rounded-[0.5rem] bg-white text-loud"><FileText className="size-4" /></span>
+
+      <div className="hidden grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2 lg:grid" aria-hidden>
+        <span className="grid size-9 place-items-center rounded-[0.5rem] bg-white text-loud"><FileText className="size-5" /></span>
         <span className="hs-road">
           {target && !p.going && <span className="absolute left-0 top-3.5 h-[3px] rounded bg-sun" style={{ width: along }} />}
           {target && <Envelope style={p.going ? undefined : { left: along }} />}
         </span>
         {target ? (
-          <CompanyTile key={target.id} name={target.company} domain={target.domain} className="hs-end size-8" />
+          <CompanyTile key={target.id} name={target.company} domain={target.domain} className="hs-end size-9" />
         ) : (
-          <span className="grid size-8 place-items-center rounded-[0.5rem] bg-white text-loud"><Clock className="size-4" /></span>
+          <span className="grid size-9 place-items-center rounded-[0.5rem] bg-white text-loud"><Clock className="size-5" /></span>
         )}
       </div>
-      <div className="mt-1.5 lg:mt-0 lg:flex lg:items-center lg:gap-4">
-        <dl className="flex gap-5 tabular-nums lg:gap-4" aria-label="Applications sent">
-          {([["Today", p.totals.today], ["This week", p.totals.week], ["This month", p.totals.month]] as const).map(([label, n], i) => (
-            <div key={label} className="flex items-baseline gap-1.5 lg:block lg:text-center">
-              <dd className="text-lg font-bold leading-tight lg:text-2xl"><span ref={i ? undefined : count} key={n} className={cn("inline-block", sent && !i && "hx-slam")}>{n}</span></dd>
-              <dt className="order-last whitespace-nowrap text-sm">{label}</dt>
-            </div>
-          ))}
-        </dl>
-        <div className="flex min-h-9 items-center text-sm lg:block lg:border-l lg:border-white/30 lg:pl-4">
-          <span className="max-lg:hidden lg:block lg:whitespace-nowrap">{p.test ? "" : `${p.sentToday} of ${p.limit} emails today`}</span>
+
+      <ol aria-label="What Hexa is doing" className="hidden gap-2.5 lg:grid">
+        {steps.map((step, i) => (
+          <li key={i} className={cn("flex min-h-6 items-center gap-3", step.state === "now" && "font-bold")}>
+            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", step.state === "done" ? "bg-white text-loud" : step.state === "now" ? "hs-now bg-sun" : "border-2 border-white/60")}>
+              {step.state === "done" && <Check className="hx-pop size-4" strokeWidth={3.5} aria-hidden />}
+            </span>
+            {step.label}
+            <span className="sr-only">{step.state === "done" ? "done" : step.state === "now" ? "now" : "not yet"}</span>
+            {i === 2 && step.state === "now" && p.next && (
+              <button type="button" onClick={() => p.onRead(p.next!.id)} className="-my-2.5 ml-auto inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">Read it</button>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-1.5 lg:mt-0">
+        <div className="lg:flex lg:items-center lg:gap-5">
+          <dl className="flex gap-5 tabular-nums lg:gap-7" aria-label="Applications sent">
+            {([["Today", p.totals.today], ["This week", p.totals.week], ["This month", p.totals.month]] as const).map(([label, n], i) => (
+              <div key={label} className="flex items-baseline gap-1.5 lg:flex-col-reverse lg:gap-0">
+                <dt className="order-last whitespace-nowrap text-sm lg:order-none">{label}</dt>
+                <dd className="text-lg font-bold leading-tight lg:text-3xl"><span ref={i ? undefined : count} key={n} className={cn("inline-block", sent && !i && "hx-slam")}>{n}</span></dd>
+              </div>
+            ))}
+          </dl>
+          <button
+            type="button"
+            disabled={p.busy}
+            onClick={off ? p.onResume : p.onPause}
+            aria-label={off ? "Start again" : "Pause"}
+            className="absolute right-1.5 top-1.5 grid size-11 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-sun active:scale-95 lg:static lg:ml-auto lg:flex lg:h-12 lg:w-auto lg:items-center lg:gap-2 lg:bg-white lg:px-5 lg:font-bold lg:text-loud lg:hover:bg-white/90"
+          >
+            {off ? <Play className="size-5" fill="currentColor" aria-hidden /> : <Pause className="size-5" aria-hidden />}
+            <span className="max-lg:hidden">{off ? "Start again" : "Pause"}</span>
+          </button>
+        </div>
+        <div className="flex min-h-9 flex-wrap items-center gap-x-5 text-sm lg:mt-2">
+          {!p.test && <span className="max-lg:hidden">{p.sentToday} of {p.limit} emails today</span>}
           {p.settings}
         </div>
-        <button
-          type="button"
-          disabled={p.busy}
-          onClick={p.paused || p.quiet ? p.onResume : p.onPause}
-          aria-label={p.paused || p.quiet ? "Start again" : "Pause"}
-          className="absolute right-1.5 top-1.5 grid size-11 place-items-center rounded-full hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-sun active:scale-95 lg:static lg:size-12 lg:bg-white lg:text-loud lg:hover:bg-white/90"
-        >
-          {p.paused || p.quiet ? <Play className="size-5" fill="currentColor" aria-hidden /> : <Pause className="size-5" aria-hidden />}
-        </button>
       </div>
     </section>
   );

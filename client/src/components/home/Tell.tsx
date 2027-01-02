@@ -71,7 +71,7 @@ export default function Tell({ floating, onDone }: { floating?: boolean; onDone?
       </form>
 
       {heard && (
-        <div role="region" aria-label="What Hexa understood" aria-live="polite" className={cn("pv-body mt-2 rounded-2xl border-2 border-loud bg-card p-4", floating && "absolute inset-x-0 top-full z-30 max-w-xl shadow-xl")}>
+        <div role="region" aria-label="What Hexa understood" aria-live="polite" className={cn("pv-body mt-2 rounded-2xl border-2 border-loud bg-card p-4", floating && "absolute inset-x-0 top-full z-30 max-w-xl shadow-xl lg:bottom-full lg:top-auto lg:mb-2")}>
           {"change" in heard ? (
             heard.change.kind === "job" ? (
               <JobCard key={text} job={heard.change} leaving={now.data?.jobNow ?? null} busy={busy} onYes={yes} onNo={close} />

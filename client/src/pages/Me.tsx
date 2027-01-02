@@ -1,4 +1,4 @@
-/** Me: details, Gmail, send times and plan, each one tap away with what it is set to now. */
+/** Me: details, Gmail, Auto Apply and plan, each one tap away with what it is set to now. */
 import { useAuth } from "@/_core/hooks/useAuth";
 import { GmailCard } from "@/components/automation/Fixes";
 import Page from "@/components/career/Page";
@@ -54,10 +54,10 @@ function Settled() {
   return (
     <div className="max-w-2xl space-y-4">
       {data && <GmailCard gmail={data.gmail} />}
-      {overview.isError && <p role="alert" className="text-sm">Gmail and send times didn't load. Refresh to try again.</p>}
+      {overview.isError && <p role="alert" className="text-sm">Gmail and Auto Apply didn't load. Refresh to try again.</p>}
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         <Place icon={UserRound} href="/profile" label="My details" now={profile ? wants || "Add the jobs and cities you want" : undefined} />
-        <Place icon={Clock} href={rule ? setupHref(rule) : "/auto-apply"} label="Send times" now={times} />
+        <Place icon={Clock} href={rule ? setupHref(rule) : "/auto-apply"} label="Auto Apply" now={times} />
         <Place icon={CreditCard} href="/dashboard/billing" label="Plan" now={plan} />
         <Place icon={Settings} href="/dashboard/settings" label="Account and privacy" now={user?.email ?? undefined} />
         <Place icon={LifeBuoy} href="/contact" label="Help" />

@@ -17,8 +17,7 @@ import Stage, { useMoment } from "@/components/home/Stage";
 import Tell from "@/components/home/Tell";
 import { greeting } from "@/lib/agentHome";
 import { sentTotals } from "@/lib/desk";
-import { homeLog, inThisMode, type Show } from "@/lib/homeLog";
-import { cn } from "@/lib/utils";
+import { homeLog, inThisMode, noteFix, type Show } from "@/lib/homeLog";
 import type { RouterOutputs } from "@/lib/trpc";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -26,6 +25,7 @@ import type { ApplicationSummary } from "@shared/applications";
 import { clock } from "@shared/automation";
 import { CircleStop, SlidersHorizontal, Ticket } from "lucide-react";
 import { toast } from "sonner";
+import { useState } from "react";
 import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
@@ -50,6 +50,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   });
   const moment = useMoment(data.items);
   const cv = useCvNotice();
+  const [look, setLook] = useState<{ id: string } | null>(null);
 
   const { rule, settings, review, plan, byHand } = data;
   const zone = rule.timezone;
@@ -78,6 +79,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
     });
   };
 
+  const stopped = !!rule.note && !(paused && rule.note === "You paused it.");
   const hours = `${clock(rule.startTime)} to ${clock(rule.endTime)}`;
 
   return (
@@ -92,9 +94,11 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
         </Link>
       </header>
 
+      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
       <Stage
         paused={paused}
         quiet={quiet}
+        stopped={stopped && !!noteFix(rule.note!)}
         test={test}
         going={coming.find(i => i.status === "sending")}
         next={next}
@@ -110,8 +114,9 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
         busy={pause.isPending || resume.isPending}
         onPause={() => pause.mutate()}
         onResume={() => resume.mutate()}
+        onRead={id => setLook({ id })}
         settings={
-          <span className="flex items-center gap-5 whitespace-nowrap lg:gap-3">
+          <span className="flex items-center gap-5 whitespace-nowrap">
           <MainCvPdf className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline" />
           <HexaSheet>
             <button type="button" className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline">
@@ -129,16 +134,23 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
 
       {/* A phone has this behind the round Hexa button. */}
       <div className="max-md:hidden"><Tell floating /></div>
+      </div>
 
-      {rule.safeMode && !settings.forceSafeMode && !paused && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-sun px-4 py-2 text-sm font-medium text-coal">
-          <p className="min-w-0">Employers get nothing yet.</p>
-          <GoLive data={data}><Button className="h-11 shrink-0 rounded-full bg-coal text-white hover:bg-coal/90">Send to employers</Button></GoLive>
+      <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-3">
+      {goneToday.length > 0 && <div className="contents lg:hidden"><SentToday items={goneToday} test={test} zone={zone} onSee={() => onShow("sent")} /></div>}
+      {/* One question at a time, what stops the work first. */}
+      {stopped || data.aiSpent ? (
+        <Notice data={data} busy={addMore.isPending} onAdd={addToProfile} />
+      ) : rule.safeMode && !settings.forceSafeMode && !paused ? (
+        <div className={box}>
+          <p className="min-w-0">Employers get nothing yet. Happy with the tests?</p>
+          <GoLive data={data}><Button className={boxButton}>Send to employers</Button></GoLive>
         </div>
+      ) : cv ? (
+        <CvNotice ask={cv} />
+      ) : (
+        <Notice data={data} busy={addMore.isPending} onAdd={addToProfile} />
       )}
-      {goneToday.length > 0 && <SentToday items={goneToday} test={test} zone={zone} onSee={() => onShow("sent")} />}
-      {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addMore.isPending} onAdd={addToProfile} />}
-      {cv && <CvNotice ask={cv} />}
       <FastApply className="max-md:hidden" />
 
         <Log
@@ -149,7 +161,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
           onShow={onShow}
           moment={moment}
           byHand={byHand}
-          toPick={review.toPick}
+          look={look}
           foot={
             review.found > 0 && (
               <li className="px-4 py-3 text-sm text-muted-foreground">
@@ -159,40 +171,40 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
             )
           }
         />
+      </div>
     </div>
   );
 }
 
 type More = { city?: string; role?: string };
 
-/** The one thing worth saying above the log, if there is one. */
-function Notice({ data, paused, busy, onAdd }: { data: Overview; paused: boolean; busy: boolean; onAdd: (more: More) => void }) {
+const box = "flex min-h-14 shrink-0 items-center justify-between gap-3 rounded-2xl bg-sun px-4 py-2 font-medium leading-snug text-coal no-underline";
+const boxButton = "h-11 shrink-0 rounded-full bg-coal px-5 text-white hover:bg-coal/90";
+
+/** The one thing worth saying above the list, if there is one. */
+function Notice({ data, busy, onAdd }: { data: Overview; busy: boolean; onAdd: (more: More) => void }) {
   const { rule, review, aiSpent } = data;
-  const box = "flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium";
-  if (rule.note && !(paused && rule.note === "You paused it.")) {
-    return <div role="alert" className={cn(box, "bg-warning-soft")}><p className="min-w-0">{rule.note}</p><FixButton note={rule.note} /></div>;
+  if (rule.note && !(rule.status === "paused" && rule.note === "You paused it.")) {
+    return <div role="alert" className={box}><p className="min-w-0">{rule.note}</p><FixButton note={rule.note} className={boxButton} /></div>;
   }
-  if (aiSpent) return <p className={cn(box, "bg-warning-soft")}>Your AI allowance for the last 30 days is used up. No new applications are written until it frees up.</p>;
-  // On a computer they are beside the list already.
-  const pick = review.toPick > 0 && (
-    <Link href="/jobs?show=fits" className={cn(box, "min-h-12 bg-sun text-coal no-underline xl:hidden")}>
-      {review.toPick} new {review.toPick === 1 ? "job fits" : "jobs fit"} you. Yes or no?
-      <span className="font-bold">Look</span>
-    </Link>
-  );
+  if (aiSpent) return <p className={box}>Your AI allowance for the last 30 days is used up. No new applications are written until it frees up.</p>;
+  if (review.toPick > 0)
+    return (
+      <Link href="/jobs?show=fits" className={box}>
+        {review.toPick} new {review.toPick === 1 ? "job fits" : "jobs fit"} you. Yes or no?
+        <span className="inline-flex h-11 shrink-0 items-center rounded-full bg-coal px-5 text-sm font-semibold text-white">Look</span>
+      </Link>
+    );
   // Whichever lets more jobs in. An older server doesn't send the role.
   const { addCity, addRole } = review;
   const byRole = !!addRole && addRole.count > (addCity?.count ?? 0);
   const count = byRole ? addRole.count : addCity?.count;
   const name = byRole ? addRole.role : addCity?.city;
-  if (!count || !name) return pick || null;
+  if (!count || !name) return null;
   return (
-    <>
-    {pick}
-    <p className={cn(box, "bg-primary-soft text-primary-dark", pick && "max-xl:hidden")}>
-      {count} more {count === 1 ? "job fits" : "jobs fit"} you {byRole ? "as" : "in"} {name}.
-      <Button size="sm" className="h-10 shrink-0 rounded-full" loading={busy} onClick={() => onAdd(byRole ? { role: name } : { city: name })}>Add {byRole ? "it" : name}</Button>
-    </p>
-    </>
+    <div className={box}>
+      <p className="min-w-0">{count} more {count === 1 ? "job fits" : "jobs fit"} you {byRole ? "as" : "in"} {name}.</p>
+      <Button className={boxButton} loading={busy} onClick={() => onAdd(byRole ? { role: name } : { city: name })}>Add {byRole ? "it" : name}</Button>
+    </div>
   );
 }

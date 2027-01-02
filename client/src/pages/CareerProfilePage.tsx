@@ -261,7 +261,7 @@ function ProfileForm({ initial }: { initial: CareerProfile }) {
       </Section>
 
       {/* Stays in reach above the phone tabs while the long form scrolls. */}
-      <div className="sticky bottom-16 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:justify-end md:px-0">
+      <div className="sticky bottom-16 z-10 -mx-4 flex gap-2 border-t border-border bg-background px-4 py-3 md:bottom-[5.5rem] md:mx-0 lg:bottom-0 md:justify-end md:px-0">
         <Button type="submit" size="lg" className="flex-1 md:order-2 md:flex-none" disabled={save.isPending}>
           {save.isPending ? "Saving…" : "Save profile"}
         </Button>

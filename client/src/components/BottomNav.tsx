@@ -1,4 +1,4 @@
-/** Phone navigation: four places, with Hexa in the middle for everything it does for you. */
+/** The menu, the same on a phone and a computer: four places, with Hexa in the middle for everything it does for you. */
 import HexaSheet from "@/components/home/HexaSheet";
 import { Hexa } from "@/components/landing/Characters";
 import { menuFor, sectionFor, type MenuEntry } from "@/lib/nav";
@@ -19,7 +19,7 @@ const RIGHT: Tab[] = [
   { icon: UserRound, label: "Me", path: "/me", menu: "me" },
 ];
 
-const cell = "relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-xs no-underline";
+const cell = "relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs no-underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-[13px]";
 
 export function BottomNav() {
   const { user } = useAuth();
@@ -48,7 +48,7 @@ export function BottomNav() {
   };
 
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Main" className="fixed z-50 border-border bg-card max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:pb-[env(safe-area-inset-bottom)] md:bottom-3 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 md:rounded-[1.25rem] md:border md:shadow-float">
       <div className="grid h-16 grid-cols-5">
         {link(LEFT[0], asking)}
         {link(LEFT[1], toPick, "to pick")}
