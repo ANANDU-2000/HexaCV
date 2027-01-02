@@ -57,7 +57,7 @@ export function homeGraph(site: string) {
         thumbnailUrl: `${site}/video/hexacv-tour.jpg`,
         contentUrl: `${site}/video/hexacv-tour.mp4`,
         uploadDate: "2027-01-01T00:00:00+05:30",
-        duration: "PT39S",
+        duration: "PT45S",
       },
     ],
   };

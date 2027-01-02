@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 const CHAPTERS = [
   { at: 0, end: 14.8, title: "Many jobs, no reply", text: "One CV sent everywhere gets lost." },
   { at: 14.8, end: 22.8, title: "Give Hexa your CV", text: "It finds the jobs that fit you." },
-  { at: 22.8, end: 26.8, title: "It writes for each job", text: "Your CV and an email, only true facts." },
-  { at: 26.8, end: 39.4, title: "It applies for you", text: "You get ready for the interview." },
+  { at: 22.8, end: 31.8, title: "It writes and sends", text: "A CV and email for each job, from your Gmail." },
+  { at: 31.8, end: 44.8, title: "Your accounts stay safe", text: "It never signs in to LinkedIn, Naukri or Indeed." },
 ];
 
-/** What the voice says, for people who read instead of listen. Same words as scripts/video/script.json. */
+/** The video in words, for people who read instead of watch. Same words as scripts/video/script.json; the part on accounts is shown, not spoken. */
 export const SPOKEN =
-  "You applied to two hundred jobs. Not one interview call. It's not only you. In Indeed's fresher hiring report, sixty-one percent said they rarely hear back. One CV, sent to every job, gets lost in the pile. So give your CV to Hexa. Just once. Hexa finds the jobs that fit you, and skips the ones that don't. Every job gets its own CV, and its own email. It goes from your own Gmail, at the hour you pick. Or right now. You prepare for the interview. So when a company calls, you're ready. HexaCV. Start free today.";
+  "You applied to two hundred jobs. Not one interview call. It's not only you. In Indeed's fresher hiring report, sixty-one percent said they rarely hear back. One CV, sent to every job, gets lost in the pile. So give your CV to Hexa. Just once. Hexa finds the jobs that fit you, and skips the ones that don't. Every job gets its own CV, and its own email. It goes from your own Gmail, at the hour you pick. Or right now. Your accounts stay safe: Hexa never signs in to your LinkedIn, Naukri or Indeed, and it can't read your Gmail inbox. You prepare for the interview. So when a company calls, you're ready. HexaCV. Start free today.";
 
 export default function ProductVideo({ children }: { children: React.ReactNode }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -65,12 +65,12 @@ export default function ProductVideo({ children }: { children: React.ReactNode }
           loop={!sound}
           playsInline
           preload="metadata"
-          aria-label="Forty second tour of HexaCV. The words are written under the video."
+          aria-label="Forty-five second tour of HexaCV. The words are written under the video."
           onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
         >
-          <source src="/video/hexacv-tour.mp4" type="video/mp4" />
+          <source src="/video/hexacv-tour.mp4?v=2" type="video/mp4" />
         </video>
         <button
           type="button"

@@ -9,10 +9,12 @@
       { "say": "Hexa finds the jobs that fit you, and skips the ones that don't.", "wide": "Finds jobs that fit. |Skips the rest.", "tall": "Finds jobs that fit. / |Skips the rest." },
       { "say": "Every job gets its own CV, and its own email.", "wide": "Every job gets |its own CV and email.", "tall": "Every job gets / |its own CV / and its own email." },
       { "say": "It goes from your own Gmail, at the hour you pick. Or right now.", "wide": "Goes at your hour, |or right now.", "tall": "Goes at your hour, / |or right now." },
+      { "say": "Your accounts stay safe. I never sign in to your LinkedIn, Naukri or Indeed.", "wide": "Your accounts / |stay safe.", "tall": "Your accounts / |stay safe.", "quiet": true },
       { "say": "You prepare for the interview. So when a company calls, you're ready.", "wide": "When they call, / |you're / ready.", "tall": "When they call, / |you're ready." },
       { "say": "Hexa C V. Start free today.", "wide": "Auto apply / |while you sleep.", "tall": "Auto apply / |while you / sleep." }
     ],
     "cards": ["Applied. No reply.", "Seen. No reply.", "Applied 21 days ago", "Position closed", "No reply yet"],
+    "safe": ["I never sign in", "I send. I can't read your inbox."],
     "source": "Indeed Fresher Hiring Report 2026, India", "foot": "Example data. Interviews are not guaranteed."
   },
   "hi": {
@@ -25,10 +27,12 @@
       { "say": "हेक्सा वही जॉब्स ढूँढता है जो आपके लायक हैं। बाकी छोड़ देता है।", "wide": "Jo job fit hai, wahi. |Baaki skip.", "tall": "Jo job fit hai, / wahi. |Baaki skip." },
       { "say": "हर जॉब के लिए नया सीवी, और नया ईमेल।", "wide": "Har job ke liye |naya CV, naya email.", "tall": "Har job ke liye / |naya CV, / naya email." },
       { "say": "आपके अपने जीमेल से, आपके चुने हुए टाइम पर। या अभी, इसी वक्त।", "wide": "Aapke time par, |ya abhi.", "tall": "Aapke time par, / |ya abhi." },
+      { "say": "आपके अकाउंट सेफ हैं। मैं आपके लिंक्डइन, नौकरी या इनडीड में कभी साइन इन नहीं करता।", "wide": "Aapke account / |safe hain.", "tall": "Aapke account / |safe hain.", "quiet": true },
       { "say": "आप इंटरव्यू की तैयारी करो। कॉल आए, तो आप तैयार हो।", "wide": "Call aaye, / |to aap / taiyaar.", "tall": "Call aaye, / |to aap taiyaar." },
       { "say": "हेक्सा सी वी। आज ही फ्री में शुरू करो।", "wide": "Aap so jao. / |Hexa apply karega.", "tall": "Aap so jao. / |Hexa apply / karega." }
     ],
     "cards": ["Applied. No reply.", "Seen. No reply.", "Applied 21 days ago", "Position closed", "No reply yet"],
+    "safe": ["Main kabhi sign in nahi karta", "Main bhejta hoon. Inbox nahi padh sakta."],
     "source": "Indeed Fresher Hiring Report 2026, India", "foot": "Example data. Interview ki guarantee nahi."
   }
 }

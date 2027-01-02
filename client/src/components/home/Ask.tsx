@@ -25,9 +25,11 @@ type Props = {
   mood?: "happy" | "sending";
   /** What Hexa knows so far, beside the question on a computer. */
   known?: Known[];
+  /** Shown in place of `known`, and under the question on a phone. */
+  side?: ReactNode;
 };
 
-export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, mood = "happy", known }: Props) {
+export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, mood = "happy", known, side }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   // A new question is read from its heading, by screen readers and on long phone pages.
@@ -59,10 +61,15 @@ export function Ask({ id, title, hint, done, of, onBack, leave, children, foot, 
         <div className="flex h-full min-w-0 flex-col md:h-auto md:max-w-2xl">
           <h1 ref={heading} tabIndex={-1} className="loud text-balance pt-2 text-[2.125rem] font-extrabold leading-[1.05] outline-none md:text-5xl">{title}</h1>
           {hint && <p className="mt-2.5 text-pretty text-lg leading-snug text-white">{hint}</p>}
-          <div className="flex flex-1 flex-col pt-5 md:flex-none">{children}</div>
+          <div className="flex flex-1 flex-col pt-5 md:flex-none">{side && <div className="mb-3 rounded-3xl bg-white p-5 text-coal md:hidden">{side}</div>}{children}</div>
           {foot && <div className="sticky bottom-0 -mx-4 mt-auto grid gap-2 bg-loud px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:mt-4 md:max-w-sm md:px-0">{foot}</div>}
         </div>
-        {known ? (
+        {side ? (
+          <aside className="hidden md:block">
+            <Hexa mood={mood} className="mx-auto -mb-3 h-36 w-auto" />
+            <div className="relative rounded-3xl bg-white p-5 text-coal">{side}</div>
+          </aside>
+        ) : known ? (
           <aside aria-label="Your profile so far" className="hidden md:block">
             <Hexa mood={mood} className="mx-auto -mb-3 h-36 w-auto" />
             <ul className="relative rounded-3xl bg-white p-5 text-coal">

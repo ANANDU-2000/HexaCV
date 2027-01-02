@@ -361,7 +361,7 @@ function Jobs() {
           {roomy && column}
           {list}
           {/* The one inner scroll area in the app: the job stays in view while the list moves. */}
-          <div ref={pane} tabIndex={0} role="region" aria-label="The chosen job" className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <div ref={pane} tabIndex={0} role="region" aria-label="The chosen job" className="sticky top-4 max-h-[calc(100dvh-7.5rem)] overflow-y-auto rounded-2xl border border-border bg-card p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             {shownId && <JobDetailView key={shownId} id={shownId} heading="h2" />}
           </div>
         </div>

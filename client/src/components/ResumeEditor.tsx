@@ -549,7 +549,7 @@ export default function ResumeEditor({ resume, onUpdate }: ResumeEditorProps) {
           </ul>
         )}
         {(wide || view === "preview") && (
-          <aside aria-label="Preview" className="min-w-0 overflow-hidden rounded-xl bg-muted lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]">
+          <aside aria-label="Preview" className="min-w-0 overflow-hidden rounded-xl bg-muted lg:sticky lg:top-4 lg:h-[calc(100dvh-7.5rem)]">
             <EditorPreview
               resume={localResume}
               zoom={100}

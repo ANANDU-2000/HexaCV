@@ -9,7 +9,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       position="bottom-right"
-      offset={20}
+      offset={{ bottom: 100, right: 20 }}
       mobileOffset={{ top: 12, bottom: 76, left: 16, right: 16 }}
       // The button in a message is a thumb's size, not the library's 24px.
       toastOptions={{ classNames: { actionButton: "!h-10 !shrink-0 !rounded-full !px-4 !text-sm !font-semibold" } }}

@@ -1,4 +1,6 @@
 /** The words at the top of Home, and how its times read. */
+import type { Step } from "@/lib/desk";
+
 export const timeOf = (iso: string, timeZone: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone });
 
@@ -43,4 +45,26 @@ export function whenParts(iso: string, timeZone: string, now: Date): [time: stri
   const near = { [-1]: "Yesterday", 0: "Today", 1: "Tomorrow" }[gap];
   const name = Math.abs(gap) < 7 ? at.toLocaleDateString("en-IN", { weekday: "short", timeZone }) : at.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone });
   return [timeOf(iso, timeZone), near ?? name];
+}
+
+/**
+ * What Hexa is doing right now, for the email that is next. An email in the line
+ * is already written, so a step is ticked only when it has really happened.
+ */
+export function liveSteps({ fits, stage, test, resting }: {
+  fits: number;
+  /** Where the next email is; null when none is in the line. */
+  stage: "waiting" | "sending" | "sent" | "failed" | null;
+  test: boolean;
+  /** Paused, done for today, or out of sends. */
+  resting: boolean;
+}): Step[] {
+  const gone = stage === "sending" || stage === "sent" || stage === "failed";
+  const where = test ? "to your own inbox" : "from your Gmail";
+  return [
+    { label: !stage ? "Look for jobs that fit" : fits > 1 ? `Found ${fits} jobs that fit` : "Found a job that fits", state: stage ? "done" : resting ? "later" : "now" },
+    { label: stage ? "CV and email ready" : "Write the CV and email", state: stage ? "done" : "later" },
+    { label: "Time for you to read it", state: gone ? "done" : stage ? "now" : "later" },
+    { label: stage === "sent" ? `Sent ${where}` : stage === "sending" ? `Sending ${where}` : stage === "failed" ? "Not sent" : `Send ${where}`, state: stage === "sent" ? "done" : gone ? "now" : "later" },
+  ];
 }

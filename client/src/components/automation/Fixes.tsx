@@ -1,5 +1,7 @@
 /** Buttons that fix what stopped Auto Apply, and the Gmail connection they share. */
+import { GmailConnect } from "@/components/automation/GmailAsk";
 import { onError } from "@/components/automation/ItemActions";
+import { cn } from "@/lib/utils";
 import { noteFix } from "@/lib/homeLog";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
@@ -7,14 +9,10 @@ import { Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
-/** Sends the person to Google and back. */
-export const useConnectGmail = () => trpc.gmail.connect.useMutation({ onSuccess: r => window.location.assign(r.url), onError });
-
 /** The one button for a problem Auto Apply reports, or nothing when only waiting helps. */
-export function FixButton({ note }: { note: string }) {
+export function FixButton({ note, className }: { note: string; className?: string }) {
   const utils = trpc.useUtils();
   const overview = trpc.automation.overview.useQuery(undefined, { enabled: false }).data;
-  const connect = useConnectGmail();
   const again = trpc.automation.resume.useMutation({
     onSuccess: () => {
       toast.success("Trying again within a few minutes. No credit is used.");
@@ -27,24 +25,15 @@ export function FixButton({ note }: { note: string }) {
   // Already put right, so what is left is to start it again.
   const done = needed.kind === "gmail" && overview?.gmail.status === "connected";
   const fix = done ? { kind: "retry" as const, label: "Start again" } : needed;
-  const look = "h-10 shrink-0 rounded-full";
+  const look = cn("h-11 shrink-0 rounded-full", className);
   if (fix.kind === "link") return <Button asChild size="sm" className={look}><Link href={fix.href}>{fix.label}</Link></Button>;
-  return (
-    <Button
-      size="sm"
-      className={look}
-      loading={connect.isPending || again.isPending}
-      onClick={() => (fix.kind === "gmail" ? connect.mutate() : again.mutate())}
-    >
-      {fix.label}
-    </Button>
-  );
+  if (fix.kind === "gmail") return <GmailConnect><Button size="sm" className={look}>{fix.label}</Button></GmailConnect>;
+  return <Button size="sm" className={look} loading={again.isPending} onClick={() => again.mutate()}>{fix.label}</Button>;
 }
 
 /** Gmail as a plug-in: what it is for, what it can't do, and one button. */
 export function GmailCard({ gmail }: { gmail: RouterOutputs["automation"]["overview"]["gmail"] }) {
   const utils = trpc.useUtils();
-  const connect = useConnectGmail();
   const disconnect = trpc.gmail.disconnect.useMutation({ onSuccess: () => utils.automation.invalidate(), onError });
   const on = gmail.status === "connected";
   return (
@@ -59,9 +48,9 @@ export function GmailCard({ gmail }: { gmail: RouterOutputs["automation"]["overv
         </p>
       </div>
       {on ? (
-        <Button variant="outline" className="h-11" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Disconnect</Button>
+        <Button variant="outline" className="h-11 rounded-full" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>Disconnect</Button>
       ) : gmail.available ? (
-        <Button className="h-11" loading={connect.isPending} onClick={() => connect.mutate()}>{gmail.status === "expired" ? "Connect again" : "Connect"}</Button>
+        <GmailConnect><Button className="h-11 rounded-full px-5">{gmail.status === "expired" ? "Connect again" : "Connect"}</Button></GmailConnect>
       ) : (
         <p className="text-sm text-muted-foreground">Not set up on this server yet.</p>
       )}

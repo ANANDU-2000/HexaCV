@@ -2,6 +2,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import CvPages from "@/components/CvPages";
 import CloudApply from "@/components/automation/CloudApply";
+import { GmailConnect } from "@/components/automation/GmailAsk";
 import FollowUpEmailCard from "@/components/automation/FollowUpEmailCard";
 import DashboardLayout from "@/components/DashboardLayout";
 import ResumePreview from "@/components/ResumePreview";
@@ -11,6 +12,7 @@ import { applicationPdfName } from "@/components/CvPdf";
 import { downloadCvPdf } from "@/lib/pdfExport";
 import { track } from "@/lib/analytics";
 import { applyAsks } from "@shared/applyAsks";
+import { mailtoOf } from "@/lib/mailto";
 import { trpc } from "@/lib/trpc";
 import {
   AlertDialog,
@@ -42,7 +44,7 @@ import {
 import { templateOf } from "@shared/cvTemplates";
 import { layoutCv, PdfError, UnprintableError } from "@shared/cvPdf";
 import type { Resume } from "@shared/types";
-import { ArrowLeft, Check, ChevronDown, Copy, Download, ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, Download, ExternalLink, Loader2, Mail, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Link, useLocation, useParams, useSearch } from "wouter";
@@ -209,7 +211,6 @@ export default function ApplicationPage() {
   const schedule = trpc.automation.schedule.useMutation({ onSettled: refresh, onError });
   const cancel = trpc.automation.cancel.useMutation({ onSettled: refresh, onError });
   const resolve = trpc.automation.resolve.useMutation({ onSettled: refresh, onError });
-  const connect = trpc.gmail.connect.useMutation({ onSuccess: ({ url }) => window.location.assign(url), onError });
   const finish = trpc.gmail.finish.useMutation({
     onSuccess: ({ email }) => toast.success(`Gmail connected: ${email}`),
     onError,
@@ -760,16 +761,13 @@ export default function ApplicationPage() {
                         </>
                       ) : mail.allowed ? (
                         mail.gmail.available ? (
-                          <Button
-                            variant={toPrepare ? "outline" : "default"}
-                            className="h-11 w-full sm:w-auto sm:self-start"
-                            disabled={connect.isPending}
-                            onClick={async () => (await saved()) && connect.mutate({ returnTo: `/applications/${id}` })}
-                          >
-                            {mail.gmail.status === "expired" ? "Connect Gmail again" : "Connect Gmail to send"}
-                          </Button>
+                          <GmailConnect returnTo={`/applications/${id}`} before={saved}>
+                            <Button variant={toPrepare ? "outline" : "default"} className="h-11 w-full sm:w-auto sm:self-start" disabled={busy}>
+                              {mail.gmail.status === "expired" ? "Connect Gmail again" : "Connect Gmail, Hexa sends it"}
+                            </Button>
+                          </GmailConnect>
                         ) : (
-                          <p className="text-sm">Sending through Gmail isn't set up yet. Copy the email and send it yourself.</p>
+                          <p className="text-sm">Sending through Gmail isn't set up yet. Send it yourself, below.</p>
                         )
                       ) : (
                         <p className="text-sm">
@@ -781,16 +779,31 @@ export default function ApplicationPage() {
                         </p>
                       )}
                       {!canSend && (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            className="h-11"
-                            onClick={() => copy(`To: ${mail.to}\nSubject: ${form.subject}\n\n${form.body}`)}
-                          >
-                            <Copy className="size-4" aria-hidden /> Copy email
-                          </Button>
-                          {markApplied("I sent it")}
-                        </div>
+                        <section aria-label="Send it yourself" className="mt-2 rounded-xl bg-muted p-4">
+                          <h3 className="font-semibold">Send it yourself</h3>
+                          <ol className="mt-3 grid gap-3 text-sm [&>li]:flex [&>li]:flex-wrap [&>li]:items-center [&>li]:gap-x-3 [&>li]:gap-y-2">
+                            <li>
+                              <b>1.</b> Save your CV.
+                              <Button variant="outline" className="h-11 bg-card" onClick={download} disabled={!!page.blocked}>
+                                <Download className="size-4" aria-hidden /> Download PDF
+                              </Button>
+                            </li>
+                            <li>
+                              <b>2.</b> Open the email, add the PDF and press Send.
+                              <span className="flex flex-wrap gap-2">
+                                <Button asChild variant="outline" className="h-11 bg-card">
+                                  <a href={mailtoOf(mail.to, form.subject, form.body)} onClick={() => dirty && persist()}>
+                                    <Mail className="size-4" aria-hidden /> Open in my email app
+                                  </a>
+                                </Button>
+                                <Button variant="outline" className="h-11 bg-card" onClick={() => copy(`To: ${mail.to}\nSubject: ${form.subject}\n\n${form.body}`)}>
+                                  <Copy className="size-4" aria-hidden /> Copy email
+                                </Button>
+                              </span>
+                            </li>
+                            <li><b>3.</b> Tell me when it's gone. {markApplied("I sent it")}</li>
+                          </ol>
+                        </section>
                       )}
                     </div>
                   )}
