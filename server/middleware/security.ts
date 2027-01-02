@@ -39,7 +39,7 @@ export function contentSecurityPolicy(isProduction: boolean): string {
   const scriptSrc = isProduction
     ? `'self' https://checkout.razorpay.com https://apis.google.com ${tagManager}`
     : `'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://apis.google.com ${tagManager}`;
-  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com ${firebaseConnect} ${analyticsHosts}${
+  const connectSrc = `'self' https://fonts.googleapis.com https://fonts.gstatic.com https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com ${firebaseConnect} ${analyticsHosts}${
     isProduction ? "" : ` ws: wss:${emulator}`
   }`;
   return [
