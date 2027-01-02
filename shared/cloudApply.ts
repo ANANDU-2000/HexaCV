@@ -27,7 +27,8 @@ export function formUrl(applyUrl: string | null | undefined): string | null {
 /** One question the form requires and nothing we know answers. */
 export type CloudQuestion = {
   label: string;
-  type: "text" | "select" | "combo" | "radio" | "checkbox";
+  /** A "date" is answered as 2027-02-01. */
+  type: "text" | "date" | "select" | "combo" | "radio" | "checkbox";
   options: string[];
 };
 

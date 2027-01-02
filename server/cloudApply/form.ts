@@ -103,6 +103,8 @@ export async function fillForm(
   const questions: CloudQuestion[] = await inPage("window.__hexacvCloud.missing()");
   const challenge: boolean = await inPage("window.__hexacvCloud.challenge()");
   const shoot = async (from = 0) => {
+    // A bar that stays at the top would otherwise cover answers further down.
+    await inPage("scrollTo(0, 0)").catch(() => {});
     const height = Number(await inPage("document.documentElement.scrollHeight").catch(() => 0)) - from;
     const part = from > 0 && height > 200 ? { clip: { x: 0, y: from, width: WIDTH, height } } : { fullPage: true };
     // The sharpest one that fits: a database record holds about 1 MB.

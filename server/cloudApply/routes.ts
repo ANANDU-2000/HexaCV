@@ -9,7 +9,7 @@ const pass = { job: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/), token: z.string(
 const claim = z.object(pass);
 const question = z.object({
   label: z.string().max(200),
-  type: z.enum(["text", "select", "combo", "radio", "checkbox"]),
+  type: z.enum(["text", "date", "select", "combo", "radio", "checkbox"]),
   options: z.array(z.string().max(300)).max(60),
 });
 const result = z.object({

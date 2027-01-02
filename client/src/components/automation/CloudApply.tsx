@@ -29,7 +29,7 @@ function Question({ question, value, onChange }: { question: CloudQuestion; valu
       ) : question.type === "text" && question.label.length > 60 ? (
         <Textarea className="mt-1" rows={3} maxLength={2000} value={value} onChange={e => onChange(e.target.value)} />
       ) : (
-        <Input className="mt-1 h-11" maxLength={300} value={value} onChange={e => onChange(e.target.value)} />
+        <Input type={question.type === "date" ? "date" : "text"} className="mt-1 h-11" maxLength={300} value={value} onChange={e => onChange(e.target.value)} />
       )}
     </label>
   );

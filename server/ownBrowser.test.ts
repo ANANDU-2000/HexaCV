@@ -111,6 +111,14 @@ describe("our own browser", () => {
     expect(await liveForm(USER, app)).toMatchObject({ status: "review", live: null });
   });
 
+  it("keeps a question that wants a day", async () => {
+    await go(false);
+    await post("claim", last());
+    const questions = [{ label: "When can you start?", type: "date", options: [] }];
+    expect((await post("result", { ...last(), result: { ...filled, questions } })).status).toBe(200);
+    expect((await getCloudRecord(USER, app))?.questions).toEqual(questions);
+  });
+
   it("says why a page that never came failed, and that nothing was sent", async () => {
     await go(false);
     await post("claim", last());

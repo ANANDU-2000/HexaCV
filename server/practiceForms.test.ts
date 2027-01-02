@@ -16,7 +16,7 @@ const chrome = [
 const local = (host: string) => host === "127.0.0.1";
 
 /** One job, given and reported the way the server does it. */
-async function run(path: string, submit: boolean, over: { open?: () => Promise<Browser>; crash?: boolean; oldServer?: boolean } = {}) {
+async function run(path: string, submit: boolean, over: { open?: () => Promise<Browser>; crash?: boolean; oldServer?: boolean; answers?: { label: string; value: string }[] } = {}) {
   const site = await practiceSite();
   let report: RunReport | null = null;
   const steps: { step: string; done?: number; total?: number }[] = [];
@@ -27,7 +27,7 @@ async function run(path: string, submit: boolean, over: { open?: () => Promise<B
       if (req.url === "/api/browser/claim")
         return res.end(JSON.stringify({
           url: `${site.url}/${path}`, cv: Buffer.from("%PDF-1.4 practice").toString("base64"), fileName: "cv.pdf",
-          profile: { fullName: "Test Person", email: "test@example.com", phone: "9000000000" }, answers: [], details: [], submit,
+          profile: { fullName: "Test Person", email: "test@example.com", phone: "9000000000" }, answers: over.answers ?? [], details: [], submit,
         }));
       if (req.url === "/api/browser/step") {
         steps.push(JSON.parse(body));
@@ -90,6 +90,34 @@ describe.skipIf(!chrome)("practice forms", () => {
     const { result, sent } = await run("question", true);
     expect(result).toMatchObject({ outcome: "filled", questions: [{ label: "Why do you want this job?" }] });
     expect(sent).toEqual([]);
+  });
+
+  it.concurrent("sees required questions whose star is only styling, and Yes or No buttons", async () => {
+    const { result, sent } = await run("styled", true);
+    expect(result?.questions).toEqual([
+      { label: "Do you need a visa?", type: "radio", options: ["Yes", "No"] },
+      { label: "I certify that my answers are true", type: "checkbox", options: ["Yes"] },
+      { label: "When can you start?", type: "date", options: [] },
+    ]);
+    expect(sent).toEqual([]);
+  });
+
+  it.concurrent("presses No for a No, and sends only then", async () => {
+    const answers = [{ label: "Do you need a visa?", value: "No" }, { label: "I certify that my answers are true", value: "Yes" }, { label: "When can you start?", value: "2099-02-01" }];
+    const { result, sent } = await run("styled", true, { answers });
+    expect(result).toMatchObject({ outcome: "sent", questions: [] });
+    expect(sent[0].body).toContain("visa:No;");
+    expect(sent[0].body).toMatch(/name="agree"/);
+    expect(sent[0].body).toContain("02/01/2099");
+    expect(sent[0].body).not.toMatch(/arabic/);
+  });
+
+  it.concurrent("never puts a length of time, or a day that has passed, in a date box", async () => {
+    for (const value of ["15 days", "2020-02-01"]) {
+      const { result, sent } = await run("styled", true, { answers: [{ label: "When can you start?", value }] });
+      expect(result?.questions.map(q => q.label)).toContain("When can you start?");
+      expect(sent).toEqual([]);
+    }
   });
 
   it.concurrent("never calls it sent when the site asks for an emailed code", async () => {

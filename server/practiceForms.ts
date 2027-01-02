@@ -16,6 +16,17 @@ const codeBox = (say: string) => `<h1>Check your email</h1><p role="alert">${say
 const PAGES: Record<string, string> = {
   normal: form(),
   question: form(field("Why do you want this job?", "why")),
+  // The star is styling, Yes and No are buttons, and nothing is marked as required in the page itself.
+  styled: form(`<style>._required_x1::after { content: "*" }</style>
+    <div class="_fieldEntry_x1"><label class="_heading_x1 _required_x1">Do you need a visa?</label><div role="group"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button><input type="checkbox" name="visa" tabindex="-1" style="opacity:0"></div></div>
+    <div class="_fieldEntry_x1"><label class="_heading_x1 _required_x1">I certify that my answers are true</label><div><input type="checkbox" id="agree" name="agree"><label for="agree">I confirm</label></div></div>
+    <div class="_fieldEntry_x1"><label class="_heading_x1 _required_x1">When can you start?</label><input type="text" placeholder="Pick date..." name="start"></div>
+    <div class="_fieldEntry_x1"><label class="_heading_x1">Do you speak Arabic?</label><div role="group"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="false">No</button><input type="checkbox" name="arabic" tabindex="-1" style="opacity:0"></div></div>
+    <input type="hidden" name="said" id="said"><script>document.querySelectorAll("[role=group] button").forEach(b => b.onclick = () => {
+      b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      const box = b.parentElement.querySelector("input"); box.checked = b.textContent === "Yes";
+      document.getElementById("said").value += box.name + ":" + b.textContent + ";";
+    });</script>`),
   otp: form("", "/send-code"),
   login: `<h1>Sign in to apply</h1><form method="post" action="/login">${field("Email", "email", "email")}${field("Password", "password", "password")}<button>Sign in</button></form>`,
   captcha: form(`<iframe src="/recaptcha" width="300" height="80"></iframe>`),
