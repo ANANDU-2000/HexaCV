@@ -11,8 +11,9 @@ const API = "https://production.cloudbrowser.ai/api/v1/Browser";
 
 export type Driver = (input: RunInput) => Promise<RunResult>;
 
-/** Something can fill forms: our own browser, or CloudBrowser with its key. */
-export const cloudReady = (settings: CloudSettings) => settings.enabled && (settings.provider === "own" || !!cloudKey());
+/** This person may use it, and something can fill forms: our own browser, or CloudBrowser with its key. */
+export const cloudReady = (settings: CloudSettings, admin = false) =>
+  settings.enabled && (admin || settings.who === "everyone") && (settings.provider === "own" || !!cloudKey());
 
 export const cloudKey = () => getConfigValue("CLOUDBROWSER_API_KEY").replace(/^\s*KEY\s*=/i, "").trim();
 

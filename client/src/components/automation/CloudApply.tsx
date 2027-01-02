@@ -123,7 +123,7 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
         <div className="mt-3">
           <p className="text-sm">
             {data.own
-              ? "Your CV and answers go to our browser on Google Cloud, and then to the employer. If it is down, CloudBrowser, a company in Spain, fills the form."
+              ? `Your CV and answers go to our browser on Google Cloud, and then to the employer.${data.backup ? " If it is down, CloudBrowser, a company in Spain, fills the form." : ""}`
               : "Your CV and answers go to CloudBrowser, a company in Spain that runs the browser, and then to the employer."}{" "}
             <Link href="/privacy" className="underline">
               Privacy

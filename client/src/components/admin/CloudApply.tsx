@@ -10,7 +10,7 @@ import { Block, muted, Stat, Stats } from "./parts";
 
 const NUMBERS = [
   ["ownMonthlyHours", "Our browser: hours a month (about 50 are free)"],
-  ["monthlyHours", "CloudBrowser: hours a month (plan has 250)"],
+  ["monthlyHours", "CloudBrowser: hours a month (0 = never used)"],
   ["dailyRuns", "Runs a day, everyone"],
   ["userDailyRuns", "Runs a day, one person"],
 ] as const;
@@ -53,6 +53,13 @@ export default function CloudApplyAdmin() {
             <Input type="number" min={0} className="mt-1 h-10" value={settings[key]} onChange={e => edit({ [key]: Number(e.target.value) })} />
           </label>
         ))}
+        <label className="text-xs font-medium text-muted-foreground">
+          Who can use it
+          <select className={`${selectClass} mt-1 h-10 w-full`} value={settings.who} onChange={e => edit({ who: e.target.value as CloudSettings["who"] })}>
+            <option value="admins">Admins only</option>
+            <option value="everyone">Everyone</option>
+          </select>
+        </label>
         <label className="text-xs font-medium text-muted-foreground">
           Which browser
           <select className={`${selectClass} mt-1 h-10 w-full`} value={settings.provider} onChange={e => edit({ provider: e.target.value as CloudSettings["provider"] })}>

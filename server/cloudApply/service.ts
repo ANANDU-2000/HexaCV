@@ -99,10 +99,12 @@ export async function allowance(userId: string, now = new Date()) {
   return { paid, left, reason };
 }
 
+const isAdmin = async (userId: string) => (await db.getUser(userId))?.role === "admin";
+
 export async function cloudState(userId: string, now = new Date()) {
-  const [settings, person, room] = await Promise.all([getCloudSettings(), getPerson(userId, now), allowance(userId, now)]);
-  const details = await getDetails(userId);
-  return { available: cloudReady(settings), own: settings.provider === "own", consented: !!person.consentAt, details, ...room };
+  const [settings, person, room, admin, details] = await Promise.all([getCloudSettings(), getPerson(userId, now), allowance(userId, now), isAdmin(userId), getDetails(userId)]);
+  const own = settings.provider === "own";
+  return { available: cloudReady(settings, admin), own, backup: own && !!cloudKey() && settings.monthlyHours > 0, consented: !!person.consentAt, details, ...room };
 }
 
 export async function consent(userId: string, now = new Date()) {
@@ -272,7 +274,7 @@ async function prepare(userId: string, applicationId: string, now: Date): Promis
  */
 export async function runCloudApply(userId: string, applicationId: string, submit: boolean, now = new Date(), drive: Driver = runInCloud, start: Start = enqueue) {
   const settings = await getCloudSettings();
-  if (!cloudReady(settings)) refuse("Cloud apply is off right now.");
+  if (!cloudReady(settings, await isAdmin(userId))) refuse("Cloud apply is off right now.");
   const before = await getCloudRecord(userId, applicationId, now);
   if (before?.status === "sent") refuse("You already sent this one.");
   if (before?.status === "sending") refuse("It is being sent now.");

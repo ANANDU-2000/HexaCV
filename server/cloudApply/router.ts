@@ -60,6 +60,7 @@ export const cloudApplyRouter = router({
     .input(
       z.object({
         enabled: z.boolean(),
+        who: z.enum(["admins", "everyone"]),
         provider: z.enum(["cloudbrowser", "own"]),
         ownMonthlyHours: z.number().int().min(0).max(250),
         monthlyHours: z.number().int().min(0).max(250),

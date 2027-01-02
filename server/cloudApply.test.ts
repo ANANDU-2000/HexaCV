@@ -57,6 +57,7 @@ beforeEach(async () => {
     jobDescriptionId: null,
   });
   await consent(USER, NOW);
+  await saveCloudSettings({ who: "everyone", provider: "cloudbrowser", monthlyHours: 225 });
 });
 
 describe("cloud apply", () => {

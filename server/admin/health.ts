@@ -132,12 +132,12 @@ export async function getHealth(): Promise<HealthCheck[]> {
       detail: `${searches} of ${settings.searchMonthlyLimit} JSearch requests used this month.`,
     },
     ...(credit === null ? [] : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
-    !cloudReady(cloud)
+    !cloudReady(cloud, true)
       ? { name: "Cloud apply", state: "ok", detail: "Off. Add the CloudBrowser key in Config & Keys, or use our own browser." }
       : {
           name: "Cloud apply",
           state: cloudMonth.seconds >= cloud.monthlyHours * 3600 * 0.8 || cloudMonth.ownSeconds >= cloud.ownMonthlyHours * 3600 * 0.8 ? "warn" : "ok",
-          detail: `${(cloudMonth.seconds / 3600).toFixed(1)} of ${cloud.monthlyHours} CloudBrowser hours and ${(cloudMonth.ownSeconds / 3600).toFixed(1)} of ${cloud.ownMonthlyHours} of our own used this month.${cloud.trialEndsAt ? ` Trial ends ${cloud.trialEndsAt}.` : ""}`,
+          detail: `${(cloudMonth.seconds / 3600).toFixed(1)} of ${cloud.monthlyHours} CloudBrowser hours and ${(cloudMonth.ownSeconds / 3600).toFixed(1)} of ${cloud.ownMonthlyHours} of our own used this month.${cloud.who === "admins" ? " Admins only." : ""}${cloud.trialEndsAt ? ` Trial ends ${cloud.trialEndsAt}.` : ""}`,
         },
     ageHours === null
       ? { name: "Job refresh", state: "fail", detail: "Jobs have never been loaded." }

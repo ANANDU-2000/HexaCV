@@ -57,11 +57,13 @@ export type CloudApplication = {
 
 export type CloudSettings = {
   enabled: boolean;
+  /** Who sees "Apply for me". */
+  who: "admins" | "everyone";
   /** "own": our browser on Google Cloud first, CloudBrowser when it can't open or its hours are used. */
   provider: "cloudbrowser" | "own";
   /** Hours our own browser may run in a month. About 50 are free. */
   ownMonthlyHours: number;
-  /** CloudBrowser hours everyone shares in a month. */
+  /** CloudBrowser hours everyone shares in a month. 0: it is never used. */
   monthlyHours: number;
   /** Browser runs everyone shares in a day. */
   dailyRuns: number;
@@ -73,9 +75,10 @@ export type CloudSettings = {
 
 export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
   enabled: true,
-  provider: "cloudbrowser",
+  who: "admins",
+  provider: "own",
   ownMonthlyHours: 45,
-  monthlyHours: 225,
+  monthlyHours: 0,
   dailyRuns: 250,
   userDailyRuns: 15,
   trialEndsAt: "",

@@ -7,7 +7,7 @@ import { createApplication, getApplication } from "./applications/store";
 import type { Driver, RunResult } from "./cloudApply/browser";
 import type { StartTask } from "./cloudApply/jobs";
 import { registerBrowserRuns } from "./cloudApply/routes";
-import { consent, forgetFilledForm, getCloudRecord, monthUsage, runCloudApply, saveCloudSettings, takeReport } from "./cloudApply/service";
+import { cloudState, consent, forgetFilledForm, getCloudRecord, monthUsage, runCloudApply, saveCloudSettings, takeReport } from "./cloudApply/service";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 
@@ -61,7 +61,7 @@ beforeEach(async () => {
   await getStore().set("jobs", ID, { id: ID, title: "React Developer", company: "Acme", location: "Kochi", applyUrl: "https://jobs.lever.co/acme/1", description: "React", status: "open" });
   app = await createApplication(USER, { resumeId: "cv1", jobId: ID });
   await consent(USER);
-  await saveCloudSettings({ provider: "own" });
+  await saveCloudSettings({ who: "everyone", provider: "own", monthlyHours: 225 });
 });
 
 describe("our own browser", () => {
@@ -184,6 +184,21 @@ describe("our own browser", () => {
     await runCloudApply(USER, app, false, new Date(), other, start);
     expect(other).toHaveBeenCalledOnce();
     expect(tasks).toEqual([]);
+  });
+
+  it("starts for admins only, and never uses CloudBrowser", async () => {
+    await getStore().delete("config", "cloudApply");
+    vi.stubEnv("CLOUDBROWSER_API_KEY", "test-key");
+    expect((await cloudState(USER)).available).toBe(false);
+    await expect(go(false)).rejects.toThrow("off right now");
+    expect(tasks).toEqual([]);
+
+    await db.setUserRole(USER, "admin");
+    expect(await cloudState(USER)).toMatchObject({ available: true, own: true, backup: false });
+    const down = async () => { throw new Error("queue is down"); };
+    await expect(runCloudApply(USER, app, false, new Date(), never, down)).rejects.toThrow("Nothing was sent");
+    expect(never).not.toHaveBeenCalled();
+    expect((await go(false))?.status).toBe("filling");
   });
 
   it("counts the time of a run that never reported", async () => {
