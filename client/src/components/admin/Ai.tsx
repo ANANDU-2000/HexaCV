@@ -119,7 +119,7 @@ function Period() {
           const failed = data.features.reduce((sum, f) => sum + f.failed, 0);
           const cost = data.features.reduce((sum, f) => sum + f.costUsd, 0);
           const per = data.applications;
-          const rupees = per.averageUsd * RUPEES;
+          const rupees = (per.averageUsd ?? 0) * RUPEES;
           // Days nothing ran still belong on the chart.
           const today = new Date().toISOString().slice(0, 10);
           const dates = Array.from({ length: days }, (_, i) => shiftDay(today, i + 1 - days));
@@ -135,6 +135,11 @@ function Period() {
           }
           return (
             <>
+              {data.unrecorded && (
+                <p role="alert" className={`text-sm ${muted}`}>
+                  Tracking is incomplete: some calls in this period weren't recorded (latest {data.unrecorded.lastAt.slice(0, 10)}). Totals may be low.
+                </p>
+              )}
               <MetricGrid>
                 <Metric label="AI spend (estimate)" value={usd(cost)} note={`About ₹${(cost * RUPEES).toFixed(2)}, at ₹${RUPEES} a dollar`} />
                 <Metric label="Calls" value={count(calls)} note={calls ? `${usd(cost / calls)} each on average` : undefined} />

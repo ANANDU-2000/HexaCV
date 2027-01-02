@@ -1,8 +1,9 @@
 /** Admin only. Every change to someone's account or money is written to the audit log. */
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { setAdminClaim } from "../_core/auth";
-import { adminProcedure, router } from "../_core/trpc";
+import { revokeSessions, setAdminClaim } from "../_core/auth";
+import { onceAtATime } from "../_core/singleFlight";
+import { adminProcedure, recentSignIn, router } from "../_core/trpc";
 import { getAllApiKeys, setAiPaused, testApiKey, upsertModelRoute, isAiPaused } from "../apiKeyManager";
 import {
   clearConfigValue,
@@ -72,8 +73,9 @@ export const adminRouter = router({
     .input(range)
     .query(({ input }) => productUse(new Date(input.from), new Date(input.to))),
 
-  userActivity: adminProcedure.input(z.object({ userId })).query(async ({ input }) => {
+  userActivity: adminProcedure.input(z.object({ userId })).query(async ({ input, ctx }) => {
     await existingUser(input.userId);
+    await writeAudit({ actorId: ctx.user.id, action: "user.view", targetId: input.userId });
     return userActivity(input.userId);
   }),
 
@@ -85,6 +87,7 @@ export const adminRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Remove their admin role first." });
       }
       await db.setUserSuspended(user.id, input.suspended);
+      if (input.suspended) await revokeSessions(user.id);
       await writeAudit({
         actorId: ctx.user.id,
         action: input.suspended ? "user.suspend" : "user.reactivate",
@@ -95,16 +98,23 @@ export const adminRouter = router({
     }),
 
   setUserRole: adminProcedure
+    .use(recentSignIn)
     .input(z.object({ userId, role: z.enum(["user", "admin"]), reason }))
     .mutation(async ({ input, ctx }) => {
       const user = await existingUser(input.userId);
-      if (user.role === "admin" && input.role === "user" && (await db.countAdmins()) <= 1) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot demote the only remaining admin" });
-      }
-      await setAdminClaim(user.id, input.role === "admin");
-      const result = await db.setUserRole(user.id, input.role);
-      await writeAudit({ actorId: ctx.user.id, action: `user.role.${input.role}`, targetId: user.id, reason: input.reason });
-      return result;
+      return onceAtATime(["admin-roles"], async () => {
+        const active = user.role === "admin" && !user.suspended;
+        if (active && input.role === "user" && (await db.countAdmins()) <= 1) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot demote the only remaining admin" });
+        }
+        // Written first, so a change that half happens is still on record.
+        await writeAudit({ actorId: ctx.user.id, action: "user.role.request", targetId: user.id, reason: input.reason });
+        await setAdminClaim(user.id, input.role === "admin");
+        const result = await db.setUserRole(user.id, input.role);
+        await revokeSessions(user.id);
+        await writeAudit({ actorId: ctx.user.id, action: `user.role.${input.role}`, targetId: user.id, reason: input.reason });
+        return result;
+      });
     }),
 
   /** A pass given or ended by hand. Paid passes go through Razorpay. */
@@ -151,8 +161,10 @@ export const adminRouter = router({
     .query(({ input }) => searchPayments(input)),
 
   refundPayment: adminProcedure
+    .use(recentSignIn)
     .input(z.object({ paymentOrderId: z.string().min(1).max(64), reason }))
     .mutation(async ({ input, ctx }) => {
+      await writeAudit({ actorId: ctx.user.id, action: "payment.refund.request", targetId: input.paymentOrderId, reason: input.reason });
       let result;
       try {
         result = await adminRefundPaymentOrder({
@@ -294,6 +306,7 @@ export const adminRouter = router({
   }),
 
   setConfigValue: adminProcedure
+    .use(recentSignIn)
     .input(z.object({ keyName: z.string().min(1).max(64), value: z.string().max(8192) }))
     .mutation(async ({ input, ctx }) => {
       const schema = getRuntimeConfigSchema(input.keyName);
@@ -314,6 +327,7 @@ export const adminRouter = router({
     }),
 
   clearConfigValue: adminProcedure
+    .use(recentSignIn)
     .input(z.object({ keyName: z.string().min(1).max(64) }))
     .mutation(async ({ input, ctx }) => {
       const schema = getRuntimeConfigSchema(input.keyName);
@@ -330,9 +344,11 @@ export const adminRouter = router({
 
   testKey: adminProcedure
     .input(z.object({ keyName: z.string().max(64) }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       await loadRuntimeConfig();
-      return testApiKey(input.keyName);
+      const result = await testApiKey(input.keyName);
+      await writeAudit({ actorId: ctx.user.id, action: "config.key.test", targetId: input.keyName.slice(0, 64), reason: result.success ? "Passed" : "Failed" });
+      return result;
     }),
 
   dbStatus: adminProcedure.query(() => getDbBackendInfo()),

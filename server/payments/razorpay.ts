@@ -385,7 +385,7 @@ export async function adminRefundPaymentOrder(params: {
         headers: {
           Authorization: `Basic ${auth}`,
           "Content-Type": "application/json",
-          "X-Razorpay-Idempotency": `refund_${order.id}`,
+          "X-Refund-Idempotency": `refund_${order.id}`,
         },
         body: JSON.stringify({
           amount: order.amountPaise,

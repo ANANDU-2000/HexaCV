@@ -2,12 +2,14 @@ import type { CreateExpressContextOptions } from "@trpc/server/adapters/express"
 import { loadAiPause } from "../apiKeyManager";
 import * as db from "../db";
 import type { User } from "../db";
-import { authenticateRequest } from "./auth";
+import { authenticateRequest, type Session } from "./auth";
 
 export type TrpcContext = {
   req: CreateExpressContextOptions["req"];
   res: CreateExpressContextOptions["res"];
   user: User | null;
+  /** Present with a user from a real request. Sensitive routes refuse without it. */
+  session?: Session;
 };
 
 const GUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -35,9 +37,15 @@ export async function createContext(
   opts: CreateExpressContextOptions
 ): Promise<TrpcContext> {
   let user: User | null = null;
+  let session: Session | undefined;
 
   try {
-    user = await authenticateRequest(opts.req);
+    const signedIn = await authenticateRequest(opts.req);
+    if (signedIn) {
+      const { session: own, ...rest } = signedIn;
+      user = rest;
+      session = own;
+    }
   } catch (error) {
     // A valid token with an unreachable database lands here; keep it visible.
     console.error("[Context] Could not load the signed-in user:", error);
@@ -46,5 +54,5 @@ export async function createContext(
   if (!user) trackGuest(opts.req);
   await loadAiPause().catch(error => console.warn("[Context] Could not read the AI switch:", error));
 
-  return { req: opts.req, res: opts.res, user };
+  return { req: opts.req, res: opts.res, user, session };
 }

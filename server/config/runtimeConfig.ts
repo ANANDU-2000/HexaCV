@@ -111,7 +111,7 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     keyName: "AI_DAILY_SPEND_CEILING_USD",
     label: "Daily Global Spend Ceiling (USD)",
     category: "AI & LLM",
-    description: "When daily AI spend hits this cap, premium models are automatically blocked.",
+    description: "At this spend premium models are blocked; at twice this spend all AI calls stop for the day.",
     isSecret: false,
     inputType: "number",
     defaultValue: "5",
@@ -124,6 +124,15 @@ export const CONFIG_SCHEMA: ConfigFieldSchema[] = [
     isSecret: false,
     inputType: "number",
     defaultValue: "3",
+  },
+  {
+    keyName: "AI_QUOTA_GUEST_TOTAL",
+    label: "All Guests Daily AI Quota",
+    category: "AI & LLM",
+    description: "Max AI calls per day for all signed-out guests together.",
+    isSecret: false,
+    inputType: "number",
+    defaultValue: "500",
   },
   {
     keyName: "AI_QUOTA_FREE",
@@ -463,6 +472,22 @@ export async function loadRuntimeConfig(force = false): Promise<void> {
 }
 
 /**
+ * The model key goes wherever this address points, so the admin panel can only
+ * name the provider. Another host takes a server environment variable.
+ */
+function savedValueAllowed(keyName: string, value: string): boolean {
+  if (keyName !== "OPENROUTER_API_URL" || !value.trim()) return true;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol === "https:" && url.hostname === "openrouter.ai") return true;
+  return process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
+/**
  * Synchronous read of the effective value for any schema key.
  * Priority: Firestore override → process.env → schema default → "".
  */
@@ -476,7 +501,7 @@ export function getConfigValue(keyName: string): string {
     if (typeof dbVal === "string" && dbVal.trim().length > 0) return dbVal.trim();
   } else {
     const dbEntry = cachedRuntime[keyName];
-    if (dbEntry && typeof dbEntry.value === "string") return dbEntry.value.trim();
+    if (dbEntry && typeof dbEntry.value === "string" && savedValueAllowed(keyName, dbEntry.value)) return dbEntry.value.trim();
   }
 
   const envVal = (process.env[keyName] ?? "").trim();
@@ -596,6 +621,9 @@ export async function setConfigValue(
       const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
       if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && local)) {
         throw new Error(`${field.label} must use https. Of http or https, plain http works only for this computer.`);
+      }
+      if (!savedValueAllowed(keyName, trimmed)) {
+        throw new Error(`${field.label} can only be openrouter.ai here. Set another host in the server environment.`);
       }
     }
     const existing = (await store.get<RuntimeDoc>("config", "runtime"))?.entries ?? {};

@@ -15,20 +15,54 @@ async function verify(token: string): Promise<DecodedIdToken | null> {
   }
 }
 
-export async function authenticateRequest(req: Request): Promise<User | null> {
+/** What the verified token says about this sign-in, beyond who it is. */
+export type Session = {
+  /** When the person last proved who they are, in seconds. */
+  authTime: number;
+  emailVerified: boolean;
+  /** False once the session was revoked or the account disabled. Asks Firebase. */
+  isLive: () => Promise<boolean>;
+};
+
+function sessionFor(token: string, decoded: DecodedIdToken): Session {
+  let live: Promise<boolean> | null = null;
+  return {
+    authTime: decoded.auth_time,
+    emailVerified: decoded.email_verified === true,
+    isLive: () =>
+      (live ??= getAuth(getFirebaseApp())
+        .verifyIdToken(token, true)
+        .then(() => true, () => false)),
+  };
+}
+
+export async function authenticateRequest(req: Request): Promise<(User & { session?: Session }) | null> {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) return null;
 
-  const decoded = await verify(header.slice("Bearer ".length).trim());
+  const token = header.slice("Bearer ".length).trim();
+  const decoded = await verify(token);
   if (!decoded) return null;
 
-  return syncUser({
+  const user = await syncUser({
     id: decoded.uid,
     email: decoded.email ?? null,
     name: (decoded.name as string | undefined) ?? null,
     loginMethod: decoded.firebase?.sign_in_provider ?? null,
     adminClaim: decoded.role === "admin",
+    emailVerified: decoded.email_verified === true,
   });
+  return user && { ...user, session: sessionFor(token, decoded) };
+}
+
+/** Signs the person out everywhere. Their next request must sign in again. */
+export async function revokeSessions(uid: string): Promise<void> {
+  try {
+    await getAuth(getFirebaseApp()).revokeRefreshTokens(uid);
+  } catch (error) {
+    // The change that asked for this still stands: every request re-reads the account.
+    console.warn("[auth] could not end sessions:", (error as Error).message);
+  }
 }
 
 /** Removes the sign-in itself. Already gone counts as done. */

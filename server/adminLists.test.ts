@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./_core/auth", () => ({ setAdminClaim: vi.fn(async () => {}), deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
+vi.mock("./_core/auth", () => ({ setAdminClaim: vi.fn(async () => {}), revokeSessions: vi.fn(), deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
 
 import { dayRange, istDay, shiftDay } from "@shared/adminMetrics";
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import { setAiPaused } from "./apiKeyManager";
 import * as db from "./db";
 import { clearIndexCache, writeIndex, type IndexEntry } from "./jobs/jobIndex";
@@ -13,7 +14,7 @@ import { getStore, resetStoreForTests } from "./store";
 const signUp = async (id: string, adminClaim = false) =>
   (await db.syncUser({ id, email: `${id}@example.test`, name: id, loginMethod: "password", adminClaim }))!;
 const adminFor = (user: db.User | null) =>
-  appRouter.createCaller({ user, req: { headers: {} }, res: {} } as unknown as TrpcContext).admin;
+  appRouter.createCaller({ user, session: freshSession(), req: { headers: {} }, res: {} } as unknown as TrpcContext).admin;
 const day = (ago: number) => shiftDay(istDay(new Date()), -ago);
 /** Midday in India, that many days ago. */
 const at = (ago: number) => new Date(Date.parse(dayRange(day(ago), day(ago)).from) + 12 * 3_600_000);

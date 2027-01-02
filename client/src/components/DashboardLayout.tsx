@@ -14,6 +14,7 @@ import { Link, useLocation } from "wouter";
 import { SECTION_LABEL, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
+import { EmailCheckBanner } from './EmailCheckBanner';
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { showOwnAccount } from "@/lib/adminHome";
@@ -94,7 +95,10 @@ function Frame({ children }: { children: React.ReactNode }) {
       )}
       <main className={onHome ? "flex-1 px-3 pb-[4.75rem] md:px-6 md:pb-24 md:pt-2" : "flex-1 px-4 pt-5 pb-28 lg:px-8 lg:pt-6"}>
         {/* Balanced fluid container up to 1280px so desktop workspaces fill the screen cleanly. */}
-        <div className="mx-auto w-full max-w-[1280px]">{children}</div>
+        <div className="mx-auto w-full max-w-[1280px]">
+          <EmailCheckBanner />
+          {children}
+        </div>
       </main>
       <BottomNav />
     </div>
