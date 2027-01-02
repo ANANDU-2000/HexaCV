@@ -1,5 +1,5 @@
 const KEY = "hexacvProfile";
-const DEFAULT_APP_URL = "https://hexacv.online";
+const DEFAULT_APP_URL = "https://www.hexacv.online";
 const FIELDS = ["fullName", "email", "phone", "city", "yearsExperience", "expectedCtc", "noticePeriod", "currentRole", "linkedin", "portfolio", "resumeName", "coverLetter", "appUrl"];
 /** The ones most forms ask for. */
 const CORE = [["fullName", "name"], ["email", "email"], ["phone", "phone"], ["city", "city"], ["currentRole", "role"], ["yearsExperience", "experience"], ["linkedin", "LinkedIn"]];
@@ -18,7 +18,10 @@ let tab = null;
 /** 1 or 2 while setting up for the first time; 0 when editing everything at once. */
 let step = 1;
 
-const fillable = () => /^https?:/i.test(tab?.url || "");
+/** Accounts get blocked there for automated filling. */
+const PORTALS = /(^|\.)(linkedin\.com|naukri\.com|indeed\.(com|co\.in)|foundit\.in|shine\.com|glassdoor\.(com|co\.in)|internshala\.com|jooble\.org|adzuna\.(in|com))$/i;
+const onSite = () => /^https?:/i.test(tab?.url || "");
+const fillable = () => onSite() && !PORTALS.test(new URL(tab.url).hostname);
 
 function appBase() {
   try {
@@ -40,11 +43,12 @@ function showHome() {
   $("home").hidden = false;
   $("openApp").href = `${appBase()}/dashboard`;
 
-  const host = fillable() ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
+  const host = onSite() ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
   $("siteTile").textContent = host ? host[0].toUpperCase() : "–";
   $("siteName").textContent = host || "Not a web page";
   $("siteTitle").textContent = host ? tab.title || "" : "Open a job application to fill it.";
-  $("fillBtn").disabled = !host;
+  $("fillBtn").disabled = !fillable();
+  if (host && !fillable()) setStatus("HexaCV doesn't fill forms here, to keep your account safe.");
   $("saveJobBtn").disabled = !host;
 
   const missing = CORE.filter(([name]) => !profile[name]).map(([, label]) => label);

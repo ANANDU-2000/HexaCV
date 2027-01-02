@@ -14,7 +14,7 @@ const jobs = n => `${n} ${n === 1 ? "job" : "jobs"}`;
     return;
   }
   $("title").textContent = `${jobs(state.count)} ready.`;
-  $("note").textContent = "Chrome asks once if HexaCV may work on company pages.";
+  $("note").textContent = "Your browser asks once if HexaCV may work on company pages.";
   $("points").hidden = false;
   $("go").hidden = false;
   $("go").addEventListener("click", async () => {

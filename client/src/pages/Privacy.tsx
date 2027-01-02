@@ -50,6 +50,28 @@ const SECTIONS: LegalSection[] = [
     ),
   },
   {
+    id: "extension",
+    title: "The browser extension",
+    body: (
+      <>
+        <p>
+          If you add the HexaCV extension to Chrome or Edge, it works only when you press Start or Fill this form. It reads the questions
+          on that job's form and fills them from your saved details and CV. It never presses Submit, and never fills passwords, one-time
+          codes, card or ID numbers.
+        </p>
+        <p>
+          Your job list and CV stay in the browser's memory until it closes. Details you type in the extension stay in your browser.
+          When you say a job is submitted, we save that to your account with the answers that can be used again. Answers to questions on
+          private subjects such as health, gender or religion are left out. We don't keep a record of the other sites you visit.
+        </p>
+        <p>
+          HexaCV's use of information received through the extension complies with the Chrome Web Store User Data Policy, including the
+          Limited Use requirements. We don't sell it or use it for advertising.
+        </p>
+      </>
+    ),
+  },
+  {
     title: "What we use it for",
     body: (
       <p>
@@ -139,7 +161,7 @@ export default function Privacy() {
   return (
     <LegalPageShell title="Privacy Policy" contents>
       <LegalSections
-        updated="1 January 2027"
+        updated="2 January 2027"
         intro={<p>HexaCV is run by HexaStack Solutions in India. This page says what we hold about you and what you can do about it.</p>}
         sections={SECTIONS}
       />
