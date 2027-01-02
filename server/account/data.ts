@@ -26,6 +26,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
   ["jobPicks", row => row.id as string],
   ["cloudApplications", row => row.id as string],
   ["cloudShots", row => row.id as string],
+  ["cloudJobs", row => row.id as string],
   ["savedJobs", (row, userId) => `${userId}_${row.jobId}`],
   ["jobDescriptions", row => row.id as string],
   ["supportTickets", row => row.id as string],

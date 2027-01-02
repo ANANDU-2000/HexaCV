@@ -3,7 +3,7 @@ import { jobDomain } from "@shared/brand";
 import { formUrl } from "@shared/cloudApply";
 import { companyId, LINK_ONLY, REGIONS, type ApplyWay, type CompanyRow, type Region } from "@shared/companies";
 import { isSearchSource, STATE_CITIES } from "@shared/jobs";
-import { cloudKey } from "../cloudApply/browser";
+import { cloudReady } from "../cloudApply/browser";
 import { getCloudSettings } from "../cloudApply/service";
 import { readIndex, type IndexEntry } from "./jobIndex";
 
@@ -53,7 +53,7 @@ let cache: { key: string; rows: CompanyRow[] } | null = null;
 
 export async function listCompanies() {
   const [index, settings] = await Promise.all([readIndex(), getCloudSettings()]);
-  const filling = settings.enabled && !!cloudKey();
+  const filling = cloudReady(settings);
   const key = `${index.builtAt} ${index.entries.length} ${filling}`;
   if (cache?.key !== key) cache = { key, rows: companiesOf(index.entries, filling) };
   const held = new Set(cache.rows.map(row => companyId(row.name)));

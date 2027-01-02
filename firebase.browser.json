@@ -1,0 +1,13 @@
+{
+  "functions": [
+    {
+      "codebase": "browser",
+      "source": "browser-dist",
+      "runtime": "nodejs22",
+      "predeploy": [
+        "node scripts/build-browser.mjs",
+        "npm --prefix \"$RESOURCE_DIR\" install --omit=dev --ignore-scripts --no-audit --no-fund"
+      ]
+    }
+  ]
+}

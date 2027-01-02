@@ -38,6 +38,17 @@ curl.exe https://asia-south1-hexacv.cloudfunctions.net/api/api/health
 
 4. Merge to `main` (this starts the Vercel build), only after step 3 answers `{"ok":true}`. `vercel.json` sends `/api` to the function.
 
+## Our own browser (fills employers' forms)
+
+Deployed apart from the server, and off until an admin picks "Ours first" under Auto Apply.
+
+1. Once: create the identity `hexa-browser` in the Google project, with no roles.
+2. Deploy the server first. It gives out the jobs.
+3. `firebase deploy --config firebase.browser.json --only functions --project hexacv`
+4. Check it opens Chrome on Google Cloud, with one fill and no send, before picking "Ours first".
+
+Practice forms: `npx vitest run server/practiceForms.test.ts`. Live forms, never submitted: `npx tsx scripts/own-browser-test.mts`.
+
 ## Verify after deploy
 
 - [ ] `https://www.hexacv.online/api/health` answers 200.

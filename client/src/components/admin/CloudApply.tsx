@@ -5,10 +5,12 @@ import { Input } from "@/shared/ui/input";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { CloudSettings } from "@shared/cloudApply";
+import { selectClass } from "@/components/jobs/parts";
 import { Block, muted, Stat, Stats } from "./parts";
 
 const NUMBERS = [
-  ["monthlyHours", "Browser hours a month (plan has 250)"],
+  ["ownMonthlyHours", "Our browser: hours a month (about 50 are free)"],
+  ["monthlyHours", "CloudBrowser: hours a month (plan has 250)"],
   ["dailyRuns", "Runs a day, everyone"],
   ["userDailyRuns", "Runs a day, one person"],
 ] as const;
@@ -32,9 +34,14 @@ export default function CloudApplyAdmin() {
 
   return (
     <Block title="Cloud apply">
-      {!keySet && <p className={muted}>Off until the CloudBrowser key is saved in Config & Keys.</p>}
+      {!keySet && (
+        <p className={muted}>
+          {settings.provider === "own" ? "No backup: the CloudBrowser key is not saved in Config & Keys." : "Off until the CloudBrowser key is saved in Config & Keys."}
+        </p>
+      )}
       <Stats>
-        <Stat label="Browser hours this month" value={`${month.hours.toFixed(1)} of ${settings.monthlyHours}`} />
+        <Stat label="Our browser, hours this month" value={`${month.ownHours.toFixed(1)} of ${settings.ownMonthlyHours}`} />
+        <Stat label="CloudBrowser, hours this month" value={`${month.hours.toFixed(1)} of ${settings.monthlyHours}`} />
         <Stat label="Sent" value={month.sent} note={`${query.data.users} people have tried it`} />
         <Stat label="Handed to the person" value={month.handover} />
         <Stat label="Failed runs" value={`${month.failed} of ${month.runs}`} />
@@ -46,6 +53,13 @@ export default function CloudApplyAdmin() {
             <Input type="number" min={0} className="mt-1 h-10" value={settings[key]} onChange={e => edit({ [key]: Number(e.target.value) })} />
           </label>
         ))}
+        <label className="text-xs font-medium text-muted-foreground">
+          Which browser
+          <select className={`${selectClass} mt-1 h-10 w-full`} value={settings.provider} onChange={e => edit({ provider: e.target.value as CloudSettings["provider"] })}>
+            <option value="cloudbrowser">CloudBrowser only</option>
+            <option value="own">Ours first, CloudBrowser as backup</option>
+          </select>
+        </label>
         <label className="text-xs font-medium text-muted-foreground">
           Trial ends
           <Input type="date" className="mt-1 h-10" value={settings.trialEndsAt} onChange={e => edit({ trialEndsAt: e.target.value })} />
