@@ -105,8 +105,8 @@ export const SEO_PAGES: SeoPage[] = [
           "Add your CV and say which job, city and experience level you want.",
           "Connect Gmail. HexaCV can send from it, but cannot read your inbox.",
           "Set your sending hours and a daily limit.",
-          "Test it first. Test emails come to you, not to an employer.",
-          "Turn the test off when you're happy. After that it runs without the app open.",
+          "Say yes once. From then on it sends to employers, even with the app closed.",
+          "Not sure yet? Test it first. Test emails come to you, not to an employer.",
         ],
       },
       {

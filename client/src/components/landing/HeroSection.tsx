@@ -18,9 +18,9 @@ export default function HeroSection() {
             </h1>
             <p className="mt-3 max-w-[34rem] text-[17px] leading-snug lg:mt-5 lg:text-[19px] lg:leading-[1.5]">
               <strong className="font-bold">Hexa is your AI job agent.</strong> It
-              finds jobs in India that fit you, writes a new CV for each one,
-              and <strong className="font-bold">auto applies</strong> by email
-              from your own Gmail.
+              finds jobs in India that fit you, matches your CV to each one, and{" "}
+              <strong className="font-bold">applies by email</strong> from your
+              own Gmail. You say yes once.
             </p>
             <div className="mt-4 flex items-center gap-x-4 sm:gap-x-5 lg:mt-7">
               <SunLink href="/onboarding">Start free</SunLink>
@@ -36,7 +36,7 @@ export default function HeroSection() {
         <details className="mt-3 text-sm lg:mt-4">
           <summary className="w-fit cursor-pointer rounded outline-none focus-visible:ring-4 focus-visible:ring-sun">
             The real app, with example data. Interviews are not guaranteed.{" "}
-            <span className="underline underline-offset-4">Read the words</span>
+            <span className="underline underline-offset-4">Read what the video says</span>
           </summary>
           <p className="mt-2 max-w-[75ch] text-[15px] leading-relaxed">{SPOKEN}</p>
         </details>

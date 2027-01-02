@@ -4,10 +4,10 @@ import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const CHAPTERS = [
-  { at: 0, end: 14.8, title: "200 jobs, no reply", text: "The same CV everywhere gets lost." },
-  { at: 14.8, end: 22.8, title: "Give your CV to Hexa", text: "It picks the jobs that fit you." },
-  { at: 22.8, end: 26.8, title: "It writes for each job", text: "A new CV and email, only from your facts." },
-  { at: 26.8, end: 39.4, title: "It sends, you prepare", text: "At your hours, or when you press Send." },
+  { at: 0, end: 14.8, title: "Many jobs, no reply", text: "One CV sent everywhere gets lost." },
+  { at: 14.8, end: 22.8, title: "Give Hexa your CV", text: "It finds the jobs that fit you." },
+  { at: 22.8, end: 26.8, title: "It writes for each job", text: "Your CV and an email, only true facts." },
+  { at: 26.8, end: 39.4, title: "It applies for you", text: "You get ready for the interview." },
 ];
 
 /** What the voice says, for people who read instead of listen. Same words as scripts/video/script.json. */

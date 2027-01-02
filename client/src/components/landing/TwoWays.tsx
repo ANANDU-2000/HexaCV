@@ -57,18 +57,18 @@ export default function TwoWays() {
             The post gives an email address. HexaCV writes your CV and email and sends them, while you do something else.
           </Way>
           <Way
-            tag="Planned, not ready"
+            tag="Coming next"
             title="Form apply"
             className="bg-night text-white"
             art={<FormArt />}
             points={[
               ["You press submit", "It fills the form. You check it and send."],
-              ["In your own Chrome", "It never logs in to your Naukri or LinkedIn."],
+              ["In your own browser", "It never logs in to your Naukri or LinkedIn."],
               ["Until then", "HexaCV gets the CV ready. You fill the form."],
               ["All in one list", "Track both kinds together."],
             ]}
           >
-            The job has a website form. A Chrome extension will fill it from your CV, so you stop typing the same things.
+            The job has a website form. A browser extension will fill it from your CV, so you stop typing the same things.
           </Way>
         </div>
       </div>
