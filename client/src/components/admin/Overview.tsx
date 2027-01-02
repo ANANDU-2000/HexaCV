@@ -9,7 +9,7 @@ import { Funnel } from "./charts/Funnel";
 import { actionName, COLORS } from "./features";
 import { tabLink, type AdminTab } from "./tabs";
 import { useRange } from "./ui/address";
-import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { Mail, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { RangePicker } from "./ui/filters";
 import { count, money, planName, plural, usd, usdAxis, when } from "./ui/format";
 import { Empty, Loaded } from "./ui/states";
@@ -22,7 +22,7 @@ export default function Overview() {
     <>
       <RangePicker />
       {"from" in range && <Numbers range={range} />}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 min-[2400px]:grid-cols-4">
         <HealthFeed />
         <Tickets />
         <NewUsers />
@@ -34,7 +34,7 @@ export default function Overview() {
 }
 
 const More = ({ tab, params, children }: { tab: AdminTab; params?: Record<string, string>; children: ReactNode }) => (
-  <Link href={tabLink(tab, params)} className="inline-flex min-h-7 shrink-0 items-center rounded-md text-[13px] font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+  <Link href={tabLink(tab, params)} className="inline-flex min-h-7 shrink-0 items-center rounded-md text-[13px] font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end">
     {children}
   </Link>
 );
@@ -62,7 +62,7 @@ function Numbers({ range }: { range: Range }) {
               <Metric icon={Sparkles} label="AI spend (estimate)" value={usd(ai.spendUsd)} hint="Estimated from token prices. Each day is a UTC day." earlier={{ current: ai.spendUsd, previous: previous.ai?.spendUsd ?? null, period, format: usd }} />
               <Metric icon={Bot} label="AI requests" value={count(ai.calls)} hint="Calls to AI models. Each day is a UTC day." earlier={{ current: ai.calls, previous: previous.ai?.calls ?? null, period, format: count }} />
             </MetricGrid>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 lg:grid-cols-2 min-[1800px]:grid-cols-3">
               <Panel title="Registrations" about="New accounts each day." action={<More tab="analytics" params={dates}>Analytics</More>}>
                 <Chart label="New accounts each day" days={days} whole format={count} empty="No new accounts in these dates."
                   series={[{ key: "new", label: "New accounts", color: COLORS[0], values: series.map(d => d.newUsers) }]}
@@ -111,8 +111,8 @@ function Feed({ rows }: { rows: { id: string; to: string; title: ReactNode; sub:
         <li key={row.id}>
           <Link href={row.to} className="flex items-center justify-between gap-3 px-4 py-2.5 no-underline outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-foreground">{row.title}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">{row.sub}</span>
+              <span className="line-clamp-2 text-sm font-medium text-foreground [overflow-wrap:anywhere]">{row.title}</span>
+              <span className="line-clamp-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{row.sub}</span>
             </span>
             <span className="shrink-0 text-right">{row.side}</span>
           </Link>
@@ -160,7 +160,7 @@ function NewUsers() {
     <Panel flush title="Newest users" action={<More tab="users">All users</More>}>
       <Loaded query={query}>
         {users.length ? (
-          <Feed rows={users.map(user => ({ id: user.id, to: tabLink("users", { user: user.id }), title: user.name || "No name", sub: user.email ?? user.id, side: <span className="text-xs text-muted-foreground">{planName(user.plan)}<br />{when(user.createdAt)}</span> }))} />
+          <Feed rows={users.map(user => ({ id: user.id, to: tabLink("users", { user: user.id }), title: user.name || "No name", sub: <Mail>{user.email ?? user.id}</Mail>, side: <span className="text-xs text-muted-foreground">{planName(user.plan)}<br />{when(user.createdAt)}</span> }))} />
         ) : (
           <Empty title="No accounts yet" />
         )}

@@ -6,7 +6,7 @@ import { Funnel } from "./charts/Funnel";
 import { COLORS } from "./features";
 import { tabLink } from "./tabs";
 import { useRange } from "./ui/address";
-import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { loneLink, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { RangePicker } from "./ui/filters";
 import { count, money, planName, plural } from "./ui/format";
 import { Empty, Failed, Loaded } from "./ui/states";
@@ -69,7 +69,7 @@ function Visitors({ range }: { range: Range }) {
   const query = trpc.admin.googleReporting.useQuery({ days: days ?? 28 }, { enabled: days !== null });
   const ga = query.data?.ga4;
   return (
-    <Panel title="Website visitors" about="From Google Analytics. Only people who accepted cookies are counted, so don't compare these with accounts." action={<Link href={tabLink("seo")} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">Marketing &amp; SEO</Link>}>
+    <Panel title="Website visitors" about="From Google Analytics. Only people who accepted cookies are counted, so don't compare these with accounts." action={<Link href={tabLink("seo")} className={loneLink}>Marketing &amp; SEO</Link>}>
       {days === null ? (
         <p className={muted}>Shown for 7, 28 or 90 days.</p>
       ) : (

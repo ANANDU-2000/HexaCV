@@ -13,7 +13,7 @@ import CloudApply from "./CloudApply";
 import { tabLink } from "./tabs";
 import { useAddress } from "./ui/address";
 import { Ask } from "./ui/Ask";
-import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { loneLink, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { DataTable } from "./ui/DataTable";
 import { Segments } from "./ui/filters";
 import { count, plural, when } from "./ui/format";
@@ -97,7 +97,7 @@ function Items({ title, about, rows, empty }: { title: string; about?: string; r
             { head: "Job", cell: row => <><span className="block font-medium">{row.title ?? row.company}</span>{row.title && <span className="block text-[13px] text-muted-foreground">{row.company}</span>}</> },
             { head: "State", cell: row => <><span className="block first-letter:uppercase">{row.status}</span>{row.note && <span className="block text-[13px] text-muted-foreground">{row.note}</span>}</> },
             { head: "When", keep: true, cell: row => when(row.at) },
-            { head: "Person", keep: true, cell: row => <Link href={tabLink("users", { user: row.userId })} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">Open account</Link> },
+            { head: "Person", keep: true, cell: row => <Link href={tabLink("users", { user: row.userId })} className={loneLink}>Open account</Link> },
           ]}
         />
       ) : (

@@ -12,7 +12,7 @@ import { actionName } from "./features";
 import { tabLink } from "./tabs";
 import { useAddress } from "./ui/address";
 import { Ask } from "./ui/Ask";
-import { Facts, muted, Panel } from "./ui/cards";
+import { Facts, loneLink, Mail, muted, Panel, touchMenu } from "./ui/cards";
 import { DataTable, Pager, RowLink } from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
 import { Choice, DateBox, FilterBar, SearchBox, type Applied } from "./ui/filters";
@@ -113,8 +113,10 @@ export default function Users() {
             <Choice label="Status" any="Any status" value={status ?? ""} options={STATUSES} onChange={value => set({ status: value })} />
             <Choice label="Role" any="Any role" value={roleIs ?? ""} options={ROLES} onChange={value => set({ role: value })} />
             <Choice label="Plan" any="Any plan" value={plan ?? ""} options={PLAN_OPTIONS} onChange={value => set({ plan: value })} />
-            <DateBox label="Registered from" value={from} max={to || istDay(new Date())} onChange={value => set({ from: value })} />
-            <DateBox label="to" value={to} min={from} max={istDay(new Date())} onChange={value => set({ to: value })} />
+            <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:gap-3">
+              <DateBox label="Registered from" value={from} max={to || istDay(new Date())} onChange={value => set({ from: value })} />
+              <DateBox label="to" value={to} min={from} max={istDay(new Date())} onChange={value => set({ to: value })} />
+            </div>
           </>
         }
       />
@@ -137,7 +139,7 @@ export default function Users() {
                         onClick={() => set({ user: user.id })}
                         lead={<Avatar className="size-8 shrink-0"><AvatarFallback className="bg-muted text-xs font-semibold">{nameOf(user).charAt(0).toUpperCase()}</AvatarFallback></Avatar>}
                         title={user.name || "No name"}
-                        sub={user.email ?? user.id}
+                        sub={<Mail>{user.email ?? user.id}</Mail>}
                       />
                     ),
                   },
@@ -146,17 +148,18 @@ export default function Users() {
                   { head: "CVs", wideOnly: true, number: true, cell: user => count(user.resumes) },
                   { head: "Applications", wideOnly: true, number: true, cell: user => count(user.applications) },
                   { head: "Status", keep: true, cell: user => <Status of={user.suspended ? "suspended" : "active"} /> },
-                  { head: "Registered", sort: "createdAt", cell: user => <span className="lg:whitespace-nowrap">{onDay(user.createdAt)}</span> },
-                  { head: "Last sign-in", wideOnly: true, sort: "lastSignedIn", cell: user => <span className="lg:whitespace-nowrap">{onDay(user.lastSignedIn)}</span> },
+                  { head: "Registered", sort: "createdAt", cell: user => <span className="@2xl:whitespace-nowrap">{onDay(user.createdAt)}</span> },
+                  { head: "Last sign-in", wideOnly: true, sort: "lastSignedIn", cell: user => <span className="@2xl:whitespace-nowrap">{onDay(user.lastSignedIn)}</span> },
                   {
                     head: "Actions",
                     hideHead: true,
+                    corner: true,
                     cell: user => (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${nameOf(user)}`}><Ellipsis aria-hidden /></Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent align="end" className={touchMenu}>
                           <DropdownMenuItem onClick={() => set({ user: user.id })}>View details</DropdownMenuItem>
                           {changesFor(user, me?.id).map(change => (
                             <DropdownMenuItem key={change} className={CHANGES[change].destructive ? "text-destructive focus:text-destructive" : ""} onClick={() => ask(change, user)}>
@@ -218,7 +221,7 @@ function UserDrawer({ id, me, onClose, onAsk }: { id: string; me?: string; onClo
       <Loaded query={query}>
         {data && person && profile && (
           <Tabs defaultValue="account" className="gap-4">
-            <TabsList aria-label="Account details">
+            <TabsList aria-label="Account details" className="pointer-coarse:h-12">
               <TabsTrigger value="account">Account</TabsTrigger>
               <TabsTrigger value="payments">Payments</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -265,7 +268,7 @@ function UserDrawer({ id, me, onClose, onAsk }: { id: string; me?: string; onClo
             </TabsContent>
             <TabsContent value="tickets">
               <Lines label="Support requests" empty="No support requests." rows={data.tickets.map(t => ({ id: t.id, title: t.title, sub: when(t.createdAt), side: <Status of={t.status} /> }))} />
-              {data.tickets.length > 0 && <a href={tabLink("support")} className="mt-3 inline-block text-[13px] font-medium text-primary underline-offset-4 hover:underline">Open Support</a>}
+              {data.tickets.length > 0 && <a href={tabLink("support")} className={`mt-3 ${loneLink}`}>Open Support</a>}
             </TabsContent>
             <TabsContent value="audit">
               <Lines label="Admin actions" empty="No admin has changed this account." rows={data.audit.map(entry => ({ id: String(entry.id), title: actionName(entry.action), sub: entry.reason, side: <span className="text-xs text-muted-foreground">{when(entry.createdAt)}</span> }))} />

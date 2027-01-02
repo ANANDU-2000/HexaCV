@@ -9,7 +9,7 @@ import { pageOf } from "@shared/adminMetrics";
 import { isSearchSource, type JobSourceType } from "@shared/jobs";
 import { useAddress } from "./ui/address";
 import { Ask } from "./ui/Ask";
-import { Facts, Meter, Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { Facts, loneLink, Meter, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { DataTable, Pager, RowLink } from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
 import { Choice, FilterBar, SearchBox, Segments, type Applied } from "./ui/filters";
@@ -121,7 +121,7 @@ function Listings() {
                   columns={[
                     { head: "Job", cell: job => <RowLink onClick={() => set({ open: job.id })} title={job.title} sub={job.company} /> },
                     { head: "Place", cell: job => job.location || "—" },
-                    { head: "Source", cell: job => job.source },
+                    { head: "Source", cell: job => <span className="@2xl:whitespace-nowrap">{job.source}</span> },
                     { head: "State", keep: true, cell: job => <Status of={stateOf(job)} /> },
                     { head: "Actions", hideHead: true, cell: job => <Removal job={job} /> },
                   ]}
@@ -195,7 +195,7 @@ function LatestJobs() {
             id={job => job.id}
             rows={data.jobs}
             columns={[
-              { head: "Job", cell: job => <a className={link} href={`/jobs/${job.id}`}>{job.title}</a> },
+              { head: "Job", cell: job => <a className={`${link} pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center`} href={`/jobs/${job.id}`}>{job.title}</a> },
               { head: "Company", cell: job => job.company },
               { head: "Place", cell: job => job.location || "—" },
               { head: "Apply", cell: job => (job.byEmail ? "By email" : "Company site") },
@@ -281,7 +281,7 @@ function Sources() {
                       head: "Actions",
                       hideHead: true,
                       cell: s => (
-                        <span className="flex gap-1">
+                        <span className="flex flex-wrap gap-1">
                           <Button variant="outline" size="sm" disabled={setEnabled.isPending} aria-label={`Turn ${s.enabled ? "off" : "on"} ${s.name}`} onClick={() => setEnabled.mutate({ id: s.id, enabled: !s.enabled })}>
                             {s.enabled ? "Turn off" : "Turn on"}
                           </Button>
@@ -399,7 +399,7 @@ function Forms() {
       flush
       title="Company forms"
       about={`Required questions nothing saved at setup answers.${rows.length ? ` ${count(rows.filter(r => !r.missing.length).length)} of ${plural(rows.length, "form")} read have none.` : ""}`}
-      action={<a className={`text-[13px] ${link}`} href="/companies">Public company list</a>}
+      action={<a className={loneLink} href="/companies">Public company list</a>}
     >
       <Loaded query={forms}>
         {rows.length ? (

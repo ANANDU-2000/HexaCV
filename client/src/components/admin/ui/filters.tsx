@@ -4,7 +4,7 @@ import { RANGES } from "@/lib/adminRange";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/shared/ui/sheet";
 import { useRange } from "./address";
 
 const control =
@@ -76,7 +76,7 @@ export function SearchBox({ label, value, onSearch, className }: { label: string
           type="button"
           aria-label="Clear search"
           onClick={() => { setText(""); onSearch(""); }}
-          className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-10"
+          className="absolute right-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -102,14 +102,15 @@ export function FilterBar({ search, filters, applied, onClear }: { search?: Reac
                   <ListFilter aria-hidden /> Filters{applied.length ? ` (${applied.length})` : ""}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="bottom" className="max-h-[85svh] overflow-y-auto rounded-t-[16px]">
-                <SheetHeader>
+              <SheetContent side="bottom" className="max-h-[85svh] gap-0 rounded-t-[16px]">
+                <SheetHeader className="pr-14">
                   <SheetTitle>Filters</SheetTitle>
                   <SheetDescription>The list changes as you choose.</SheetDescription>
                 </SheetHeader>
-                <div className="grid gap-3 px-4 [&_select]:w-full">{filters}</div>
-                <SheetFooter>
+                <div className="grid min-h-0 gap-3 overflow-y-auto px-4 pb-4 pt-1 [&_[role=search]]:max-w-none [&_input]:w-full [&_label]:grid [&_select]:w-full [&_select]:max-w-none">{filters}</div>
+                <SheetFooter className="flex-row border-t border-border-subtle pb-[max(1rem,env(safe-area-inset-bottom))] [&>button]:flex-1">
                   <Button variant="outline" disabled={!applied.length} onClick={onClear}>Clear all</Button>
+                  <SheetClose asChild><Button>Show the list</Button></SheetClose>
                 </SheetFooter>
               </SheetContent>
             </Sheet>
@@ -129,7 +130,7 @@ export function FilterBar({ search, filters, applied, onClear }: { search?: Reac
               {item.label} <X className="size-3" aria-hidden />
             </button>
           ))}
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onClear}>Clear all</Button>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs pointer-coarse:h-11" onClick={onClear}>Clear all</Button>
         </div>
       )}
     </div>
@@ -148,7 +149,7 @@ export function DateBox({ label, value, min, max, onChange }: { label: string; v
 /** One choice from a few, such as a period or a state. */
 export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: ReactNode }[]; onChange: (value: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-[10px] border border-border-subtle bg-muted p-0.5">
+    <div role="group" aria-label={label} className="flex w-fit max-w-full flex-wrap gap-0.5 max-sm:w-full rounded-[10px] border border-border-subtle bg-muted p-0.5">
       {options.map(option => (
         <button
           key={option.value}
@@ -156,7 +157,7 @@ export function Segments<T extends string>({ label, value, options, onChange }: 
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] max-sm:flex-auto max-sm:px-2 max-[359px]:px-1 max-[359px]:text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:min-w-11",
             value === option.value ? "bg-card text-foreground ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
           )}
         >

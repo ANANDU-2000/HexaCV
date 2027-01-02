@@ -46,9 +46,9 @@ export function Ask({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-md sm:p-0">
         <form
-          className="grid gap-4"
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={e => {
             e.preventDefault();
             e.stopPropagation();
@@ -57,13 +57,15 @@ export function Ask({
             setOpen(false);
           }}
         >
+          {/* Only this part scrolls, so the buttons stay in view on a short screen. */}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
           <DialogHeader className="text-left">
             <DialogTitle className="pr-8 leading-6">{title}</DialogTitle>
             <DialogDescription asChild><div>{text}</div></DialogDescription>
           </DialogHeader>
           {fields}
           {reason !== "none" && (
-            <label className="text-[13px] font-medium text-foreground">
+            <label className="block text-[13px] font-medium text-foreground">
               {reason === "required" ? "Reason" : "Reason (optional)"}
               <Textarea
                 value={why}
@@ -76,7 +78,8 @@ export function Ask({
               <span className="mt-1 block text-xs font-normal text-muted-foreground">Saved in the audit log with your name.</span>
             </label>
           )}
-          <DialogFooter>
+          </div>
+          <DialogFooter className="flex-row border-t border-border-subtle px-5 py-3 max-sm:[&>button]:flex-1 sm:px-6">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={!ready || pending}>{action}</Button>
           </DialogFooter>

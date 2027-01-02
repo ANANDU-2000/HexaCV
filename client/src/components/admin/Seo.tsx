@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { Bars } from "./charts/Chart";
 import { tabLink } from "./tabs";
 import { useAddress } from "./ui/address";
-import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { loneLink, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { DataTable } from "./ui/DataTable";
 import { Segments } from "./ui/filters";
 import { count } from "./ui/format";
@@ -75,9 +75,9 @@ export default function Seo() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segments label="Dates" value={String(days)} options={RANGES.map(value => ({ value: String(value), label: `${value} days` }))} onChange={value => set({ days: value })} />
-        <div className="flex flex-wrap items-center gap-4 text-[13px]">
-          <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${link}`}>Google Analytics <ExternalLink className="size-3" aria-hidden /></a>
-          <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${link}`}>Search Console <ExternalLink className="size-3" aria-hidden /></a>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+          <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer" className={loneLink}>Google Analytics <ExternalLink className="size-3" aria-hidden /></a>
+          <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className={loneLink}>Search Console <ExternalLink className="size-3" aria-hidden /></a>
           <Button variant="outline" size="sm" disabled={report.isFetching} onClick={() => void report.refetch()}>
             <RefreshCw className={report.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden /> Refresh
           </Button>
@@ -122,7 +122,7 @@ export default function Seo() {
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Panel flush title="Top searches">
             {gsc.topQueries.length ? (
-              <DataTable caption="Top searches" id={q => q.query} rows={gsc.topQueries} columns={[
+              <DataTable small caption="Top searches" id={q => q.query} rows={gsc.topQueries} columns={[
                 { head: "Search", cell: q => <span className="font-medium">{q.query}</span> },
                 { head: "Clicks", number: true, cell: q => count(q.clicks) },
                 { head: "Shown", number: true, cell: q => count(q.impressions) },
@@ -132,7 +132,7 @@ export default function Seo() {
           </Panel>
           <Panel flush title="Top pages in search">
             {gsc.topPages.length ? (
-              <DataTable caption="Top pages in search" id={p => p.page} rows={gsc.topPages} columns={[
+              <DataTable small caption="Top pages in search" id={p => p.page} rows={gsc.topPages} columns={[
                 { head: "Page", cell: p => <span className="font-medium">{p.page.replace(/^https?:\/\/(www\.)?hexacv\.online/, "") || "/"}</span> },
                 { head: "Clicks", number: true, cell: p => count(p.clicks) },
                 { head: "Clicks when shown", number: true, cell: p => `${p.ctr}%` },

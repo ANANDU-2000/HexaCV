@@ -157,9 +157,10 @@ function Period() {
                         ...(rest.length ? [{ key: "other", label: plural(rest.length, "other model"), color: "var(--muted-foreground)", values: dates.map(date => costOf(date, rest)) }] : []),
                       ]} />
                   </Panel>
-                  <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="grid gap-4 lg:grid-cols-2 min-[2400px]:grid-cols-4">
                     <Panel flush title="By feature">
                       <DataTable
+                        small
                         caption="AI use by feature"
                         id={f => f.stage}
                         rows={data.features}
@@ -167,13 +168,14 @@ function Period() {
                           { head: "Feature", cell: f => <span className="font-medium">{featureName(f.stage)}</span> },
                           { head: "Calls", number: true, cell: f => count(f.calls) },
                           { head: "Failed", number: true, cell: f => count(f.failed) },
-                          { head: "People", number: true, cell: f => count(f.users) },
+                          { head: "People", wideOnly: true, number: true, cell: f => count(f.users) },
                           { head: "Cost", number: true, cell: f => usd(f.costUsd) },
                         ]}
                       />
                     </Panel>
                     <Panel flush title="By model">
                       <DataTable
+                        small
                         caption="AI use by model"
                         id={m => m.model}
                         rows={data.models}
@@ -248,7 +250,7 @@ function Models() {
                 columns={[
                   { head: "Model", cell: m => <span className="font-medium">{m.model}</span> },
                   { head: "State", cell: m => <Status of={m.circuitOpen ? "fail" : "ok"}>{m.circuitOpen ? "Stopped after errors" : "Working"}</Status> },
-                  { head: "Calls today", cell: m => <div className="lg:w-44"><Meter label={`${count(m.rpd)} calls`} used={m.rpd} limit={m.rpdLimit} text={`of ${count(m.rpdLimit)}`} /></div> },
+                  { head: "Calls today", cell: m => <div className="@2xl:w-36 @4xl:w-44"><Meter label={`${count(m.rpd)} calls`} used={m.rpd} limit={m.rpdLimit} text={`of ${count(m.rpdLimit)}`} /></div> },
                   { head: "Cost today", number: true, cell: m => usd(Number(m.spendUsdToday)) },
                 ]}
               />
@@ -355,7 +357,7 @@ function EditRoute({ route }: { route: Route }) {
             Model ID
             <Input required value={draft.model} onChange={e => setDraft({ ...draft, model: e.target.value })} className="mt-1.5" />
           </label>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             {number("priority", "Priority")}
             {number("rpmLimit", "A minute")}
             {number("rpdLimit", "A day")}

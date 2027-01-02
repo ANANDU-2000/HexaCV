@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axisTicks, labelledDays } from "@/lib/adminChart";
 import { shortDay } from "../ui/format";
 
@@ -27,9 +27,10 @@ const BOTTOM = 26;
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const box = ref.current;
     if (!box) return;
+    setWidth(Math.floor(box.clientWidth));
     const watch = new ResizeObserver(([entry]) => setWidth(Math.floor(entry!.contentRect.width)));
     watch.observe(box);
     return () => watch.disconnect();
@@ -38,8 +39,10 @@ function useWidth() {
 }
 
 /** Values by day as lines or stacked bars, with a pointer, touch and keyboard reading, and a table of the same numbers. */
-export function Chart({ label, days, series, kind = "line", format, axis = format, earlier, whole = false, height = 220, empty = "Nothing in these dates." }: Props) {
+export function Chart({ label, days, series, kind = "line", format, axis = format, earlier, whole = false, height: wanted = 220, empty = "Nothing in these dates." }: Props) {
   const [ref, width] = useWidth();
+  // Short on a phone so the next one shows, taller where the line would look flat.
+  const height = width < 420 ? Math.min(wanted, 200) : width > 900 ? wanted + 40 : wanted;
   const [at, setAt] = useState<number | null>(null);
   const help = useId();
   const stacked = kind === "bars";
@@ -101,7 +104,7 @@ export function Chart({ label, days, series, kind = "line", format, axis = forma
         tabIndex={nothing ? undefined : 0}
         onPointerMove={nothing ? undefined : point}
         onPointerDown={nothing ? undefined : point}
-        onPointerLeave={() => setAt(null)}
+        onPointerLeave={event => event.pointerType === "mouse" && setAt(null)}
         onBlur={() => setAt(null)}
         onKeyDown={nothing ? undefined : keys}
       >
@@ -141,8 +144,8 @@ export function Chart({ label, days, series, kind = "line", format, axis = forma
         )}
         {active !== null && !nothing && (
           <div
-            className="pointer-events-none absolute top-0 z-10 w-max max-w-[220px] rounded-[10px] border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-float"
-            style={x(active) > width / 2 ? { right: width - x(active) + 12 } : { left: x(active) + 12 }}
+            className="pointer-events-none absolute top-0 z-10 w-max rounded-[10px] border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-float"
+            style={{ maxWidth: Math.min(240, Math.max(x(active), width - x(active)) - 12), ...(x(active) > width / 2 ? { right: width - x(active) + 12 } : { left: x(active) + 12 }) }}
           >
             <p className="font-semibold">{shortDay(days[active]!)}</p>
             <ul className="mt-1 space-y-0.5">

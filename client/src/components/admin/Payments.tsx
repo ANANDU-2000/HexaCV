@@ -8,7 +8,7 @@ import { COLORS } from "./features";
 import { tabLink } from "./tabs";
 import { useAddress, useRange } from "./ui/address";
 import { Ask } from "./ui/Ask";
-import { Facts, Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { Facts, Mail, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { DataTable, Pager, RowLink } from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
 import { Choice, FilterBar, RangePicker, SearchBox, Segments } from "./ui/filters";
@@ -71,6 +71,7 @@ function Money({ range }: { range: Range }) {
               <Panel flush title="By pass" about="Passes are paid once and don't renew.">
                 {data.byPlan.length ? (
                   <DataTable
+                    small
                     caption="Money by pass"
                     id={row => row.tier}
                     rows={data.byPlan}
@@ -106,7 +107,7 @@ function Money({ range }: { range: Range }) {
                     busy={query.isPlaceholderData}
                     sort={{ by: sort, dir, onChange: (by, next) => set({ sort: by, dir: next }) }}
                     columns={[
-                      { head: "Customer", cell: order => <RowLink onClick={() => set({ open: order.id })} title={order.name || order.email || order.userId} sub={order.name ? order.email : undefined} /> },
+                      { head: "Customer", cell: order => <RowLink onClick={() => set({ open: order.id })} title={order.name || order.email || order.userId} sub={order.name && order.email ? <Mail>{order.email}</Mail> : undefined} /> },
                       { head: "Amount", sort: "amountPaise", number: true, cell: order => money(order.amountPaise) },
                       { head: "Pass", keep: true, cell: order => planName(order.tier) },
                       { head: "Status", keep: true, cell: order => <Status of={order.status} /> },
