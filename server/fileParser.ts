@@ -1,5 +1,6 @@
 import { PDFParse } from "pdf-parse";
 import mammoth from "mammoth";
+import { assertDocxSize, MAX_PDF_PAGES, withinTime } from "./fileLimits";
 import { trackedInvokeLLM, type TrackedInvokeOptions } from "./usageTracker";
 import { EXTRACT_PARSE_RULES } from "./ai/grounding";
 import { ParsedResume } from "../shared/types";
@@ -488,15 +489,21 @@ export async function extractText(
 
   if (extension === "pdf") {
     const parser = new PDFParse({ data: fileBuffer });
-    const data = await parser.getText();
-    rawText = data.text || "";
+    try {
+      const data = await withinTime(parser.getText({ first: MAX_PDF_PAGES }));
+      rawText = data.text || "";
+    } finally {
+      await parser.destroy();
+    }
   } else if (extension === "docx") {
-    const result = await mammoth.extractRawText({ buffer: fileBuffer });
+    assertDocxSize(fileBuffer);
+    const result = await withinTime(mammoth.extractRawText({ buffer: fileBuffer }));
     rawText = result.value || "";
   } else if (extension === "doc") {
     // Legacy .doc binary format — mammoth only supports .docx; attempt extraction with clear fallback
     try {
-      const result = await mammoth.extractRawText({ buffer: fileBuffer });
+      assertDocxSize(fileBuffer);
+      const result = await withinTime(mammoth.extractRawText({ buffer: fileBuffer }));
       rawText = result.value || "";
     } catch {
       throw new Error(

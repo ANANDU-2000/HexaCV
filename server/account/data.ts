@@ -11,7 +11,7 @@ import { getStore } from "../store";
 type Row = Record<string, unknown>;
 
 /** Collections queried by `userId`, with how to find each record's document id. */
-const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => string]> = [
+export const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => string]> = [
   ["resumes", row => row.id as string],
   ["cvWritings", row => row.id as string],
   ["resumeHistory", row => row.id as string],
@@ -40,7 +40,7 @@ const OWNED: Array<[collection: string, docId: (row: Row, userId: string) => str
 ];
 
 /** Documents whose id is the user id. */
-const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend", "cloudPeople", "voiceCounters"];
+export const KEYED = ["users", "careerProfiles", "subscriptions", "creditBalances", "chatCounters", "automationRules", "aiUserSpend", "cloudPeople", "voiceCounters"];
 
 const mine = (collection: string, userId: string, field = "userId") =>
   getStore().list<Row>(collection, { where: [[field, "==", userId]] });

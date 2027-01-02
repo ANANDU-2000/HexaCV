@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 
 const { setAdminClaim } = vi.hoisted(() => ({ setAdminClaim: vi.fn(async () => {}) }));
-vi.mock("./_core/auth", () => ({ setAdminClaim, deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
+vi.mock("./_core/auth", () => ({ setAdminClaim, revokeSessions: vi.fn(), deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
 
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import {
   clearConfigValue,
   clearRuntimeConfigCache,
@@ -20,7 +21,7 @@ import { appRouter } from "./routers";
 import { getStore, resetStoreForTests } from "./store";
 
 const callerFor = (user: db.User | null) =>
-  appRouter.createCaller({ user, req: { headers: {} }, res: {} } as unknown as TrpcContext);
+  appRouter.createCaller({ user, session: freshSession(), req: { headers: {} }, res: {} } as unknown as TrpcContext);
 
 let owner: db.User;
 let normalUser: db.User;

@@ -1,9 +1,16 @@
 /** Refresh tokens are stored only encrypted (AES-256-GCM). */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
+/** "new,old" while a key is being replaced: the first seals, any of them opens. */
+function keys(): Buffer[] {
+  return (process.env.TOKEN_ENCRYPTION_KEY ?? "")
+    .split(",")
+    .map(part => Buffer.from(part.trim(), "base64"))
+    .filter(key => key.length === 32);
+}
+
 export function encryptionKey(): Buffer | null {
-  const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY ?? "", "base64");
-  return key.length === 32 ? key : null;
+  return keys()[0] ?? null;
 }
 
 function requireKey(): Buffer {
@@ -22,8 +29,21 @@ export function seal(plain: string, owner: string): string {
 }
 
 export function open(sealed: string, owner: string): string {
+  requireKey();
   const bytes = Buffer.from(sealed, "base64");
-  const decipher = createDecipheriv("aes-256-gcm", requireKey(), bytes.subarray(0, 12));
+  let failure: unknown;
+  for (const key of keys()) {
+    try {
+      return openWith(key, bytes, owner);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
+function openWith(key: Buffer, bytes: Buffer, owner: string): string {
+  const decipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
   decipher.setAAD(Buffer.from(owner));
   decipher.setAuthTag(bytes.subarray(12, 28));
   return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");

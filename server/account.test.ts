@@ -4,6 +4,7 @@ const { deleteAuthUser } = vi.hoisted(() => ({ deleteAuthUser: vi.fn(async (_uid
 vi.mock("./_core/auth", () => ({ deleteAuthUser, setAdminClaim: vi.fn(), authenticateRequest: vi.fn() }));
 
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import { listAudit } from "./admin/audit";
 import * as db from "./db";
 import { appRouter } from "./routers";
@@ -14,7 +15,7 @@ async function signUp(id: string, adminClaim = false) {
   return user!;
 }
 const callerFor = (user: db.User) =>
-  appRouter.createCaller({ user, req: { headers: {} }, res: {} } as unknown as TrpcContext);
+  appRouter.createCaller({ user, session: freshSession(), req: { headers: {} }, res: {} } as unknown as TrpcContext);
 
 /** One record of every kind a person can own. */
 async function seed(userId: string) {

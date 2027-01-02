@@ -28,6 +28,7 @@ import { Link, useLocation } from "wouter";
 import { SECTION_LABEL, menuFor, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
+import { EmailCheckBanner } from './EmailCheckBanner';
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 import HexaSheet from "@/components/home/HexaSheet";
@@ -297,7 +298,10 @@ function DashboardLayoutContent({
         )}
         <main className={onHome ? "flex-1 px-3 pb-[4.75rem] md:px-6 md:py-5" : `flex-1 px-4 py-5 lg:px-8 lg:py-6 ${isMobile ? "pb-24" : ""}`}>
           {/* Balanced fluid container up to 1280px so desktop workspaces fill the screen cleanly. */}
-          <div className="mx-auto w-full max-w-[1280px]">{children}</div>
+          <div className="mx-auto w-full max-w-[1280px]">
+            <EmailCheckBanner />
+            {children}
+          </div>
         </main>
       </SidebarInset>
 

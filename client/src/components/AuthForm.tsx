@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAdditionalUserInfo,
   GoogleAuthProvider,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -160,6 +161,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         password
       );
       track("sign_up", { method: "email" });
+      // AI features wait for this; the banner in the app can send it again.
+      await sendEmailVerification(user).catch(error => console.warn("[Auth] Confirmation email not sent:", error));
       if (name.trim()) {
         await updateProfile(user, { displayName: name.trim() });
         // The token issued at sign-up has no name yet.

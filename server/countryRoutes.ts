@@ -13,17 +13,6 @@ export function registerCountryRoutes(app: Express) {
     }
   });
 
-  // GET /countries/admin - Retrieves all countries (for admin dashboard, active or not)
-  app.get("/countries/admin", async (req: Request, res: Response) => {
-    try {
-      const list = await db.getAllCountriesAdmin();
-      res.json(list);
-    } catch (error: any) {
-      console.error("[API] Error fetching admin countries:", error);
-      res.status(500).json({ error: "Failed to fetch countries list" });
-    }
-  });
-
   // GET /countries/:id/states - Retrieves subdivisions for a country (ID or Code e.g. US, IN)
   app.get("/countries/:id/states", async (req: Request, res: Response) => {
     try {

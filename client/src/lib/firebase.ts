@@ -55,6 +55,23 @@ export async function signOutOfFirebase(): Promise<void> {
   await signOut(auth);
 }
 
+/** Sends the signed-in person another link to confirm their email. */
+export async function sendConfirmationEmail(): Promise<void> {
+  const auth = await loadFirebaseAuth();
+  if (!auth?.currentUser) return;
+  const { sendEmailVerification } = await import("./firebaseSdk");
+  await sendEmailVerification(auth.currentUser);
+}
+
+/** Asks for a new token, so the server learns the email has been confirmed. */
+export async function refreshConfirmation(): Promise<boolean> {
+  const auth = await loadFirebaseAuth();
+  if (!auth?.currentUser) return false;
+  await auth.currentUser.reload();
+  await auth.currentUser.getIdToken(true);
+  return auth.currentUser.emailVerified;
+}
+
 /** The current ID token, once Firebase has restored any saved session. */
 export async function getIdToken(): Promise<string | null> {
   try {

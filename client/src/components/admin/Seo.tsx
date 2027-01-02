@@ -112,7 +112,7 @@ export default function Seo() {
             <MetricGrid>
               <Metric label="Clicks" value={count(gsc.summary.clicks)} />
               <Metric label="Times shown" value={count(gsc.summary.impressions)} />
-              <Metric label="Clicks when shown" value={`${gsc.summary.ctr}%`} />
+              <Metric label="Clicks when shown" value={gsc.summary.impressions ? `${gsc.summary.ctr}%` : "—"} />
               <Metric label="Average position" value={gsc.summary.position || "—"} hint="1 is the top of the results." />
             </MetricGrid>
           ) : gsc ? <Failed message={gsc.reason} {...retry} /> : <Connect name="Search Console" />}

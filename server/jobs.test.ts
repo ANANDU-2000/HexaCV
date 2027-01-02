@@ -3,6 +3,7 @@ import { matchJob } from "@shared/matching";
 import { EMPTY_PROFILE, type CareerProfile } from "@shared/jobs";
 import { canonicalSkill, extractSkills } from "@shared/skills";
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import { getStore, resetStoreForTests } from "./store";
 import { fetchJson } from "./jobs/http";
 import { runIngestion } from "./jobs/ingest";
@@ -275,7 +276,7 @@ describe("search and matching", () => {
 
 describe("job routes", () => {
   const context = (user: { id: string; role: "user" | "admin" } | null) =>
-    ({ user: user ? { ...user, name: "T", email: "t@example.test" } : null, req: {}, res: {} }) as unknown as TrpcContext;
+    ({ user: user ? { ...user, name: "T", email: "t@example.test" } : null, session: freshSession(), req: {}, res: {} }) as unknown as TrpcContext;
 
   it("lets guests search but not save, and keeps profiles and saved jobs per person", async () => {
     await onlySources(board);

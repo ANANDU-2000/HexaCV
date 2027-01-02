@@ -2,14 +2,14 @@
  * The HTTP app against the Firebase Auth and Firestore emulators: real tokens,
  * real Firestore reads, writes and transactions. Run with `npm run test:integration`.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTRPCClient, httpLink } from "@trpc/client";
 import superjson from "superjson";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import type { AppRouter } from "../routers";
 import { createApp } from "../_core/app";
-import { setAdminClaim } from "../_core/auth";
+import { revokeSessions, setAdminClaim } from "../_core/auth";
 import { consumeBuildCredit, createBuild } from "../credits";
 import { fulfillVerifiedPayment } from "../payments/razorpay";
 import { getStore } from "../store";
@@ -205,6 +205,28 @@ describe("transactions", () => {
 });
 
 describe("admin, export and deletion", () => {
+  it("keeps AI from a password account until its email is confirmed", async () => {
+    const person = await signUp("unconfirmed@example.test");
+    // AI is paused for these files; lifted so the refusal seen is this one. It refuses before any model call.
+    vi.stubEnv("AI_PAUSED", "false");
+    try {
+      const ask = client(person.token).ai.analyzeJobDescription.mutate({ jobDescription: "React developer with payment experience." });
+      await expect(ask).rejects.toThrow(/Confirm your email/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect((await client(person.token).auth.me.query())?.needsEmailCheck).toBe(true);
+  });
+
+  it("refuses admin and account routes once sessions are revoked", async () => {
+    const person = await signUp("revoked@example.test");
+    await client(person.token).account.export.mutate();
+    // Revocation is recorded to the second, so the token must be at least a second older.
+    await new Promise(done => setTimeout(done, 1100));
+    await revokeSessions(person.uid);
+    await expect(client(person.token).account.export.mutate()).rejects.toMatchObject(code("UNAUTHORIZED"));
+  });
+
   it("opens admin routes only to an account with the claim", async () => {
     const person = await signUp("admin@example.test");
     await client(person.token).auth.me.query();

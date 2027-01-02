@@ -12,7 +12,7 @@ import { getJobSettings, listSources, searchRequestsThisMonth } from "../jobs/so
 import { outlookConfig } from "../outlook/client";
 import { getRazorpayKeyId, getRazorpayWebhookSecret, paymentMode } from "../payments/razorpay";
 import { getStore } from "../store";
-import { getAiQuotaConfig, getGlobalSpendUsdToday } from "../usageTracker";
+import { getAiQuotaConfig, getGlobalSpendUsdToday, unrecordedCalls } from "../usageTracker";
 
 export type HealthCheck = { name: string; state: "ok" | "warn" | "fail"; detail: string };
 
@@ -48,20 +48,21 @@ export async function getDbBackendInfo(): Promise<DbBackendInfo> {
 }
 
 /** What is left on the OpenRouter key, in dollars. Null when the key has no limit or can't be read. */
-async function aiCreditLeft(): Promise<number | null> {
+async function aiCreditLeft(): Promise<number | "unread" | null> {
   const key = getConfigValue("OPENROUTER_API_KEY");
   if (!key) return null;
   try {
     const response = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(5000) });
-    const left = response.ok ? ((await response.json()) as { data?: { limit_remaining?: unknown } }).data?.limit_remaining : null;
+    if (!response.ok) return "unread";
+    const left = ((await response.json()) as { data?: { limit_remaining?: unknown } }).data?.limit_remaining;
     return typeof left === "number" ? left : null;
   } catch {
-    return null;
+    return "unread";
   }
 }
 
 export async function getHealth(): Promise<HealthCheck[]> {
-  const [dbInfo, index, settings, sources, admins, spend, searches, credit, cloud, cloudMonth] = await Promise.all([
+  const [dbInfo, index, settings, sources, admins, spend, searches, credit, cloud, cloudMonth, unrecorded] = await Promise.all([
     getDbBackendInfo(),
     readIndex(),
     getJobSettings(),
@@ -72,6 +73,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
     aiCreditLeft(),
     getCloudSettings(),
     monthUsage(),
+    unrecordedCalls(30),
   ]);
   const encryption = getEncryptionStatus();
   const ageHours = index.builtAt ? (Date.now() - Date.parse(index.builtAt)) / 3_600_000 : null;
@@ -131,7 +133,14 @@ export async function getHealth(): Promise<HealthCheck[]> {
       state: searches >= settings.searchMonthlyLimit * 0.8 ? "warn" : "ok",
       detail: `${searches} of ${settings.searchMonthlyLimit} JSearch requests used this month.`,
     },
-    ...(credit === null ? [] : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
+    ...(credit === null
+      ? []
+      : credit === "unread"
+        ? [{ name: "AI credit", state: "warn" as const, detail: "Couldn't read what is left on the OpenRouter key." }]
+        : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
+    ...(unrecorded
+      ? [{ name: "AI records", state: "warn" as const, detail: `Some AI calls weren't recorded in the last 30 days (latest ${unrecorded.lastAt.slice(0, 10)}). Usage and cost totals may be low.` }]
+      : []),
     !cloudReady(cloud, true)
       ? { name: "Cloud apply", state: "ok", detail: "Off. Add the CloudBrowser key in Settings, or use our own browser." }
       : {

@@ -10,8 +10,9 @@ export const JSON_BODY_LIMIT = 1_000_000;
 /** A file at the upload cap, base64 encoded, plus its envelope. */
 export const UPLOAD_BODY_LIMIT = Math.ceil((MAX_RESUME_UPLOAD_BYTES * 4) / 3) + 1_000_000;
 
+/** Only an upload sent on its own: nothing else may ride along on the larger limit. */
 const isUpload = (path: string) =>
-  path.startsWith("/trpc/") && trpcProcedures(path.slice("/trpc".length)).includes("resume.parse");
+  path.startsWith("/trpc/") && trpcProcedures(path.slice("/trpc".length)).join() === "resume.parse";
 
 /** Mount at /api. */
 export function jsonBody(): RequestHandler {

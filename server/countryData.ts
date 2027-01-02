@@ -52,10 +52,6 @@ export async function getCountries() {
   return countries.filter(c => c.isActive);
 }
 
-export async function getAllCountriesAdmin() {
-  return countries;
-}
-
 export async function getStatesByCountry(ref: string | number) {
   const country = byRef(ref);
   return country ? states.filter(s => s.countryId === country.id) : [];
