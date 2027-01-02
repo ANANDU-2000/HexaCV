@@ -12,6 +12,7 @@ The extension never submits an application. Auto Apply, which sends emails from 
 - Fast Apply fills only the tab it opened, and only on the job's own site or a known form site. Anywhere else it asks first.
 - Nothing runs on LinkedIn, Naukri, Indeed and similar job sites.
 - The job list, answers and CV from HexaCV stay in memory and are gone when the browser closes.
+- When you say a job is submitted, the answers that can be used again go to your HexaCV account. Private ones, and ones about that company only, are never kept or sent.
 - Never presses Submit, Apply or Next.
 - Never changes a field that already has a value, and leaves fields the page hides alone.
 - Never fills passwords, one-time codes, CAPTCHAs, cards, Aadhaar, PAN or passport numbers.
@@ -33,6 +34,9 @@ Fast Apply was tried on live company forms on 1 January 2027 with a made-up pers
 | SAP SuccessFactors (Deloitte and others), and sites that ask for an account first | Opens the job and asks the person to sign in. Nothing is typed on the sign-in page. Filling after sign-in is not checked |
 
 `npx tsx scripts/fast-apply-test.mts jobs.json` runs that check again. It never presses Submit.
+
+## Publish it
+`node scripts/pack-extension.mjs` makes the one file both stores take. The words, pictures and answers for the store forms are in `docs/store/`.
 
 ## Try it
 1. Open `chrome://extensions` or `edge://extensions` and turn on **Developer mode**.

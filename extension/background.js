@@ -96,13 +96,13 @@ async function move(line, at, sent, answers = []) {
   if (line.at !== at || line.over) return;
   const job = line.jobs[at];
   if (sent) {
-    const all = (await waiting()).filter(w => w.id !== job.id);
-    await chrome.storage.local.set({ submitted: [...all, { id: job.id, answers: answers.slice(0, 40) }] });
-    line.done += 1;
-    // Used on the next form too, unless it is private or only right for this company.
+    // Only what can be used on the next form is kept or sent: nothing private, and nothing right for this company alone.
     const never = new RegExp(line.notKept || ".", "i");
     const name = job.company.toLowerCase().split(/[^a-z0-9]+/).find(w => w.length > 2) ?? job.company.toLowerCase();
     const general = answers.filter(a => a.value.length <= 200 && !never.test(a.label) && !a.label.toLowerCase().includes(name) && !/\b(this (role|job|position|company)|here|for us|with us|our (company|team))\b/i.test(a.label));
+    const all = (await waiting()).filter(w => w.id !== job.id);
+    await chrome.storage.local.set({ submitted: [...all, { id: job.id, answers: general.slice(0, 40) }] });
+    line.done += 1;
     line.saved = [...line.saved.filter(s => !general.some(a => a.label === s.label)), ...general];
   }
   line.at += 1;

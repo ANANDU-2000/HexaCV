@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fastUrl, isPortal, worthKeeping } from "@shared/fastApply";
+import { fastUrl, isPortal, NOT_KEPT, worthKeeping } from "@shared/fastApply";
 import { getApplication, jobApplicationId, patchApplication } from "./applications/store";
 import { getPerson } from "./cloudApply/service";
 import { createResume, syncUser } from "./db";
@@ -91,6 +91,30 @@ describe("what was submitted", () => {
   });
 });
 
+describe("what the extension keeps", () => {
+  it("leaves private answers out before anything is stored or sent", async () => {
+    const stored: Record<string, any> = {};
+    const session: Record<string, any> = {
+      line: { jobs: [{ id: "1", company: "Acme Labs", url: "https://acme.in/1" }], at: 0, done: 0, tabId: null, started: true, over: false, saved: [], notKept: NOT_KEPT.source },
+    };
+    const area = (at: Record<string, any>) => ({ get: async (k: string) => ({ [k]: at[k] }), set: async (v: object) => void Object.assign(at, v) });
+    const event = { addListener: () => {} };
+    const chrome = {
+      storage: { session: area(session), local: area(stored) },
+      runtime: { id: "x", getURL: (p: string) => p, getManifest: () => ({ content_scripts: [{ matches: [] }] }), onMessage: event },
+      tabs: { query: async () => [], create: async () => ({ id: 1 }), onUpdated: event },
+    };
+    const text = readFileSync(new URL("../extension/background.js", import.meta.url), "utf8");
+    const { move, load } = new Function("chrome", `${text}; return { move, load };`)(chrome);
+    await move(await load(), 0, true, [
+      { label: "Do you have a bike?", value: "Yes" },
+      { label: "Gender", value: "Woman" },
+      { label: "Have you worked at Acme?", value: "No" },
+    ]);
+    expect(stored.submitted).toEqual([{ id: "1", answers: [{ label: "Do you have a bike?", value: "Yes" }] }]);
+  });
+});
+
 describe("where the extension may work", () => {
   it("never on a job portal, and only on secure pages", () => {
     for (const host of ["www.linkedin.com", "in.linkedin.com", "www.naukri.com", "in.indeed.com"]) expect(isPortal(host), host).toBe(true);
@@ -111,6 +135,7 @@ describe("where the extension may work", () => {
     const read = (name: string) => readFileSync(new URL(`../extension/${name}`, import.meta.url), "utf8");
     const rule = (text: string) => /const PORTALS = (.+);/.exec(text)![1];
     expect(rule(read("background.js"))).toBe(rule(readFileSync(new URL("../shared/fastApply.ts", import.meta.url), "utf8")));
+    expect(rule(read("popup.js"))).toBe(rule(read("background.js")));
     expect(read("fast.js")).not.toMatch(/markSubmit|requestSubmit|\.submit\(/);
     // Asked for once, by the person, not taken at install.
     expect(JSON.parse(read("manifest.json"))).toMatchObject({ optional_host_permissions: ["https://*/*"] });
