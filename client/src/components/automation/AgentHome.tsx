@@ -6,6 +6,8 @@
 import { advertisedPerDay } from "@shared/plans";
 import { onError } from "@/components/automation/ItemActions";
 import { FixButton } from "@/components/automation/Fixes";
+import { GoLive, liveLimit, StopAll } from "@/components/automation/LiveControls";
+import SentToday from "@/components/home/SentToday";
 import Log from "@/components/home/Log";
 import HexaSheet from "@/components/home/HexaSheet";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
@@ -22,7 +24,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import type { ApplicationSummary } from "@shared/applications";
 import { clock } from "@shared/automation";
-import { SlidersHorizontal, Ticket } from "lucide-react";
+import { CircleStop, SlidersHorizontal, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
@@ -61,7 +63,8 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   const sent = mine.filter(i => i.status === "sent" && i.sentAt).sort((a, b) => b.sentAt!.localeCompare(a.sentAt!));
   const coming = mine.filter(i => i.status === "scheduled" || i.status === "sending").sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   const next = coming.find(i => i.status === "scheduled");
-  const limit = Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit, test ? Infinity : Math.min(plan.warm, plan.perDay ?? Infinity)));
+  const limit = test ? Math.max(1, Math.min(rule.dailyLimit, settings.maxDailyLimit)) : liveLimit(data);
+  const goneToday = sent.filter(i => dayOf(new Date(i.sentAt!)) === today);
   const left = test ? null : plan.left;
 
   const entries = homeLog(mine, apps);
@@ -97,7 +100,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
         next={next}
         moment={moment}
         since={Math.max(next ? Date.parse(next.createdAt) : 0, sent[0] ? Date.parse(sent[0].sentAt!) : 0)}
-        sentToday={sent.filter(i => dayOf(new Date(i.sentAt!)) === today).length}
+        sentToday={goneToday.length}
         totals={sentTotals(test ? sent.map(i => i.sentAt) : apps.map(a => a.appliedAt), now, zone)}
         limit={limit}
         fits={review.suitable}
@@ -115,6 +118,11 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
               <SlidersHorizontal className="size-4" aria-hidden /> {hours}
             </button>
           </HexaSheet>
+          <StopAll>
+            <button type="button" className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold underline-offset-4 hover:underline">
+              <CircleStop className="size-4" aria-hidden /> Stop all
+            </button>
+          </StopAll>
           </span>
         }
       />
@@ -122,6 +130,13 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
       {/* A phone has this behind the round Hexa button. */}
       <div className="max-md:hidden"><Tell floating /></div>
 
+      {rule.safeMode && !settings.forceSafeMode && !paused && (
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-sun px-4 py-2 text-sm font-medium text-coal">
+          <p className="min-w-0">Employers get nothing yet.</p>
+          <GoLive data={data}><Button className="h-11 shrink-0 rounded-full bg-coal text-white hover:bg-coal/90">Send to employers</Button></GoLive>
+        </div>
+      )}
+      {goneToday.length > 0 && <SentToday items={goneToday} test={test} zone={zone} onSee={() => onShow("sent")} />}
       {(!cv || rule.note) && <Notice data={data} paused={paused} busy={addMore.isPending} onAdd={addToProfile} />}
       {cv && <CvNotice ask={cv} />}
       <FastApply className="max-md:hidden" />

@@ -2,6 +2,7 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { onError } from "@/components/automation/ItemActions";
 import { FixButton, GmailCard } from "@/components/automation/Fixes";
+import { GoLive, StopAll } from "@/components/automation/LiveControls";
 import { rulesOf, Stepper } from "@/components/automation/rules";
 import { setupHref } from "@/lib/setup";
 import { previewCvPdf } from "@/lib/pdfExport";
@@ -9,7 +10,6 @@ import { resumeSections } from "@shared/applications";
 import Page, { hint } from "@/components/career/Page";
 import { selectClass } from "@/components/jobs/parts";
 import { trpc } from "@/lib/trpc";
-import { Confirm } from "@/shared/ui/confirm";
 import { Section } from "@/shared/layout/AppPage";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -77,16 +77,6 @@ function Controls() {
     onSuccess: refresh,
     onError,
   });
-  const stop = trpc.automation.stop.useMutation({
-    onSuccess: r => {
-      toast.success(
-        `Stopped. ${r.cancelled} waiting ${r.cancelled === 1 ? "email" : "emails"} cancelled.`
-      );
-      void refresh();
-    },
-    onError,
-  });
-
   // Google sends the person back here with a one-time ticket.
   const search = useSearch();
   const [, navigate] = useLocation();
@@ -136,12 +126,8 @@ function Controls() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      const saved = await save.mutateAsync(rules);
-      toast.success(
-        saved.needsActivation
-          ? "Saved. Activate again to send to employers."
-          : "Saved."
-      );
+      await save.mutateAsync(rules);
+      toast.success("Saved.");
       await refresh();
       setEdited(null);
     } catch {
@@ -199,21 +185,24 @@ function Controls() {
                 Resume
               </Button>
             )}
-            <Confirm
-              title="Stop Auto Apply?"
-              text="Every email still waiting is cancelled and won't be queued again. Sent emails can't be recalled."
-              action="Stop all"
-              onConfirm={() => stop.mutate()}
-            >
+            <StopAll>
               <Button
                 variant="outline"
                 className="h-11 flex-1 text-destructive"
               >
                 Stop all
               </Button>
-            </Confirm>
+            </StopAll>
           </div>
         </div>
+        {rule.safeMode && !settings.forceSafeMode && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
+            <p>Employers get nothing yet. Happy with the tests?</p>
+            <GoLive data={data}>
+              <Button className="h-11 max-sm:w-full">Send to employers</Button>
+            </GoLive>
+          </div>
+        )}
         {rule.note && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-sm">
             <p>{rule.note}</p>
@@ -348,22 +337,25 @@ function Controls() {
                 </select>
               </label>
             </div>
-            <label className="mt-4 flex items-start justify-between gap-4 text-sm">
-              <span>
-                <span className="block font-medium">Test mode</span>
-                <span className={hint}>
-                  {settings.forceSafeMode
-                    ? "Kept on for everyone for now."
-                    : "Send every email to yourself so you can check it."}
+            {/* Leaving tests is the button at the top, which asks first. */}
+            {(!rule.safeMode || settings.forceSafeMode) && (
+              <label className="mt-4 flex items-start justify-between gap-4 text-sm">
+                <span>
+                  <span className="block font-medium">Test mode</span>
+                  <span className={hint}>
+                    {settings.forceSafeMode
+                      ? "Kept on for everyone for now."
+                      : "Send every email to yourself so you can check it."}
+                  </span>
                 </span>
-              </span>
-              <Switch
-                aria-label="Test mode"
-                checked={test}
-                disabled={settings.forceSafeMode}
-                onCheckedChange={safeMode => set({ safeMode })}
-              />
-            </label>
+                <Switch
+                  aria-label="Test mode"
+                  checked={test}
+                  disabled={settings.forceSafeMode}
+                  onCheckedChange={safeMode => set({ safeMode })}
+                />
+              </label>
+            )}
             <p className={`mt-3 ${hint}`}>
               Each email waits at least {settings.delayMinutes} minutes before
               it can go, so you can read or cancel it.

@@ -12,9 +12,9 @@ import {
 } from "@/shared/ui/alert-dialog";
 import type { ReactNode } from "react";
 
-type Props = { title: string; text: ReactNode; action: string; onConfirm: () => void; children: ReactNode };
+type Props = { title: string; text: ReactNode; action: string; /** The way out. */ cancel?: string; onConfirm: () => void; children: ReactNode };
 
-export function Confirm({ title, text, action, onConfirm, children }: Props) {
+export function Confirm({ title, text, action, cancel = "Keep it", onConfirm, children }: Props) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
@@ -24,7 +24,7 @@ export function Confirm({ title, text, action, onConfirm, children }: Props) {
           <AlertDialogDescription>{text}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogCancel>{cancel}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{action}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

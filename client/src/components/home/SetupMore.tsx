@@ -1,6 +1,6 @@
 /**
  * The rest of setting up, after the first questions: what the CV didn't say,
- * then Gmail, when to send and one clear yes. Each answer is saved as it is given.
+ * then Gmail and one clear yes. Each answer is saved as it is given.
  */
 import FormAsks from "@/components/home/FormAsks";
 import SayInput from "@/components/home/SayInput";
@@ -83,7 +83,7 @@ export default function SetupMore({ resumeId, name, known }: { resumeId: string;
     }
     void finishGmail
       .mutateAsync({ ticket })
-      .then(() => "times", (error: { message: string }) => {
+      .then(() => "start", (error: { message: string }) => {
         toast.error(error.message, { id: "ask", position: "top-center" });
         return "gmail";
       })
@@ -114,7 +114,7 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
   const missing = [
     ...stepsLeft({ details, rule: data.rule, allowed: data.allowed, gmail: data.gmail }),
     ...(data.gmail.status === "connected" ? [] : ["gmail"]),
-    ...(data.rule.status === "off" ? ["times"] : []),
+    ...(data.rule.status === "off" ? ["start"] : []),
   ];
   const saveDetails = trpc.cloudApply.details.useMutation({ onError });
   const connect = trpc.gmail.connect.useMutation({ onSuccess: r => window.location.assign(r.url), onError });
@@ -130,7 +130,9 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
   });
   const [own, setOwn] = useState(false);
   const [weekdays, setWeekdays] = useState(!!data.rule.weekdaysOnly);
-  const [test, setTest] = useState(data.rule.safeMode || data.settings.forceSafeMode);
+  const [changing, setChanging] = useState(false);
+  /** Nothing can reach an employer while an admin keeps tests on. */
+  const testOnly = data.settings.forceSafeMode;
 
   const open = data.review.toPick;
   const leave = () => {
@@ -151,8 +153,8 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
     setSkipped(list);
     keepSkipped(list);
     if (step !== "gmail") return next();
-    // Times and the yes are for email, so they go with it.
-    setSteps(steps.filter(id => !["gmail", "times", "start"].includes(id)));
+    // The yes is for email, so it goes with it.
+    setSteps(steps.filter(id => !["gmail", "start"].includes(id)));
     leave();
   };
   const frame = {
@@ -230,46 +232,49 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
     );
   }
 
-  const preset = WINDOWS.some(([from, to]) => from === hours[0] && to === hours[1]) ;
-  if (step === "times") {
-    const counts = Array.from(new Set([3, 5, 8, 10, daily])).filter(n => n <= top).sort((a, b) => a - b);
-    const gap = sendGap({ startTime: hours[0], endTime: hours[1] }, daily);
-    const first = Number(hours[0].slice(0, 2)) * 60 + Number(hours[0].slice(3, 5));
-    const like = [0, 1, 2].slice(0, daily).map(i => clock(`${String(Math.floor((first + i * gap) / 60) % 24).padStart(2, "0")}:${String((first + i * gap) % 60).padStart(2, "0")}`));
-    const wrong = hours[0] >= hours[1];
-    return (
-      <Ask {...frame} title="When should I send?" hint="Early in the day is a good start. You can change it any time." foot={<BigButton onClick={() => (wrong ? toast.error("The end must be later than the start.", { id: "ask", position: "top-center" }) : next())}>Next</BigButton>}>
-        <Chips label="Hours">
-          {WINDOWS.map(([from, to, label], i) => (
-            <Chip key={from + to} at={i} on={!own && hours[0] === from && hours[1] === to} onClick={() => { setOwn(false); setHours([from, to]); }}>{label}, {clock(from)} to {clock(to)}</Chip>
+  const preset = WINDOWS.some(([from, to]) => from === hours[0] && to === hours[1]);
+  const counts = Array.from(new Set([3, 5, 8, 10, daily])).filter(n => n <= top).sort((a, b) => a - b);
+  const gap = sendGap({ startTime: hours[0], endTime: hours[1] }, daily);
+  const first = Number(hours[0].slice(0, 2)) * 60 + Number(hours[0].slice(3, 5));
+  const like = [0, 1, 2].slice(0, daily).map(i => clock(`${String(Math.floor((first + i * gap) / 60) % 24).padStart(2, "0")}:${String((first + i * gap) % 60).padStart(2, "0")}`));
+  const wrong = hours[0] >= hours[1];
+  const times = (
+    <div id="times" className="mt-4">
+      <Chips label="Hours">
+        {WINDOWS.map(([from, to, label], i) => (
+          <Chip key={from + to} at={i} on={!own && hours[0] === from && hours[1] === to} onClick={() => { setOwn(false); setHours([from, to]); }}>{label}, {clock(from)} to {clock(to)}</Chip>
+        ))}
+        <Chip at={3} on={own || !preset} onClick={() => setOwn(true)}>My own hours</Chip>
+      </Chips>
+      {(own || !preset) && (
+        <div className="mt-3 flex max-w-sm gap-3">
+          {(["From", "Until"] as const).map((label, i) => (
+            <label key={label} className="flex-1 font-semibold">
+              {label}
+              <input type="time" step={300} required value={hours[i]} onChange={event => event.target.value && setHours(now => (i ? [now[0], event.target.value] : [event.target.value, now[1]]))} className="mt-1 h-12 w-full rounded-full border-0 bg-white px-5 text-base text-coal" />
+            </label>
           ))}
-          <Chip at={3} on={own || !preset} onClick={() => setOwn(true)}>My own hours</Chip>
-        </Chips>
-        {(own || !preset) && (
-          <div className="mt-3 flex max-w-sm gap-3">
-            {(["From", "Until"] as const).map((label, i) => (
-              <label key={label} className="flex-1 font-semibold">
-                {label}
-                <input type="time" step={300} required value={hours[i]} onChange={event => event.target.value && setHours(now => (i ? [now[0], event.target.value] : [event.target.value, now[1]]))} className="mt-1 h-12 w-full rounded-full border-0 bg-white px-5 text-base text-coal" />
-              </label>
-            ))}
-          </div>
-        )}
-        <h2 className="mb-2 mt-5 text-lg font-bold">Days</h2>
-        <Chips label="Days">
-          <Chip at={4} on={!weekdays} onClick={() => setWeekdays(false)}>Every day</Chip>
-          <Chip at={5} on={weekdays} onClick={() => setWeekdays(true)}>Monday to Friday</Chip>
-        </Chips>
-        <h2 className="mb-2 mt-5 text-lg font-bold">Most in a day</h2>
-        <Chips label="Most emails in a day">
-          {counts.map((n, i) => <Chip key={n} at={i + 3} on={daily === n} onClick={() => setDaily(n)}>{n}</Chip>)}
-        </Chips>
-        {!wrong && <p className="mt-5 text-base" aria-live="polite">On a full day, like {like.join(", ")}{daily > 3 ? " and so on" : ""}.</p>}
-      </Ask>
-    );
-  }
+        </div>
+      )}
+      <h2 className="mb-2 mt-5 text-lg font-bold">Days</h2>
+      <Chips label="Days">
+        <Chip at={4} on={!weekdays} onClick={() => setWeekdays(false)}>Every day</Chip>
+        <Chip at={5} on={weekdays} onClick={() => setWeekdays(true)}>Monday to Friday</Chip>
+      </Chips>
+      <h2 className="mb-2 mt-5 text-lg font-bold">Most in a day</h2>
+      <Chips label="Most emails in a day">
+        {counts.map((n, i) => <Chip key={n} at={i + 3} on={daily === n} onClick={() => setDaily(n)}>{n}</Chip>)}
+      </Chips>
+      {!wrong && <p className="mt-5 text-base" aria-live="polite">On a full day, like {like.join(", ")}{daily > 3 ? " and so on" : ""}.</p>}
+      {data.plan.warm < daily && <p className="mt-2 text-base">Your Gmail is new to this, so I start with {data.plan.warm} a day and build up.</p>}
+    </div>
+  );
 
-  const start = async () => {
+  const start = async (test: boolean) => {
+    if (wrong) {
+      setChanging(true);
+      return void toast.error("The end must be later than the start.", { id: "ask", position: "top-center" });
+    }
     const rules = rulesOf(data, data.rule.resumeId || resumeId);
     try {
       await saveRules.mutateAsync({
@@ -297,22 +302,24 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
       mood="sending"
       title={`Ready${name ? `, ${name}` : ""}. Shall I start?`}
       hint={
-        test
-          ? `I write each application and email it to you, not to employers. Up to ${daily} a day, ${clock(hours[0])} to ${clock(hours[1])}.`
-          : `I email your CV to employers from your Gmail without asking each time. Up to ${daily} a day, ${clock(hours[0])} to ${clock(hours[1])}.`
+        testOnly
+          ? "I write each application and email it to you, not to employers."
+          : "I find jobs that fit, make your CV and email for each one, and send them from your Gmail without asking each time."
       }
       foot={
         <>
-          <BigButton disabled={busy} onClick={() => void start()}>{busy ? "Starting" : test ? "Yes, start the test" : "Yes, send to employers"}</BigButton>
-          <button type="button" className={quiet} onClick={leave}>Not now</button>
+          <BigButton disabled={busy} onClick={() => void start(testOnly)}>{busy ? "Starting" : testOnly ? "Yes, start the test" : "Yes, send to employers"}</BigButton>
+          {!testOnly && <button type="button" className={quiet} disabled={busy} onClick={() => void start(true)}>Send them to me first, as a test</button>}
+          <button type="button" className={quiet} disabled={busy} onClick={leave}>Not now</button>
         </>
       }
     >
-      <Chips label="Who gets the emails">
-        <Chip at={0} on={test} onClick={() => setTest(true)}>Test first: send them to me</Chip>
-        {!data.settings.forceSafeMode && <Chip at={1} on={!test} onClick={() => setTest(false)}>Send to employers</Chip>}
-      </Chips>
-      <p className="mt-5 text-base">Each email waits at least {data.settings.delayMinutes} minutes, so you can stop it. You can stop everything from Home.</p>
+      <p className="text-base">
+        <b className="font-bold">Up to {daily} a day, {clock(hours[0])} to {clock(hours[1])}{weekdays ? ", Monday to Friday" : ""}.</b>{" "}
+        <button type="button" aria-expanded={changing} aria-controls="times" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" onClick={() => setChanging(now => !now)}>{changing ? "Done" : "Change"}</button>
+      </p>
+      {changing && times}
+      <p className="mt-2 text-base">Each email waits at least {data.settings.delayMinutes} minutes, so you can stop it. You can stop everything from Home.</p>
     </Ask>
   );
 }
