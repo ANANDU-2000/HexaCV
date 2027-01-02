@@ -11,7 +11,7 @@ const DEVICE_UID_KEY = "hexacv_device_uid";
 const GUEST_SESSION_KEY = "guest_session_id";
 
 function randomId(): string {
-  if ("randomUUID" in crypto) {
+  if (typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   const bytes = new Uint8Array(16);
