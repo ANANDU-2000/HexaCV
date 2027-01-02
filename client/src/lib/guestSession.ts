@@ -11,10 +11,12 @@ const DEVICE_UID_KEY = "hexacv_device_uid";
 const GUEST_SESSION_KEY = "guest_session_id";
 
 function randomId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+  if ("randomUUID" in crypto) {
     return crypto.randomUUID();
   }
-  return `id_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return `id_${Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function getOrCreate(key: string): string {
