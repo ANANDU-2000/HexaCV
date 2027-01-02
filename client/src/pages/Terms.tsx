@@ -26,7 +26,7 @@ const SECTIONS: LegalSection[] = [
           disconnect at any time. A sent email cannot be recalled.
         </p>
         <p>
-          Emails are yours: check your CV and profile are true, use Test mode first, and keep to Gmail's rules. Do not use it to send
+          Emails are yours: check your CV and profile are true, use Test mode first if you want to check the emails, and keep to Gmail's rules. Do not use it to send
           bulk or repeated mail. We may limit or stop sending to prevent abuse.
         </p>
       </>

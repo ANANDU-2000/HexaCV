@@ -45,13 +45,13 @@ export function knownRows({ cv, work, study, skills, roles, cities, step, left }
     row("Your details", "", basics, asked(basics)),
     row("Form answers", "", forms, asked(forms)),
     row("Gmail", "", ["gmail", "pass"], asked(["gmail", "pass"])),
-    row("Send times", "", ["times", "start"], asked(["gmail", "pass", "times", "start"])),
+    row("Send times", "", ["start"], asked(["gmail", "pass", "start"])),
   ];
 }
 
 /**
  * The questions left after the first ones, in order: details the CV didn't have,
- * then Gmail, times and one clear yes. Without a pass nothing can be sent, so
+ * then Gmail and one clear yes. Without a pass nothing can be sent, so
  * Gmail isn't asked for.
  */
 export function stepsLeft({ details, rule, allowed, gmail }: {
@@ -70,9 +70,9 @@ export function stepsLeft({ details, rule, allowed, gmail }: {
       : !allowed
         ? ["pass"]
         : gmail.status === "connected"
-          ? ["times", "start"]
+          ? ["start"]
           : gmail.available
-            ? skipped.includes("gmail") ? [] : ["gmail", "times", "start"]
+            ? skipped.includes("gmail") ? [] : ["gmail", "start"]
             : [];
   return [...asks.filter(id => !skipped.includes(id)), ...sending];
 }

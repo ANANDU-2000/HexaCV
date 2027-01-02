@@ -1,5 +1,6 @@
 /** What Hexa does and when, one tap from anywhere: pause, hours and the career tools. */
 import { onError } from "@/components/automation/ItemActions";
+import { GoLive, StopAll } from "@/components/automation/LiveControls";
 import SchedulePanel from "@/components/automation/SchedulePanel";
 import Tell from "@/components/home/Tell";
 import { Hexa } from "@/components/landing/Characters";
@@ -41,7 +42,11 @@ function Controls() {
         {paused ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
         {paused ? "Start again" : "Pause all sending"}
       </Button>
+      {data.rule.safeMode && !data.settings.forceSafeMode && (
+        <GoLive data={data}><Button className="h-12 w-full rounded-full text-base">Send to employers</Button></GoLive>
+      )}
       <SchedulePanel data={data} />
+      <StopAll><Button variant="outline" className="h-12 w-full rounded-full text-base text-destructive">Stop all</Button></StopAll>
     </div>
   );
 }

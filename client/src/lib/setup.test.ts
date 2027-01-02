@@ -7,18 +7,18 @@ const base = { details, rule: { status: "off" }, allowed: true, gmail: { status:
 
 describe("what setup still asks", () => {
   it("asks only the details that are missing, then Gmail, times and a yes", () => {
-    expect(stepsLeft({ ...base, details: { ...details, expectedCtc: "", phone: "" } })).toEqual(["phone", "expectedCtc", "gmail", "times", "start"]);
-    expect(stepsLeft({ ...base, gmail: { status: "connected", available: true } })).toEqual(["times", "start"]);
+    expect(stepsLeft({ ...base, details: { ...details, expectedCtc: "", phone: "" } })).toEqual(["phone", "expectedCtc", "gmail", "start"]);
+    expect(stepsLeft({ ...base, gmail: { status: "connected", available: true } })).toEqual(["start"]);
   });
 
   it("asks what forms ask, after the basics, until each part is answered", () => {
     const { address: _, privacyOk: __, ...rest } = details as Record<string, string>;
-    expect(stepsLeft({ ...base, details: { ...rest, phone: "" } })).toEqual(["phone", "address", "permission", "gmail", "times", "start"]);
+    expect(stepsLeft({ ...base, details: { ...rest, phone: "" } })).toEqual(["phone", "address", "permission", "gmail", "start"]);
     expect(stepsLeft({ ...base, details: rest }, ["address"])[0]).toBe("permission");
   });
 
   it("shows what is done, now and later", () => {
-    const rows = knownRows({ cv: true, skills: 3, roles: ["Tester"], cities: [], step: "english", left: ["english", "gmail", "times", "start"] });
+    const rows = knownRows({ cv: true, skills: 3, roles: ["Tester"], cities: [], step: "english", left: ["english", "gmail", "start"] });
     const state = Object.fromEntries(rows.map(r => [r.label, r.state]));
     expect(state).toMatchObject({ CV: "done", Places: "done", "Your details": "done", "Form answers": "now", Gmail: "later", "Send times": "later" });
   });

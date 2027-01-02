@@ -349,6 +349,22 @@ export const automationRouter = router({
     return { success: true };
   }),
 
+  /** From tests to employers, with a fresh yes. A waiting test never becomes a real email. */
+  goLive: protectedProcedure.input(z.object({ consent: z.literal(true) })).mutation(async ({ ctx }) => {
+    const userId = ctx.user.id;
+    const rule = await getRule(userId);
+    if (rule.status === "off") fail("Set up Auto Apply first.");
+    if ((await getSettings()).forceSafeMode) fail("Emails to employers are paused for now.");
+    if (!rule.safeMode) return { success: true };
+    await readyToSend(userId, rule.resumeId);
+    for (const item of await listItems(userId)) {
+      if (item.test && !item.manual && item.status === "scheduled") await cancelItem(item, "You moved from tests to employers.");
+    }
+    await patchRule(userId, { safeMode: false, status: "active", consentAt: new Date().toISOString(), note: null, lastPreparedAt: null, quietDay: null });
+    await logActivity(userId, "activated", "Emails go to employers");
+    return { success: true };
+  }),
+
   pause: protectedProcedure.mutation(async ({ ctx }) => {
     if ((await getRule(ctx.user.id)).status === "active") {
       await patchRule(ctx.user.id, { status: "paused", note: "You paused it." });

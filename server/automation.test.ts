@@ -304,6 +304,29 @@ describe("automatic sending", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("goes from tests to employers on one yes, without sending a waiting test", async () => {
+    await setUp({ safeMode: true });
+    await post("Acme");
+    await run(MORNING);
+    await caller().automation.goLive({ consent: true });
+    expect(await getRule(USER)).toMatchObject({ safeMode: false, status: "active" });
+    expect((await items())[0]).toMatchObject({ test: true, status: "cancelled" });
+    await run(later(5));
+    await run(later(40));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("To: jobs@acme.in");
+  });
+
+  it("does not go to employers while tests are kept on for everyone, or before setup", async () => {
+    await setUp({ safeMode: true });
+    await saveSettings({ ...(await getSettings()), forceSafeMode: true });
+    await expect(caller().automation.goLive({ consent: true })).rejects.toThrow("paused for now");
+    await saveSettings({ ...(await getSettings()), forceSafeMode: false });
+    await patchRule(USER, { status: "off", consentAt: null });
+    await expect(caller().automation.goLive({ consent: true })).rejects.toThrow("Set up");
+    expect((await getRule(USER)).safeMode).toBe(true);
+  });
+
   it("marks the application applied when the person finds the unclear email in Sent", async () => {
     sendAnswer = () => new Response("{}", { status: 500 });
     await post("Acme");
