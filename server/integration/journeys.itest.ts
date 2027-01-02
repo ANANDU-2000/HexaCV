@@ -93,10 +93,21 @@ async function identity(method: string, body: object) {
 const signUp = (email: string) => identity("accounts:signUp", { email, password: PASSWORD });
 const signIn = (email: string) => identity("accounts:signInWithPassword", { email, password: PASSWORD });
 
-/** A new account on a fresh app. */
+/** What opening the link in the confirmation email does, done through the emulator. */
+async function confirmEmail(uid: string) {
+  const res = await realFetch(`http://${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer owner" },
+    body: JSON.stringify({ localId: uid, emailVerified: true }),
+  });
+  if (!res.ok) throw new Error(`confirmEmail: ${await res.text()}`);
+}
+
+/** A new account with a confirmed email, on a fresh app. */
 async function person(email: string) {
   const base = await app();
-  const account = await signUp(email);
+  await confirmEmail((await signUp(email)).uid);
+  const account = await signIn(email);
   return { base, ...account, api: client(base, account.token) };
 }
 

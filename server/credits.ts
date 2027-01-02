@@ -128,6 +128,8 @@ const nextMonthStart = () => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - IST);
 };
 const monthKey = (userId: string, month: string) => `${userId}_${month}`;
+/** This month's free-allowance record for a person. */
+export const freeMonth = (userId: string) => ({ month: currentMonth(), id: monthKey(userId, currentMonth()) });
 
 export type Usage = {
   plan: "free" | "pro";

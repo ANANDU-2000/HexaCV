@@ -10,7 +10,7 @@ import { readIndex } from "../jobs/jobIndex";
 import { searchRequestsThisMonth } from "../jobs/sources";
 import { listUserPayments, type PaymentOrder } from "../payments/razorpay";
 import { getStore } from "../store";
-import { userSpendUsd } from "../usageTracker";
+import { userSpendUsd, unrecordedCalls } from "../usageTracker";
 import type { AuditEntry } from "./audit";
 
 type Row = Record<string, unknown>;
@@ -136,7 +136,7 @@ export async function getOverview(from: Date, to: Date) {
       active: activeUsers,
       suspended: suspendedUsers,
       paying: payingUsers,
-      freeToPaidPercent: totalUsers ? Math.round((payingUsers / totalUsers) * 1000) / 10 : 0,
+      freeToPaidPercent: totalUsers ? Math.round((payingUsers / totalUsers) * 1000) / 10 : null,
     },
     visitors: { guestSessions: guests.length, converted: guests.filter(g => g.converted).length },
     payments: {
@@ -467,7 +467,8 @@ export async function userActivity(userId: string) {
     savedJobs,
     applicationsByStatus: byStatus,
     tickets: tickets.map(({ id, title, status, createdAt }) => ({ id, title, status, createdAt })),
-    audit: audit.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50),
+    // Who looked at the account is on the audit page, not part of its history.
+    audit: audit.filter(entry => entry.action !== "user.view").sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50),
     plans: await getPlans(),
   };
 }
@@ -498,8 +499,8 @@ function perApplication(rows: UsageRow[]) {
   return {
     count: all.length,
     costUsd,
-    averageUsd: all.length ? costUsd / all.length : 0,
-    averageCalls: all.length ? calls / all.length : 0,
+    averageUsd: all.length ? costUsd / all.length : null,
+    averageCalls: all.length ? calls / all.length : null,
     highestUsd: all.length ? Math.max(...all) : 0,
     /** Writing calls recorded without an application, so left out of the average. */
     unlinkedCalls: unlinked,
@@ -538,6 +539,7 @@ export async function featureUsage(days: number) {
   }
   return {
     days,
+    unrecorded: await unrecordedCalls(days),
     applications: perApplication(rows),
     created: { chats: chats as number, interviews: interviews as number, roadmaps: roadmaps as number },
     features: Array.from(features, ([stage, f]) => ({ stage, ...f, users: f.users.size })).sort((a, b) => b.calls - a.calls),

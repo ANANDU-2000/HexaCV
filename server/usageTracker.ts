@@ -1,3 +1,5 @@
+import { LimitError } from "./_core/limitError";
+import { assertEmailConfirmed } from "./account/emailCheck";
 import { createHash, randomUUID } from "crypto";
 import { hideContacts } from "./ai/privacy";
 import { ENV } from "./_core/env";
@@ -237,13 +239,19 @@ async function countGuestCallsToday(guestKey: string): Promise<number> {
   return (await getStore().get<{ calls: number }>(GUESTS, guestDoc(guestKey)))?.calls ?? 0;
 }
 
-/** Takes one of today's calls before the model runs, so parallel requests can't pass the limit. */
+/** All guests together. A forged address makes a new guest, but not a new total. */
+const guestTotalDoc = () => `total_${dayKey()}`;
+
+/** Takes one of today's calls before the model runs, so parallel requests can't pass either limit. */
 async function takeGuestCall(guestKey: string, limit: number): Promise<boolean> {
   const id = guestDoc(guestKey);
+  const totalLimit = getConfigNumber("AI_QUOTA_GUEST_TOTAL", 500, 0);
   return getStore().transaction(async tx => {
     const calls = (await tx.get<{ calls: number }>(GUESTS, id))?.calls ?? 0;
-    if (calls >= limit) return false;
+    const total = (await tx.get<{ calls: number }>(GUESTS, guestTotalDoc()))?.calls ?? 0;
+    if (calls >= limit || total >= totalLimit) return false;
     tx.set(GUESTS, id, { calls: calls + 1 });
+    tx.set(GUESTS, guestTotalDoc(), { calls: total + 1 });
     return true;
   });
 }
@@ -252,7 +260,9 @@ async function returnGuestCall(guestKey: string): Promise<void> {
   const id = guestDoc(guestKey);
   await getStore().transaction(async tx => {
     const calls = (await tx.get<{ calls: number }>(GUESTS, id))?.calls ?? 0;
+    const total = (await tx.get<{ calls: number }>(GUESTS, guestTotalDoc()))?.calls ?? 0;
     tx.set(GUESTS, id, { calls: Math.max(0, calls - 1) });
+    tx.set(GUESTS, guestTotalDoc(), { calls: Math.max(0, total - 1) });
   });
 }
 
@@ -317,12 +327,18 @@ export async function aiStopReason(userId: string, paid: boolean): Promise<strin
 export async function assertQuotaAllowed(
   opts?: TrackedInvokeOptions
 ): Promise<AiQuotaStatus> {
+  await assertEmailConfirmed(opts?.userId);
   const status = await getAiQuotaStatus(opts);
+  // Past the ceiling only cheaper models run; at twice the ceiling nothing does.
+  const ceiling = status.globalSpendCeilingUsd;
+  if (ceiling > 0 && status.globalSpendUsdToday >= ceiling * 2) {
+    throw new LimitError(AI_DAY_MESSAGE);
+  }
   if (status.usedToday >= status.limit) {
-    throw new Error(AI_DAY_MESSAGE);
+    throw new LimitError(AI_DAY_MESSAGE);
   }
   if (opts?.userId != null && status.planTier !== "guest" && (await aiBudgetSpent(opts.userId, status.planTier === "paid"))) {
-    throw new Error(AI_BUDGET_MESSAGE);
+    throw new LimitError(AI_BUDGET_MESSAGE);
   }
   return status;
 }
@@ -546,7 +562,28 @@ export async function logUsage(
     });
   } catch (error) {
     console.warn("[usageTracker] failed to record AI usage:", error);
+    await noteUnrecorded();
   }
+}
+
+/** Calls that ran but were not recorded, so totals read low. */
+export type Unrecorded = { count: number; lastAt: string };
+
+async function noteUnrecorded(): Promise<void> {
+  try {
+    const store = getStore();
+    const seen = await store.get<Unrecorded>("config", "usageGaps");
+    await store.set("config", "usageGaps", { count: (seen?.count ?? 0) + 1, lastAt: new Date().toISOString() });
+  } catch (error) {
+    // The database is likely down; the log line above is all there is.
+    console.warn("[usageTracker] could not note the missing record:", error);
+  }
+}
+
+/** Null unless a record was lost in the last `days` days. */
+export async function unrecordedCalls(days: number): Promise<Unrecorded | null> {
+  const seen = await getStore().get<Unrecorded>("config", "usageGaps");
+  return seen && Date.now() - Date.parse(seen.lastAt) < days * 24 * 60 * 60 * 1000 ? seen : null;
 }
 
 /**
@@ -615,7 +652,7 @@ export async function trackedInvokeLLM(
   }
 
   const guest = resolvePlanTier(opts) === "guest" ? opts?.guestKey || "anonymous" : null;
-  if (guest && !(await takeGuestCall(guest, quotaStatus.limit))) throw new Error(AI_DAY_MESSAGE);
+  if (guest && !(await takeGuestCall(guest, quotaStatus.limit))) throw new LimitError(AI_DAY_MESSAGE);
 
   const contacts = hideContacts(params.messages);
   const invokeParams: InvokeParams = {

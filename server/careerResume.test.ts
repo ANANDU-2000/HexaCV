@@ -5,6 +5,7 @@ import { diffResumes } from "../shared/resumeDiff";
 import { resumeSections } from "../shared/applications";
 import { logUsage } from "./usageTracker";
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import * as db from "./db";
 import { appRouter } from "./routers";
 import { resetStoreForTests } from "./store";
@@ -67,7 +68,7 @@ describe("admin usage", () => {
     await logUsage({ stage: "career_chat", provider: "p", model: "m", userId: "me", tokensIn: 1, tokensOut: 1, costUsd: 0.01, latencyMs: 1, status: "success" });
     await logUsage({ stage: "career_chat", provider: "p", model: "m", userId: "me", tokensIn: 0, tokensOut: 0, costUsd: 0, latencyMs: 1, status: "error" });
     await expect(caller("me").admin.featureUsage({ days: 7 })).rejects.toThrow();
-    const admin = appRouter.createCaller({ user: { id: "boss", role: "admin" }, req: {}, res: {} } as unknown as TrpcContext);
+    const admin = appRouter.createCaller({ user: { id: "boss", role: "admin" }, session: freshSession(), req: {}, res: {} } as unknown as TrpcContext);
     const report = await admin.admin.featureUsage({ days: 7 });
     expect(report.features).toEqual([{ stage: "career_chat", calls: 2, failed: 1, costUsd: 0.01, users: 1 }]);
     expect(JSON.stringify(report)).not.toContain("Fixed bugs");
@@ -81,7 +82,7 @@ describe("admin usage", () => {
     await call("application_email", 0.001, "a2");
     await call("application_email", 0, "a3", "error");
     await call("application_email", 0.002);
-    const admin = appRouter.createCaller({ user: { id: "boss", role: "admin" }, req: {}, res: {} } as unknown as TrpcContext);
+    const admin = appRouter.createCaller({ user: { id: "boss", role: "admin" }, session: freshSession(), req: {}, res: {} } as unknown as TrpcContext);
     const { applications } = await admin.admin.featureUsage({ days: 7 });
     expect(applications).toMatchObject({ count: 2, unlinkedCalls: 1 });
     expect(applications.costUsd).toBeCloseTo(0.006);

@@ -1,7 +1,7 @@
 import { trpc } from "./lib/trpc";
 import { UNAUTHED_ERR_MSG } from "../../shared/const";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink } from "@trpc/client";
+import { httpBatchLink, httpLink, splitLink } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
@@ -108,29 +108,36 @@ queryClient.getMutationCache().subscribe(event => {
 const apiBase = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "";
 const trpcUrl = apiBase ? `${apiBase}/api/trpc` : "/api/trpc";
 
+const transport = {
+  url: trpcUrl,
+  transformer: superjson,
+  async headers() {
+    // The server trusts only the verified ID token, never a client-sent id.
+    const headers: Record<string, string> = {};
+    const token = await getIdToken();
+    if (token) headers.authorization = `Bearer ${token}`;
+    // Guest session tracking — recorded only when no user is signed in.
+    const deviceUid = getOrCreateDeviceUid();
+    const guestSessionId = getOrCreateGuestSessionId();
+    if (deviceUid) headers["x-device-uid"] = deviceUid;
+    if (guestSessionId) headers["x-guest-session-id"] = guestSessionId;
+    return headers;
+  },
+  // "Failed to fetch" tells nobody anything.
+  fetch: (input: RequestInfo | URL, init?: unknown) =>
+    fetch(input, init as RequestInit).catch(error => {
+      if (error?.name !== "TypeError") throw error;
+      throw new Error("Can't reach HexaCV. Check your connection and try again.");
+    }),
+};
+
 const trpcClient = trpc.createClient({
   links: [
-    httpBatchLink({
-      url: trpcUrl,
-      transformer: superjson,
-      async headers() {
-        // The server trusts only the verified ID token, never a client-sent id.
-        const headers: Record<string, string> = {};
-        const token = await getIdToken();
-        if (token) headers.authorization = `Bearer ${token}`;
-        // Guest session tracking — recorded only when no user is signed in.
-        const deviceUid = getOrCreateDeviceUid();
-        const guestSessionId = getOrCreateGuestSessionId();
-        if (deviceUid) headers["x-device-uid"] = deviceUid;
-        if (guestSessionId) headers["x-guest-session-id"] = guestSessionId;
-        return headers;
-      },
-      // "Failed to fetch" tells nobody anything.
-      fetch: (input, init) =>
-        fetch(input, init as RequestInit).catch(error => {
-          if (error?.name !== "TypeError") throw error;
-          throw new Error("Can't reach HexaCV. Check your connection and try again.");
-        }),
+    // A CV upload goes on its own: only a lone upload may be large. The rest are batched.
+    splitLink({
+      condition: op => op.path === "resume.parse",
+      true: httpLink(transport),
+      false: httpBatchLink({ ...transport, maxItems: 20 }),
     }),
   ],
 });

@@ -3,6 +3,7 @@
  * getStore() (Firestore); user ids are Firebase Auth uids.
  */
 import { createHash, randomUUID } from "crypto";
+import { restoreDeleted } from "./account/tombstone";
 import { getStore } from "./store";
 import { getPassView, isActivePass, type Pass } from "./billing/plans";
 
@@ -23,6 +24,8 @@ export type User = {
   evaluationOptOut: boolean;
   /** Set by an admin. A suspended account can only export or delete its data. */
   suspended?: boolean;
+  /** A new password account whose address isn't confirmed yet: no AI until it is. */
+  needsEmailCheck?: boolean;
   createdAt: Date;
   updatedAt: Date;
   lastSignedIn: Date;
@@ -44,6 +47,7 @@ export async function syncUser(identity: {
   name: string | null;
   loginMethod: string | null;
   adminClaim: boolean;
+  emailVerified?: boolean;
 }): Promise<User | null> {
   const store = getStore();
   const now = new Date();
@@ -65,6 +69,9 @@ export async function syncUser(identity: {
       updatedAt: now,
       lastSignedIn: now,
     };
+    if (identity.loginMethod === "password" && identity.emailVerified === false) user.needsEmailCheck = true;
+    // An address that hasn't been confirmed only ever inherits limits, never anything extra.
+    if (identity.email && (await restoreDeleted(user.id, identity.email)).suspended) user.suspended = true;
     await store.set("users", user.id, user);
     return user;
   }
@@ -77,7 +84,9 @@ export async function syncUser(identity: {
     loginMethod: identity.loginMethod ?? existing.loginMethod,
     role,
   };
+  if (identity.emailVerified) user.needsEmailCheck = false;
   const changed =
+    user.needsEmailCheck !== existing.needsEmailCheck ||
     user.name !== existing.name ||
     user.email !== existing.email ||
     user.loginMethod !== existing.loginMethod ||
@@ -118,8 +127,14 @@ export async function updateUserProfile(
   return patchUser(userId, data.name === undefined ? {} : { name: data.name });
 }
 
+/** Admins who can act. A suspended one can't, so doesn't count. */
 export async function countAdmins(): Promise<number> {
-  return getStore().count("users", [["role", "==", "admin"]]);
+  const store = getStore();
+  const [all, suspended] = await Promise.all([
+    store.count("users", [["role", "==", "admin"]]),
+    store.list<User>("users", { where: [["role", "==", "admin"]] }).then(rows => rows.filter(u => u.suspended).length),
+  ]);
+  return all - suspended;
 }
 
 export async function setUserRole(

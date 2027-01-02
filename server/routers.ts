@@ -1,3 +1,5 @@
+import { publicReason } from "./_core/limitError";
+import { EMAIL_CHECK_MSG } from "./account/emailCheck";
 import { isValidCountryCode, getCountryContext } from "@shared/countriesData";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router, singleFlight, SUSPENDED_MSG } from "./_core/trpc";
@@ -52,12 +54,6 @@ import { voiceRouter } from "./voice/router";
 import { accountRouter } from "./account/router";
 import { adminRouter } from "./admin/router";
 import { CV_TEMPLATE_IDS } from "@shared/cvTemplates";
-
-/** Limits are worth telling the user; provider errors are not. */
-function publicReason(error: unknown): string {
-  const message = (error as Error | null)?.message ?? "";
-  return /quota|capacity|budget/i.test(message) ? message : "Please try again.";
-}
 
 async function resolveTrackedAiOpts(ctx: {
   user?: { id: string } | null;
@@ -497,6 +493,8 @@ export const appRouter = router({
           message: "Please sign in to use this AI feature.",
         });
       }
+      // Said up front: some routes would otherwise answer with a non-AI fallback.
+      if (ctx.user.needsEmailCheck) throw new TRPCError({ code: "FORBIDDEN", message: EMAIL_CHECK_MSG });
       return next();
     });
 

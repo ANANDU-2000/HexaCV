@@ -41,6 +41,7 @@ export function cleanEntry(entry: ErrorEntry): ErrorEntry {
     stack: entry.stack && redact(entry.stack, 4000),
     path: entry.path && stripQuery(entry.path),
     url: entry.url && stripQuery(entry.url),
+    userAgent: entry.userAgent && redact(entry.userAgent, 200),
   };
 }
 

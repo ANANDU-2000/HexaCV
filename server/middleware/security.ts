@@ -84,39 +84,50 @@ type Window = { count: number; resetTime: number };
 
 const TOO_MANY = 'Too many requests. Please try again later.';
 
-export function rateLimiter(limit: number, windowMs: number, cost: (req: Request) => number = () => 1) {
+/** Counts units for a key within a window; false once the key is over its limit. */
+function counter(limit: number, windowMs: number) {
   const windows = new Map<string, Window>();
-  return (req: Request, res: Response, next: NextFunction) => {
-    const units = cost(req);
-    if (units === 0) return next();
-
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  return (key: string, units = 1): boolean => {
     const now = Date.now();
     if (windows.size > 10_000) {
-      windows.forEach((w, key) => {
-        if (now > w.resetTime) windows.delete(key);
+      windows.forEach((w, k) => {
+        if (now > w.resetTime) windows.delete(k);
       });
     }
 
-    let record = windows.get(ip);
+    let record = windows.get(key);
     if (!record || now > record.resetTime) {
       record = { count: 0, resetTime: now + windowMs };
-      windows.set(ip, record);
+      windows.set(key, record);
     }
     record.count += units;
+    return record.count <= limit;
+  };
+}
 
-    if (record.count > limit) {
-      // tRPC calls need tRPC's own error shape, or the client cannot read the message.
-      const error = req.originalUrl?.startsWith('/api/trpc')
-        ? superjson.serialize({ message: TOO_MANY, code: -32029, data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 } })
-        : TOO_MANY;
-      res.status(429).json({ error });
+/** A refusal in tRPC's own error shape, or the client cannot read the message. */
+function refuse(req: Request, res: Response, status: number, code: string, message: string): void {
+  const error = req.originalUrl?.startsWith('/api/trpc')
+    ? superjson.serialize({ message, code: -32029, data: { code, httpStatus: status } })
+    : message;
+  res.status(status).json({ error });
+}
+
+export function rateLimiter(limit: number, windowMs: number, cost: (req: Request) => number = () => 1) {
+  const take = counter(limit, windowMs);
+  return (req: Request, res: Response, next: NextFunction) => {
+    const units = cost(req);
+    if (units === 0) return next();
+    if (!take(req.ip || req.socket.remoteAddress || 'unknown', units)) {
+      refuse(req, res, 429, 'TOO_MANY_REQUESTS', TOO_MANY);
       return;
     }
-
     next();
   };
 }
+
+/** The most calls one request may carry. The browser splits longer batches itself. */
+export const MAX_BATCH = 20;
 
 /** The procedures a tRPC path asks for: "a.b,c.d" is a batch of two. */
 export function trpcProcedures(path: string): string[] {
@@ -155,6 +166,22 @@ export const isLiveRead = (req: Pick<Request, 'method' | 'path'>) => {
   return req.method === 'GET' && asked.length > 0 && asked.length <= LIVE_READS.length && asked.every(p => LIVE_READS.includes(p));
 };
 
+const covers = (name: string, procedure: string) =>
+  name.endsWith('.') ? procedure.startsWith(name) : procedure === name;
+
+const HOUR = 60 * 60 * 1000;
+const byUser = PROCEDURE_LIMITS.map(([name, perHour]) => [name, counter(perHour, HOUR)] as const);
+
+/**
+ * The same hourly limits for a signed-in person, counted by account. An address
+ * can be forged on a request sent straight to the function; an account can't.
+ */
+export function userLimited(userId: string, procedure: string): boolean {
+  return byUser.some(([name, take]) => covers(name, procedure) && !take(userId));
+}
+
+export const TOO_MANY_MESSAGE = TOO_MANY;
+
 export function configureSecurity(app: Express) {
   // Apply security headers to all routes
   app.use(securityHeaders);
@@ -169,9 +196,13 @@ export function configureSecurity(app: Express) {
   app.use('/api/browser', rateLimiter(600, 15 * 60 * 1000));
   app.use('/api/runtime-error', rateLimiter(20, 15 * 60 * 1000));
 
+  app.use('/api/trpc', (req, res, next) => {
+    if (trpcProcedures(req.path).length <= MAX_BATCH) return next();
+    refuse(req, res, 413, 'PAYLOAD_TOO_LARGE', 'That request is too large.');
+  });
+
   // Costly or sensitive procedures, counted even inside a batched request.
   for (const [name, perHour] of PROCEDURE_LIMITS) {
-    const matches = (p: string) => (name.endsWith('.') ? p.startsWith(name) : p === name);
-    app.use('/api/trpc', rateLimiter(perHour, 60 * 60 * 1000, req => trpcProcedures(req.path).filter(matches).length));
+    app.use('/api/trpc', rateLimiter(perHour, HOUR, req => trpcProcedures(req.path).filter(p => covers(name, p)).length));
   }
 }

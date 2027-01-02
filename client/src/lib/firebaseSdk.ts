@@ -3,4 +3,4 @@
  * only with import(), so the library stays out of the first download.
  */
 export { initializeApp } from "firebase/app";
-export { connectAuthEmulator, getAuth, onAuthStateChanged, signOut } from "firebase/auth";
+export { connectAuthEmulator, getAuth, onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";

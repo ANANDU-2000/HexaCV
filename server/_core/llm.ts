@@ -421,6 +421,8 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
 
   // Ask OpenRouter for the charged cost, so AI spend per application is measured, not guessed.
   payload.usage = { include: true };
+  // Resumes are in these messages: only providers that don't keep or train on them.
+  if (process.env.AI_DATA_COLLECTION !== "allow") payload.provider = { data_collection: "deny" };
 
   const config = openRouter();
   // A "gpt-" name from an older caller means "whatever is configured".

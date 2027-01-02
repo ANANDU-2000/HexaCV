@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { setAdminClaim } = vi.hoisted(() => ({ setAdminClaim: vi.fn(async () => {}) }));
-vi.mock("./_core/auth", () => ({ setAdminClaim, deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
+vi.mock("./_core/auth", () => ({ setAdminClaim, revokeSessions: vi.fn(), deleteAuthUser: vi.fn(), authenticateRequest: vi.fn() }));
 
 import type { TrpcContext } from "./_core/context";
+import { freshSession } from "./testing/session";
 import { isAiPaused, setAiPaused } from "./apiKeyManager";
 import * as db from "./db";
 import { clearIndexCache, writeIndex, type IndexEntry } from "./jobs/jobIndex";
@@ -14,7 +15,7 @@ import { getStore, resetStoreForTests } from "./store";
 const signUp = async (id: string, adminClaim = false) =>
   (await db.syncUser({ id, email: `${id}@example.test`, name: id, loginMethod: "password", adminClaim }))!;
 const callerFor = (user: db.User | null) =>
-  appRouter.createCaller({ user, req: { headers: {} }, res: {} } as unknown as TrpcContext);
+  appRouter.createCaller({ user, session: freshSession(), req: { headers: {} }, res: {} } as unknown as TrpcContext);
 const today = () => ({
   from: new Date(Date.now() - 86_400_000).toISOString(),
   to: new Date(Date.now() + 60_000).toISOString(),

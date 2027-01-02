@@ -37,8 +37,8 @@ export function registerRazorpayWebhook(app: Express) {
       try {
         const text = rawBody.toString("utf8");
         event = JSON.parse(text || "{}");
-      } catch (err: any) {
-        res.status(400).send(`Webhook Error: ${err.message}`);
+      } catch {
+        res.status(400).send("Invalid payload");
         return;
       }
 
@@ -50,7 +50,7 @@ export function registerRazorpayWebhook(app: Express) {
         });
       } catch (err: any) {
         console.error("[Razorpay Webhook] Handler failed:", err.message);
-        res.status(500).send(`Webhook Error: ${err.message}`);
+        res.status(500).send("Webhook processing failed");
       }
     }
   );
@@ -92,16 +92,20 @@ export async function handleRazorpayEvent(
   }
 
   if (type === "refund.processed") {
-    // A partial refund leaves the pass alone.
-    if (payment.amount_refunded < payment.amount) {
-      console.warn("[Razorpay Webhook] Partial refund, pass kept");
-      return { duplicate: false };
-    }
     const paymentId = event?.payload?.refund?.entity?.payment_id;
     const refundedOrder =
       orderId ||
       (paymentId ? (await findPaymentOrderByPaymentId(paymentId))?.razorpayOrderId : "") ||
       "";
+    // The pass goes only when the event shows the whole amount came back.
+    const full =
+      payment.amount > 0
+        ? payment.amount_refunded >= payment.amount
+        : event?.payload?.refund?.entity?.amount >= ((await findPaymentOrderByRazorpayOrderId(refundedOrder))?.amountPaise ?? Infinity);
+    if (!full) {
+      console.warn("[Razorpay Webhook] Partial or unsized refund, pass kept");
+      return { duplicate: false };
+    }
     const result = await revokeRefundedOrder(refundedOrder);
     return { duplicate: result.duplicate };
   }

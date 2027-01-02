@@ -1,4 +1,5 @@
 /** Turns one short spoken answer into text. The sound is used once and never kept. */
+import { assertEmailConfirmed } from "../account/emailCheck";
 import { TRPCError } from "@trpc/server";
 import { VOICE_ASKS, VOICE_PER_DAY, VOICE_RATE, VOICE_SECONDS, type VoiceAsk } from "@shared/voice";
 import { invokeLLM } from "../_core/llm";
@@ -31,6 +32,7 @@ async function takeTurn(userId: string, now: Date): Promise<void> {
 }
 
 export async function transcribe(userId: string, ask: VoiceAsk, audio: string, now = new Date()): Promise<{ text: string }> {
+  await assertEmailConfirmed(userId);
   const sound = Buffer.from(audio, "base64");
   const isWav = sound.length > HEADER && sound.toString("latin1", 0, 4) === "RIFF" && sound.toString("latin1", 8, 12) === "WAVE";
   if (!isWav || sound.length > MAX_BYTES) refuse("I couldn't use that recording. Try again, or type it.");

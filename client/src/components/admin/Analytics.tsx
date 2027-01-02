@@ -46,9 +46,9 @@ function People({ range }: { range: Range }) {
           <>
             <MetricGrid>
               <Metric label="New accounts" value={count(data.users.new)} earlier={{ current: data.users.new, previous: data.previous.newUsers, period, good: "up", format: count }} />
-              <Metric label="Active accounts" value={count(data.users.active)} hint="People whose latest sign-in is in these dates. Earlier periods can't be counted." earlier={{ current: data.users.active, previous: null, period }} />
+              <Metric label="Active accounts" value={count(data.users.active)} hint="People whose latest sign-in is in these dates. One who has signed in again since is counted later instead. Earlier periods can't be counted." earlier={{ current: data.users.active, previous: null, period }} />
               <Metric label="Guest sessions" value={count(data.visitors.guestSessions)} note={`${count(data.visitors.converted)} signed up`} />
-              <Metric label="Free to paid" value={`${data.users.freeToPaidPercent}%`} note={`${count(data.users.paying)} of ${count(data.users.total)} accounts have paid, all time`} />
+              <Metric label="Free to paid" value={data.users.freeToPaidPercent === null ? "No data yet" : `${data.users.freeToPaidPercent}%`} note={`${count(data.users.paying)} of ${count(data.users.total)} accounts have paid, all time`} />
             </MetricGrid>
             <Panel title="New accounts each day">
               <Chart label="New accounts each day" height={260} whole format={count} days={data.series.map(d => d.date)} empty="No new accounts in these dates."
