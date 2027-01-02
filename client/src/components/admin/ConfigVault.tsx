@@ -1,29 +1,26 @@
+import { ExternalLink, Lock, RefreshCw, RotateCcw, Zap } from "lucide-react";
 import { useState } from "react";
-import {
-  CheckCircle2,
-  Database,
-  ExternalLink,
-  KeyRound,
-  Lock,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Zap,
-} from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { DynamicLoader, SpinnerRing } from "@/shared/ui/DynamicLoader";
 import { Input } from "@/shared/ui/input";
-import { Card, muted, when } from "./parts";
+import { Switch } from "@/shared/ui/switch";
+import { Textarea } from "@/shared/ui/textarea";
+import { useAddress } from "./ui/address";
+import { Ask } from "./ui/Ask";
+import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { FilterBar, SearchBox, Segments } from "./ui/filters";
+import { count, when } from "./ui/format";
+import { Empty, Loaded } from "./ui/states";
 
-const CATEGORIES = ["All", "AI & LLM", "Payments", "Email & OAuth", "Jobs & Cron", "Analytics & SEO"] as const;
-type CategoryFilter = (typeof CATEGORIES)[number];
+const CATEGORIES = ["AI & LLM", "Payments", "Email & OAuth", "Jobs & Cron", "Analytics & SEO"] as const;
+type Category = (typeof CATEGORIES)[number];
 
-type ConfigEntry = {
+type Entry = {
   keyName: string;
   label: string;
-  category: Exclude<CategoryFilter, "All">;
+  category: Category;
   description: string;
   isSecret: boolean;
   inputType: "secret" | "text" | "number" | "boolean" | "url";
@@ -37,12 +34,12 @@ type ConfigEntry = {
   updatedBy: string | null;
 };
 
-const SOURCE_BADGE: Record<ConfigEntry["source"], { label: string; cls: string }> = {
-  db: { label: "Firestore DB", cls: "bg-success-soft text-success" },
-  env: { label: "Server ENV", cls: "bg-info-soft text-info" },
-  default: { label: "Default", cls: "bg-muted text-muted-foreground" },
-  none: { label: "Not set", cls: "bg-warning-soft text-warning" },
-};
+const SOURCE = {
+  db: { label: "Saved here", variant: "success" },
+  env: { label: "From the server", variant: "info" },
+  default: { label: "Default", variant: "neutral" },
+  none: { label: "Not set", variant: "warning" },
+} as const;
 
 const TESTABLE = new Set([
   "OPENROUTER_API_KEY",
@@ -59,396 +56,185 @@ const TESTABLE = new Set([
   "OUTLOOK_REDIRECT_URI",
 ]);
 
-function ConfigRow({
-  entry,
-  encryptionReady,
-  onChanged,
-}: {
-  entry: ConfigEntry;
-  encryptionReady: boolean;
-  onChanged: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(entry.isSecret ? "" : (entry.value ?? ""));
-  const [testing, setTesting] = useState(false);
+export default function ConfigVault() {
+  const { get, set } = useAddress();
+  const [q, setQ] = useState("");
+  const query = trpc.admin.configList.useQuery();
+  const category = CATEGORIES.find(c => c === get("category"));
+  const data = query.data;
+  const words = q.toLowerCase().trim();
+  const entries = ((data?.entries ?? []) as Entry[]).filter(e => (!category || e.category === category) && `${e.label} ${e.keyName} ${e.description}`.toLowerCase().includes(words));
+  return (
+    <Loaded query={query} loading="metrics">
+      {data && (
+        <>
+          <MetricGrid>
+            <Metric label="Set" value={count(data.entries.filter(e => e.isConfigured).length)} note={`Of ${count(data.entries.length)} settings`} />
+            <Metric label="Changed here" value={count(data.entries.filter(e => e.source === "db").length)} note="The rest come from the server or a default" />
+            <Metric label="Secret storage" value={data.encryption.ready ? "Encrypted" : "Not ready"} note={data.encryption.ready ? "AES-256-GCM. Secrets can be replaced, never read." : "Set TOKEN_ENCRYPTION_KEY on the server to save secrets."} />
+            <Metric label="Database" value={data.db.latencyMs === null ? "Offline" : `${count(data.db.latencyMs)} ms`} note={`${data.db.label} · ${data.db.projectId ?? "default"}`} />
+          </MetricGrid>
+          <Segments label="Kind of setting" value={category ?? "all"} options={[{ value: "all" as const, label: "All" }, ...CATEGORIES.map(c => ({ value: c, label: c }))]} onChange={value => set({ category: value === "all" ? null : value })} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FilterBar search={<SearchBox label="Setting name" value={q} onSearch={setQ} className="basis-64" />} applied={[]} onClear={() => setQ("")} />
+            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
+              <RefreshCw className={query.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden /> Refresh
+            </Button>
+          </div>
+          {entries.length === 0 && <Panel><Empty title="No settings match">Try another name or kind.</Empty></Panel>}
+          {CATEGORIES.map(name => {
+            const here = entries.filter(e => e.category === name);
+            const parts = [
+              { title: "Keys and secrets", rows: here.filter(e => e.isSecret) },
+              { title: "Values and switches", rows: here.filter(e => !e.isSecret) },
+            ].filter(part => part.rows.length);
+            return here.length > 0 && (
+              <Panel key={name} flush title={name}>
+                {parts.map(part => (
+                  <div key={part.title}>
+                    <h3 className="border-y border-border-subtle bg-muted/60 px-4 py-2 text-xs font-medium text-muted-foreground sm:px-5">{part.title}</h3>
+                    <ul className="divide-y divide-border-subtle">
+                      {part.rows.map(entry => <Row key={entry.keyName} entry={entry} ready={data.encryption.ready} />)}
+                    </ul>
+                  </div>
+                ))}
+              </Panel>
+            );
+          })}
+          <p className={`max-w-[80ch] ${muted}`}>
+            Changes work straight away, without a new release, and are written to the audit log with your name but never the secret. FIREBASE_PROJECT_ID, the service account and TOKEN_ENCRYPTION_KEY stay on the server, because it needs them to read everything else.
+          </p>
+        </>
+      )}
+    </Loaded>
+  );
+}
 
-  const save = trpc.admin.setConfigValue.useMutation({
+function Row({ entry, ready }: { entry: Entry; ready: boolean }) {
+  const utils = trpc.useUtils();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [asking, setAsking] = useState(false);
+  const done = (message: string) => ({
     onSuccess: () => {
-      toast.success(
-        entry.isSecret
-          ? `${entry.label} encrypted & applied live.`
-          : `${entry.label} saved & applied live.`
-      );
+      toast.success(message);
       setEditing(false);
       setDraft("");
-      onChanged();
+      void utils.admin.invalidate();
     },
-    onError: err => toast.error(err.message),
+    onError: (error: { message: string }) => void toast.error(error.message),
   });
-
-  const clear = trpc.admin.clearConfigValue.useMutation({
-    onSuccess: () => {
-      toast.success(`${entry.label} reverted to server env/default.`);
-      setEditing(false);
-      onChanged();
-    },
-    onError: err => toast.error(err.message),
-  });
-
+  const save = trpc.admin.setConfigValue.useMutation(done(`${entry.label} saved. It's in use now.`));
+  const clear = trpc.admin.clearConfigValue.useMutation(done(`${entry.label} is back to the server's value.`));
   const test = trpc.admin.testKey.useMutation({
-    onMutate: () => setTesting(true),
-    onSettled: () => setTesting(false),
-    onSuccess: result =>
-      result.success ? toast.success(result.message) : toast.error(result.message),
-    onError: err => toast.error(err.message),
+    onSuccess: result => void (result.success ? toast.success(result.message) : toast.error(result.message)),
+    onError: error => toast.error(error.message),
   });
-
-  const badge = SOURCE_BADGE[entry.source];
-  const isBoolean = entry.inputType === "boolean";
-  const boolOn = (entry.value ?? "false") === "true";
-
+  const isSwitch = entry.inputType === "boolean";
+  const on = entry.value === "true";
+  const badge = SOURCE[entry.source];
+  const locked = entry.isSecret && !ready;
   return (
-    <li className="py-4 first:pt-1 last:pb-1">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
+    <li className="px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-72">
           <div className="flex flex-wrap items-center gap-2">
-            {entry.isSecret && <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className="text-[14.5px] font-semibold tracking-[-0.01em] text-foreground">
-              {entry.label}
-            </span>
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${badge.cls}`}>
-              {badge.label}
-            </span>
-            {entry.isSecret && entry.maskedHint && (
-              <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                {entry.maskedHint}
-              </span>
-            )}
-            {!entry.isSecret && !isBoolean && (
-              <span className="max-w-[320px] truncate rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-foreground/80">
-                {entry.value || "—"}
-              </span>
-            )}
+            {entry.isSecret && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />}
+            <h4 className="text-sm font-semibold text-foreground">{entry.label}</h4>
+            <Badge variant={badge.variant}>{badge.label}</Badge>
           </div>
-
-          <p className="text-[13px] leading-relaxed text-muted-foreground">{entry.description}</p>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="font-mono">{entry.keyName}</span>
-            {entry.updatedAt && (
-              <span>
-                Updated {when(entry.updatedAt)}
-                {entry.updatedBy ? ` by ${entry.updatedBy}` : ""}
-              </span>
-            )}
+          <p className={`mt-1 max-w-[72ch] ${muted}`}>{entry.description}</p>
+          {!isSwitch && (entry.isSecret ? entry.maskedHint : true) && (
+            <p className="mt-1.5 text-[13px] text-foreground [overflow-wrap:anywhere]">
+              {entry.isSecret ? <code className="text-xs">{entry.maskedHint}</code> : entry.value || <span className="text-muted-foreground">Empty</span>}
+            </p>
+          )}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <code className="text-xs [overflow-wrap:anywhere]">{entry.keyName}</code>
+            {entry.updatedAt && <span>Changed {when(entry.updatedAt)}{entry.updatedBy ? ` by ${entry.updatedBy}` : ""}</span>}
             {entry.providerUrl && (
-              <a
-                href={entry.providerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-primary no-underline hover:underline"
-              >
-                Console <ExternalLink className="h-3 w-3" aria-hidden />
+              <a href={entry.providerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+                Provider's console <ExternalLink className="size-3" aria-hidden />
               </a>
             )}
-          </div>
+          </p>
         </div>
-
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isBoolean ? (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={boolOn}
-              aria-label={entry.label}
-              disabled={save.isPending}
-              onClick={() => save.mutate({ keyName: entry.keyName, value: boolOn ? "false" : "true" })}
-              className={`hx-press relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                boolOn ? "bg-[color:var(--verified-green)]" : "bg-border"
-              }`}
+          {isSwitch && <span className={muted}>{on ? "On" : "Off"}</span>}
+          {isSwitch && <Switch aria-label={entry.label} checked={on} disabled={save.isPending} onCheckedChange={() => setAsking(true)} />}
+          {!isSwitch && TESTABLE.has(entry.keyName) && entry.isConfigured && (
+            <Button variant="outline" size="sm" disabled={test.isPending} aria-label={`Test ${entry.label}`} onClick={() => test.mutate({ keyName: entry.keyName })}>
+              <Zap aria-hidden /> {test.isPending ? "Testing…" : "Test"}
+            </Button>
+          )}
+          {entry.source === "db" && (
+            <Ask
+              reason="none"
+              destructive
+              title={`Reset ${entry.label}?`}
+              text={entry.isSecret ? "The value saved here is deleted and can't be read back. HexaCV uses the server's own value, or nothing if there isn't one." : "The value saved here is deleted. HexaCV uses the server's value or the default."}
+              action="Reset"
+              pending={clear.isPending}
+              onConfirm={() => clear.mutate({ keyName: entry.keyName })}
             >
-              <span
-                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                  boolOn ? "translate-x-6" : "translate-x-1"
-                }`}
-              />
-            </button>
-          ) : (
-            <>
-              {TESTABLE.has(entry.keyName) && entry.isConfigured && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={testing}
-                  className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
-                  onClick={() => test.mutate({ keyName: entry.keyName })}
-                >
-                  {testing ? (
-                    <>
-                      <SpinnerRing size={13} className="mr-1.5 text-primary" />
-                      Testing…
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="mr-1.5 h-3 w-3" aria-hidden />
-                      Test
-                    </>
-                  )}
-                </Button>
-              )}
-              {entry.source === "db" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={clear.isPending}
-                  title="Remove DB override and fall back to server env/default"
-                  className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] text-muted-foreground hover:text-foreground"
-                  onClick={() => clear.mutate({ keyName: entry.keyName })}
-                >
-                  <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
-                  Reset
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant={editing ? "ghost" : "default"}
-                size="sm"
-                className={`rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] ${
-                  editing ? "" : "bg-primary text-primary-foreground hover:bg-[var(--primary-hover)]"
-                }`}
-                onClick={() => {
-                  setEditing(v => !v);
-                  setDraft(entry.isSecret ? "" : (entry.value ?? ""));
-                }}
-              >
-                {editing ? "Close" : entry.isSecret ? (entry.isConfigured ? "Rotate" : "Add key") : "Edit"}
-              </Button>
-            </>
+              <Button variant="ghost" size="sm" disabled={clear.isPending} aria-label={`Reset ${entry.label}`}><RotateCcw aria-hidden /> Reset</Button>
+            </Ask>
+          )}
+          {!isSwitch && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={editing}
+              aria-label={`${editing ? "Close" : entry.isSecret ? (entry.isConfigured ? "Replace" : "Add") : "Edit"} ${entry.label}`}
+              onClick={() => { setEditing(!editing); setDraft(entry.isSecret ? "" : (entry.value ?? "")); }}
+            >
+              {editing ? "Close" : entry.isSecret ? (entry.isConfigured ? "Replace" : "Add key") : "Edit"}
+            </Button>
           )}
         </div>
       </div>
-
-      {editing && !isBoolean && (
+      {editing && !isSwitch && (
         <form
-          className="hx-panel-in mt-3 flex flex-wrap items-end gap-2.5 rounded-2xl border border-border-subtle bg-muted/60 p-3.5"
+          className="mt-3 flex flex-wrap items-end gap-2 rounded-[14px] bg-muted p-3"
           onSubmit={e => {
             e.preventDefault();
             save.mutate({ keyName: entry.keyName, value: draft });
           }}
         >
-          <label className="min-w-0 flex-1 basis-64 text-xs font-medium text-muted-foreground">
-            {entry.isSecret
-              ? `New ${entry.label} (write-only, encrypted with AES-256-GCM)`
-              : `Value for ${entry.label}`}
+          <label className="min-w-0 flex-1 basis-64 text-[13px] font-medium text-foreground">
+            {entry.isSecret ? "New value. It can't be read back after saving." : "Value"}
             {entry.keyName === "GOOGLE_REPORTING_SA_JSON" ? (
-              <textarea
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                placeholder={entry.placeholder ?? '{"type":"service_account",...}'}
-                autoFocus
-                required
-                rows={5}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={!encryptionReady}
-                className="mt-1.5 w-full rounded-xl border border-input bg-background px-3 py-2 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <Textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder={entry.placeholder ?? '{"type":"service_account",...}'} autoFocus required rows={5} autoComplete="off" spellCheck={false} disabled={locked} className="mt-1.5 bg-card font-mono text-xs" />
             ) : (
               <Input
                 type={entry.isSecret ? "password" : entry.inputType === "number" ? "number" : "text"}
                 step={entry.inputType === "number" ? "any" : undefined}
                 value={draft}
                 onChange={e => setDraft(e.target.value)}
-                placeholder={entry.placeholder ?? (entry.isSecret ? "Paste new secret value…" : "")}
+                placeholder={entry.placeholder}
+                autoComplete={entry.isSecret ? "new-password" : "off"}
                 autoFocus
                 required={entry.isSecret}
-                disabled={entry.isSecret && !encryptionReady}
-                className="mt-1.5 h-9 rounded-xl bg-background font-mono text-[13px]"
+                disabled={locked}
+                className="mt-1.5 bg-card"
               />
             )}
           </label>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={save.isPending || (entry.isSecret && (!encryptionReady || !draft.trim()))}
-            className="rounded-lg h-9 pointer-coarse:h-11 bg-primary px-4 text-[13px] text-primary-foreground hover:bg-[var(--primary-hover)]"
-          >
-            {save.isPending ? (
-              <>
-                <SpinnerRing size={13} className="mr-1.5" />
-                {entry.isSecret ? "Encrypting & saving…" : "Applying live…"}
-              </>
-            ) : (
-              "Save & apply live"
-            )}
-          </Button>
+          <Button type="submit" size="sm" disabled={save.isPending || (entry.isSecret && (!ready || !draft.trim()))}>{save.isPending ? "Saving…" : "Save"}</Button>
+          {locked && <p className="w-full text-[13px] text-destructive">Secrets can't be saved until TOKEN_ENCRYPTION_KEY is set on the server.</p>}
         </form>
       )}
+      <Ask
+        open={asking}
+        onOpenChange={setAsking}
+        reason="none"
+        destructive={entry.keyName === "RAZORPAY_LIVE"}
+        title={`Turn ${entry.label} ${on ? "off" : "on"}?`}
+        text={<>{entry.description} The change works straight away, for everyone.</>}
+        action={on ? "Turn off" : "Turn on"}
+        pending={save.isPending}
+        onConfirm={() => save.mutate({ keyName: entry.keyName, value: on ? "false" : "true" })}
+      />
     </li>
-  );
-}
-
-export default function ConfigVault() {
-  const [category, setCategory] = useState<CategoryFilter>("All");
-  const utils = trpc.useUtils();
-  const query = trpc.admin.configList.useQuery();
-
-  if (query.isLoading) {
-    return (
-      <Card>
-        <DynamicLoader
-          labels={[
-            "Connecting to Firebase backend…",
-            "Reading encrypted config metadata…",
-            "Checking AES-256-GCM master key…",
-          ]}
-          sublabel="Secret values are never sent back to the browser."
-        />
-      </Card>
-    );
-  }
-
-  if (query.error || !query.data) {
-    return (
-      <div role="alert" className="rounded-2xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-        {query.error?.message ?? "Could not load configuration."}
-      </div>
-    );
-  }
-
-  const { db, encryption, entries } = query.data;
-  const filtered = category === "All" ? entries : entries.filter(e => e.category === category);
-  const dbOverrides = entries.filter(e => e.source === "db").length;
-  const configuredCount = entries.filter(e => e.isConfigured).length;
-
-  return (
-    <div className="space-y-5">
-      {/* Status strip: DB connection + Encryption + Summary */}
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
-          <div
-            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-              db.mode === "firestore"
-                ? "bg-success-soft text-success"
-                : db.mode === "firestore-emulator"
-                  ? "bg-info-soft text-info"
-                  : "bg-warning-soft text-warning"
-            }`}
-            aria-hidden
-          >
-            <Database className="h-4.5 w-4.5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Database backend</p>
-            <p className="truncate text-[14.5px] font-semibold text-foreground">{db.label}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {db.projectId ?? "default"} · {db.latencyMs === null ? "unreachable" : `${db.latencyMs}ms round-trip`}
-            </p>
-          </div>
-        </div>
-
-        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
-          <div
-            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-              encryption.ready ? "bg-success-soft text-success" : "bg-warning-soft text-warning"
-            }`}
-            aria-hidden
-          >
-            {encryption.ready ? <ShieldCheck className="h-4.5 w-4.5" /> : <ShieldAlert className="h-4.5 w-4.5" />}
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Secret vault encryption</p>
-            <p className="text-[14.5px] font-semibold text-foreground">
-              {encryption.ready ? "AES-256-GCM active" : "Master key required"}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {encryption.ready ? "Write-only · zero plaintext API" : "Set TOKEN_ENCRYPTION_KEY in host"}
-            </p>
-          </div>
-        </div>
-
-        <div className="hx-card flex items-start gap-3 border border-border-subtle bg-card p-4">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info" aria-hidden>
-            <KeyRound className="h-4.5 w-4.5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">Live coverage</p>
-            <p className="text-[14.5px] font-semibold text-foreground tabular-nums">
-              {configuredCount} of {entries.length} configured
-            </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {dbOverrides} overridden in database
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Category underline tabs (Parallel style) + Entries list */}
-      <Card
-        title="Environment & API keys"
-        description="Changes save to Firebase DB and apply live with zero code redeploy. Secrets are encrypted before leaving memory."
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px]"
-            onClick={() => void query.refetch()}
-          >
-            {query.isFetching ? <SpinnerRing size={13} className="mr-1.5" /> : null}
-            Refresh
-          </Button>
-        }
-      >
-        <div role="tablist" aria-label="Configuration categories" className="mb-4 flex gap-5 overflow-x-auto border-b border-border-subtle">
-          {CATEGORIES.map(cat => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                role="tab"
-                type="button"
-                aria-selected={active}
-                onClick={() => setCategory(cat)}
-                className={`hx-press relative shrink-0 min-h-9 pointer-coarse:min-h-11 text-[13px] font-medium ${
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {cat}
-                {active && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-foreground" aria-hidden />}
-              </button>
-            );
-          })}
-        </div>
-
-        <ul className="divide-y divide-border-subtle">
-          {filtered.map(entry => (
-            <ConfigRow
-              key={entry.keyName}
-              entry={entry}
-              encryptionReady={encryption.ready}
-              onChanged={() => void utils.admin.invalidate()}
-            />
-          ))}
-        </ul>
-
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-muted/60 px-4 py-3 text-xs text-muted-foreground">
-          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[color:var(--verified-green)]" aria-hidden />
-          <p>
-            <strong className="font-medium text-foreground">Bootstrap-only variables stay on the host:</strong>{" "}
-            <span className="font-mono">FIREBASE_PROJECT_ID</span>, runtime service account credentials, and{" "}
-            <span className="font-mono">TOKEN_ENCRYPTION_KEY</span> must stay in Secret Manager / host env so the server
-            can connect to Firebase and decrypt the vault on boot.
-          </p>
-        </div>
-      </Card>
-
-      <p className={muted}>
-        Every rotation, setting edit, or reset is written to the Audit Log with the actor and timestamp — never the
-        secret value itself.
-      </p>
-    </div>
   );
 }

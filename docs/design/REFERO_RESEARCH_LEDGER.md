@@ -191,6 +191,24 @@ Query: "admin dashboard users table with filters and status badges"
 | [Cake](https://refero.design/pages/30fe0b4e-73b2-4778-a29e-c902e336aa8b) | Status labels | Icon and word together | Status is never colour alone | | All tables |
 | [Reown, no match](https://refero.design/pages/4dd275ca-45d8-453e-8709-2b1499e33336) | Filtered to nothing | Clear filters button | Same | | All tables |
 
+#### Second round: the control center (January 2027)
+
+Primary reference: Fingerprint. Colours, type and controls stay HexaCV's own.
+
+| Reference | Why it was selected | Useful pattern | Adopted | Rejected | In HexaCV |
+|---|---|---|---|---|---|
+| [Fingerprint](https://refero.design/pages/217e2393-6e1d-45cb-a592-6b84dee0e2ec) | Overview structure | Status line, KPI cards, one large chart with a dashed earlier period | Same order | Upsell blocks | Overview |
+| [Lemon Squeezy](https://refero.design/pages/16d1663f-9117-46d7-b59c-e634c537d8a4) | Money over time | Change against the previous period, in words | Same line | Loose spacing | Revenue, Overview |
+| [Stripe](https://refero.design/pages/5389d617-d2f9-43f1-a699-1b3898ff422e) | Dense payments table | Status tabs, filters, paging | Same | Separate detail page; a drawer keeps the list | Revenue, Users |
+| [Patreon](https://refero.design/pages/20c22741-48d5-4a1c-96e1-9b34174842dc) | Refund | The dialog says what cannot be undone | Same, with a required reason |  | Refund dialog |
+| [Mercury](https://refero.design/pages/4708a45f-8b62-4a95-ad49-1379c15c3d88) | People and filters | Search, then filters, above plain rows | Same; filters move to a drawer on a phone |  | Users, Security & Audit |
+| [Anthropic Console](https://refero.design/pages/84d12459-f9b2-405f-830e-04331ca8592c) | AI cost | Daily cost stacked by model | Same |  | AI Intelligence |
+| [Zendesk status](https://refero.design/pages/7957c520-682f-4b22-ba1d-d86b77ed661c) | Service health | Icon and word for each service | Same | Uptime bars; no history is stored | Infrastructure |
+| [Lemni](https://refero.design/pages/fc91cfac-43c5-48a3-b8ad-766153f43f52) | Support queue | List with detail beside it | List and drawer | Reply box; replies are not stored | Support |
+| [visitors.now](https://refero.design/pages/36a1eec0-f9ba-4287-bd89-f2d7ae2fc6a1) | Funnel | Count and percent on every step | Same, plus how many dropped |  | Analytics |
+| [Laravel Cloud](https://refero.design/pages/9bf7dff1-3a1b-49dd-aa58-1146e3f7b4f3) | Secrets | Values can be written, never read back | Same |  | Settings |
+| [Linear](https://refero.design/pages/4a094449-e0ab-4893-8e58-c6239e7c228c) | Many sections | Grouped side list that folds away, and a keyboard jump | Same |  | Admin navigation |
+
 ## Flows
 
 ### Account deletion and data export

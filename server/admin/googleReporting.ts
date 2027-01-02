@@ -3,7 +3,7 @@
  * reporting for Admin → SEO & Analytics.
  *
  * Uses pure Node `crypto` RS256 JWT signing (zero extra dependencies) with a
- * service account JSON stored encrypted in Admin → Config & Keys.
+ * service account JSON stored encrypted in Admin → Settings.
  * Never returns fabricated metrics or leaks private keys/tokens.
  */
 import { createSign } from "node:crypto";

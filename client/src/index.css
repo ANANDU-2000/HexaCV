@@ -139,13 +139,16 @@
   --sidebar-accent-foreground: #14201B;
   --sidebar-border: #E1E9E4;
   --sidebar-ring: #0B7F50;
+  /* Chart order is checked for colour-blind readers against the card colour. */
   --chart-1: #0B7F50;
-  --chart-2: #1F5FA8;
-  --chart-3: #7A4FB5;
-  --chart-4: #935000;
-  --chart-5: #3FA9A0;
+  --chart-2: #4C86D9;
+  --chart-3: #C2570C;
+  --chart-4: #7A4FB5;
+  --chart-5: #C77F00;
 }
 
+/* Only the admin puts the class on the page itself: scrollbars and date pickers go dark with it. */
+html.dark { color-scheme: dark; }
 .dark {
   --ink: #EFF5F1;
   --paper: #0C1210;
@@ -196,11 +199,11 @@
   --sidebar-accent-foreground: #EFF5F1;
   --sidebar-border: #222C27;
   --sidebar-ring: #4FE0A0;
-  --chart-1: #4FE0A0;
-  --chart-2: #8CBDF5;
-  --chart-3: #C3A2EF;
-  --chart-4: #F2B35E;
-  --chart-5: #7FD6CE;
+  --chart-1: #1FA06B;
+  --chart-2: #5B8FE0;
+  --chart-3: #D9692A;
+  --chart-4: #9B72D6;
+  --chart-5: #B98A1F;
 }
 
 @layer base {

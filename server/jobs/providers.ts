@@ -294,7 +294,7 @@ const jsearch: JobProvider = {
   complete: false,
   async fetchJobs(source, deps) {
     const key = getConfigValue("RAPIDAPI_KEY");
-    if (!key) throw new SourceError("JSearch is not configured (set RAPIDAPI_KEY in Admin → Config & Keys)");
+    if (!key) throw new SourceError("JSearch is not configured (set RAPIDAPI_KEY in Admin → Settings)");
     const params = new URLSearchParams({
       query: source.token,
       country: "in",
@@ -347,7 +347,7 @@ export function isAdzunaConfigured(): boolean {
 const adzuna: JobProvider = {
   complete: false,
   async fetchJobs(source, deps) {
-    if (!isAdzunaConfigured()) throw new SourceError("Adzuna is not configured (add its ID and key in Admin → Config & Keys)");
+    if (!isAdzunaConfigured()) throw new SourceError("Adzuna is not configured (add its ID and key in Admin → Settings)");
     const params = new URLSearchParams({
       app_id: getConfigValue("ADZUNA_APP_ID")!,
       app_key: getConfigValue("ADZUNA_APP_KEY")!,
@@ -385,7 +385,7 @@ const jooble: JobProvider = {
   complete: false,
   async fetchJobs(source, deps) {
     const key = getConfigValue("JOOBLE_API_KEY");
-    if (!key) throw new SourceError("Jooble is not configured (add its key in Admin → Config & Keys)");
+    if (!key) throw new SourceError("Jooble is not configured (add its key in Admin → Settings)");
     const body: any = await fetchJson(
       `https://jooble.org/api/${encodeURIComponent(key)}`,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keywords: source.token, location: "India" }) },

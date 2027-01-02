@@ -228,7 +228,7 @@ const normalizeToolChoice = (
 
 const assertApiKey = () => {
   if (!(getConfigValue("OPENROUTER_API_KEY") || ENV.openrouterApiKey)) {
-    throw new Error("No AI key is configured. Add OPENROUTER_API_KEY in Admin → Config & Keys.");
+    throw new Error("No AI key is configured. Add OPENROUTER_API_KEY in Admin → Settings.");
   }
 };
 
