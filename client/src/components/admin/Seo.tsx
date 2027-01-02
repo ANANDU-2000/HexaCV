@@ -1,16 +1,25 @@
-/** Live Google Analytics 4 + Search Console stats plus public-page SEO checks. */
-import { useState } from "react";
+/** Google Analytics, Search Console and checks on the pages search engines read. */
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "wouter";
 import { analyticsAvailable } from "@/lib/analytics";
 import { HOME_META, SEO_PAGES } from "@/lib/marketing";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
-import { SkeletonStats } from "@/shared/ui/DynamicLoader";
-import { Block, Card, muted, Stat, State, Stats, Table } from "./parts";
+import { Bars } from "./charts/Chart";
+import { tabLink } from "./tabs";
+import { useAddress } from "./ui/address";
+import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { DataTable } from "./ui/DataTable";
+import { Segments } from "./ui/filters";
+import { count } from "./ui/format";
+import { Empty, Failed, Loaded } from "./ui/states";
+import { Status } from "./ui/Status";
 
 const PAGES = [{ path: "/", ...HOME_META }, ...SEO_PAGES];
 const RANGES = [7, 28, 90] as const;
+type Days = (typeof RANGES)[number];
 
 const fmtDuration = (secs: number) => {
   const m = Math.floor(secs / 60);
@@ -46,305 +55,125 @@ async function check() {
   };
 }
 
-function StatusItem({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
-  return (
-    <li className="flex items-start gap-2.5 text-sm">
-      {ok ? (
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--verified-green)]" aria-hidden />
-      ) : (
-        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--warning)]" aria-hidden />
-      )}
-      <span>
-        <strong className="font-medium text-foreground">{label}:</strong>{" "}
-        <span className="text-muted-foreground">{detail}</span>
-      </span>
-    </li>
-  );
-}
+const link = "font-medium text-primary underline-offset-4 hover:underline";
+const Connect = ({ name }: { name: string }) => (
+  <Empty title={`${name} isn't connected`} action={<Button asChild variant="outline" size="sm"><Link href={tabLink("config", { category: "Analytics & SEO" })}>Open Settings</Link></Button>}>
+    Add the property and the reporting service account, and its numbers appear here.
+  </Empty>
+);
 
 export default function Seo() {
-  const [days, setDays] = useState<(typeof RANGES)[number]>(28);
-  const seoQuery = useQuery({ queryKey: ["admin-seo"], queryFn: check, retry: false });
+  const { get, set } = useAddress();
+  const days: Days = RANGES.find(value => String(value) === get("days")) ?? 28;
+  const pages = useQuery({ queryKey: ["admin-seo"], queryFn: check, retry: false });
   const report = trpc.admin.googleReporting.useQuery({ days });
-  const seoData = seoQuery.data;
   const r = report.data;
-
-  const missingReporting =
-    r && (!r.configured.serviceAccount || (!r.configured.gaPropertyId && !r.configured.gscSiteUrl));
-
+  const ga = r?.ga4;
+  const gsc = r?.gsc;
+  const retry = { onRetry: () => void report.refetch(), busy: report.isFetching };
   return (
-    <div className="space-y-5">
-      {/* Range switcher */}
+    <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex rounded-full border border-border-subtle bg-muted p-1"
-          role="group"
-          aria-label="Analytics date range"
-        >
-          {RANGES.map(value => {
-            const active = days === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setDays(value)}
-                className={`rounded-lg h-9 pointer-coarse:h-11 px-3 text-[13px] font-medium ${
-                  active
-                    ? "bg-card text-foreground shadow-[0_1px_3px_rgb(0_0_0/0.08)]"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {value}D
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-[13px]">
-          <Button variant="outline" size="sm" className="h-9 rounded-lg px-3" onClick={() => void report.refetch()}>
-            Refresh stats
+        <Segments label="Dates" value={String(days)} options={RANGES.map(value => ({ value: String(value), label: `${value} days` }))} onChange={value => set({ days: value })} />
+        <div className="flex flex-wrap items-center gap-4 text-[13px]">
+          <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${link}`}>Google Analytics <ExternalLink className="size-3" aria-hidden /></a>
+          <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${link}`}>Search Console <ExternalLink className="size-3" aria-hidden /></a>
+          <Button variant="outline" size="sm" disabled={report.isFetching} onClick={() => void report.refetch()}>
+            <RefreshCw className={report.isFetching ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden /> Refresh
           </Button>
-          <a
-            href="https://analytics.google.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            GA4 <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
-          <a
-            href="https://search.google.com/search-console"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-          >
-            Search Console <ExternalLink className="h-3 w-3" aria-hidden />
-          </a>
         </div>
       </div>
 
-      {/* Connection status checklist */}
-      <Card
-        title="Search & analytics setup"
-        description="Tracking IDs live on Vercel; read-only reporting credentials live encrypted in Admin → Config & Keys."
-      >
-        <ul className="space-y-2">
-          <StatusItem
-            ok={analyticsAvailable}
-            label="Frontend GA4 tag"
-            detail={
-              analyticsAvailable
-                ? "VITE_GA_MEASUREMENT_ID set (loads after cookie consent)."
-                : "Not set on Vercel (add VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX and redeploy)."
-            }
-          />
-          <StatusItem
-            ok={Boolean(import.meta.env.VITE_GSC_VERIFICATION)}
-            label="Search Console meta tag"
-            detail={
-              import.meta.env.VITE_GSC_VERIFICATION
-                ? "VITE_GSC_VERIFICATION set."
-                : "Optional if domain hexacv.online is verified via DNS."
-            }
-          />
-          <StatusItem
-            ok={Boolean(r?.configured.serviceAccount)}
-            label="Reporting service account"
-            detail={
-              r?.configured.serviceAccount
-                ? `Configured (${r.configured.serviceAccountEmail}). Grant Viewer access in GA4 & Search Console.`
-                : "Not set (add GOOGLE_REPORTING_SA_JSON in Admin → Config & Keys → Analytics & SEO)."
-            }
-          />
-          <StatusItem
-            ok={Boolean(r?.configured.gaPropertyId && r?.configured.gscSiteUrl)}
-            label="Property IDs"
-            detail={`GA4 Property ID: ${r?.configured.gaPropertyId ? "set" : "missing"} · Search Console Property: ${r?.configured.gscSiteUrl ? "set" : "missing"}.`}
-          />
-          {seoData && (
-            <StatusItem
-              ok={seoData.robots && seoData.urls > 0}
-              label="Crawl files"
-              detail={`robots.txt: ${seoData.robots ? "served" : "missing"}, sitemap: ${seoData.urls} URLs.`}
-            />
-          )}
+      <Panel title="Visitors" about={`Google Analytics, last ${days} days. Only people who accepted cookies are counted.`}>
+        <Loaded query={report} loading="metrics">
+          {ga?.ok ? (
+            <MetricGrid>
+              <Metric label="Visitors" value={count(ga.summary.activeUsers)} />
+              <Metric label="New visitors" value={count(ga.summary.newUsers)} />
+              <Metric label="Sessions" value={count(ga.summary.sessions)} note={`${fmtDuration(ga.summary.avgSessionSeconds)} on average`} />
+              <Metric label="Page views" value={count(ga.summary.pageViews)} />
+            </MetricGrid>
+          ) : ga ? <Failed message={ga.reason} {...retry} /> : <Connect name="Google Analytics" />}
+        </Loaded>
+      </Panel>
+      {ga?.ok && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Panel title="Top pages">{ga.topPages.length ? <Bars label="Top pages by views" format={count} rows={ga.topPages.map(p => ({ name: p.path, value: p.views, note: `${count(p.users)} visitors` }))} /> : <Empty title="No page views in these dates" />}</Panel>
+          <div className="space-y-4">
+            <Panel title="Where sessions come from">{ga.channels.length ? <Bars label="Sessions by channel" format={count} rows={ga.channels.map(c => ({ name: c.channel, value: c.sessions, note: `${count(c.users)} visitors` }))} /> : <Empty title="No channels yet" />}</Panel>
+            <Panel title="Top countries">{ga.countries.length ? <Bars label="Visitors by country" format={count} rows={ga.countries.map(c => ({ name: c.country, value: c.users }))} /> : <Empty title="No countries yet" />}</Panel>
+          </div>
+        </div>
+      )}
+
+      <Panel title="Google Search" about={`Search Console, last ${days} days. Google is about two days behind.`}>
+        <Loaded query={report} loading="metrics">
+          {gsc?.ok ? (
+            <MetricGrid>
+              <Metric label="Clicks" value={count(gsc.summary.clicks)} />
+              <Metric label="Times shown" value={count(gsc.summary.impressions)} />
+              <Metric label="Clicks when shown" value={`${gsc.summary.ctr}%`} />
+              <Metric label="Average position" value={gsc.summary.position || "—"} hint="1 is the top of the results." />
+            </MetricGrid>
+          ) : gsc ? <Failed message={gsc.reason} {...retry} /> : <Connect name="Search Console" />}
+        </Loaded>
+      </Panel>
+      {gsc?.ok && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Panel flush title="Top searches">
+            {gsc.topQueries.length ? (
+              <DataTable caption="Top searches" id={q => q.query} rows={gsc.topQueries} columns={[
+                { head: "Search", cell: q => <span className="font-medium">{q.query}</span> },
+                { head: "Clicks", number: true, cell: q => count(q.clicks) },
+                { head: "Shown", number: true, cell: q => count(q.impressions) },
+                { head: "Position", number: true, cell: q => q.position },
+              ]} />
+            ) : <Empty title="No searches in these dates" />}
+          </Panel>
+          <Panel flush title="Top pages in search">
+            {gsc.topPages.length ? (
+              <DataTable caption="Top pages in search" id={p => p.page} rows={gsc.topPages} columns={[
+                { head: "Page", cell: p => <span className="font-medium">{p.page.replace(/^https?:\/\/(www\.)?hexacv\.online/, "") || "/"}</span> },
+                { head: "Clicks", number: true, cell: p => count(p.clicks) },
+                { head: "Clicks when shown", number: true, cell: p => `${p.ctr}%` },
+                { head: "Position", number: true, cell: p => p.position },
+              ]} />
+            ) : <Empty title="No pages in search yet" />}
+          </Panel>
+        </div>
+      )}
+
+      <Panel flush title="Setup" about="What has to be in place for the numbers above.">
+        <ul className="divide-y divide-border-subtle border-t border-border-subtle">
+          <Item ok={analyticsAvailable} name="Google Analytics tag on the site">{analyticsAvailable ? "VITE_GA_MEASUREMENT_ID is set. It loads after a visitor accepts cookies." : "Add VITE_GA_MEASUREMENT_ID where the site is built, then release again."}</Item>
+          <Item ok={Boolean(import.meta.env.VITE_GSC_VERIFICATION)} name="Search Console tag">{import.meta.env.VITE_GSC_VERIFICATION ? "VITE_GSC_VERIFICATION is set." : "Not needed if hexacv.online is verified through DNS."}</Item>
+          <Item ok={Boolean(r?.configured.serviceAccount)} name="Reporting service account">{r?.configured.serviceAccount ? `${r.configured.serviceAccountEmail}. It needs Viewer access in both Google tools.` : "Add GOOGLE_REPORTING_SA_JSON in Settings."}</Item>
+          <Item ok={Boolean(r?.configured.gaPropertyId && r.configured.gscSiteUrl)} name="Properties">{`Google Analytics property ${r?.configured.gaPropertyId ? "set" : "missing"}. Search Console property ${r?.configured.gscSiteUrl ? "set" : "missing"}.`}</Item>
+          {pages.data && <Item ok={pages.data.robots && pages.data.urls > 0} name="Files for search engines">{`robots.txt ${pages.data.robots ? "is served" : "is missing"}. The sitemap lists ${count(pages.data.urls)} pages.`}</Item>}
         </ul>
-      </Card>
+      </Panel>
 
-      {/* Live GA4 stats */}
-      <Card
-        title="Google Analytics (GA4)"
-        description={`Real visitor traffic over the last ${days} days from Google Analytics Data API.`}
-      >
-        <State query={report} skeleton={<SkeletonStats count={4} />}>
-          {r?.ga4?.ok ? (
-            <div className="space-y-5">
-              <Stats>
-                <Stat label="Active users" value={r.ga4.summary.activeUsers.toLocaleString("en-IN")} tone="primary" />
-                <Stat label="New users" value={r.ga4.summary.newUsers.toLocaleString("en-IN")} />
-                <Stat label="Sessions" value={r.ga4.summary.sessions.toLocaleString("en-IN")} />
-                <Stat
-                  label="Page views"
-                  value={r.ga4.summary.pageViews.toLocaleString("en-IN")}
-                  note={`Avg session ${fmtDuration(r.ga4.summary.avgSessionSeconds)}`}
-                />
-              </Stats>
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-foreground">Top pages</h3>
-                  {r.ga4.topPages.length ? (
-                    <Table
-                      caption="GA4 top pages"
-                      head={["Page", "Views", "Users"]}
-                      rows={r.ga4.topPages.map(p => ({
-                        id: p.path,
-                        cells: [p.path, p.views.toLocaleString("en-IN"), p.users.toLocaleString("en-IN")],
-                      }))}
-                    />
-                  ) : (
-                    <p className={muted}>No page views recorded in this range.</p>
-                  )}
-                </div>
-                <div className="space-y-5">
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold text-foreground">Traffic channels</h3>
-                    {r.ga4.channels.length ? (
-                      <Table
-                        caption="GA4 traffic channels"
-                        head={["Channel", "Sessions", "Users"]}
-                        rows={r.ga4.channels.map(c => ({
-                          id: c.channel,
-                          cells: [c.channel, c.sessions.toLocaleString("en-IN"), c.users.toLocaleString("en-IN")],
-                        }))}
-                      />
-                    ) : (
-                      <p className={muted}>No channel data yet.</p>
-                    )}
-                  </div>
-                  <div>
-                    <h3 className="mb-2 text-sm font-semibold text-foreground">Top countries</h3>
-                    {r.ga4.countries.length ? (
-                      <Table
-                        caption="GA4 top countries"
-                        head={["Country", "Users"]}
-                        rows={r.ga4.countries.map(c => ({
-                          id: c.country,
-                          cells: [c.country, c.users.toLocaleString("en-IN")],
-                        }))}
-                      />
-                    ) : (
-                      <p className={muted}>No country data yet.</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : r?.ga4 && !r.ga4.ok ? (
-            <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              GA4 error: {r.ga4.reason}
-            </div>
-          ) : (
-            <p className={muted}>
-              {missingReporting
-                ? "Connect GA_PROPERTY_ID and GOOGLE_REPORTING_SA_JSON in Admin → Config & Keys → Analytics & SEO to show live visitor stats here."
-                : "Add GA_PROPERTY_ID in Admin → Config & Keys to enable GA4 stats."}
-            </p>
-          )}
-        </State>
-      </Card>
+      <Panel flush title="Public pages" about="Each page is read as a search engine gets it. A local development server serves an empty page, so these pass only on a built site.">
+        <Loaded query={pages}>
+          <DataTable caption="Public pages" id={p => p.path} rows={pages.data?.pages ?? []} columns={[
+            { head: "Page", cell: p => <a href={p.path} className={link}>{p.path}</a> },
+            { head: "Title", cell: p => p.title },
+            { head: "Checks", cell: p => p.problems.length ? <><Status of="warn">{p.problems.length} to fix</Status><span className="mt-1 block text-[13px] text-muted-foreground">{p.problems.join("; ")}</span></> : <Status of="ok">All pass</Status> },
+          ]} />
+        </Loaded>
+      </Panel>
+    </>
+  );
+}
 
-      {/* Live Search Console stats */}
-      <Card
-        title="Google Search Console (SEO)"
-        description={`Real search clicks, impressions, CTR, and rankings over the last ${days} days (~2-day Google lag).`}
-      >
-        <State query={report} skeleton={<SkeletonStats count={4} />}>
-          {r?.gsc?.ok ? (
-            <div className="space-y-5">
-              <Stats>
-                <Stat label="Clicks" value={r.gsc.summary.clicks.toLocaleString("en-IN")} tone="success" />
-                <Stat label="Impressions" value={r.gsc.summary.impressions.toLocaleString("en-IN")} />
-                <Stat label="CTR" value={`${r.gsc.summary.ctr}%`} />
-                <Stat label="Avg position" value={r.gsc.summary.position || "—"} />
-              </Stats>
-              <div className="grid gap-5 lg:grid-cols-2">
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-foreground">Top search queries</h3>
-                  {r.gsc.topQueries.length ? (
-                    <Table
-                      caption="Search Console top queries"
-                      head={["Query", "Clicks", "Impr.", "Pos."]}
-                      rows={r.gsc.topQueries.map(q => ({
-                        id: q.query,
-                        cells: [q.query, q.clicks, q.impressions, q.position],
-                      }))}
-                    />
-                  ) : (
-                    <p className={muted}>No search queries recorded in this range.</p>
-                  )}
-                </div>
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-foreground">Top search pages</h3>
-                  {r.gsc.topPages.length ? (
-                    <Table
-                      caption="Search Console top pages"
-                      head={["Page", "Clicks", "CTR", "Pos."]}
-                      rows={r.gsc.topPages.map(p => ({
-                        id: p.page,
-                        cells: [
-                          <span className="break-all text-xs">{p.page.replace(/^https?:\/\/(www\.)?hexacv\.online/, "") || "/"}</span>,
-                          p.clicks,
-                          `${p.ctr}%`,
-                          p.position,
-                        ],
-                      }))}
-                    />
-                  ) : (
-                    <p className={muted}>No indexed search pages recorded yet.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : r?.gsc && !r.gsc.ok ? (
-            <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              Search Console error: {r.gsc.reason}
-            </div>
-          ) : (
-            <p className={muted}>
-              {missingReporting
-                ? "Connect GSC_SITE_URL and GOOGLE_REPORTING_SA_JSON in Admin → Config & Keys → Analytics & SEO to show live search clicks and keywords here."
-                : "Add GSC_SITE_URL in Admin → Config & Keys to enable Search Console stats."}
-            </p>
-          )}
-        </State>
-      </Card>
-
-      {/* Existing live HTML/meta checks */}
-      <Block title="Public pages">
-        <State query={seoQuery}>
-          <Table
-            caption="Public pages"
-            head={["Page", "Title", "Checks"]}
-            rows={(seoData?.pages ?? []).map(page => ({
-              id: page.path,
-              cells: [
-                <a href={page.path} className="text-primary underline">
-                  {page.path}
-                </a>,
-                page.title,
-                page.problems.length ? (
-                  <span className="text-destructive">{page.problems.join("; ")}</span>
-                ) : (
-                  <span className="text-success">All checks pass</span>
-                ),
-              ],
-            }))}
-          />
-        </State>
-        <p className={`${muted} mt-2`}>
-          A local development server serves an empty shell, so the served-page checks pass only on a built site.
-        </p>
-      </Block>
-    </div>
+function Item({ ok, name, children }: { ok: boolean; name: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start justify-between gap-4 px-4 py-3 sm:px-5">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{name}</p>
+        <p className={`${muted} [overflow-wrap:anywhere]`}>{children}</p>
+      </div>
+      <Status of={ok ? "ok" : "warn"}>{ok ? "Set" : "Check"}</Status>
+    </li>
   );
 }

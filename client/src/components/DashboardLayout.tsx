@@ -17,7 +17,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from "@/shared/ui/sidebar";
 import { useIsMobile } from "@/shared/hooks/useMobile";
@@ -25,11 +24,10 @@ import {
   Briefcase, FileText, ShieldCheck, LogIn, LogOut, PanelLeft, House, UserRound
 } from "lucide-react";
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { Link, useLocation } from "wouter";
 import { SECTION_LABEL, menuFor, sectionFor } from "@/lib/nav";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { BottomNav } from './BottomNav';
-import { ADMIN_GROUPS, ADMIN_TABS } from "./admin/tabs";
 import { Button } from "@/shared/ui/button";
 import { trpc } from "@/lib/trpc";
 import HexaSheet from "@/components/home/HexaSheet";
@@ -42,13 +40,6 @@ const menuItems = [
   { icon: FileText, label: "My CV", path: "/cv", menu: "cv" },
   { icon: UserRound, label: "Me", path: "/me", menu: "me" },
 ];
-
-const adminMenuItems = ADMIN_TABS.map(tab => ({
-  icon: tab.icon,
-  label: tab.label,
-  path: `/admin?tab=${tab.id}`,
-  tab: tab.id as string,
-}));
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
 const DEFAULT_WIDTH = 232;
@@ -112,20 +103,14 @@ function DashboardLayoutContent({
         ? `${creditBalance} credit${creditBalance === 1 ? "" : "s"} left`
         : "Out of credits";
   const [location, setLocation] = useLocation();
-  const search = useSearch();
   const { state, toggleSidebar } = useSidebar();
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const currentPath = location.split("?")[0];
-  const currentSearch = location.includes("?") ? location.split("?")[1] : search;
-  const activeAdminTab = new URLSearchParams(currentSearch).get("tab") || "overview";
-  const isAdminRoute = (currentPath.startsWith("/admin") || currentPath.startsWith("/dashboard/admin")) && (!user || user.role === "admin");
   // Pages under a section (one job, a CV tool) keep its name and highlight.
   const section = sectionFor(currentPath);
-  const title = isAdminRoute
-    ? adminMenuItems.find(item => item.tab === activeAdminTab)?.label
-    : section && SECTION_LABEL[section];
+  const title = section && SECTION_LABEL[section];
   const isMobile = useIsMobile();
   // Home fills the screen and has its own top line.
   const onHome = currentPath === "/dashboard" && !!user;
@@ -182,9 +167,8 @@ function DashboardLayoutContent({
           <SidebarHeader className="h-14 justify-center border-b border-sidebar-border/70 px-3">
             <div className="flex w-full items-center justify-between gap-2 transition-all">
               {!isCollapsed ? (
-                <Link href={isAdminRoute ? "/admin" : "/dashboard"} aria-label={isAdminRoute ? "HexaCV admin" : "HexaCV home"} className="hx-press flex min-h-11 min-w-0 items-center gap-2.5 no-underline">
+                <Link href="/dashboard" aria-label="HexaCV home" className="hx-press flex min-h-11 min-w-0 items-center gap-2.5 no-underline">
                   <Brand />
-                  {isAdminRoute && <span className="rounded-md bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">Admin</span>}
                 </Link>
               ) : (
                 <button
@@ -208,49 +192,6 @@ function DashboardLayoutContent({
           </SidebarHeader>
 
           <SidebarContent className="gap-0 pt-2">
-            {isAdminRoute ? (
-              <div className="space-y-2 px-2">
-                {ADMIN_GROUPS.map(group => {
-                  const groupItems = adminMenuItems.filter(
-                    item => ADMIN_TABS.find(t => t.id === item.tab)?.group === group
-                  );
-                  return (
-                    <div key={group}>
-                      {!isCollapsed && (
-                        <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
-                          {group}
-                        </p>
-                      )}
-                      <SidebarMenu className="space-y-0.5">
-                        {groupItems.map(item => {
-                          const isActive = item.tab === activeAdminTab;
-                          return (
-                            <SidebarMenuItem key={item.path}>
-                              <SidebarMenuButton
-                                isActive={isActive}
-                                onClick={() => setLocation(item.path)}
-                                tooltip={item.label}
-                                className={`hx-press h-9 rounded-lg px-2.5 text-sm pointer-coarse:h-11 ${
-                                  isActive
-                                    ? "bg-primary-soft font-semibold text-primary-dark hover:bg-primary-soft hover:text-primary-dark"
-                                    : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
-                                }`}
-                              >
-                                <item.icon
-                                  className={`h-4 w-4 ${isActive ? "text-primary" : "text-sidebar-foreground/55"}`}
-                                  strokeWidth={isActive ? 2 : 1.75}
-                                />
-                                <span>{item.label}</span>
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          );
-                        })}
-                      </SidebarMenu>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
             <SidebarMenu className="space-y-0.5 px-2">
               {menuItems.map(item => {
                 const isActive = item.menu === menuFor(section);
@@ -272,11 +213,10 @@ function DashboardLayoutContent({
                 );
               })}
             </SidebarMenu>
-            )}
           </SidebarContent>
 
           <SidebarFooter className="space-y-1.5 border-t border-sidebar-border/70 p-2.5">
-            {creditPillLabel && !isAdminRoute && (
+            {creditPillLabel && (
               <Link
                 href="/dashboard/billing"
                 className="group-data-[collapsible=icon]:hidden flex items-center min-h-10 justify-between rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground no-underline transition-colors hover:bg-muted"
@@ -285,7 +225,7 @@ function DashboardLayoutContent({
                 <span className="font-semibold text-primary">Plan</span>
               </Link>
             )}
-            {user || isAdminRoute ? (
+            {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-3 rounded-lg px-1 py-1 hover:bg-sidebar-accent transition-colors w-full text-left group-data-[collapsible=icon]:justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -306,9 +246,9 @@ function DashboardLayoutContent({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   {user?.role === "admin" && (
-                    <DropdownMenuItem className="cursor-pointer" onClick={() => { showOwnAccount(isAdminRoute); setLocation(isAdminRoute ? "/dashboard" : "/admin"); }}>
-                      {isAdminRoute ? <UserRound className="mr-2 h-4 w-4" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-                      <span>{isAdminRoute ? "Open my own account" : "Back to admin"}</span>
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => { showOwnAccount(false); setLocation("/admin"); }}>
+                      <ShieldCheck className="mr-2 h-4 w-4" />
+                      <span>Back to admin</span>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem
@@ -345,16 +285,9 @@ function DashboardLayoutContent({
         {isMobile && !onHome && (
           <div className="flex border-b h-14 items-center justify-between bg-background/95 px-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur sticky top-0 z-40">
             {/* The page's own heading names it, so the bar carries the brand. */}
-            {isAdminRoute ? (
-              <div className="flex items-center gap-2 pl-2">
-                <SidebarTrigger className="h-11 w-11 rounded-lg bg-background" />
-                <span className="font-display tracking-tight text-foreground">{title ?? "Admin"}</span>
-              </div>
-            ) : (
               <Link href="/dashboard" aria-label="HexaCV home" className="flex min-h-11 items-center gap-2 pl-2 no-underline">
                 <Brand />
               </Link>
-            )}
             {creditPillLabel && (
               <Link href="/dashboard/billing" className="mr-1 inline-flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold tabular-nums text-primary no-underline">
                 {creditPillLabel}
@@ -368,9 +301,9 @@ function DashboardLayoutContent({
         </main>
       </SidebarInset>
 
-      {isMobile && !isAdminRoute && <BottomNav />}
+      {isMobile && <BottomNav />}
       {/* One Hexa for each page: Home has its own, and a phone has it in the menu. */}
-      {!isMobile && !isAdminRoute && !onHome && user && (
+      {!isMobile && !onHome && user && (
         <HexaSheet>
           <button type="button" aria-label="Ask Hexa" title="Ask Hexa" className="fixed bottom-5 right-5 z-40 grid size-14 place-items-start justify-center overflow-hidden rounded-full bg-loud shadow-lg outline-none transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-sun active:scale-95">
             <Hexa className="ml-0.5 mt-1.5 h-[4.5rem] w-auto" />

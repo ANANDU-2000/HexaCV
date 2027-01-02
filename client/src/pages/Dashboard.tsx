@@ -1,12 +1,16 @@
-import { Redirect, Route, Switch } from "wouter";
+import { lazy, Suspense } from "react";
+import { Redirect, Route, Switch, useLocation } from "wouter";
 import DashboardLayout from "@/components/DashboardLayout";
 import BillingPortal from "@/components/BillingPortal";
-import AdminArea from "@/components/admin/AdminArea";
+import { DashboardLayoutSkeleton } from "@/components/DashboardLayoutSkeleton";
 import UserSettings from "@/components/UserSettings";
 import Today from "@/pages/Today";
 import { SignInPrompt } from "@/components/jobs/parts";
 import { opensAdmin } from "@/lib/adminHome";
 import { useAuth } from "@/_core/hooks/useAuth";
+
+// Its own download, so nobody but an admin pays for it.
+const AdminShell = lazy(() => import("@/components/admin/layout/AdminShell"));
 
 /** Preserve ?id= when retiring /dashboard/builder/edit → /builder */
 function RedirectBuilderEdit() {
@@ -18,6 +22,16 @@ function RedirectBuilderEdit() {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [path] = useLocation();
+
+  // The server checks every admin request as well.
+  if (path === "/admin" && user?.role === "admin" && !user.suspended) {
+    return (
+      <Suspense fallback={<DashboardLayoutSkeleton />}>
+        <AdminShell />
+      </Suspense>
+    );
+  }
 
   return (
     <DashboardLayout>
@@ -82,7 +96,10 @@ export default function Dashboard() {
           <Redirect to="/admin" />
         </Route>
         <Route path="/admin">
-          <AdminArea />
+          <div className="mx-auto max-w-md py-20 text-center">
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-foreground">Admin access required</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Sign in with an administrator account to manage HexaCV.</p>
+          </div>
         </Route>
       </Switch>
     </DashboardLayout>
