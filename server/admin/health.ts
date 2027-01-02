@@ -89,7 +89,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
       : { name: "Config encryption", state: "warn", detail: encryption.detail },
     getConfigValue("OPENROUTER_API_KEY")
       ? { name: "AI provider", state: "ok", detail: `OpenRouter key loaded (${getConfigValue("OPENROUTER_MODEL") || "default model"}).` }
-      : { name: "AI provider", state: "fail", detail: "No key. Add OPENROUTER_API_KEY in Admin → Config & Keys." },
+      : { name: "AI provider", state: "fail", detail: "No key. Add OPENROUTER_API_KEY in Admin → Settings." },
     isAiPaused()
       ? { name: "AI switch", state: "warn", detail: "AI is paused." }
       : { name: "AI switch", state: "ok", detail: "AI is on." },
@@ -105,7 +105,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
         return {
           name: "Payments",
           state: "warn" as const,
-          detail: "Live Razorpay key loaded, but RAZORPAY_LIVE is OFF in Admin → Config & Keys (checkout blocked).",
+          detail: "Live Razorpay key loaded, but RAZORPAY_LIVE is OFF in Admin → Settings (checkout blocked).",
         };
       }
       return {
@@ -119,7 +119,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
       : { name: "Payment webhook", state: mode === "off" ? "warn" : "fail", detail: "No webhook secret, so events are refused." },
     oauthConfig()
       ? { name: "Gmail OAuth", state: "ok", detail: "Configured (gmail.send scope only)." }
-      : { name: "Gmail OAuth", state: "warn", detail: "Not configured. Add Google OAuth keys in Config & Keys." },
+      : { name: "Gmail OAuth", state: "warn", detail: "Not configured. Add Google OAuth keys in Settings." },
     outlookConfig()
       ? { name: "Outlook OAuth", state: "ok", detail: "Configured (Mail.Send scope only)." }
       : { name: "Outlook OAuth", state: "ok", detail: "Optional. Add Entra ID keys when ready." },
@@ -133,7 +133,7 @@ export async function getHealth(): Promise<HealthCheck[]> {
     },
     ...(credit === null ? [] : [{ name: "AI credit", state: credit < 1 ? ("warn" as const) : ("ok" as const), detail: `$${credit.toFixed(2)} left on the OpenRouter key.` }]),
     !cloudReady(cloud, true)
-      ? { name: "Cloud apply", state: "ok", detail: "Off. Add the CloudBrowser key in Config & Keys, or use our own browser." }
+      ? { name: "Cloud apply", state: "ok", detail: "Off. Add the CloudBrowser key in Settings, or use our own browser." }
       : {
           name: "Cloud apply",
           state: cloudMonth.seconds >= cloud.monthlyHours * 3600 * 0.8 || cloudMonth.ownSeconds >= cloud.ownMonthlyHours * 3600 * 0.8 ? "warn" : "ok",

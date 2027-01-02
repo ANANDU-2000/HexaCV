@@ -5,7 +5,7 @@
  *   GOOGLE_APPLICATION_CREDENTIALS / ADC, TOKEN_ENCRYPTION_KEY, NODE_ENV, PORT, HOST,
  *   TRUST_PROXY, DATA_STORE).
  * - Operational API keys, OAuth credentials, models, quotas and toggles are editable
- *   live from Admin → Config & Keys and hot-reload across server requests without a redeploy.
+ *   live from Admin → Settings and hot-reload across server requests without a redeploy.
  * - Priority: Firestore override → process.env → schema default.
  * - Secret values are NEVER returned in plaintext from any API.
  */
