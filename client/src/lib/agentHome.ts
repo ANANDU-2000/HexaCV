@@ -63,7 +63,7 @@ export function liveSteps({ fits, stage, test, resting }: {
   const where = test ? "to your own inbox" : "from your Gmail";
   return [
     { label: !stage ? "Look for jobs that fit" : fits > 1 ? `Found ${fits} jobs that fit` : "Found a job that fits", state: stage ? "done" : resting ? "later" : "now" },
-    { label: stage ? "CV and email written" : "Write the CV and email", state: stage ? "done" : "later" },
+    { label: stage ? "CV and email ready" : "Write the CV and email", state: stage ? "done" : "later" },
     { label: "Time for you to read it", state: gone ? "done" : stage ? "now" : "later" },
     { label: stage === "sent" ? `Sent ${where}` : stage === "sending" ? `Sending ${where}` : stage === "failed" ? "Not sent" : `Send ${where}`, state: stage === "sent" ? "done" : gone ? "now" : "later" },
   ];

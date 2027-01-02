@@ -10,7 +10,7 @@ model, voices, out, only = sys.argv[1:5]
 script = json.loads((Path(__file__).parent / "script.json").read_text(encoding="utf8"))
 tts, RATE = Kokoro(model, voices), 24000
 # The least each scene needs to play out, whatever the voice takes.
-LEAST = [4.4, 4.6, 3.8, 2.9, 5.0, 4.0, 4.9, 4.0, 3.2]
+LEAST = [4.4, 4.6, 3.8, 2.9, 5.0, 4.0, 4.9, 5.4, 4.0, 3.2]
 LEAD, REST = 0.25, 0.35
 
 def trim(x, floor=0.01):
@@ -47,7 +47,7 @@ for name, one in [(only, script[only])]:
         starts.append(round(at, 2)); said.append((at + LEAD, sound))
         cues += [f"{stamp(at + LEAD)} --> {stamp(at + LEAD + long)}", line["say"].replace("Hexa C V", "HexaCV"), ""]
         at += max(least, LEAD + long + REST)
-        print(name, len(starts), f"{long:.2f}s", tts.tokenizer.phonemize(line["say"], one["lang"]) if one["lang"] == "en-us" or len(starts) in (2, 9) else "")
+        print(name, len(starts), f"{long:.2f}s", tts.tokenizer.phonemize(line["say"], one["lang"]) if one["lang"] == "en-us" or len(starts) in (2, 10) else "")
     total = round(at + 0.4, 2)
     voice = np.zeros(int(total * RATE))
     for start, sound in said:

@@ -25,7 +25,7 @@ import type { ApplicationSummary } from "@shared/applications";
 import { clock } from "@shared/automation";
 import { CircleStop, SlidersHorizontal, Ticket } from "lucide-react";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
@@ -49,6 +49,10 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
     onError,
   });
   const moment = useMoment(data.items);
+  // The counts come from the applications, so one just sent is counted at once.
+  useEffect(() => {
+    if (moment?.ok) void utils.applications.list.invalidate();
+  }, [moment]); // eslint-disable-line react-hooks/exhaustive-deps
   const cv = useCvNotice();
   const [look, setLook] = useState<{ id: string } | null>(null);
 
