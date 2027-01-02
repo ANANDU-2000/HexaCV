@@ -479,22 +479,19 @@ html.dark { color-scheme: dark; }
 /* Home, on one screen. Every movement marks something that really happened to an email. */
 .hs-home { display: flex; flex-direction: column; gap: 0.625rem; min-height: calc(100dvh - 4.75rem); }
 @media (max-width: 767px) and (min-height: 700px) { .hs-home { height: calc(100dvh - 4.75rem); } .hs-home .ds { min-height: 0; } }
-@media (min-width: 768px) {
-  .hs-home { gap: 1rem; min-height: 36rem; height: calc(100dvh - 2.5rem); }
-}
-/* Home's list: what to show, the rows, and the chosen one up close. */
-.ds { display: grid; flex: 1; gap: 1rem; min-width: 0; grid-template-rows: minmax(0, 1fr); }
-.ds-side { display: none; }
-.ds-panel { display: flex; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border); border-radius: 1rem; background: var(--color-card); }
-.ds-panel.is-playing { border-color: var(--color-loud); box-shadow: 0 0 0 2px var(--color-loud); }
+@media (min-width: 768px) { .hs-home { gap: 0.875rem; min-height: calc(100dvh - 10.25rem); } }
+/* On a computer: what Hexa is doing on the left, the one question and the list on the right. */
 @media (min-width: 1024px) {
-  .ds { min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(19rem, 23.5rem); }
+  .hs-home { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.75rem; min-height: 30rem; height: calc(100dvh - 10.25rem); }
+}
+.ds { display: grid; flex: 1; min-width: 0; grid-template-rows: minmax(0, 1fr); }
+@media (min-width: 1024px) {
+  .ds { min-height: 0; }
   .ds-short .ds { height: 38rem; }
 }
-@media (min-width: 1280px) {
-  .ds { grid-template-columns: 9.75rem minmax(0, 1fr) 23.5rem; }
-  .ds-side { display: flex; flex-direction: column; gap: 0.875rem; overflow-y: auto; scrollbar-width: none; }
-}
+/* The step Hexa is on now. */
+.hs-now { animation: hs-now 1.6s ease-in-out infinite; }
+@keyframes hs-now { 50% { box-shadow: 0 0 0 7px rgb(255 197 61 / 0.32); } }
 .pv-step + .pv-step::before { content: ""; position: absolute; top: 0.5625rem; right: 50%; width: 100%; border-top: 2px solid var(--color-border); }
 .pv-step.is-done + .pv-step.is-done::before, .pv-step.is-done + .pv-step::before { border-color: var(--color-loud); }
 .pv-body { animation: pv-in 0.35s var(--ease-out); }

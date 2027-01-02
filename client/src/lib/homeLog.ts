@@ -66,7 +66,7 @@ export function noteFix(note: string): { kind: "link"; href: string; label: stri
   if (/connect gmail|gmail.*(again|access)/i.test(note)) return { kind: "gmail", label: "Connect Gmail" };
   if (/years of experience/i.test(note)) return { kind: "link", href: "/profile", label: "Add it" };
   if (/sample CV|no name or email/i.test(note)) return { kind: "link", href: "/cv", label: "Open My CV" };
-  if (/emails allowed in 30 days/i.test(note)) return { kind: "link", href: "/auto-apply", label: "Change the limit" };
+  if (/emails allowed in 30 days/i.test(note)) return { kind: "link", href: "/auto-apply#more", label: "Change the limit" };
   if (/AI allowance|AI limit|for everyone right now/i.test(note)) return null;
   return { kind: "retry", label: "Try again" };
 }

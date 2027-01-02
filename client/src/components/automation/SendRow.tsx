@@ -41,10 +41,10 @@ const Dots = () => (
   </span>
 );
 
-export type RowProps = { id: string; picked: boolean; onPick: () => void; onPoint: () => void; onLeave: () => void };
+export type RowProps = { id: string; picked: boolean; onPick: () => void };
 
-/** The shared shape of a row: one button that brings the application up beside the list. */
-export function RowShell({ id, company, domain, site, siteLabel, title, detail, time, day, pill, picked, onPick, onPoint, onLeave }: RowProps & {
+/** The shared shape of a row: one button that brings the application up close. */
+export function RowShell({ id, company, domain, site, siteLabel, title, detail, time, day, pill, picked, onPick }: RowProps & {
   company: string;
   domain: string | null;
   site: Site | null;
@@ -61,8 +61,6 @@ export function RowShell({ id, company, domain, site, siteLabel, title, detail, 
       data-line={id}
       aria-current={picked || undefined}
       onClick={onPick}
-      onPointerEnter={event => event.pointerType === "mouse" && onPoint()}
-      onPointerLeave={onLeave}
       className={cn(
         "ds-row grid min-h-14 w-full grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-1 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3 @xl:grid-cols-[2.75rem_minmax(0,1fr)_1.25rem_5rem_7rem]",
         picked ? "bg-primary-soft" : "hover:bg-muted/60"
@@ -279,5 +277,5 @@ export default function SendRow({ item, rule, now, moment, ...row }: RowProps & 
 
 /** Rows in one card. The columns follow the width of the card, not of the screen. */
 export const RowList = ({ children }: { children: ReactNode }) => (
-  <ul className="hs-log @container min-h-0 divide-y divide-border overflow-y-auto overscroll-contain sm:rounded-2xl sm:border sm:border-border sm:bg-card">{children}</ul>
+  <ul className="hs-log @container min-h-0 divide-y divide-border overflow-y-auto overscroll-contain sm:rounded-2xl sm:border sm:border-border sm:bg-card md:rounded-none md:border-0">{children}</ul>
 );

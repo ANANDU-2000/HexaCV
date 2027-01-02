@@ -5,6 +5,7 @@
 import FormAsks from "@/components/home/FormAsks";
 import SayInput from "@/components/home/SayInput";
 import { AddOwn, Ask, BigButton, BigLink, Chip, Chips, quiet } from "@/components/home/Ask";
+import { GmailFacts } from "@/components/automation/GmailAsk";
 import { onError } from "@/components/automation/ItemActions";
 import { rulesOf } from "@/components/automation/rules";
 import { isFormAsk, stepsLeft, type Known } from "@/lib/setup";
@@ -219,13 +220,13 @@ function Questions({ details, data, resumeId, name, known, asked }: { details: D
       <Ask
         {...frame}
         mood="sending"
-        title="Send from your own Gmail?"
-        hint="Many employers take applications by email. I can send from your address. I can't read your inbox."
+        title="Let me send from your Gmail"
+        hint="Employers reply straight to you."
+        side={<GmailFacts />}
         foot={
           <>
             <BigButton disabled={connect.isPending} onClick={() => connect.mutate({ returnTo: "/onboarding" })}>{connect.isPending ? "Opening Google" : "Connect Gmail"}</BigButton>
-            <button type="button" className={quiet} onClick={skip}>Skip for now</button>
-            <p className="text-center text-sm md:text-left">Nothing is sent until you say start.</p>
+            <button type="button" className={quiet} onClick={skip}>Not now. I'll press Send myself</button>
           </>
         }
       />

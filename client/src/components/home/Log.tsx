@@ -1,7 +1,6 @@
 /**
- * Every application on one screen: what to show on the left, small rows in the
- * middle, and the chosen one up close on the right. On a phone the rows fill the
- * screen and a tap opens the same close-up.
+ * Every application in one list. A tap brings one up close: from the side on a
+ * computer, from the bottom on a phone.
  */
 import AppRow from "@/components/home/AppRow";
 import SendRow, { HandRow, RowList, type Hand, type Item } from "@/components/automation/SendRow";
@@ -17,8 +16,8 @@ import { Input } from "@/shared/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/shared/ui/sheet";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { companyDomain } from "@shared/brand";
-import { Pause, Play, Plus, SlidersHorizontal } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Plus, SlidersHorizontal } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 
 /** Draws the CV, so it comes only when a row is looked at. */
@@ -35,14 +34,13 @@ const TABS: { id: Show; label: string; empty: string }[] = [
 ];
 /** Below this, looking is quicker than typing. */
 const SEARCH_FROM = 9;
-const PLAY_MS = 4500;
 
 const lineOf = (e: Entry<Item>): Line =>
   e.item
     ? { ...e, title: e.item.title, company: e.item.company, location: e.item.location, way: "email", domain: e.item.domain }
     : { ...e, title: e.app.title, company: e.app.company, location: e.app.location ?? null, way: e.app.delivery || e.app.subject ? "email" : "form", domain: companyDomain({ company: e.app.company, email: e.app.delivery?.to }) };
 
-export default function Log({ entries, rule, now, show, onShow, moment, byHand = [], foot, toPick = 0 }: {
+export default function Log({ entries, rule, now, show, onShow, moment, byHand = [], foot, look }: {
   entries: Entry<Item>[];
   rule: RouterOutputs["automation"]["overview"]["rule"];
   now: Date;
@@ -52,8 +50,8 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
   /** Matched jobs that take applications only on their own site. */
   byHand?: Hand[];
   foot?: ReactNode;
-  /** New jobs waiting for a yes or no. */
-  toPick?: number;
+  /** One to bring up close, asked for from outside the list. */
+  look?: { id: string } | null;
 }) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const [words, setWords] = useState("");
@@ -61,9 +59,11 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
   const [filters, setFilters] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const pointing = useRef(0);
-  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!look) return;
+    setPicked(look.id);
+    setOpen(true);
+  }, [look]);
 
   const typed = words.trim().toLowerCase();
   const hands = byHand.map((hand): Line => ({ id: hand.jobId ?? hand.postId ?? hand.title, group: "you", hand, title: hand.title, company: hand.company, location: hand.location, way: "form", domain: hand.domain }));
@@ -76,39 +76,15 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
     // What just moved stays on top until the moment has been seen.
     .sort((a, b) => Number(b.id === moment?.item.id) - Number(a.id === moment?.item.id));
 
-  // Real work comes first: an email leaving now is the one to look at.
-  const busy = moment?.item.id ?? lines.find(l => l.item?.status === "sending")?.id;
-  const current = (playing && busy && lines.find(l => l.id === busy)) || lines.find(l => l.id === picked) || (wide ? lines[0] : undefined);
-
-  const order = lines.map(l => l.id).join();
-  const at = current?.id;
-  useEffect(() => {
-    if (!playing || busy) return;
-    const ids = order.split(",");
-    const timer = setTimeout(() => setPicked(ids[(ids.indexOf(at ?? "") + 1) % ids.length]), PLAY_MS);
-    return () => clearTimeout(timer);
-  }, [playing, busy, order, at]);
-  useEffect(() => {
-    if (playing && at) list.current?.querySelector(`[data-line="${CSS.escape(at)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [playing, at]);
-  useEffect(() => () => window.clearTimeout(pointing.current), []);
-
-  const choose = (id: string) => {
-    window.clearTimeout(pointing.current);
-    setPlaying(false);
-    setPicked(id);
-    if (!wide) setOpen(true);
-  };
+  // Kept open when a filter or a new state takes its row out of the list.
+  const current = [...mine, ...hands].find(l => l.id === picked);
   const row = (l: Line) => {
     const props = {
-      picked: wide && l.id === at,
-      onPick: () => choose(l.id),
-      // A short rest on a row, so crossing the list to reach the CV changes nothing.
-      onPoint: () => {
-        window.clearTimeout(pointing.current);
-        if (wide) pointing.current = window.setTimeout(() => { setPlaying(false); setPicked(l.id); }, 160);
+      picked: open && l.id === picked,
+      onPick: () => {
+        setPicked(l.id);
+        setOpen(true);
       },
-      onLeave: () => window.clearTimeout(pointing.current),
     };
     if (l.hand) return <HandRow key={l.id} id={l.id} job={l.hand} {...props} />;
     if (l.item) return <SendRow key={l.id} id={l.id} item={l.item} rule={rule} now={now} moment={moment?.item.id === l.id ? (moment.ok ? "sent" : "failed") : undefined} {...props} />;
@@ -144,19 +120,9 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
   return (
     <section aria-label="Your applications" className="ds">
       <h2 className="sr-only">Your applications</h2>
-      <div className="ds-side">
-        {part("Show", TABS.map(tab => pill(tab.label, of(tab.id).length, show === tab.id, () => onShow(tab.id))))}
-        {narrow}
-        {toPick > 0 && (
-          <Link href="/jobs?show=fits" className="rounded-xl bg-sun p-3 text-sm font-semibold leading-snug text-coal no-underline">
-            {toPick} new {toPick === 1 ? "job fits" : "jobs fit"} you. <span className="underline">Yes or no?</span>
-          </Link>
-        )}
-      </div>
-
-      <div className="flex min-h-72 min-w-0 flex-col lg:min-h-0" ref={list}>
+      <div className="flex min-h-72 min-w-0 flex-col md:rounded-2xl md:border md:border-border md:bg-card md:p-3 lg:min-h-0">
         <div className="flex shrink-0 items-center gap-x-2 gap-y-1 pb-1.5 lg:flex-wrap">
-          <div role="group" aria-label="Show" className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 [scrollbar-width:none] max-xl:basis-auto xl:hidden">
+          <div role="group" aria-label="Show" className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 [scrollbar-width:none]">
             {TABS.map(tab => (
               <button
                 key={tab.id}
@@ -170,18 +136,12 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
             ))}
           </div>
           {canSift && (
-            <button type="button" onClick={() => setFilters(true)} aria-label={sifted ? `Filters, ${sifted} on` : "Filters"} className={cn("grid size-11 shrink-0 place-items-center rounded-full xl:hidden", sifted ? "bg-primary-soft text-primary-dark" : "hover:bg-muted")}>
+            <button type="button" onClick={() => setFilters(true)} aria-label={sifted ? `Filters, ${sifted} on` : "Filters"} className={cn("grid size-11 shrink-0 place-items-center rounded-full", sifted ? "bg-primary-soft text-primary-dark" : "hover:bg-muted")}>
               <SlidersHorizontal className="size-5" aria-hidden />
             </button>
           )}
           {entries.length >= SEARCH_FROM && (
             <Input type="search" aria-label="Find an application" placeholder="Find a role or company" value={words} onChange={e => setWords(e.target.value)} className="h-10 min-w-0 flex-1 basis-40 max-lg:hidden" />
-          )}
-          {wide && lines.length > 1 && (
-            <Button type="button" variant={playing ? "default" : "outline"} className="h-10 rounded-full" aria-pressed={playing} onClick={() => setPlaying(p => !p)}>
-              {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-              {playing ? "Stop" : "Play all"}
-            </Button>
           )}
           <Link href="/jobs/add" className="ml-auto inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary no-underline max-lg:sr-only"><Plus className="size-4" aria-hidden />Paste a job</Link>
         </div>
@@ -202,21 +162,13 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
         </RowList>
       </div>
 
-      {wide && (
-        <aside aria-label="The chosen application" className={cn("ds-panel", playing && "is-playing")}>
-          {close || <p className="m-auto max-w-48 p-6 text-center text-sm text-muted-foreground">Choose a row to see its CV and email here.</p>}
-        </aside>
-      )}
-
-      {!wide && (
-        <Sheet open={open && !!current} onOpenChange={setOpen}>
-          <SheetContent side="bottom" className="h-[88dvh] gap-0 rounded-t-[1.5rem] bg-card p-0 pt-8">
-            <SheetTitle className="sr-only">{current?.title}</SheetTitle>
-            <SheetDescription className="sr-only">Its steps, CV and email.</SheetDescription>
-            {close}
-          </SheetContent>
-        </Sheet>
-      )}
+      <Sheet open={open && !!current} onOpenChange={setOpen}>
+        <SheetContent side={wide ? "right" : "bottom"} className={cn("gap-0 bg-card p-0 pt-8", wide ? "w-[32rem] sm:max-w-none" : "h-[88dvh] rounded-t-[1.5rem]")}>
+          <SheetTitle className="sr-only">{current?.title}</SheetTitle>
+          <SheetDescription className="sr-only">Its steps, CV and email.</SheetDescription>
+          {close}
+        </SheetContent>
+      </Sheet>
       <Sheet open={filters} onOpenChange={setFilters}>
         <SheetContent side={wide ? "left" : "bottom"} className="gap-4 overflow-y-auto bg-card p-4 max-lg:max-h-[80dvh] max-lg:rounded-t-[1.5rem]">
           <SheetTitle>Filters</SheetTitle>

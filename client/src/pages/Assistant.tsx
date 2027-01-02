@@ -276,7 +276,7 @@ export default function Assistant() {
 
           {/* Stays above the phone tabs while the chat scrolls. */}
           <form
-            className="sticky bottom-16 z-10 -mx-4 bg-background px-4 pb-3 pt-2 md:bottom-0 md:mx-0 md:px-0 md:pb-6"
+            className="sticky bottom-16 z-10 -mx-4 bg-background px-4 pb-3 pt-2 md:bottom-[5.5rem] md:mx-0 md:px-0"
             onSubmit={e => {
               e.preventDefault();
               submit(text);
