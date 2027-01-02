@@ -1,7 +1,7 @@
 /** Fills one employer's form in a browser that is already open. Knows nothing of our database or keys. */
 import { existsSync, readFileSync } from "node:fs";
 import type { Browser, Page } from "puppeteer-core";
-import { isFormHost, type CloudAnswer, type CloudQuestion, type FormProgress } from "@shared/cloudApply";
+import { isFormHost, STOPS, type FormStop, type CloudAnswer, type CloudQuestion, type FormProgress } from "@shared/cloudApply";
 import type { FormAnswer } from "@shared/formAnswers";
 
 export type RunInput = {
@@ -22,6 +22,8 @@ export type RunResult = {
   challenge: boolean;
   cvAttached: boolean;
   note: string | null;
+  /** What stopped it, when something did. */
+  stop?: FormStop;
   /** A JPEG of the page, base64. */
   screenshot: string | null;
 };
@@ -59,12 +61,13 @@ export async function fillForm(
   await page.goto(input.url, { waitUntil: "networkidle2", timeout: 30_000 }).catch(() => {});
   if (!/^https?:/.test(page.url())) throw new PageDidNotLoad("the form's page did not load");
   // A redirect elsewhere must never receive the CV.
-  const away = (note: string): RunResult => ({ outcome: "filled", questions: [], challenge: false, cvAttached: false, note, screenshot: null });
-  if (!allowed(new URL(page.url()).hostname)) return away("This company takes applications on its own website. Apply there.");
+  const away = (stop: FormStop): RunResult => ({ outcome: "filled", questions: [], challenge: false, cvAttached: false, note: STOPS[stop].note, stop, screenshot: null });
+  if (!allowed(new URL(page.url()).hostname)) return away("elsewhere");
   await wait(1500);
   const inPage = (expression: string) => page.evaluate(expression) as Promise<any>;
   await inPage(helpers);
-  if (await inPage("window.__hexacvCloud.closed()")) return away("This job looks closed on the employer's site.");
+  if (await inPage("window.__hexacvCloud.closed()")) return away("closed");
+  if (await inPage("window.__hexacvCloud.signIn()")) return away("signin");
   step({ step: "cv" });
   const cvAttached: boolean = await inPage(`window.__hexacvCloud.attach(${JSON.stringify(input.cv.toString("base64"))}, ${JSON.stringify(input.fileName)})`);
   // Some sites read the CV and fill fields themselves; ours go in after that.
@@ -115,35 +118,37 @@ export async function fillForm(
     }
     return page.screenshot({ type: "jpeg", quality: 35, encoding: "base64" }).catch(() => null);
   };
-  const filled = async (note: string | null): Promise<RunResult> => ({
-    outcome: "filled", questions, challenge, cvAttached, note,
+  const filled = async (stop?: FormStop): Promise<RunResult> => ({
+    outcome: "filled", questions, challenge, cvAttached, note: stop ? STOPS[stop].note : null, ...(stop && { stop }),
     // The answers are what the person checks, not the job's own text above them.
     screenshot: await shoot(Number(await inPage("window.__hexacvCloud.formTop()").catch(() => 0))),
   });
 
-  if (challenge) return await filled("The site shows a check only a person can do. Finish it on the employer's page.");
-  if (!cvAttached) return await filled("This form has no place we could put your CV. Finish it on the employer's page.");
-  if (!(await inPage("window.__hexacvCloud.markSubmit()"))) return await filled("We couldn't find the Submit button. Finish it on the employer's page.");
-  if (!input.submit || questions.length) return await filled(null);
+  if (challenge) return await filled("captcha");
+  if (!cvAttached) return await filled("nocv");
+  if (!(await inPage("window.__hexacvCloud.markSubmit()"))) return await filled("nobutton");
+  if (!input.submit || questions.length) return await filled();
 
   // From here the application may have gone, so nothing below is allowed to fail the run.
   try {
     step({ step: "send" });
     pressing();
     await page.click('[data-hexacv-submit="1"]');
-    let seen = { confirmed: false, refused: false, challenge: false };
-    for (let i = 0; i < 8 && !seen.confirmed; i++) {
+    let seen = { confirmed: false, refused: false, challenge: false, code: false };
+    for (let i = 0; i < 8 && !seen.confirmed && !seen.code; i++) {
       await wait(2000);
       await inPage(helpers).catch(() => {});
       seen = await inPage("window.__hexacvCloud.result()").catch(() => seen);
     }
     const screenshot = await shoot();
     const base = { questions, cvAttached, screenshot };
+    const stopped = (outcome: "filled" | "unconfirmed", stop: FormStop): RunResult => ({ ...base, outcome, challenge: stop === "captcha", note: STOPS[stop].note, stop });
     if (seen.confirmed) return { ...base, outcome: "sent", challenge: false, note: null };
-    if (seen.challenge) return { ...base, outcome: "filled", challenge: true, note: "The site asked for a check only a person can do. Nothing was sent." };
-    if (seen.refused) return { ...base, outcome: "filled", challenge: false, note: "The site did not accept the form and asked for more. Finish it on the employer's page." };
-    return { ...base, outcome: "unconfirmed", challenge: false, note: "Submit was pressed but the site didn't confirm. Look for the employer's email before applying again." };
+    if (seen.challenge) return stopped("filled", "captcha");
+    if (seen.code) return stopped("unconfirmed", "code");
+    if (seen.refused) return stopped("filled", "refused");
+    return stopped("unconfirmed", "unsure");
   } catch {
-    return { outcome: "unconfirmed", questions, challenge: false, cvAttached, screenshot: null, note: "Submit was pressed but we lost the page. Look for the employer's email before applying again." };
+    return { outcome: "unconfirmed", questions, challenge: false, cvAttached, screenshot: null, note: STOPS.unsure.note, stop: "unsure" };
   }
 }

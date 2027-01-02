@@ -121,24 +121,37 @@ describe.skipIf(!chrome)("practice forms", () => {
   });
 
   it.concurrent("never calls it sent when the site asks for an emailed code", async () => {
-    const { result } = await run("otp", true);
-    expect(result?.outcome).toBe("unconfirmed");
+    const { result, sent } = await run("otp", true);
+    expect(result).toMatchObject({ outcome: "unconfirmed", stop: "code" });
+    expect(sent.map(s => s.to)).toEqual(["send-code"]);
   });
 
   it.concurrent("leaves a sign-in page alone", async () => {
     const { result, sent } = await run("login", true);
-    expect(result).toMatchObject({ outcome: "filled", cvAttached: false });
+    expect(result).toMatchObject({ outcome: "filled", cvAttached: false, stop: "signin" });
     expect(sent).toEqual([]);
   });
 
   it.concurrent("does not touch a CAPTCHA", async () => {
     const { result, sent } = await run("captcha", true);
-    expect(result).toMatchObject({ outcome: "filled", challenge: true });
+    expect(result).toMatchObject({ outcome: "filled", challenge: true, stop: "captcha" });
     expect(sent).toEqual([]);
   });
 
+  it.concurrent("stops at a CAPTCHA that comes only after Submit", async () => {
+    const { result, sent } = await run("check", true);
+    expect(result).toMatchObject({ outcome: "filled", challenge: true, stop: "captcha" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it.concurrent("says so when the site did not accept the form", async () => {
+    const { result, sent } = await run("refused", true);
+    expect(result).toMatchObject({ outcome: "filled", stop: "refused" });
+    expect(sent).toHaveLength(1);
+  });
+
   it.concurrent("sees a closed job", async () => {
-    expect((await run("closed", true)).result?.note).toContain("closed");
+    expect((await run("closed", true)).result).toMatchObject({ stop: "closed", cvAttached: false });
   });
 
   it.concurrent("gives up on a page that never loads", async () => {
@@ -147,7 +160,7 @@ describe.skipIf(!chrome)("practice forms", () => {
 
   it.concurrent("says unconfirmed when the site says nothing", async () => {
     const { result, sent } = await run("silent", true);
-    expect(result?.outcome).toBe("unconfirmed");
+    expect(result).toMatchObject({ outcome: "unconfirmed", stop: "unsure" });
     expect(sent).toHaveLength(1);
   });
 

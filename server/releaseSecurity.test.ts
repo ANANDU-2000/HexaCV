@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { cleanEntry } from "./_core/errorReporter";
 import { redact } from "./_core/redact";
 import { JSON_BODY_LIMIT, jsonBody } from "./middleware/bodyLimit";
-import { rateLimiter, trpcProcedures } from "./middleware/security";
+import { configureSecurity, isLiveRead, rateLimiter, trpcProcedures } from "./middleware/security";
 import { validateResumeUpload } from "./uploadValidation";
 
 /** Runs a request through a limiter and says whether it got through. */
@@ -33,6 +33,36 @@ describe("rate limits", () => {
     const limiter = rateLimiter(2, 60_000, req => trpcProcedures(req.path).filter(p => p === "resume.parse").length);
     expect(passes(limiter, "/jobs.search")).toBe(true);
     expect(passes(limiter, "/jobs.search,resume.parse,resume.parse,resume.parse")).toBe(false);
+  });
+});
+
+describe("watching a form", () => {
+  const get = (path: string, method = "GET") => isLiveRead({ path, method });
+
+  it("is told apart from every other call", () => {
+    expect(get("/trpc/cloudApply.live")).toBe(true);
+    expect(get("/trpc/cloudApply.live,cloudApply.forms")).toBe(true);
+    for (const path of ["/trpc/cloudApply.get", "/trpc/cloudApply.live,jobs.search", "/trpc/cloudApply.forms,cloudApply.forms,cloudApply.forms", "/cloudApply.live", "/trpc/"]) expect(get(path), path).toBe(false);
+    expect(get("/trpc/cloudApply.live", "POST")).toBe(false);
+  });
+
+  it("does not use up the calls the rest of the app needs, and has an end of its own", async () => {
+    const app = express();
+    configureSecurity(app);
+    app.use((_req, res) => void res.sendStatus(200));
+    const server = app.listen(0);
+    const ask = async (path: string) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/trpc/${path}`)).status;
+    try {
+      for (let i = 0; i < 200; i++) expect(await ask("cloudApply.live")).toBe(200);
+      for (let i = 0; i < 150; i++) expect(await ask("applications.list")).toBe(200);
+      expect(await ask("applications.list")).toBe(429);
+      expect(await ask("cloudApply.live")).toBe(200);
+      const more: number[] = [];
+      for (let i = 0; i < 20; i++) more.push(...(await Promise.all(Array.from({ length: 50 }, () => ask("cloudApply.live")))));
+      expect(more.filter(s => s === 200)).toHaveLength(999);
+    } finally {
+      server.close();
+    }
   });
 });
 

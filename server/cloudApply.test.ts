@@ -4,7 +4,7 @@ import { createApplication, getApplication } from "./applications/store";
 import { getPass, setPass } from "./billing/plans";
 import type { Driver, RunResult } from "./cloudApply/browser";
 import { getUsage } from "./credits";
-import { changePerson } from "./cloudApply/people";
+import { changePerson, getPerson } from "./cloudApply/people";
 import { allowance, consent, getCloudRecord, monthUsage, runCloudApply, saveAnswers, saveCloudSettings, saveDetails } from "./cloudApply/service";
 import { getDetails } from "./applications/mainCv";
 import { getProfile } from "./jobs/profile";
@@ -174,6 +174,13 @@ describe("cloud apply", () => {
     const record = await runCloudApply(USER, id, false, NOW, driver(answer({ challenge: true, note: "Check" })));
     expect(record).toMatchObject({ status: "handover" });
     expect((await monthUsage(NOW)).handover).toBe(1);
+  });
+
+  it("keeps a free one when the company still waits for its code", async () => {
+    await apply(await job("1"), answer({ outcome: "unconfirmed", stop: "code" }));
+    expect((await getPerson(USER, NOW)).freeUsed).toBe(0);
+    await apply(await job("2"), answer({ outcome: "unconfirmed", stop: "unsure" }));
+    expect((await getPerson(USER, NOW)).freeUsed).toBe(1);
   });
 
   it("gives five free, then asks for a pass", async () => {

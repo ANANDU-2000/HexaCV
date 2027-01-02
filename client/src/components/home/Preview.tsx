@@ -104,7 +104,7 @@ export default function Preview({ line, rule, now }: { line: Line; rule: RouterO
 
       <div className="space-y-2 border-t border-border p-3 text-sm empty:hidden">
         {item && <><SendNotes item={item} /><SendActions key={item.id} item={item} rule={rule} /></>}
-        {app && <><AppNotes app={app} /><AppActions app={app} kind={line.kind} /></>}
+        {app && <><AppNotes app={app} form={form} /><AppActions app={app} kind={line.kind} form={form} /></>}
         {hand && (
           <div className="flex flex-wrap gap-2">
             <Button asChild className="h-11"><Link href={hand.jobId ? `/jobs/${hand.jobId}` : `/apply/new?post=${hand.postId}`}>Prepare my CV</Link></Button>

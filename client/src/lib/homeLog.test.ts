@@ -28,6 +28,11 @@ describe("homeLog", () => {
   it("asks again only when the person cancelled an email of their own", () => {
     expect(log([mail("a", "cancelled", { manual: true }), mail("b", "cancelled")], [app("a", "ready"), app("b", "ready")])).toEqual([["a", "you"], ["b", "closed"]]);
   });
+
+  it("asks nothing for a job the company closed, and still asks for one that only stopped", () => {
+    const forms = [{ applicationId: "a", live: null, stop: "closed" }, { applicationId: "b", live: null, stop: "captcha" }];
+    expect(homeLog([], [app("a", "ready"), app("b", "ready")], "2027-01-01", forms).map(e => [e.id, e.group])).toEqual([["b", "you"], ["a", "closed"]]);
+  });
 });
 
 describe("noteFix", () => {

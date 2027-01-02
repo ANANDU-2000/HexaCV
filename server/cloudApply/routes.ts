@@ -1,7 +1,7 @@
 /** Where our own browser asks for a job and reports it. Nothing here answers without that job's pass. */
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
-import { FORM_STEPS } from "@shared/cloudApply";
+import { FORM_STEPS, FORM_STOPS } from "@shared/cloudApply";
 import { noteStep } from "./jobs";
 import { giveJob, takeReport } from "./service";
 
@@ -18,6 +18,7 @@ const result = z.object({
   challenge: z.boolean(),
   cvAttached: z.boolean(),
   note: z.string().max(300).nullable(),
+  stop: z.enum(FORM_STOPS).optional(),
   screenshot: z.string().regex(/^[A-Za-z0-9+/=]*$/).max(900_000).nullable(),
 });
 const report = z.union([z.object({ ...pass, result }), z.object({ ...pass, failed: z.enum(["open", "run"]), why: z.enum(["page", "slow"]).optional() })]);

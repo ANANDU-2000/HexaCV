@@ -1,6 +1,6 @@
 /** Our own browser: how it is started, and one run in it. Has no database and no keys. */
 import type { Browser, LaunchOptions, Page } from "puppeteer-core";
-import { isFormHost, type FormProgress } from "@shared/cloudApply";
+import { isFormHost, STOPS, type FormProgress } from "@shared/cloudApply";
 import { fillForm, PageDidNotLoad, type RunInput, type RunResult } from "./form";
 
 /** What the queue carries: where to ask for the job, and a pass that works once. */
@@ -87,7 +87,7 @@ export async function runTask(task: RunTask, open: () => Promise<Browser>, allow
   } catch (error) {
     console.warn("[browser] run failed:", (error as Error).message.slice(0, 300));
     done = pressed
-      ? { result: { outcome: "unconfirmed", questions: [], challenge: false, cvAttached: true, screenshot: null, note: "Submit was pressed but we lost the page. Look for the employer's email before applying again." } }
+      ? { result: { outcome: "unconfirmed", questions: [], challenge: false, cvAttached: true, screenshot: null, note: STOPS.unsure.note, stop: "unsure" } }
       : { failed: "run", ...(error instanceof TookTooLong ? { why: "slow" as const } : error instanceof PageDidNotLoad ? { why: "page" as const } : {}) };
   } finally {
     clearTimeout(timer);

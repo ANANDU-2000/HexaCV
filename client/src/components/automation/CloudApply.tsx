@@ -130,10 +130,13 @@ export default function CloudApply({ applicationId, onSent, small }: { applicati
     fill.mutate({ applicationId });
   };
 
+  // A form that waits for the person comes before anything else on the page.
+  const asks = data.open && !!record && record.status !== "sent";
+
   return (
-    <section className={small ? "" : "border-t border-border py-8 has-[[data-live-form]]:order-first has-[[data-live-form]]:border-0 has-[[data-live-form]]:pt-0"}>
+    <section className={small ? "" : asks ? "order-first pb-8" : "border-t border-border py-8 has-[[data-live-form]]:order-first has-[[data-live-form]]:border-0 has-[[data-live-form]]:pt-0"}>
       {!small && <h2 className="type-title">Apply for me</h2>}
-      {!busy && record?.status !== "sent" && (
+      {!busy && record?.status !== "sent" && !record?.stop && (
         <p className={small ? "text-sm text-muted-foreground" : "mt-2 text-sm text-muted-foreground"}>
           Hexa fills the company's form with your CV. You look at it, then send.{" "}
           {data.paid ? `${data.left} left today.` : `${data.left} free left.`}
@@ -145,10 +148,13 @@ export default function CloudApply({ applicationId, onSent, small }: { applicati
 
       {record?.status === "sent" ? (
         <p className="mt-3 flex items-center gap-2 font-semibold"><Check className="size-5 text-success" strokeWidth={3} aria-hidden /> Sent to {record.company}.</p>
+      ) : record?.stop === "closed" ? (
+        <Button asChild variant="outline" className="mt-3 h-11"><Link href="/jobs?show=fits">See other jobs</Link></Button>
       ) : record?.status === "handover" || record?.status === "unconfirmed" ? (
-        <Button asChild variant="outline" className="mt-3 h-11">
+        // Up close on Home, the same button is at the bottom.
+        small ? null : <Button asChild variant="outline" className="mt-3 h-11">
           <a href={record.url} target="_blank" rel="noopener noreferrer">
-            Open employer's site <ExternalLink className="size-4" aria-hidden />
+            Open the company's page <ExternalLink className="size-4" aria-hidden />
           </a>
         </Button>
       ) : !data.consented ? (

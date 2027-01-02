@@ -255,6 +255,8 @@
       el.dispatchEvent(new Event("input", { bubbles: true }));
       typed("keyup");
     },
+    /** A page that wants an account first: a password box and nowhere to put a CV. */
+    signIn: () => [...document.querySelectorAll("input[type=password]")].some(shown) && !document.querySelector("input[type=file]"),
     /** A CAPTCHA box a person would have to solve. It is never solved here. */
     challenge() {
       return (
@@ -278,7 +280,11 @@
       const refused =
         !!document.querySelector('[aria-invalid="true"], form input:invalid, form select:invalid, form textarea:invalid') ||
         [...document.querySelectorAll('[class*=error i], [role=alert]')].some(n => n.getBoundingClientRect().height > 2 && /required|please|invalid|missing/i.test(n.textContent || ""));
-      return { confirmed, refused, challenge: this.challenge() };
+      // A code it emailed, asked for before the application counts.
+      const code = [...document.querySelectorAll("input")].some(
+        el => shown(el) && (el.autocomplete === "one-time-code" || /\b(security|verification|confirmation|one[- ]time) code\b/i.test(rawLabel(el)))
+      );
+      return { confirmed, refused, code, challenge: this.challenge() };
     },
   };
 })();

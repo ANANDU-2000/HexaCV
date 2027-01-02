@@ -147,12 +147,22 @@ export const PROCEDURE_LIMITS: Array<[name: string, perHour: number]> = [
   ['account.delete', 5],
 ];
 
+/** Small reads the page repeats every second or two while a form is being filled. */
+const LIVE_READS = ['cloudApply.live', 'cloudApply.forms'];
+/** A call for nothing else. Mixed with anything else it counts as any other call. */
+export const isLiveRead = (req: Pick<Request, 'method' | 'path'>) => {
+  const asked = req.path.startsWith('/trpc/') ? trpcProcedures(req.path.slice('/trpc/'.length)) : [];
+  return req.method === 'GET' && asked.length > 0 && asked.length <= LIVE_READS.length && asked.every(p => LIVE_READS.includes(p));
+};
+
 export function configureSecurity(app: Express) {
   // Apply security headers to all routes
   app.use(securityHeaders);
 
   // All API calls. Razorpay's webhooks are signed and must not be turned away.
-  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (/^\/(webhooks|logo|browser)\//.test(req.path) ? 0 : 1)));
+  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (/^\/(webhooks|logo|browser)\//.test(req.path) || isLiveRead(req) ? 0 : 1)));
+  // Watching forms fill must not use up the calls the rest of the app needs.
+  app.use('/api', rateLimiter(1200, 15 * 60 * 1000, req => (isLiveRead(req) ? 1 : 0)));
   // One list shows many logos, and each is kept by the browser for a month.
   app.use('/api/logo', rateLimiter(400, 15 * 60 * 1000));
   // Our own browser asks for a job and reports it. Each call needs that job's pass.

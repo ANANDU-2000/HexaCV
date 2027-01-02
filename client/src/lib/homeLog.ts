@@ -15,11 +15,12 @@ export type Entry<T extends QueueItem> = { id: string; group: "next" | "you" | "
 const MOVED_ON = ["replied", "interview", "offer", "rejected", "withdrawn"];
 
 /** Forms our browser has, and whether it is in one now. */
-export type Forms = { applicationId: string; live: unknown }[];
+export type Forms = { applicationId: string; live: unknown; stop?: string | null }[];
 
 /** Never two lines for one application: the email's line until the application itself has more to say. */
 export function homeLog<T extends QueueItem>(items: T[], apps: ApplicationSummary[], today = localToday(), forms: Forms = []): Entry<T>[] {
   const running = new Set(forms.filter(f => f.live).map(f => f.applicationId));
+  const shut = new Set(forms.filter(f => f.stop === "closed").map(f => f.applicationId));
   const attention = new Map(needsAttention(apps, today).map(a => [a.app.id, a.kind]));
   const byId = new Map(apps.map(a => [a.id, a]));
   const shown = new Set<string>();
@@ -42,6 +43,8 @@ export function homeLog<T extends QueueItem>(items: T[], apps: ApplicationSummar
       // Hexa is in this form now, so it asks for nothing.
       if (running.has(app.id)) return { id: app.id, group: "next", at: app.updatedAt, app };
       const due = attention.get(app.id);
+      // The company took the job down, so there is nothing left to do.
+      if (shut.has(app.id) && (due === "ready" || due === "draft")) return { id: app.id, group: "closed", at: app.updatedAt, app };
       const kind = dropped.has(app.id) && (due === "ready" || due === "draft") ? undefined : due;
       const closed = !["applied", "replied", "interview", "offer"].includes(app.status);
       return { id: app.id, group: kind ? "you" : closed ? "closed" : "sent", at: app.appliedAt ?? app.updatedAt, app, kind };
