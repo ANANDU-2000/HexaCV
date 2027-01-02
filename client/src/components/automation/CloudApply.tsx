@@ -7,7 +7,7 @@ import { selectClass } from "@/components/jobs/parts";
 import Details from "@/components/automation/Details";
 import { detailsComplete, type CloudQuestion } from "@shared/cloudApply";
 import { ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 
@@ -35,7 +35,11 @@ function Question({ question, value, onChange }: { question: CloudQuestion; valu
 
 export default function CloudApply({ applicationId, onSent }: { applicationId: string; onSent: () => void }) {
   const utils = trpc.useUtils();
-  const query = trpc.cloudApply.get.useQuery({ applicationId });
+  const query = trpc.cloudApply.get.useQuery(
+    { applicationId },
+    // Our own browser works in the background, so look again until it is done.
+    { refetchInterval: q => (["filling", "sending"].includes(q.state.data?.record?.status ?? "") ? 4000 : false) }
+  );
   const [typed, setTyped] = useState<Record<string, string>>({});
   const done = async () => {
     await utils.cloudApply.get.invalidate({ applicationId });
@@ -56,21 +60,25 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
   });
   const fill = trpc.cloudApply.fill.useMutation({ onSuccess: done, onError: failed });
   const send = trpc.cloudApply.send.useMutation({
-    onSuccess: async record => {
-      await done();
-      if (record?.status === "sent") {
-        toast.success("Application sent.");
-        onSent();
-      }
-    },
+    onSuccess: done,
     onError: failed,
   });
+  const status = query.data?.record?.status;
+  const last = useRef(status);
+  useEffect(() => {
+    if (last.current && last.current !== "sent" && status === "sent") {
+      toast.success("Application sent.");
+      onSent();
+    }
+    last.current = status;
+  }, [status, onSent]);
 
   const data = query.data;
   if (!data?.available || !data.supported) return null;
   const record = data.record;
   if (!data.open && !record) return null;
-  const busy = fill.isPending || send.isPending || answers.isPending;
+  const sending = send.isPending || record?.status === "sending";
+  const busy = fill.isPending || answers.isPending || sending || record?.status === "filling";
   const questions = record?.status === "review" ? record.questions : [];
   const allAnswered = questions.every(q => typed[q.label]?.trim());
 
@@ -114,7 +122,9 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
       ) : !data.consented ? (
         <div className="mt-3">
           <p className="text-sm">
-            Your CV and answers go to CloudBrowser, a company in Spain that runs the browser, and then to the employer.{" "}
+            {data.own
+              ? `Your CV and answers go to our browser on Google Cloud, and then to the employer.${data.backup ? " If it is down, CloudBrowser, a company in Spain, fills the form." : ""}`
+              : "Your CV and answers go to CloudBrowser, a company in Spain that runs the browser, and then to the employer."}{" "}
             <Link href="/privacy" className="underline">
               Privacy
             </Link>
@@ -135,7 +145,8 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
       ) : busy ? (
         <p className="mt-3 flex items-center gap-2 text-sm" role="status">
           <Loader2 className="size-4 animate-spin" aria-hidden />
-          {send.isPending ? "Sending. Keep this page open." : "Filling the form. This takes about a minute."}
+          {sending ? "Sending." : "Filling the form. This takes about a minute."}{" "}
+          {record?.runId ? "You can leave this page." : "Keep this page open."}
         </p>
       ) : record?.status === "review" && questions.length ? (
         <div className="mt-3 space-y-3">

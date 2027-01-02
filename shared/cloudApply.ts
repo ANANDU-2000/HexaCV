@@ -35,7 +35,8 @@ export type CloudAnswer = { label: string; value: string };
 
 export const answerKey = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 80);
 
-export type CloudStatus = "review" | "sending" | "sent" | "unconfirmed" | "handover";
+/** "filling" and "sending" are running now. "failed": nothing was sent, and it can be tried again. */
+export type CloudStatus = "filling" | "failed" | "review" | "sending" | "sent" | "unconfirmed" | "handover";
 
 export type CloudApplication = {
   id: string;
@@ -50,11 +51,19 @@ export type CloudApplication = {
   /** Why it can't be sent from here, or what happened. */
   note: string | null;
   updatedAt: string;
+  /** Set while our own browser has it. */
+  runId?: string;
 };
 
 export type CloudSettings = {
   enabled: boolean;
-  /** Browser hours everyone shares in a month. */
+  /** Who sees "Apply for me". */
+  who: "admins" | "everyone";
+  /** "own": our browser on Google Cloud first, CloudBrowser when it can't open or its hours are used. */
+  provider: "cloudbrowser" | "own";
+  /** Hours our own browser may run in a month. About 50 are free. */
+  ownMonthlyHours: number;
+  /** CloudBrowser hours everyone shares in a month. 0: it is never used. */
   monthlyHours: number;
   /** Browser runs everyone shares in a day. */
   dailyRuns: number;
@@ -66,7 +75,10 @@ export type CloudSettings = {
 
 export const DEFAULT_CLOUD_SETTINGS: CloudSettings = {
   enabled: true,
-  monthlyHours: 225,
+  who: "admins",
+  provider: "own",
+  ownMonthlyHours: 45,
+  monthlyHours: 0,
   dailyRuns: 250,
   userDailyRuns: 15,
   trialEndsAt: "",

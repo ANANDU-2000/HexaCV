@@ -54,12 +54,15 @@ export const cloudApplyRouter = router({
 
   admin: adminProcedure.query(async () => {
     const [settings, month, users] = await Promise.all([getCloudSettings(), monthUsage(), cloudUsers()]);
-    return { users, settings, keySet: !!cloudKey(), month: { runs: month.runs, hours: month.seconds / 3600, sent: month.sent, handover: month.handover, failed: month.failed } };
+    return { users, settings, keySet: !!cloudKey(), month: { runs: month.runs, hours: month.seconds / 3600, ownHours: month.ownSeconds / 3600, sent: month.sent, handover: month.handover, failed: month.failed } };
   }),
   saveSettings: adminProcedure
     .input(
       z.object({
         enabled: z.boolean(),
+        who: z.enum(["admins", "everyone"]),
+        provider: z.enum(["cloudbrowser", "own"]),
+        ownMonthlyHours: z.number().int().min(0).max(250),
         monthlyHours: z.number().int().min(0).max(250),
         dailyRuns: z.number().int().min(0).max(5000),
         userDailyRuns: z.number().int().min(1).max(100),

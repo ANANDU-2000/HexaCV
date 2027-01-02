@@ -17,6 +17,7 @@ import { handleJobRefresh } from "../jobs/cronRoute";
 import { registerGmailCallback } from "../gmail/routes";
 import { loadRuntimeConfig } from "../config/runtimeConfig";
 import { registerLogos } from "../logo";
+import { registerBrowserRuns } from "../cloudApply/routes";
 
 export type CreateAppOptions = {
   /** Serve Vite `dist/public` SPA (local/Render). Off on Vercel (static CDN). */
@@ -90,6 +91,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   registerCountryRoutes(app);
   registerGmailCallback(app);
+  registerBrowserRuns(app);
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ ok: true, service: "hexacv" });

@@ -152,9 +152,11 @@ export function configureSecurity(app: Express) {
   app.use(securityHeaders);
 
   // All API calls. Razorpay's webhooks are signed and must not be turned away.
-  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (/^\/(webhooks|logo)\//.test(req.path) ? 0 : 1)));
+  app.use('/api', rateLimiter(150, 15 * 60 * 1000, req => (/^\/(webhooks|logo|browser)\//.test(req.path) ? 0 : 1)));
   // One list shows many logos, and each is kept by the browser for a month.
   app.use('/api/logo', rateLimiter(400, 15 * 60 * 1000));
+  // Our own browser asks for a job and reports it. Each call needs that job's pass.
+  app.use('/api/browser', rateLimiter(600, 15 * 60 * 1000));
   app.use('/api/runtime-error', rateLimiter(20, 15 * 60 * 1000));
 
   // Costly or sensitive procedures, counted even inside a batched request.
