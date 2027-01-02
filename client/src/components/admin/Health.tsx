@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/shared/ui/button";
 import { tabLink } from "./tabs";
-import { Metric, MetricGrid, muted, Panel } from "./ui/cards";
+import { loneLink, Metric, MetricGrid, muted, Panel } from "./ui/cards";
 import { count, when } from "./ui/format";
 import { Loaded } from "./ui/states";
 import { Status } from "./ui/Status";
@@ -49,7 +49,7 @@ export default function Health() {
           <Metric label="Not working" value={count(inState("fail"))} />
           <Metric label="Database" value={db.data ? (db.data.latencyMs === null ? "Offline" : `${count(db.data.latencyMs)} ms`) : "—"} note={db.data ? `${db.data.label} · ${db.data.projectId ?? "default"}` : db.error ? "Couldn't be read" : undefined} hint="How long one read took just now." />
         </MetricGrid>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-2 min-[1800px]:grid-cols-3">
           {groups.map(group => (
             <Panel key={group.title} flush title={group.title}>
               <ul className="divide-y divide-border-subtle border-t border-border-subtle">
@@ -67,9 +67,9 @@ export default function Health() {
           ))}
         </div>
       </Loaded>
-      <Panel flush title="Key tests" about="Asks each provider whether its saved key works." action={<Link href={tabLink("config")} className="text-[13px] font-medium text-primary underline-offset-4 hover:underline">Change keys</Link>}>
+      <Panel flush title="Key tests" about="Asks each provider whether its saved key works." action={<Link href={tabLink("config")} className={loneLink}>Change keys</Link>}>
         <Loaded query={keys}>
-          <ul className="grid border-t border-border-subtle md:grid-cols-2">
+          <ul className="grid border-t border-border-subtle md:grid-cols-2 min-[1800px]:grid-cols-3">
             {keys.data?.map(key => (
               <li key={key.keyName} className="flex min-h-14 items-center justify-between gap-3 border-b border-border-subtle px-4 py-2.5 sm:px-5">
                 <div className="min-w-0">
@@ -95,7 +95,7 @@ function Detail({ text }: { text: string }) {
   if (text.length <= 220) return <p className={`${muted} [overflow-wrap:anywhere]`}>{text}</p>;
   return (
     <details className={muted}>
-      <summary className="cursor-pointer rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring">{text.slice(0, 140).trimEnd()}… <span className="font-medium text-primary">Show all</span></summary>
+      <summary className="cursor-pointer pointer-coarse:min-h-11 rounded-md outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring">{text.slice(0, 140).trimEnd()}… <span className="font-medium text-primary">Show all</span></summary>
       <p className="mt-2 [overflow-wrap:anywhere]">{text}</p>
     </details>
   );

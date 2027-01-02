@@ -1,10 +1,24 @@
 import { ArrowDown, ArrowUp, Info, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { percentChange } from "@shared/adminMetrics";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
 
 export const muted = "text-[13px] text-muted-foreground";
+
+/** A link on a line of its own, tall enough for a finger. */
+export const loneLink =
+  "inline-flex items-center gap-1 rounded-md text-[13px] font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11";
+
+/** For a menu: rows tall enough for a finger. */
+export const touchMenu = "pointer-coarse:[&_[role=menuitem]]:min-h-11";
+
+/** An email in a narrow space goes to a second line after the @, not in the middle of a word. */
+export function Mail({ children }: { children?: string | null }) {
+  if (!children) return null;
+  const at = children.lastIndexOf("@") + 1;
+  return <>{children.slice(0, at)}<wbr />{children.slice(at)}</>;
+}
 
 /** One bordered part of a page. */
 export function Panel({
@@ -41,13 +55,20 @@ export function Panel({
 
 /** Explains a number. Opens on focus and tap as well as hover. */
 export function Hint({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Tooltip>
+    <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <button
           type="button"
           aria-label={`About ${label}`}
-          className="-m-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          // A press would close it, and a finger has no hover to open it with.
+          onPointerDown={event => event.preventDefault()}
+          onClick={event => {
+            event.preventDefault();
+            setOpen(true);
+          }}
+          className="relative -m-1.5 grid size-7 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Info className="size-3.5" aria-hidden />
         </button>
@@ -94,7 +115,7 @@ export function Change({ current, previous, period, format = String, good }: Ear
 }
 
 export function MetricGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-2 gap-3 lg:grid-cols-4", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 min-[2400px]:has-[>:nth-child(5)]:grid-cols-8", className)}>{children}</div>;
 }
 
 export function Metric({
@@ -113,16 +134,16 @@ export function Metric({
   earlier?: Earlier;
 }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-[16px] border border-border-subtle bg-card p-3.5 sm:p-4">
+    <div className="flex min-w-0 flex-col rounded-[16px] border border-border-subtle bg-card p-3 sm:p-4">
       <div className="flex items-start gap-2">
         {Icon && <Icon className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />}
         <p className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-muted-foreground">{label}</p>
         {hint && <Hint label={label}>{hint}</Hint>}
       </div>
-      <p className="mt-2 break-words text-[22px] font-semibold leading-7 tracking-[-0.02em] text-foreground sm:text-[26px] sm:leading-8">{value}</p>
+      <p className="mt-2 break-words text-[22px] font-semibold max-[359px]:text-xl leading-7 tracking-[-0.02em] text-foreground sm:text-[26px] sm:leading-8">{value}</p>
       <div className="mt-1 space-y-0.5">
-        {earlier && <p><Change {...earlier} /></p>}
-        {note && <p className="text-xs leading-snug text-muted-foreground">{note}</p>}
+        {earlier && <p className="leading-[1.125rem]"><Change {...earlier} /></p>}
+        {note && <p className="text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">{note}</p>}
       </div>
     </div>
   );

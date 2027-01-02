@@ -4,7 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { pageOf } from "@shared/adminMetrics";
 import { tabLink } from "./tabs";
 import { useAddress } from "./ui/address";
-import { Facts, muted, Panel } from "./ui/cards";
+import { Facts, Mail, muted, Panel } from "./ui/cards";
 import { DataTable, Pager, RowLink } from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
 import { Choice, FilterBar, SearchBox, Segments } from "./ui/filters";
@@ -53,7 +53,7 @@ export default function Support() {
               rows={shown.rows}
               columns={[
                 { head: "Request", cell: t => <RowLink onClick={() => set({ open: t.id })} title={t.title} sub={<span className="line-clamp-1">{t.description}</span>} /> },
-                { head: "From", cell: t => <span className="lg:block lg:min-w-40">{t.name || t.email || t.userId}</span> },
+                { head: "From", cell: t => <span className="@4xl:block @4xl:min-w-40">{t.name || <Mail>{t.email || t.userId}</Mail>}</span> },
                 { head: "Priority", keep: true, cell: t => <span className="capitalize">{t.priority}</span> },
                 { head: "Status", keep: true, cell: t => <Status of={t.status} /> },
                 { head: "Sent", keep: true, cell: t => when(t.createdAt) },

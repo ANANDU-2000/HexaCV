@@ -4,7 +4,7 @@ import { Button } from "@/shared/ui/button";
 import { dayRange, istDay } from "@shared/adminMetrics";
 import { actionName } from "./features";
 import { useAddress } from "./ui/address";
-import { Facts, muted, Panel } from "./ui/cards";
+import { Facts, Mail, muted, Panel } from "./ui/cards";
 import { DataTable, Pager, RowLink } from "./ui/DataTable";
 import { Drawer } from "./ui/Drawer";
 import { Choice, DateBox, FilterBar, SearchBox, Segments, type Applied } from "./ui/filters";
@@ -57,8 +57,10 @@ export default function Audit() {
         filters={
           <>
             <Choice label="More actions" any="More actions" value={MORE.find(m => m.value === group?.value)?.value ?? ""} options={MORE} onChange={value => set({ group: value })} />
-            <DateBox label="From" value={from} max={to || today} onChange={value => set({ from: value })} />
-            <DateBox label="to" value={to} min={from} max={today} onChange={value => set({ to: value })} />
+            <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:gap-3">
+              <DateBox label="From" value={from} max={to || today} onChange={value => set({ from: value })} />
+              <DateBox label="to" value={to} min={from} max={today} onChange={value => set({ to: value })} />
+            </div>
           </>
         }
       />
@@ -73,8 +75,8 @@ export default function Audit() {
                 busy={query.isPlaceholderData}
                 columns={[
                   { head: "Action", cell: entry => <RowLink onClick={() => set({ open: String(entry.id) })} title={actionName(entry.action)} sub={<code className="text-xs">{entry.action}</code>} /> },
-                  { head: "By", cell: entry => entry.actor },
-                  { head: "On", cell: entry => entry.target },
+                  { head: "By", cell: entry => <Mail>{entry.actor}</Mail> },
+                  { head: "On", cell: entry => <Mail>{entry.target}</Mail> },
                   { head: "Reason", cell: entry => <span className="line-clamp-2">{entry.reason || "—"}</span> },
                   { head: "When", keep: true, cell: entry => when(entry.createdAt) },
                 ]}

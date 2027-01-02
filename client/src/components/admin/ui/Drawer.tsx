@@ -18,12 +18,12 @@ export function Drawer({ open, onClose, title, about, children, actions }: {
         side={phone ? "bottom" : "right"}
         className={phone ? "h-[92svh] gap-0 rounded-t-[16px]" : "w-full gap-0 sm:max-w-[600px]"}
       >
-        <div className="border-b border-border-subtle py-4 pl-4 pr-14 sm:pl-6">
+        <div className="border-b border-border-subtle py-3.5 pl-4 pr-14 sm:pl-6">
           <SheetTitle className="text-lg leading-6 [overflow-wrap:anywhere]">{title}</SheetTitle>
           <SheetDescription className={about ? "mt-1 [overflow-wrap:anywhere]" : "sr-only"}>{about ?? "Details"}</SheetDescription>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">{children}</div>
-        {actions && <div className="flex flex-wrap gap-2 border-t border-border-subtle px-4 py-3 sm:px-6">{actions}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">{children}</div>
+        {actions && <div className="grid grid-cols-2 gap-2 border-t border-border-subtle px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-wrap sm:px-6">{actions}</div>}
       </SheetContent>
     </Sheet>
   );

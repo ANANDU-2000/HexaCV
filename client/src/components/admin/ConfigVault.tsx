@@ -149,11 +149,11 @@ function Row({ entry, ready }: { entry: Entry; ready: boolean }) {
               {entry.isSecret ? <code className="text-xs">{entry.maskedHint}</code> : entry.value || <span className="text-muted-foreground">Empty</span>}
             </p>
           )}
-          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <code className="text-xs [overflow-wrap:anywhere]">{entry.keyName}</code>
             {entry.updatedAt && <span>Changed {when(entry.updatedAt)}{entry.updatedBy ? ` by ${entry.updatedBy}` : ""}</span>}
             {entry.providerUrl && (
-              <a href={entry.providerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">
+              <a href={entry.providerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
                 Provider's console <ExternalLink className="size-3" aria-hidden />
               </a>
             )}

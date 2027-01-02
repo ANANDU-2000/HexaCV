@@ -56,6 +56,14 @@ How the numbers are counted:
 - "Active" means last signed in since the period began, so it has no earlier period to compare with.
 - Lists are filtered in memory: up to 5,000 rows, and 2,000 audit entries. The page says when it hits the limit.
 
+How the pages fit each screen:
+
+- Under 768px the menu is a drawer, filters open from the bottom and details are a bottom sheet.
+- From 768px to 1023px the menu is a strip of icons, and its names open over the page.
+- Tables follow the space they have, not the screen (`ui/DataTable.tsx`): cards, then rows from 672px, then
+  every column from 896px. Mark a column `wideOnly` if the drawer also shows it. Tables never scroll sideways.
+- `pointer-coarse:` makes controls 44px tall for fingers and leaves them smaller for a mouse.
+
 ---
 
 ## Related keys (not admin UI)
