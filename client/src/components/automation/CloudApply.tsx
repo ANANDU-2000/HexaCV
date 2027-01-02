@@ -6,7 +6,9 @@ import { Textarea } from "@/shared/ui/textarea";
 import { selectClass } from "@/components/jobs/parts";
 import Details from "@/components/automation/Details";
 import { detailsComplete, type CloudQuestion } from "@shared/cloudApply";
-import { ExternalLink, Loader2, Send, Sparkles } from "lucide-react";
+import FormWatch from "@/components/automation/FormWatch";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
+import { Check, ExternalLink, Maximize2, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -33,19 +35,48 @@ function Question({ question, value, onChange }: { question: CloudQuestion; valu
   );
 }
 
-export default function CloudApply({ applicationId, onSent }: { applicationId: string; onSent: () => void }) {
-  const utils = trpc.useUtils();
-  const query = trpc.cloudApply.get.useQuery(
-    { applicationId },
-    // Our own browser works in the background, so look again until it is done.
-    { refetchInterval: q => (["filling", "sending"].includes(q.state.data?.record?.status ?? "") ? 4000 : false) }
+/** The form as the site showed it. Small here, full size on a tap. */
+function FormPicture({ image, sent, company }: { image: string; sent: boolean; company: string }) {
+  const src = `data:image/jpeg;base64,${image}`;
+  const title = sent ? `Proof: what ${company} showed` : "The filled form";
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" className="mt-3 block w-full overflow-hidden rounded-xl border border-border bg-card text-left">
+          <span className="flex min-h-11 items-center justify-between gap-3 px-3 text-sm font-semibold">
+            <span className="min-w-0 truncate">{title}</span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 text-primary"><Maximize2 className="size-4" aria-hidden /> See it large</span>
+          </span>
+          <span className="block max-h-72 overflow-hidden border-t border-border"><img src={src} alt="" className="w-full" /></span>
+        </button>
+      </DialogTrigger>
+      <DialogContent className="flex h-[92dvh] max-w-[96vw] flex-col gap-3 sm:max-w-[min(72rem,96vw)]">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="sr-only">A picture of the company's page.</DialogDescription>
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border"><img src={src} alt={title} className="w-full min-w-[40rem]" /></div>
+      </DialogContent>
+    </Dialog>
   );
+}
+
+export default function CloudApply({ applicationId, onSent, small }: { applicationId: string; onSent?: () => void; /** Inside another panel, which has its own title. */ small?: boolean }) {
+  const utils = trpc.useUtils();
+  const query = trpc.cloudApply.get.useQuery({ applicationId });
+  const running = ["filling", "sending"].includes(query.data?.record?.status ?? "");
+  // Our own browser works in the background and says what it is doing.
+  const watch = trpc.cloudApply.live.useQuery({ applicationId }, { enabled: running, refetchInterval: 1500, staleTime: 0 }).data;
+  const over = running && !!watch && !watch.live;
+  useEffect(() => {
+    if (over) void utils.cloudApply.invalidate();
+  }, [over, utils]);
+  /** Said beside the button that was pressed, until the next try. */
+  const [wrong, setWrong] = useState("");
   const [typed, setTyped] = useState<Record<string, string>>({});
   const done = async () => {
-    await utils.cloudApply.get.invalidate({ applicationId });
+    await utils.cloudApply.invalidate();
   };
   const failed = (error: { message: string }) => {
-    toast.error(error.message);
+    setWrong(error.message);
     void done();
   };
   const consent = trpc.cloudApply.consent.useMutation({ onSuccess: done, onError: failed });
@@ -63,15 +94,23 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
     onSuccess: done,
     onError: failed,
   });
+  const asked = fill.isPending || send.isPending;
+  const [started, setStarted] = useState<string>();
+  useEffect(() => {
+    if (!asked) return;
+    setStarted(new Date().toISOString());
+    setWrong("");
+  }, [asked]);
   const status = query.data?.record?.status;
   const last = useRef(status);
   useEffect(() => {
     if (last.current && last.current !== "sent" && status === "sent") {
       toast.success("Application sent.");
-      onSent();
+      void utils.applications.invalidate();
+      onSent?.();
     }
     last.current = status;
-  }, [status, onSent]);
+  }, [status, onSent, utils]);
 
   const data = query.data;
   if (!data?.available || !data.supported) return null;
@@ -92,27 +131,20 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
   };
 
   return (
-    <section className="border-t border-border py-8">
-      <h2 className="type-title">Apply for me</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        HexaCV fills the employer's form with your CV. You look at it, then send.{" "}
-        {data.paid ? `${data.left} left today.` : `${data.left} free left.`}
-      </p>
-      {record?.note && <p className="mt-2 text-sm font-medium">{record.note}</p>}
-
-      {record?.screenshot && (
-        <details className="mt-3" open={record.status !== "sent"}>
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm underline">
-            {record.status === "sent" ? "Proof: what the site showed" : "The filled form"}
-          </summary>
-          <div className="max-h-96 overflow-y-auto rounded-lg border border-border">
-            <img src={`data:image/jpeg;base64,${record.screenshot}`} alt="Screenshot of the employer's form" className="w-full" />
-          </div>
-        </details>
+    <section className={small ? "" : "border-t border-border py-8 has-[[data-live-form]]:order-first has-[[data-live-form]]:border-0 has-[[data-live-form]]:pt-0"}>
+      {!small && <h2 className="type-title">Apply for me</h2>}
+      {!busy && record?.status !== "sent" && (
+        <p className={small ? "text-sm text-muted-foreground" : "mt-2 text-sm text-muted-foreground"}>
+          Hexa fills the company's form with your CV. You look at it, then send.{" "}
+          {data.paid ? `${data.left} left today.` : `${data.left} free left.`}
+        </p>
       )}
+      {!busy && wrong && <p role="alert" className="mt-2 text-sm font-medium text-destructive">{wrong}</p>}
+      {!busy && record?.note && <p className="mt-2 text-sm font-medium">{record.note}</p>}
+      {!busy && record?.screenshot && <FormPicture image={record.screenshot} sent={record.status === "sent"} company={record.company} />}
 
       {record?.status === "sent" ? (
-        <p className="mt-2 text-sm">Sent to {record.company}.</p>
+        <p className="mt-3 flex items-center gap-2 font-semibold"><Check className="size-5 text-success" strokeWidth={3} aria-hidden /> Sent to {record.company}.</p>
       ) : record?.status === "handover" || record?.status === "unconfirmed" ? (
         <Button asChild variant="outline" className="mt-3 h-11">
           <a href={record.url} target="_blank" rel="noopener noreferrer">
@@ -123,7 +155,7 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
         <div className="mt-3">
           <p className="text-sm">
             {data.own
-              ? `Your CV and answers go to our browser on Google Cloud, and then to the employer.${data.backup ? " If it is down, CloudBrowser, a company in Spain, fills the form." : ""}`
+              ? `To apply, your CV and answers go to our own browser on Google Cloud, and then to the company.${data.backup ? " If it is down, CloudBrowser, a company in Spain, fills the form." : ""}`
               : "Your CV and answers go to CloudBrowser, a company in Spain that runs the browser, and then to the employer."}{" "}
             <Link href="/privacy" className="underline">
               Privacy
@@ -143,14 +175,17 @@ export default function CloudApply({ applicationId, onSent }: { applicationId: s
           </Link>
         </p>
       ) : busy ? (
-        <p className="mt-3 flex items-center gap-2 text-sm" role="status">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          {sending ? "Sending." : "Filling the form. This takes about a minute."}{" "}
-          {record?.runId ? "You can leave this page." : "Keep this page open."}
-        </p>
+        <div className={small ? "" : "mt-3"}>
+          <FormWatch
+            applicationId={applicationId}
+            company={record?.company ?? "the company"}
+            live={watch?.live ?? { since: started ?? new Date().toISOString(), submit: sending, progress: null }}
+            canLeave={!!record?.runId}
+          />
+        </div>
       ) : record?.status === "review" && questions.length ? (
         <div className="mt-3 space-y-3">
-          <p className="text-sm">The form asks for these. Your answers are saved for next time.</p>
+          <p className="text-sm">This company asks these too. I don't guess, so please tell me. I remember them for next time.</p>
           {questions.map(question => (
             <Question key={question.label} question={question} value={typed[question.label] ?? ""} onChange={value => setTyped(current => ({ ...current, [question.label]: value }))} />
           ))}

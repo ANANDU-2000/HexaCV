@@ -7,7 +7,7 @@ import { createApplication, getApplication } from "./applications/store";
 import type { Driver, RunResult } from "./cloudApply/browser";
 import type { StartTask } from "./cloudApply/jobs";
 import { registerBrowserRuns } from "./cloudApply/routes";
-import { cloudState, consent, forgetFilledForm, getCloudRecord, monthUsage, runCloudApply, saveCloudSettings, takeReport } from "./cloudApply/service";
+import { cloudState, consent, forgetFilledForm, getCloudRecord, listForms, liveForm, monthUsage, runCloudApply, saveCloudSettings, takeReport } from "./cloudApply/service";
 import * as db from "./db";
 import { getStore, resetStoreForTests } from "./store";
 
@@ -88,6 +88,34 @@ describe("our own browser", () => {
     const kept = JSON.stringify(await getStore().get("cloudJobs", app));
     expect(kept).not.toContain("asha@asha.dev");
     expect(kept).not.toContain(last().token);
+  });
+
+  it("says what it is doing, only to its owner and only while it runs", async () => {
+    await go(false);
+    expect(await liveForm(USER, app)).toMatchObject({ status: "filling", live: { submit: false, progress: null } });
+    // Before the job is taken, and with the wrong pass, a step says nothing.
+    await post("step", { ...last(), step: "cv" });
+    await post("claim", last());
+    await post("step", { ...last(), token: "x".repeat(43), step: "send" });
+    expect((await liveForm(USER, app))?.live?.progress).toBeNull();
+    expect((await post("step", { ...last(), step: "dance" })).status).toBe(400);
+
+    await post("step", { ...last(), step: "answers", done: 6, total: 9 });
+    expect((await liveForm(USER, app))?.live?.progress).toEqual({ step: "answers", done: 6, total: 9 });
+    expect(await listForms(USER)).toMatchObject([{ applicationId: app, company: "Acme", live: { progress: { step: "answers" } } }]);
+    expect(await liveForm("someone-else", app)).toBeNull();
+    expect(await listForms("someone-else")).toEqual([]);
+
+    await post("result", { ...last(), result: filled });
+    await post("step", { ...last(), step: "send" });
+    expect(await liveForm(USER, app)).toMatchObject({ status: "review", live: null });
+  });
+
+  it("says why a page that never came failed, and that nothing was sent", async () => {
+    await go(false);
+    await post("claim", last());
+    await post("result", { ...last(), failed: "run", why: "page" });
+    expect((await liveForm(USER, app))?.note).toBe("The company's page didn't open. Nothing was sent. Try again later.");
   });
 
   it("counts a report once", async () => {

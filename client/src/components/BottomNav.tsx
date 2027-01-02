@@ -29,7 +29,8 @@ export function BottomNav() {
   const overview = trpc.automation.overview.useQuery(undefined, { enabled: false }).data;
   const toPick = user ? (overview?.review.toPick ?? 0) : 0;
   const apps = trpc.applications.list.useQuery(undefined, { enabled: false }).data;
-  const asking = user && overview ? waitingOnYou(overview, apps ?? []) : 0;
+  const forms = trpc.cloudApply.forms.useQuery(undefined, { enabled: false }).data;
+  const asking = user && overview ? waitingOnYou(overview, apps ?? [], forms) : 0;
   const onHexa = current === "hexa";
 
   const link = (tab: Tab, badge = 0, meaning = "need you") => {

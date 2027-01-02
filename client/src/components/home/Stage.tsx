@@ -6,6 +6,10 @@ import type { Item } from "@/components/automation/SendRow";
 import { Hexa } from "@/components/landing/Characters";
 import { countdown, liveSteps, shortCompany } from "@/lib/agentHome";
 import { burst } from "@/lib/burst";
+import { StepList, useSince } from "@/components/automation/FormWatch";
+import type { FormRow } from "@/components/home/useForms";
+import { formSteps } from "@/lib/formSteps";
+import { companyDomain } from "@shared/brand";
 import { cn } from "@/lib/utils";
 import { CompanyTile } from "@/shared/ui/Logo";
 import { Check, Clock, FileText, Pause, Play } from "lucide-react";
@@ -48,6 +52,8 @@ type Props = {
   going?: Item;
   next?: Item;
   moment: Moment | null;
+  /** A company's form Hexa is filling right now. */
+  form?: FormRow;
   /** When the wait for the next one began. */
   since: number;
   /** Emails gone today, which the daily limit counts. */
@@ -74,7 +80,7 @@ type Props = {
 
 export default function Stage(p: Props) {
   const [now, setNow] = useState(() => new Date());
-  const ticking = !p.paused && !p.stopped && !!p.next && !p.going && !p.moment;
+  const ticking = !p.paused && !p.stopped && !!p.next && !p.going && !p.moment && !p.form;
   useEffect(() => {
     if (!ticking) return;
     setNow(new Date());
@@ -82,7 +88,11 @@ export default function Stage(p: Props) {
     return () => clearInterval(timer);
   }, [ticking]);
 
-  const target = p.moment?.item ?? p.going ?? (p.paused || p.stopped ? undefined : p.next);
+  // An email leaving, or just gone, is over in seconds; the form is still there after it.
+  const form = !p.moment && !p.going ? p.form : undefined;
+  const since = useSince(form?.live?.since);
+  const going = !!p.going || !!form;
+  const target = form ? { id: form.applicationId, company: form.company, domain: companyDomain({ company: form.company }) } : p.moment?.item ?? p.going ?? (p.paused || p.stopped ? undefined : p.next);
   const sent = p.moment?.ok;
   const wait = p.next && countdown(p.next.scheduledAt, now, p.zone);
   const usedUp = p.left === 0;
@@ -92,6 +102,8 @@ export default function Stage(p: Props) {
     ? sent
       ? ["Sent!", <>Gone to {who(p.moment.item)} from your Gmail.</>]
       : ["Not sent", <>It didn't go to {who(p.moment.item)}. No send was used.</>]
+    : form?.live
+      ? [`${form.live.submit ? "Sending" : "Filling"} ${since}`, <><b className="font-semibold">{shortCompany(form.company)}</b>: {formSteps(form.live).find(s => s.state === "now")!.label.toLowerCase()}.</>]
     : p.paused
       ? ["Paused", "Nothing goes out until you start again."]
       : p.quiet && !p.going
@@ -120,7 +132,7 @@ export default function Stage(p: Props) {
   }, [sent, p.sentToday, p.limit]);
 
   const resting = p.paused || (p.quiet && !p.going) || usedUp || (p.stopped && !p.going);
-  const steps = liveSteps({
+  const steps = form?.live ? formSteps(form.live) : liveSteps({
     fits: p.fits,
     stage: p.moment ? (sent ? "sent" : "failed") : p.going ? "sending" : p.next && !resting ? "waiting" : null,
     test: p.test,
@@ -131,7 +143,7 @@ export default function Stage(p: Props) {
   return (
     <section
       aria-label="Auto Apply"
-      className={cn("hs-stage relative shrink-0 overflow-hidden rounded-2xl bg-loud px-4 py-2.5 text-white lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-center lg:gap-5 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:p-0 lg:[scrollbar-width:none]", p.going && "is-sending", sent && "is-sent")}
+      className={cn("hs-stage relative shrink-0 overflow-hidden rounded-2xl bg-loud px-4 py-2.5 text-white lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:justify-center lg:gap-5 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:p-0 lg:[scrollbar-width:none]", going && "is-sending", sent && "is-sent")}
     >
       <div className="lg:flex lg:items-center lg:gap-4">
         <div className="min-w-0 lg:flex-1">
@@ -143,7 +155,7 @@ export default function Stage(p: Props) {
           <p className="truncate text-sm leading-snug lg:mt-1 lg:whitespace-normal lg:text-lg" role="status">{words}</p>
         </div>
         <Hexa
-          mood={p.stopped && !p.paused ? "happy" : resting ? "asleep" : p.going ? "sending" : "happy"}
+          mood={form ? "sending" : p.stopped && !p.paused ? "happy" : resting ? "asleep" : p.going ? "sending" : "happy"}
           className="hs-hexa absolute right-14 top-2 h-16 w-auto shrink-0 lg:static lg:h-36 [@media(max-height:700px)]:lg:h-28"
         />
       </div>
@@ -151,8 +163,8 @@ export default function Stage(p: Props) {
       <div className="hidden grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2 lg:grid" aria-hidden>
         <span className="grid size-9 place-items-center rounded-[0.5rem] bg-white text-loud"><FileText className="size-5" /></span>
         <span className="hs-road">
-          {target && !p.going && <span className="absolute left-0 top-3.5 h-[3px] rounded bg-sun" style={{ width: along }} />}
-          {target && <Envelope style={p.going ? undefined : { left: along }} />}
+          {target && !going && <span className="absolute left-0 top-3.5 h-[3px] rounded bg-sun" style={{ width: along }} />}
+          {target && <Envelope style={going ? undefined : { left: along }} />}
         </span>
         {target ? (
           <CompanyTile key={target.id} name={target.company} domain={target.domain} className="hs-end size-9" />
@@ -161,20 +173,15 @@ export default function Stage(p: Props) {
         )}
       </div>
 
-      <ol aria-label="What Hexa is doing" className="hidden gap-2.5 lg:grid">
-        {steps.map((step, i) => (
-          <li key={i} className={cn("flex min-h-6 items-center gap-3", step.state === "now" && "font-bold")}>
-            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", step.state === "done" ? "bg-white text-loud" : step.state === "now" ? "hs-now bg-sun" : "border-2 border-white/60")}>
-              {step.state === "done" && <Check className="hx-pop size-4" strokeWidth={3.5} aria-hidden />}
-            </span>
-            {step.label}
-            <span className="sr-only">{step.state === "done" ? "done" : step.state === "now" ? "now" : "not yet"}</span>
-            {i === 2 && step.state === "now" && p.next && (
-              <button type="button" onClick={() => p.onRead(p.next!.id)} className="-my-2.5 ml-auto inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">Read it</button>
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className="hidden lg:block">
+        <StepList
+          steps={steps}
+          label="What Hexa is doing"
+          after={i => !form && i === 2 && steps[2].state === "now" && p.next && (
+            <button type="button" onClick={() => p.onRead(p.next!.id)} className="-my-2.5 ml-auto inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">Read it</button>
+          )}
+        />
+      </div>
 
       <div className="mt-1.5 lg:mt-0">
         <div className="lg:flex lg:items-center lg:gap-5">

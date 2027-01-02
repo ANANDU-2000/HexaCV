@@ -1,7 +1,7 @@
 /** Fills one employer's form in a browser that is already open. Knows nothing of our database or keys. */
 import { existsSync, readFileSync } from "node:fs";
 import type { Browser, Page } from "puppeteer-core";
-import { isFormHost, type CloudAnswer, type CloudQuestion } from "@shared/cloudApply";
+import { isFormHost, type CloudAnswer, type CloudQuestion, type FormProgress } from "@shared/cloudApply";
 import type { FormAnswer } from "@shared/formAnswers";
 
 export type RunInput = {
@@ -32,6 +32,9 @@ function script(name: string, source: string): string {
   return readFileSync(existsSync(beside) ? beside : source, "utf8");
 }
 
+export class PageDidNotLoad extends Error {}
+
+const WIDTH = 1100;
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Attaches the CV, fills the form, and presses Submit only when asked and nothing is left for the person. */
@@ -43,15 +46,18 @@ export async function fillForm(
     /** Called just before Submit: from then on the application may have gone. */
     pressing = () => {},
     prepare = async () => {},
-  }: { allowed?: (host: string) => boolean; pressing?: () => void; prepare?: (page: Page) => Promise<void> } = {}
+    /** Told what is being done, as it starts. */
+    step = () => {},
+  }: { allowed?: (host: string) => boolean; pressing?: () => void; prepare?: (page: Page) => Promise<void>; step?: (progress: FormProgress) => void } = {}
 ): Promise<RunResult> {
   const filler = script("content.js", "extension/content.js");
   const helpers = script("inPage.js", "extension/inPage.js");
+  step({ step: "open" });
   const page = await browser.newPage();
   await prepare(page);
-  await page.setViewport({ width: 1100, height: 900 });
+  await page.setViewport({ width: WIDTH, height: 900 });
   await page.goto(input.url, { waitUntil: "networkidle2", timeout: 30_000 }).catch(() => {});
-  if (!/^https?:/.test(page.url())) throw new Error("the form's page did not load");
+  if (!/^https?:/.test(page.url())) throw new PageDidNotLoad("the form's page did not load");
   // A redirect elsewhere must never receive the CV.
   const away = (note: string): RunResult => ({ outcome: "filled", questions: [], challenge: false, cvAttached: false, note, screenshot: null });
   if (!allowed(new URL(page.url()).hostname)) return away("This company takes applications on its own website. Apply there.");
@@ -59,13 +65,16 @@ export async function fillForm(
   const inPage = (expression: string) => page.evaluate(expression) as Promise<any>;
   await inPage(helpers);
   if (await inPage("window.__hexacvCloud.closed()")) return away("This job looks closed on the employer's site.");
+  step({ step: "cv" });
   const cvAttached: boolean = await inPage(`window.__hexacvCloud.attach(${JSON.stringify(input.cv.toString("base64"))}, ${JSON.stringify(input.fileName)})`);
   // Some sites read the CV and fill fields themselves; ours go in after that.
   await wait(5000);
   await inPage(filler);
   await inPage(`window.__hexacvRunFill(${JSON.stringify(input.profile)})`);
   const combos: { ref: number; values: string[]; choice: boolean; down: boolean }[] = await inPage(`window.__hexacvCloud.answer(${JSON.stringify(input.answers)}, ${JSON.stringify(input.details ?? [])})`);
+  const counted = async () => step({ step: "answers", ...(await inPage("window.__hexacvCloud.count()")) });
   for (const { ref, values, choice, down } of combos.slice(0, 20)) {
+    await counted();
     const field = await page.$(`[data-hexacv="${ref}"]`);
     if (!field) continue;
     await field.click({ count: 3 });
@@ -87,18 +96,27 @@ export async function fillForm(
     if (down) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
   }
+  await counted();
+  step({ step: "check" });
   await wait(500);
 
   const questions: CloudQuestion[] = await inPage("window.__hexacvCloud.missing()");
   const challenge: boolean = await inPage("window.__hexacvCloud.challenge()");
-  const shoot = async () => {
-    const full = await page.screenshot({ type: "jpeg", quality: 35, fullPage: true, encoding: "base64" }).catch(() => null);
-    // A database record holds about 1 MB.
-    if (full && full.length < 900_000) return full;
+  const shoot = async (from = 0) => {
+    const height = Number(await inPage("document.documentElement.scrollHeight").catch(() => 0)) - from;
+    const part = from > 0 && height > 200 ? { clip: { x: 0, y: from, width: WIDTH, height } } : { fullPage: true };
+    // The sharpest one that fits: a database record holds about 1 MB.
+    for (const quality of [75, 55, 35]) {
+      const full = await page.screenshot({ type: "jpeg", quality, ...part, encoding: "base64" }).catch(() => null);
+      if (!full) break;
+      if (full.length < 900_000) return full;
+    }
     return page.screenshot({ type: "jpeg", quality: 35, encoding: "base64" }).catch(() => null);
   };
   const filled = async (note: string | null): Promise<RunResult> => ({
-    outcome: "filled", questions, challenge, cvAttached, note, screenshot: await shoot(),
+    outcome: "filled", questions, challenge, cvAttached, note,
+    // The answers are what the person checks, not the job's own text above them.
+    screenshot: await shoot(Number(await inPage("window.__hexacvCloud.formTop()").catch(() => 0))),
   });
 
   if (challenge) return await filled("The site shows a check only a person can do. Finish it on the employer's page.");
@@ -108,6 +126,7 @@ export async function fillForm(
 
   // From here the application may have gone, so nothing below is allowed to fail the run.
   try {
+    step({ step: "send" });
     pressing();
     await page.click('[data-hexacv-submit="1"]');
     let seen = { confirmed: false, refused: false, challenge: false };

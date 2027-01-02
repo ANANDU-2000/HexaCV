@@ -9,6 +9,7 @@ import { FixButton } from "@/components/automation/Fixes";
 import { GoLive, liveLimit, StopAll } from "@/components/automation/LiveControls";
 import SentToday from "@/components/home/SentToday";
 import Log from "@/components/home/Log";
+import type { FormRow } from "@/components/home/useForms";
 import HexaSheet from "@/components/home/HexaSheet";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
 import FastApply from "@/components/home/FastApply";
@@ -30,10 +31,11 @@ import { Link } from "wouter";
 
 type Overview = RouterOutputs["automation"]["overview"];
 
-export default function AgentHome({ data, name, apps, show, onShow }: {
+export default function AgentHome({ data, name, apps, forms, show, onShow }: {
   data: Overview;
   name: string;
   apps: ApplicationSummary[];
+  forms: FormRow[];
   show: Show;
   onShow: (show: Show) => void;
 }) {
@@ -72,7 +74,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
   const goneToday = sent.filter(i => dayOf(new Date(i.sentAt!)) === today);
   const left = test ? null : plan.left;
 
-  const entries = homeLog(mine, apps);
+  const entries = homeLog(mine, apps, undefined, forms);
 
   const addToProfile = async ({ city, role }: More) => {
     const { updatedAt: _, ...rest } = await utils.profile.get.fetch();
@@ -106,6 +108,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
         test={test}
         going={coming.find(i => i.status === "sending")}
         next={next}
+        form={forms.find(f => f.live)}
         moment={moment}
         since={Math.max(next ? Date.parse(next.createdAt) : 0, sent[0] ? Date.parse(sent[0].sentAt!) : 0)}
         sentToday={goneToday.length}
@@ -165,6 +168,7 @@ export default function AgentHome({ data, name, apps, show, onShow }: {
           onShow={onShow}
           moment={moment}
           byHand={byHand}
+          forms={forms}
           look={look}
           foot={
             review.found > 0 && (

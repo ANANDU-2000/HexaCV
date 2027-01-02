@@ -7,6 +7,7 @@ import {
   type CloudAnswer,
   type CloudApplication,
   type CloudSettings,
+  type FormLive,
 } from "@shared/cloudApply";
 import { mergeContent } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
@@ -216,8 +217,31 @@ export async function getCloudRecord(userId: string, applicationId: string, now 
   const saved = await getStore().get<CloudApplication>(RECORDS, recordId(applicationId));
   if (!saved || saved.userId !== userId) return null;
   const record = await settled(saved, now);
+  // A run that is going on is asked about again and again, and its old picture is no use.
+  if (isRunning(record)) return { ...record, screenshot: null };
   const shot = await getStore().get<{ image: string }>(SHOTS, recordId(applicationId));
   return { ...record, screenshot: shot?.image ?? null };
+}
+
+const isRunning = ({ status }: CloudApplication) => status === "filling" || status === "sending";
+
+async function withLive(record: CloudApplication) {
+  const run = isRunning(record) && record.runId ? await getJobRun(record.id, record.runId) : null;
+  const live: FormLive | null = isRunning(record) ? { since: run?.createdAt ?? record.updatedAt, submit: record.status === "sending", progress: run?.progress ?? null } : null;
+  const { applicationId, title, company, status, note, updatedAt } = record;
+  return { applicationId, title, company, status, note, updatedAt, questions: record.questions.length, live };
+}
+
+/** How far one form has got. Small, as it is asked for every second or two. */
+export async function liveForm(userId: string, applicationId: string, now = new Date()) {
+  const saved = await getStore().get<CloudApplication>(RECORDS, recordId(applicationId));
+  return saved?.userId === userId ? withLive(await settled(saved, now)) : null;
+}
+
+/** Every form Hexa has filled or is filling for this person. */
+export async function listForms(userId: string, now = new Date()) {
+  const rows = await getStore().list<CloudApplication>(RECORDS, { where: [["userId", "==", userId]] });
+  return Promise.all(rows.map(async row => withLive(await settled(row, now))));
 }
 
 /** What a run that stopped without an answer means. A send that was cut off may have gone. */
@@ -312,12 +336,16 @@ export async function runCloudApply(userId: string, applicationId: string, submi
 /** CloudBrowser can stand in: it has its key and hours left. */
 const backup = async (settings: CloudSettings, now: Date) => !!cloudKey() && (await monthUsage(now)).seconds < settings.monthlyHours * 3600;
 
+const WHY = {
+  page: "The company's page didn't open. Nothing was sent. Try again later.",
+  slow: "The company's page was too slow. Nothing was sent. Try again later.",
+};
 const FAILED = "The cloud browser couldn't open this form. Nothing was sent.";
 
 /** Nothing was sent. A form already looked over keeps its place. */
-async function failed(base: CloudApplication): Promise<never> {
+async function failed(base: CloudApplication, note = "Our browser stopped. Nothing was sent. Try again."): Promise<never> {
   const { runId: _, ...rest } = base;
-  await getStore().set(RECORDS, base.id, { ...rest, status: base.status === "sending" ? "review" : "failed", note: "That didn't work. Nothing was sent.", updatedAt: new Date().toISOString() });
+  await getStore().set(RECORDS, base.id, { ...rest, status: base.status === "sending" ? "review" : "failed", note, updatedAt: new Date().toISOString() });
   throw new ApplicationError("PRECONDITION_FAILED", FAILED);
 }
 
@@ -371,7 +399,7 @@ export async function takeReport(id: string, token: string, report: RunReport, n
     }
   }
   await release(run.userId, seconds, "failed", slot, true);
-  await failed(saved).catch(() => {});
+  await failed(saved, "why" in report && report.why ? WHY[report.why] : undefined).catch(() => {});
 }
 
 /** Writes down what happened, and counts it. */

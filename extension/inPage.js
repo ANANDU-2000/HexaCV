@@ -140,6 +140,24 @@
       pick?.setAttribute("data-hexacv-option", "1");
       return !!pick;
     },
+    /** How many of the form's questions have an answer now. */
+    count() {
+      const asked = new Map();
+      for (const el of fields()) {
+        const name = key(clean(rawLabel(el)));
+        if (name && !asked.get(name)) asked.set(name, filled(el));
+      }
+      return { done: [...asked.values()].filter(Boolean).length, total: asked.size };
+    },
+    /** Where the form begins, below the job's own text. */
+    formTop() {
+      const tops = [...fields(), ...document.querySelectorAll("input[type=file]")]
+        .filter(el => !el.closest("[role=search], header, footer, nav"))
+        .map(el => (boxOf(el) || el).getBoundingClientRect())
+        .filter(b => b.height > 2)
+        .map(b => b.top + scrollY);
+      return tops.length ? Math.max(0, Math.round(Math.min(...tops) - 110)) : 0;
+    },
     /** Required and still empty: the person has to answer these. */
     missing() {
       const seen = new Map();

@@ -12,6 +12,8 @@ import {
   consent,
   getCloudRecord,
   getCloudSettings,
+  listForms,
+  liveForm,
   monthUsage,
   runCloudApply,
   saveAnswers,
@@ -40,6 +42,8 @@ export const cloudApplyRouter = router({
       return { ...state, supported: !!formUrl(job?.applyUrl), open: ["draft", "ready"].includes(app.status), record };
     })
   ),
+  live: protectedProcedure.input(ref).query(({ ctx, input }) => liveForm(ctx.user.id, input.applicationId)),
+  forms: protectedProcedure.query(({ ctx }) => listForms(ctx.user.id)),
   consent: protectedProcedure.mutation(({ ctx }) => consent(ctx.user.id)),
   /** Set up once; forms and emails are filled from it. */
   myDetails: protectedProcedure.query(({ ctx }) => getDetails(ctx.user.id)),

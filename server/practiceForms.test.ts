@@ -16,9 +16,10 @@ const chrome = [
 const local = (host: string) => host === "127.0.0.1";
 
 /** One job, given and reported the way the server does it. */
-async function run(path: string, submit: boolean, over: { open?: () => Promise<Browser>; crash?: boolean } = {}) {
+async function run(path: string, submit: boolean, over: { open?: () => Promise<Browser>; crash?: boolean; oldServer?: boolean } = {}) {
   const site = await practiceSite();
   let report: RunReport | null = null;
+  const steps: { step: string; done?: number; total?: number }[] = [];
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", part => (body += part));
@@ -28,6 +29,12 @@ async function run(path: string, submit: boolean, over: { open?: () => Promise<B
           url: `${site.url}/${path}`, cv: Buffer.from("%PDF-1.4 practice").toString("base64"), fileName: "cv.pdf",
           profile: { fullName: "Test Person", email: "test@example.com", phone: "9000000000" }, answers: [], details: [], submit,
         }));
+      if (req.url === "/api/browser/step") {
+        steps.push(JSON.parse(body));
+        // An older server doesn't know this address.
+        res.statusCode = over.oldServer ? 404 : 200;
+        return res.end("{}");
+      }
       report = JSON.parse(body) as RunReport;
       res.end("{}");
     });
@@ -40,7 +47,7 @@ async function run(path: string, submit: boolean, over: { open?: () => Promise<B
   server.close();
   await site.close();
   const got = report as RunReport | null;
-  return { sent: site.sent, report: got, result: got && "result" in got ? got.result : null };
+  return { steps, sent: site.sent, report: got, result: got && "result" in got ? got.result : null };
 }
 
 describe("inside addresses", () => {
@@ -65,6 +72,18 @@ describe.skipIf(!chrome)("practice forms", () => {
     expect(result?.outcome).toBe("sent");
     expect(sent).toHaveLength(1);
     for (const text of ["Test Person", "test@example.com", "9000000000", "%PDF-1.4 practice"]) expect(sent[0].body).toContain(text);
+  });
+
+  it.concurrent("says each step as it starts it", async () => {
+    const { steps } = await run("normal", true);
+    expect(steps.map(s => s.step).filter((s, i, all) => s !== all[i - 1])).toEqual(["open", "cv", "answers", "check", "send"]);
+    const read = steps.filter(s => s.step === "answers").at(-1)!;
+    expect(read.total).toBeGreaterThan(0);
+    expect(read.done).toBeLessThanOrEqual(read.total!);
+  });
+
+  it.concurrent("fills all the same when the server doesn't know about steps", async () => {
+    expect((await run("normal", false, { oldServer: true })).result?.outcome).toBe("filled");
   });
 
   it.concurrent("asks for a missing answer and does not send", async () => {

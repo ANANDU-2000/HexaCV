@@ -511,6 +511,8 @@ export default function ApplicationPage() {
 
             <div className="mt-8">
             <WithAside aside={aside}>
+            {/* A form being filled right now comes before anything else there is to do. */}
+            <div className="flex flex-col">
             <section aria-label="Next step" className="mb-8 rounded-xl bg-muted p-5 sm:p-6">
               <h2 className="type-title">Next step</h2>
             {step && (
@@ -563,6 +565,7 @@ export default function ApplicationPage() {
             </section>
 
             <CloudApply applicationId={app.id} onSent={() => void utils.applications.invalidate()} />
+            </div>
 
             <Part title="Your CV for this job">
               {app.unchecked && (

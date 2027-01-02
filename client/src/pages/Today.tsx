@@ -4,6 +4,8 @@
  */
 import { useAuth } from "@/_core/hooks/useAuth";
 import Log from "@/components/home/Log";
+import FormWatch from "@/components/automation/FormWatch";
+import { useForms } from "@/components/home/useForms";
 import CvNotice, { useCvNotice } from "@/components/home/CvNotice";
 import { MainCvPdf } from "@/components/CvPdf";
 import { useIsMobile } from "@/shared/hooks/useMobile";
@@ -123,6 +125,7 @@ export default function Today() {
     },
   });
   const cv = useCvNotice();
+  const forms = useForms(!!user);
   useEffect(() => {
     document.title = "Home | HexaCV";
   }, []);
@@ -145,6 +148,7 @@ export default function Today() {
 
   const apps = applications.data ?? [];
   const overview = agent.data;
+  const filling = forms.find(f => f.live);
   const firstName = nameOf(user.name);
 
   if (agent.isLoading) {
@@ -156,12 +160,14 @@ export default function Today() {
   }
 
   if (overview && overview.rule.status !== "off") {
-    return <AgentHome data={overview} name={firstName} apps={apps} show={show} onShow={setShow} />;
+    return <AgentHome data={overview} name={firstName} apps={apps} forms={forms} show={show} onShow={setShow} />;
   }
 
   return (
     <div className={cn("pb-4 max-md:pt-3", apps.length ? "space-y-3" : "space-y-6")}>
-      {overview && resumes.data ? (
+      {filling?.live ? (
+        <FormWatch applicationId={filling.applicationId} company={filling.company} live={filling.live} canLeave />
+      ) : overview && resumes.data ? (
         <NextThing name={firstName} data={overview} hasCv={resumes.data.length > 0} small={apps.length > 0} />
       ) : (
         <h1 className="type-page">{firstName ? `Hi, ${firstName}` : "Home"}</h1>
@@ -174,7 +180,7 @@ export default function Today() {
       {applications.isError && <p className="text-sm">Your applications didn't load. Refresh to try again.</p>}
 
       {overview && apps.length > 0 && (
-        <div className="ds-short"><Log entries={homeLog(overview.items, apps)} rule={overview.rule} now={new Date()} show={show} onShow={setShow} /></div>
+        <div className="ds-short"><Log forms={forms} entries={homeLog(overview.items, apps, undefined, forms)} rule={overview.rule} now={new Date()} show={show} onShow={setShow} /></div>
       )}
 
       {!!jobs.data?.items.length && !apps.length && !overview?.review.toPick && (

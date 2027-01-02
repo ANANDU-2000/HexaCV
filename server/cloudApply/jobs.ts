@@ -1,6 +1,7 @@
 /** One form waiting for our own browser. It is given out once, to whoever holds its pass. */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getFirebaseApp } from "../_core/firebaseAdmin";
+import type { FormProgress } from "@shared/cloudApply";
 import { getStore } from "../store";
 import type { RunInput } from "./form";
 import type { RunTask } from "./own";
@@ -19,6 +20,8 @@ type JobRun = {
   state: "waiting" | "claimed" | "closed";
   createdAt: string;
   claimedAt: string | null;
+  /** What our browser last said it was doing. */
+  progress?: FormProgress;
   /** Cleared when it is taken. */
   input: (Omit<RunInput, "cv"> & { cv: string }) | null;
 };
@@ -57,6 +60,10 @@ export async function claimJob(id: string, token: string, now: Date) {
   const fresh = (job: JobRun | null): job is JobRun => holds(job, token) && job.state === "waiting" && now.getTime() - Date.parse(job.createdAt) < WAITING_MS;
   return (await change(id, fresh, { state: "claimed", claimedAt: now.toISOString() }))?.input ?? null;
 }
+
+/** Kept only while the job is running, so a late one never shows after the answer. */
+export const noteStep = (id: string, token: string, progress: FormProgress) =>
+  change(id, (job): job is JobRun => holds(job, token) && job.state === "claimed", { progress });
 
 export const closeJob = (id: string, token: string) =>
   change(id, (job): job is JobRun => holds(job, token) && job.state === "claimed", { state: "closed" });

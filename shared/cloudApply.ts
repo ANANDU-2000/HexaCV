@@ -38,6 +38,14 @@ export const answerKey = (label: string) => label.toLowerCase().replace(/[^a-z0-
 /** "filling" and "sending" are running now. "failed": nothing was sent, and it can be tried again. */
 export type CloudStatus = "filling" | "failed" | "review" | "sending" | "sent" | "unconfirmed" | "handover";
 
+/** What our browser is doing in the form right now, in this order. */
+export const FORM_STEPS = ["open", "cv", "answers", "check", "send"] as const;
+export type FormStep = (typeof FORM_STEPS)[number];
+/** `done` of `total` questions have an answer, once the form has been read. */
+export type FormProgress = { step: FormStep; done?: number; total?: number };
+/** A run that is going on now. `since` is when it was asked for. */
+export type FormLive = { since: string; submit: boolean; progress: FormProgress | null };
+
 export type CloudApplication = {
   id: string;
   userId: string;

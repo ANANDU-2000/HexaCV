@@ -1,12 +1,13 @@
 /** Our own browser: how it is started, and one run in it. Has no database and no keys. */
 import type { Browser, LaunchOptions, Page } from "puppeteer-core";
-import { isFormHost } from "@shared/cloudApply";
-import { fillForm, type RunInput, type RunResult } from "./form";
+import { isFormHost, type FormProgress } from "@shared/cloudApply";
+import { fillForm, PageDidNotLoad, type RunInput, type RunResult } from "./form";
 
 /** What the queue carries: where to ask for the job, and a pass that works once. */
 export type RunTask = { url: string; job: string; token: string };
 
-export type RunReport = { result: RunResult } | { failed: "open" | "run" };
+/** `why` a run failed, when it is known: the page never came, or took too long. */
+export type RunReport = { result: RunResult } | { failed: "open" | "run"; why?: "page" | "slow" };
 
 /** A form that takes longer than this is stopped. */
 const RUN_MS = 150_000;
@@ -35,7 +36,7 @@ export async function guard(page: Page, allowed: (host: string) => boolean) {
   });
 }
 
-const post = (task: RunTask, path: "claim" | "result", body: object, timeout: number) =>
+const post = (task: RunTask, path: "claim" | "step" | "result", body: object, timeout: number) =>
   fetch(`${task.url}/api/browser/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -58,6 +59,8 @@ async function report(task: RunTask, body: RunReport) {
   }
 }
 
+class TookTooLong extends Error {}
+
 export async function runTask(task: RunTask, open: () => Promise<Browser>, allowed = isFormHost): Promise<void> {
   const claimed = await post(task, "claim", {}, 20_000);
   // Taken already, cancelled, or too late.
@@ -71,18 +74,21 @@ export async function runTask(task: RunTask, open: () => Promise<Browser>, allow
     console.warn("[browser] did not open:", (error as Error).message.slice(0, 300));
     return report(task, { failed: "open" });
   }
+  // In order, and never waited for: the form matters more than the picture of it.
+  let telling: Promise<unknown> = Promise.resolve();
+  const step = (progress: FormProgress) => void (telling = telling.then(() => post(task, "step", progress, 4000)).catch(() => {}));
   let pressed = false;
   let timer: NodeJS.Timeout | undefined;
   let done: RunReport;
   try {
-    const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("took too long")), RUN_MS)));
+    const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new TookTooLong("took too long")), RUN_MS)));
     const input = { ...rest, cv: Buffer.from(cv, "base64") };
-    done = { result: await Promise.race([fillForm(browser, input, { allowed, pressing: () => (pressed = true), prepare: page => guard(page, allowed) }), late]) };
+    done = { result: await Promise.race([fillForm(browser, input, { allowed, pressing: () => (pressed = true), prepare: page => guard(page, allowed), step }), late]) };
   } catch (error) {
     console.warn("[browser] run failed:", (error as Error).message.slice(0, 300));
     done = pressed
       ? { result: { outcome: "unconfirmed", questions: [], challenge: false, cvAttached: true, screenshot: null, note: "Submit was pressed but we lost the page. Look for the employer's email before applying again." } }
-      : { failed: "run" };
+      : { failed: "run", ...(error instanceof TookTooLong ? { why: "slow" as const } : error instanceof PageDidNotLoad ? { why: "page" as const } : {}) };
   } finally {
     clearTimeout(timer);
   }
