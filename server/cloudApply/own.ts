@@ -25,7 +25,7 @@ export const LAUNCH: LaunchOptions = {
 };
 
 /** Refuses pages and files from inside addresses, and anything that opens in a new window. */
-async function guard(page: Page, allowed: (host: string) => boolean) {
+export async function guard(page: Page, allowed: (host: string) => boolean) {
   page.on("popup", popup => void popup?.close().catch(() => {}));
   await page.setRequestInterception(true);
   page.on("request", request => {

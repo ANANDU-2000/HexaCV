@@ -4,14 +4,8 @@
  * and gets one form's details with a pass that works once.
  */
 import { onTaskDispatched } from "firebase-functions/v2/tasks";
-import type { Browser } from "puppeteer-core";
-import { LAUNCH, runTask, type RunTask } from "./cloudApply/own";
-
-async function open(): Promise<Browser> {
-  // Comes with its own Chrome. Only this deploy has the package.
-  const { default: puppeteer } = await import("puppeteer" as string);
-  return puppeteer.launch(LAUNCH);
-}
+import { openChrome } from "./browserOpen";
+import { runTask, type RunTask } from "./cloudApply/own";
 
 export const fillForm = onTaskDispatched<RunTask>(
   {
@@ -27,5 +21,5 @@ export const fillForm = onTaskDispatched<RunTask>(
     retryConfig: { maxAttempts: 1 },
     serviceAccount: "hexa-browser@",
   },
-  request => runTask(request.data, open)
+  request => runTask(request.data, () => openChrome())
 );
