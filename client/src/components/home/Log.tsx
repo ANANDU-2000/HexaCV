@@ -5,6 +5,7 @@
 import AppRow from "@/components/home/AppRow";
 import SendRow, { HandRow, RowList, type Hand, type Item } from "@/components/automation/SendRow";
 import type { Moment } from "@/components/home/Stage";
+import type { FormRow } from "@/components/home/useForms";
 import { Hexa } from "@/components/landing/Characters";
 import { passes, siftChoices, WAY_LABEL, type Facts, type Sift } from "@/lib/desk";
 import type { Entry, Show } from "@/lib/homeLog";
@@ -24,7 +25,7 @@ import { Link } from "wouter";
 const Preview = lazy(() => import("@/components/home/Preview"));
 
 export type Line = { id: string; group: Entry<Item>["group"]; domain: string | null } & Facts &
-  (| (Entry<Item> & { hand?: undefined }) | { hand: Hand; item?: undefined; app?: undefined; about?: undefined; kind?: undefined });
+  (| (Entry<Item> & { hand?: undefined }) | { hand: Hand; item?: undefined; app?: undefined; about?: undefined; kind?: undefined }) & { form?: FormRow };
 
 const TABS: { id: Show; label: string; empty: string }[] = [
   { id: "all", label: "All", empty: "Nothing yet. Each application gets a line here." },
@@ -40,7 +41,7 @@ const lineOf = (e: Entry<Item>): Line =>
     ? { ...e, title: e.item.title, company: e.item.company, location: e.item.location, way: "email", domain: e.item.domain }
     : { ...e, title: e.app.title, company: e.app.company, location: e.app.location ?? null, way: e.app.delivery || e.app.subject ? "email" : "form", domain: companyDomain({ company: e.app.company, email: e.app.delivery?.to }) };
 
-export default function Log({ entries, rule, now, show, onShow, moment, byHand = [], foot, look }: {
+export default function Log({ entries, rule, now, show, onShow, moment, byHand = [], forms = [], foot, look }: {
   entries: Entry<Item>[];
   rule: RouterOutputs["automation"]["overview"]["rule"];
   now: Date;
@@ -49,6 +50,8 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
   moment?: Moment | null;
   /** Matched jobs that take applications only on their own site. */
   byHand?: Hand[];
+  /** Forms Hexa filled or is filling. */
+  forms?: FormRow[];
   foot?: ReactNode;
   /** One to bring up close, asked for from outside the list. */
   look?: { id: string } | null;
@@ -67,7 +70,8 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
 
   const typed = words.trim().toLowerCase();
   const hands = byHand.map((hand): Line => ({ id: hand.jobId ?? hand.postId ?? hand.title, group: "you", hand, title: hand.title, company: hand.company, location: hand.location, way: "form", domain: hand.domain }));
-  const mine = entries.map(lineOf);
+  const formOf = new Map(forms.map(f => [f.applicationId, f]));
+  const mine = entries.map(e => ({ ...lineOf(e), form: e.app && formOf.get(e.app.id) }) as Line);
   const of = (group: Show) => (group === "all" ? [...mine, ...hands.slice(0, 3)] : [...mine, ...hands].filter(l => l.group === group));
   const choices = siftChoices(of("all"));
   const sifted = Object.values(sift).filter(Boolean).length;
@@ -88,7 +92,7 @@ export default function Log({ entries, rule, now, show, onShow, moment, byHand =
     };
     if (l.hand) return <HandRow key={l.id} id={l.id} job={l.hand} {...props} />;
     if (l.item) return <SendRow key={l.id} id={l.id} item={l.item} rule={rule} now={now} moment={moment?.item.id === l.id ? (moment.ok ? "sent" : "failed") : undefined} {...props} />;
-    return <AppRow key={l.id} id={l.id} app={l.app} kind={l.kind} zone={rule.timezone} now={now} {...props} />;
+    return <AppRow key={l.id} id={l.id} app={l.app} kind={l.kind} form={l.form} zone={rule.timezone} now={now} {...props} />;
   };
 
   const pill = (label: string, count: number, on: boolean, onClick: () => void, key = label) => (

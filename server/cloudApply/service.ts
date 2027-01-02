@@ -3,10 +3,12 @@ import {
   answerKey,
   DETAIL_FIELDS,
   DEFAULT_CLOUD_SETTINGS,
-  formUrl,
+  STOPS,
+  type FormStop,
   type CloudAnswer,
   type CloudApplication,
   type CloudSettings,
+  type FormLive,
 } from "@shared/cloudApply";
 import { mergeContent } from "@shared/applications";
 import type { QueueItem } from "@shared/automation";
@@ -27,7 +29,7 @@ import { getProfile, saveProfile } from "../jobs/profile";
 import { getJob } from "../jobs/search";
 import { getStore } from "../store";
 import { cloudKey, cloudReady, runInCloud, type Driver, type RunInput, type RunResult } from "./browser";
-import { cancelJob, CLAIMED_MS, claimJob, closeJob, createJob, enqueue, forgetJob, getJobRun, WAITING_MS, type Start } from "./jobs";
+import { cancelJob, CLAIMED_MS, claimJob, closeJob, createJob, enqueue, forgetJob, getJobRun, fillableUrl, WAITING_MS, type Start } from "./jobs";
 import type { RunReport } from "./own";
 import { changePerson, dayOf, getPerson, PEOPLE, personFrom, type Person } from "./people";
 
@@ -216,8 +218,31 @@ export async function getCloudRecord(userId: string, applicationId: string, now 
   const saved = await getStore().get<CloudApplication>(RECORDS, recordId(applicationId));
   if (!saved || saved.userId !== userId) return null;
   const record = await settled(saved, now);
+  // A run that is going on is asked about again and again, and its old picture is no use.
+  if (isRunning(record)) return { ...record, screenshot: null };
   const shot = await getStore().get<{ image: string }>(SHOTS, recordId(applicationId));
   return { ...record, screenshot: shot?.image ?? null };
+}
+
+const isRunning = ({ status }: CloudApplication) => status === "filling" || status === "sending";
+
+async function withLive(record: CloudApplication) {
+  const run = isRunning(record) && record.runId ? await getJobRun(record.id, record.runId) : null;
+  const live: FormLive | null = isRunning(record) ? { since: run?.createdAt ?? record.updatedAt, submit: record.status === "sending", progress: run?.progress ?? null } : null;
+  const { applicationId, title, company, url, status, note, updatedAt } = record;
+  return { applicationId, title, company, url, status, note, stop: record.stop ?? null, updatedAt, questions: record.questions.length, live };
+}
+
+/** How far one form has got. Small, as it is asked for every second or two. */
+export async function liveForm(userId: string, applicationId: string, now = new Date()) {
+  const saved = await getStore().get<CloudApplication>(RECORDS, recordId(applicationId));
+  return saved?.userId === userId ? withLive(await settled(saved, now)) : null;
+}
+
+/** Every form Hexa has filled or is filling for this person. */
+export async function listForms(userId: string, now = new Date()) {
+  const rows = await getStore().list<CloudApplication>(RECORDS, { where: [["userId", "==", userId]] });
+  return Promise.all(rows.map(async row => withLive(await settled(row, now))));
 }
 
 /** What a run that stopped without an answer means. A send that was cut off may have gone. */
@@ -228,8 +253,8 @@ async function settled(saved: CloudApplication, now: Date): Promise<CloudApplica
   if (now.getTime() - Date.parse(run?.claimedAt ?? saved.updatedAt) <= limit) return saved;
   // Our browser never took it, and now it can't.
   const safe = saved.status === "filling" || (!!run && !run.claimedAt);
-  if (!safe) return { ...saved, status: "unconfirmed", note: "The send was cut off. Look for the employer's email before applying again." };
-  return { ...saved, status: saved.status === "filling" ? "failed" : "review", note: "That didn't work. Nothing was sent. Try again." };
+  if (!safe) return { ...saved, status: "unconfirmed", stop: "unsure", note: STOPS.unsure.note };
+  return { ...saved, status: saved.status === "filling" ? "failed" : "review", stop: "cut", note: STOPS.cut.note };
 }
 
 /** A form filled with an earlier CV must be filled and looked over again before it can go. */
@@ -248,7 +273,7 @@ async function prepare(userId: string, applicationId: string, now: Date): Promis
   if (!["draft", "ready"].includes(app.status)) refuse("You already applied to this one or closed it.");
   const job = app.jobId ? await getJob(app.jobId) : null;
   if (!job || job.status !== "open") refuse("This job is no longer open in our list.");
-  const url = formUrl(job!.applyUrl) ?? refuse("Cloud apply works on Greenhouse, Lever and Ashby forms only.");
+  const url = fillableUrl(job!.applyUrl) ?? refuse("Cloud apply works on Greenhouse, Lever and Ashby forms only.");
 
   const problem = cvProblem(app);
   if (problem) refuse(problem);
@@ -315,9 +340,9 @@ const backup = async (settings: CloudSettings, now: Date) => !!cloudKey() && (aw
 const FAILED = "The cloud browser couldn't open this form. Nothing was sent.";
 
 /** Nothing was sent. A form already looked over keeps its place. */
-async function failed(base: CloudApplication): Promise<never> {
+async function failed(base: CloudApplication, stop: FormStop = "cut"): Promise<never> {
   const { runId: _, ...rest } = base;
-  await getStore().set(RECORDS, base.id, { ...rest, status: base.status === "sending" ? "review" : "failed", note: "That didn't work. Nothing was sent.", updatedAt: new Date().toISOString() });
+  await getStore().set(RECORDS, base.id, { ...rest, status: base.status === "sending" ? "review" : "failed", stop, note: STOPS[stop].note, updatedAt: new Date().toISOString() });
   throw new ApplicationError("PRECONDITION_FAILED", FAILED);
 }
 
@@ -371,7 +396,7 @@ export async function takeReport(id: string, token: string, report: RunReport, n
     }
   }
   await release(run.userId, seconds, "failed", slot, true);
-  await failed(saved).catch(() => {});
+  await failed(saved, "why" in report ? report.why : undefined).catch(() => {});
 }
 
 /** Writes down what happened, and counts it. */
@@ -382,15 +407,15 @@ async function finish(base: CloudApplication, result: RunResult, seconds: number
   const status = result.outcome === "filled" ? (needsPerson ? "handover" : "review") : result.outcome;
   await release(userId, seconds, result.outcome === "sent" ? "sent" : needsPerson ? "handover" : null, slot, own);
   const { runId: _, ...rest } = base;
-  await getStore().set(RECORDS, id, { ...rest, status, questions: result.questions, cvAttached: result.cvAttached, note: result.note, updatedAt: new Date().toISOString() });
+  await getStore().set(RECORDS, id, { ...rest, status, questions: result.questions, cvAttached: result.cvAttached, note: result.note, stop: result.stop ?? null, updatedAt: new Date().toISOString() });
   if (result.screenshot) await getStore().set(SHOTS, id, { id, userId, image: result.screenshot });
 
   if (gone) {
     const pass = await getPass(userId);
     const paid = !!sendRoom(pass);
-    // A pass is charged only for a confirmed one. A free one is used up either way, as it may have gone.
+    // A pass is charged only for a confirmed one. A free one is used up either way, as it may have gone, unless the company is still waiting for its code.
     if (paid && result.outcome === "sent") await chargeSend({ id: `cloud_${id}`, userId, test: false } as QueueItem, null, now);
-    await changePerson(userId, now, p => ({ sentToday: p.sentToday + 1, freeUsed: p.freeUsed + (paid ? 0 : 1) }));
+    await changePerson(userId, now, p => ({ sentToday: p.sentToday + 1, freeUsed: p.freeUsed + (paid || result.stop === "code" ? 0 : 1) }));
   }
   if (result.outcome === "sent") {
     await patchApplication(userId, applicationId, () => ({ status: "applied", appliedAt: new Date().toISOString() }));

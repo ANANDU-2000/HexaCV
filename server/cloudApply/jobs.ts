@@ -1,6 +1,7 @@
 /** One form waiting for our own browser. It is given out once, to whoever holds its pass. */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getFirebaseApp } from "../_core/firebaseAdmin";
+import { formUrl, isFormHost, type FormProgress } from "@shared/cloudApply";
 import { getStore } from "../store";
 import type { RunInput } from "./form";
 import type { RunTask } from "./own";
@@ -19,6 +20,8 @@ type JobRun = {
   state: "waiting" | "claimed" | "closed";
   createdAt: string;
   claimedAt: string | null;
+  /** What our browser last said it was doing. */
+  progress?: FormProgress;
   /** Cleared when it is taken. */
   input: (Omit<RunInput, "cv"> & { cv: string }) | null;
 };
@@ -58,6 +61,10 @@ export async function claimJob(id: string, token: string, now: Date) {
   return (await change(id, fresh, { state: "claimed", claimedAt: now.toISOString() }))?.input ?? null;
 }
 
+/** Kept only while the job is running, so a late one never shows after the answer. */
+export const noteStep = (id: string, token: string, progress: FormProgress) =>
+  change(id, (job): job is JobRun => holds(job, token) && job.state === "claimed", { progress });
+
 export const closeJob = (id: string, token: string) =>
   change(id, (job): job is JobRun => holds(job, token) && job.state === "claimed", { state: "closed" });
 
@@ -72,11 +79,16 @@ export async function getJobRun(id: string, runId: string) {
 
 export const forgetJob = (id: string) => getStore().delete(JOBS, id);
 
+/** Made-up employers on a developer's own computer, set for one run. Then no real form can be opened. Never on Google Cloud. */
+const practiceSite = process.env.K_SERVICE ? "" : (process.env.PRACTICE_FORMS ?? "");
+export const fillableUrl = (url: string | null | undefined) => (practiceSite ? (url?.startsWith(`${practiceSite}/`) ? url : null) : formUrl(url));
+
 /** Hands the job to our browser: through the queue on Google Cloud, in this process on a developer's computer. */
 export const enqueue: Start = async ({ runId: _, ...task }) => {
   if (!process.env.K_SERVICE) {
     const [{ runTask, LAUNCH }, { default: puppeteer }] = await Promise.all([import("./own"), import("puppeteer-core")]);
-    void runTask(task, () => puppeteer.launch({ ...LAUNCH, channel: "chrome" })).catch(error => console.warn("[browser]", error.message));
+    const allowed = practiceSite ? (host: string) => host === new URL(practiceSite).hostname : isFormHost;
+    void runTask(task, () => puppeteer.launch({ ...LAUNCH, channel: "chrome" }), allowed).catch(error => console.warn("[browser]", error.message));
     return;
   }
   const { getFunctions } = await import("firebase-admin/functions");

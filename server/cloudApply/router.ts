@@ -1,17 +1,19 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { formUrl } from "@shared/cloudApply";
 import { adminProcedure, protectedProcedure, router } from "../_core/trpc";
 import { ApplicationError, getApplication } from "../applications/store";
 import { getDetails } from "../applications/mainCv";
 import { getJob } from "../jobs/search";
 import { cloudKey } from "./browser";
+import { fillableUrl } from "./jobs";
 import {
   cloudState,
   cloudUsers,
   consent,
   getCloudRecord,
   getCloudSettings,
+  listForms,
+  liveForm,
   monthUsage,
   runCloudApply,
   saveAnswers,
@@ -37,9 +39,11 @@ export const cloudApplyRouter = router({
       const app = await getApplication(ctx.user.id, input.applicationId);
       const job = app.jobId ? await getJob(app.jobId) : null;
       const [state, record] = await Promise.all([cloudState(ctx.user.id), getCloudRecord(ctx.user.id, input.applicationId)]);
-      return { ...state, supported: !!formUrl(job?.applyUrl), open: ["draft", "ready"].includes(app.status), record };
+      return { ...state, supported: !!fillableUrl(job?.applyUrl), open: ["draft", "ready"].includes(app.status), record };
     })
   ),
+  live: protectedProcedure.input(ref).query(({ ctx, input }) => liveForm(ctx.user.id, input.applicationId)),
+  forms: protectedProcedure.query(({ ctx }) => listForms(ctx.user.id)),
   consent: protectedProcedure.mutation(({ ctx }) => consent(ctx.user.id)),
   /** Set up once; forms and emails are filled from it. */
   myDetails: protectedProcedure.query(({ ctx }) => getDetails(ctx.user.id)),

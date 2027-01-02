@@ -2,56 +2,37 @@
 import CvPages from "@/components/CvPages";
 import { ApplicationPdf } from "@/components/CvPdf";
 import type { Line } from "@/components/home/Log";
+import CloudApply from "@/components/automation/CloudApply";
 import { AppActions, AppNotes } from "@/components/home/AppRow";
 import { SendActions, SendNotes, SendWhy } from "@/components/automation/SendRow";
 import { shortCompany, shortPlace, whenParts } from "@/lib/agentHome";
+import { useApplicationPage } from "@/components/home/useApplicationPage";
 import { stepsOf } from "@/lib/desk";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { CompanyTile } from "@/shared/ui/Logo";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { applyChanges } from "@shared/applications";
-import { layoutCv, PdfError } from "@shared/cvPdf";
 import { Check } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 
-type View = RouterOutputs["applications"]["get"];
-type Tab = "cv" | "email" | "answers" | "why";
-
-function usePage(view?: View) {
-  return useMemo(() => {
-    if (!view) return null;
-    const { application: app, skills } = view;
-    try {
-      const layout = layoutCv(applyChanges(app.sections, app.changes, skills.matched), app.templateId);
-      // Skills are only put in another order, so they aren't marked as new words.
-      const fresh = app.changes
-        .filter(c => c.accepted && c.kind !== "skills")
-        .flatMap(c => c.after.filter((line, i) => !c.own?.includes(i) && !c.before.includes(line)));
-      return { layout, fresh };
-    } catch (error) {
-      if (!(error instanceof PdfError)) throw error;
-      return null;
-    }
-  }, [view]);
-}
+type Tab = "form" | "cv" | "email" | "answers" | "why";
 
 export default function Preview({ line, rule, now }: { line: Line; rule: RouterOutputs["automation"]["overview"]["rule"]; now: Date }) {
-  const { item, app, hand } = line;
+  const { item, app, hand, form } = line;
   const about = item ? line.about : app;
   const id = item?.applicationId ?? app?.id;
   const query = trpc.applications.get.useQuery({ id: id ?? "" }, { enabled: !!id, staleTime: 60_000 });
-  const page = usePage(query.data);
-  const [tab, setTab] = useState<Tab>("cv");
+  const page = useApplicationPage(query.data);
+  const [tab, setTab] = useState<Tab>(form && form.status !== "failed" ? "form" : "cv");
   const saved = query.data?.application;
   const [time, day] = item ? whenParts(item.sentAt ?? item.scheduledAt, rule.timezone, now) : ["", ""];
   const steps = hand ? [] : stepsOf({ item, app: about, when: day === "Today" ? time : `${day} ${time}` });
 
   const tabs: [Tab, string][] = hand
     ? []
-    : [["cv", "CV"], ...(saved?.email ? [["email", "Email"] as [Tab, string]] : []), ...(saved?.answers.length ? [["answers", "Answers"] as [Tab, string]] : []), ...(item ? [["why", "Why this job"] as [Tab, string]] : [])];
+    : [...(form ? [["form", form.status === "sent" ? "Proof" : "Form"] as [Tab, string]] : []), ["cv", "CV"], ...(saved?.email ? [["email", "Email"] as [Tab, string]] : []), ...(saved?.answers.length ? [["answers", "Answers"] as [Tab, string]] : []), ...(item ? [["why", "Why this job"] as [Tab, string]] : [])];
   const shown = tabs.some(([t]) => t === tab) ? tab : "cv";
 
   return (
@@ -94,6 +75,8 @@ export default function Preview({ line, rule, now }: { line: Line; rule: RouterO
             <p>This one takes applications on its own site. HexaCV prepares the CV; you press submit.</p>
             {hand.reasons.slice(0, 4).map(reason => <p key={reason} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />{reason}</p>)}
           </div>
+        ) : shown === "form" && id ? (
+          <CloudApply applicationId={id} small />
         ) : shown === "why" && item ? (
           <SendWhy item={item} about={line.about} />
         ) : query.isError ? (
@@ -121,7 +104,7 @@ export default function Preview({ line, rule, now }: { line: Line; rule: RouterO
 
       <div className="space-y-2 border-t border-border p-3 text-sm empty:hidden">
         {item && <><SendNotes item={item} /><SendActions key={item.id} item={item} rule={rule} /></>}
-        {app && <><AppNotes app={app} /><AppActions app={app} kind={line.kind} /></>}
+        {app && <><AppNotes app={app} form={form} /><AppActions app={app} kind={line.kind} form={form} /></>}
         {hand && (
           <div className="flex flex-wrap gap-2">
             <Button asChild className="h-11"><Link href={hand.jobId ? `/jobs/${hand.jobId}` : `/apply/new?post=${hand.postId}`}>Prepare my CV</Link></Button>

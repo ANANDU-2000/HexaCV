@@ -27,7 +27,8 @@ export function formUrl(applyUrl: string | null | undefined): string | null {
 /** One question the form requires and nothing we know answers. */
 export type CloudQuestion = {
   label: string;
-  type: "text" | "select" | "combo" | "radio" | "checkbox";
+  /** A "date" is answered as 2027-02-01. */
+  type: "text" | "date" | "select" | "combo" | "radio" | "checkbox";
   options: string[];
 };
 
@@ -37,6 +38,32 @@ export const answerKey = (label: string) => label.toLowerCase().replace(/[^a-z0-
 
 /** "filling" and "sending" are running now. "failed": nothing was sent, and it can be tried again. */
 export type CloudStatus = "filling" | "failed" | "review" | "sending" | "sent" | "unconfirmed" | "handover";
+
+/** What our browser is doing in the form right now, in this order. */
+export const FORM_STEPS = ["open", "cv", "answers", "check", "send"] as const;
+export type FormStep = (typeof FORM_STEPS)[number];
+/** `done` of `total` questions have an answer, once the form has been read. */
+export type FormProgress = { step: FormStep; done?: number; total?: number };
+/** A run that is going on now. `since` is when it was asked for. */
+export type FormLive = { since: string; submit: boolean; progress: FormProgress | null };
+
+/** Everything that can stop a form: a word for the list, and what happened with what to do about it. */
+export const STOPS = {
+  captcha: { label: "Robot check", note: "This company checks that you are a person. Nothing was sent. Open its page and finish there." },
+  signin: { label: "Sign in", note: "This company asks you to sign in first. Nothing was sent. Open its page and apply there." },
+  elsewhere: { label: "Own site", note: "This company takes applications on its own website. Nothing was sent. Apply there." },
+  closed: { label: "Job closed", note: "The company closed this job. Nothing was sent. Pick another one." },
+  nocv: { label: "Finish it", note: "This form has no place we could put your CV. Nothing was sent. Finish it on the company's page." },
+  nobutton: { label: "Finish it", note: "We couldn't find the Submit button. Nothing was sent. Finish it on the company's page." },
+  refused: { label: "Finish it", note: "The company's page did not accept the form and asked for more. Finish it there." },
+  code: { label: "Code needed", note: "The company emailed you a code to finish, and Hexa can't enter codes yet. Look for that email, then apply on its page." },
+  unsure: { label: "Check email", note: "Submit was pressed but the company's page didn't confirm it. Look for its email before you apply again." },
+  page: { label: "Try again", note: "The company's page didn't open. Nothing was sent. Try again later." },
+  slow: { label: "Try again", note: "The company's page was too slow. Nothing was sent. Try again later." },
+  cut: { label: "Try again", note: "Our browser stopped. Nothing was sent. Try again." },
+} as const;
+export type FormStop = keyof typeof STOPS;
+export const FORM_STOPS = Object.keys(STOPS) as [FormStop, ...FormStop[]];
 
 export type CloudApplication = {
   id: string;
@@ -50,6 +77,7 @@ export type CloudApplication = {
   cvAttached: boolean;
   /** Why it can't be sent from here, or what happened. */
   note: string | null;
+  stop?: FormStop | null;
   updatedAt: string;
   /** Set while our own browser has it. */
   runId?: string;

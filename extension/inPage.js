@@ -20,9 +20,27 @@
       ? textOf(heading(el)) || textOf(el.labels?.[0])
       : textOf(el.labels?.[0]) || byIds(el) || textOf(heading(el)) || el.getAttribute("aria-label") || el.placeholder || "";
   const optionLabel = el => clean(textOf(el.labels?.[0]) || el.value);
-  const required = el => el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(rawLabel(el));
+  // Some forms draw the star with styling alone, so it is nowhere in the label's text.
+  const starred = node => !!node && (/(^|\s)_?required(_|\s|$)/i.test(node.getAttribute("class") || "") || /[*✱]/.test(getComputedStyle(node, "::after").content));
+  const required = el =>
+    el.required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(rawLabel(el)) || starred(heading(el)) || (!single(el) && starred(el.labels?.[0]));
+  /** Yes and No drawn as two buttons over a hidden box, which stays unticked for No. */
+  const pair = el => {
+    const buttons = el.type === "checkbox" ? [...(el.closest("[role=group]")?.querySelectorAll("button[aria-pressed]") || [])] : [];
+    return buttons.length > 1 ? buttons : null;
+  };
+  const pressed = el => pair(el)?.find(b => b.getAttribute("aria-pressed") === "true");
   const shown = el => [el, ...(el.labels || []), boxOf(el)].some(n => n && n.getBoundingClientRect().height > 2 && getComputedStyle(n).visibility !== "hidden");
   const isCombo = el => el.getAttribute("role") === "combobox" || (el.name === "location" && /lever\.co$/.test(location.hostname));
+  const isDate = el => el.type === "date" || (el.type === "text" && (/input-date\b/.test(el.className) || /^(pick|select|choose) (a )?date/i.test(el.placeholder)));
+  /** The saved day as this box takes it. Words like "15 days" turn into a wrong day, and a day that has passed is asked again. */
+  const day = (el, value) => {
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+    if (!/^\d{4}-\d\d-\d\d$/.test(value) || value < today) return null;
+    const [year, month, date] = value.split("-");
+    return el.type === "date" ? value : `${month}/${date}/${year}`;
+  };
   const comboDone = el =>
     !!el.closest("[class*=control]")?.querySelector("[class*=single-value], [class*=multi-value]") ||
     (!!el.value.trim() && (el.name !== "location" || !!document.querySelector("input[name=selectedLocation]")?.value));
@@ -33,7 +51,7 @@
         !el.disabled && !el.readOnly && el.getAttribute("aria-hidden") !== "true" && !/captcha/i.test(el.name + el.id) && shown(el)
     );
   const group = el => (el.name ? fields().filter(x => x.type === el.type && x.name === el.name) : [el]);
-  const filled = el => (single(el) ? group(el).some(x => x.checked) : isCombo(el) ? comboDone(el) : !!(el.value || "").trim());
+  const filled = el => (pair(el) ? !!pressed(el) : single(el) ? group(el).some(x => x.checked) : isCombo(el) ? comboDone(el) : !!(el.value || "").trim());
 
   const set = (el, value) => {
     const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -114,8 +132,14 @@
         const said = known.get(key(label));
         const detail = said ? { value: said } : patterns.find(d => d.match.test(label.toLowerCase()));
         if (!detail?.value || filled(el)) continue;
+        if (isDate(el)) {
+          const value = day(el, detail.value);
+          if (value) set(el, value);
+          continue;
+        }
         const values = [detail.value, ...(detail.or || [])];
-        if (single(el)) {
+        if (pair(el)) choose(pair(el), b => b.textContent || "", values)?.click();
+        else if (single(el)) {
           const pick = choose(group(el), optionLabel, values) || (said && el.type === "checkbox" && group(el).length === 1 && /^yes$/i.test(said) ? el : null);
           if (pick && !pick.checked) pick.click();
         } else if (el.tagName === "SELECT") {
@@ -140,6 +164,24 @@
       pick?.setAttribute("data-hexacv-option", "1");
       return !!pick;
     },
+    /** How many of the form's questions have an answer now. */
+    count() {
+      const asked = new Map();
+      for (const el of fields()) {
+        const name = key(clean(rawLabel(el)));
+        if (name && !asked.get(name)) asked.set(name, filled(el));
+      }
+      return { done: [...asked.values()].filter(Boolean).length, total: asked.size };
+    },
+    /** Where the form begins, below the job's own text. */
+    formTop() {
+      const tops = [...fields(), ...document.querySelectorAll("input[type=file]")]
+        .filter(el => !el.closest("[role=search], header, footer, nav"))
+        .map(el => (boxOf(el) || el).getBoundingClientRect())
+        .filter(b => b.height > 2)
+        .map(b => b.top + scrollY);
+      return tops.length ? Math.max(0, Math.round(Math.min(...tops) - 110)) : 0;
+    },
     /** Required and still empty: the person has to answer these. */
     missing() {
       const seen = new Map();
@@ -147,8 +189,10 @@
         if (!required(el) || filled(el)) continue;
         const label = clean(rawLabel(el)) || "A question we couldn't read";
         if (seen.has(key(label))) continue;
-        const type = single(el) ? el.type : el.tagName === "SELECT" ? "select" : isCombo(el) ? "combo" : "text";
-        const options = single(el)
+        const type = pair(el) ? "radio" : single(el) ? el.type : el.tagName === "SELECT" ? "select" : isCombo(el) ? "combo" : isDate(el) ? "date" : "text";
+        const options = pair(el)
+          ? pair(el).map(b => clean(b.textContent))
+          : single(el)
           ? group(el).map(optionLabel)
           : el.tagName === "SELECT" ? [...el.options].filter(o => o.value).map(o => clean(o.textContent)) : [];
         seen.set(key(label), { label, type, options: type === "checkbox" && options.length === 1 ? ["Yes"] : options.slice(0, 60) });
@@ -176,7 +220,9 @@
         const label = clean(rawLabel(el));
         // A long text is written for one company.
         if (!wanted.has(key(label)) || found.has(key(label)) || el.tagName === "TEXTAREA" || !filled(el)) continue;
-        const value = single(el)
+        const value = pair(el)
+          ? clean(pressed(el).textContent)
+          : single(el)
           ? optionLabel(group(el).find(x => x.checked))
           : el.tagName === "SELECT"
             ? clean(el.selectedOptions[0]?.textContent)
@@ -209,6 +255,8 @@
       el.dispatchEvent(new Event("input", { bubbles: true }));
       typed("keyup");
     },
+    /** A page that wants an account first: a password box and nowhere to put a CV. */
+    signIn: () => [...document.querySelectorAll("input[type=password]")].some(shown) && !document.querySelector("input[type=file]"),
     /** A CAPTCHA box a person would have to solve. It is never solved here. */
     challenge() {
       return (
@@ -232,7 +280,11 @@
       const refused =
         !!document.querySelector('[aria-invalid="true"], form input:invalid, form select:invalid, form textarea:invalid') ||
         [...document.querySelectorAll('[class*=error i], [role=alert]')].some(n => n.getBoundingClientRect().height > 2 && /required|please|invalid|missing/i.test(n.textContent || ""));
-      return { confirmed, refused, challenge: this.challenge() };
+      // A code it emailed, asked for before the application counts.
+      const code = [...document.querySelectorAll("input")].some(
+        el => shown(el) && (el.autocomplete === "one-time-code" || /\b(security|verification|confirmation|one[- ]time) code\b/i.test(rawLabel(el)))
+      );
+      return { confirmed, refused, code, challenge: this.challenge() };
     },
   };
 })();
